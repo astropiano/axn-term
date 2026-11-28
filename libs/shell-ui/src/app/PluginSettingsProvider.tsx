@@ -47,8 +47,9 @@ function invalidPluginsAttention(error: string) {
 const defaultYaml = `# axn-term plugin configuration
 # Place this file at ~/.axn-term/plugins.yaml
 #
-# Every plugin can be toggled with '<id>.enabled'. Built-in plugins default to
-# enabled; external plugins (~/.axn-term/plugins/*.mjs) are always opt-in.
+# Every plugin can be toggled with '<id>.enabled'. Most built-in plugins are on
+# by default — agent/tool integrations (claude, codex, axn-dev, jira, …) are
+# opt-in; external plugins (~/.axn-term/plugins/*.mjs) are always opt-in.
 #
 # File-preview plugins (preview tabs via 'axn-preview <path>', the Preview
 # action on file hover cards, and clickable image thumbnails):
@@ -67,6 +68,9 @@ devin:
 # claude:
 #   enabled: true           # enable the Claude Code plugin
 #   restore-session: true   # run 'claude -c' when a session that ran claude is reopened
+
+# axn-dev:
+#   enabled: true           # axn-dev scenario rail + view (needs the axn-dev CLI)
 
 # git-status:
 #   show-in-header: true    # branch + status indicators in the session header
