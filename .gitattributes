@@ -1,0 +1,8 @@
+# POSIX-executed files must check out with LF even under core.autocrlf —
+# a CRLF shebang (`#!/usr/bin/env bash\r`) cannot exec inside the Linux
+# build containers or on Unix hosts.
+*.sh        text eol=lf
+*.bash      text eol=lf
+*.py        text eol=lf
+*.mjs       text eol=lf
+.githooks/* text eol=lf
