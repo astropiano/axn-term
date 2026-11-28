@@ -1,7 +1,6 @@
 import { t } from '@lingui/core/macro';
 import { StatusChip } from '../StatusChip';
 import { PublishPanelStatus } from '../PanelStatusSection';
-import { i18n } from '../../i18n';
 import { Bot, Play } from 'lucide-react';
 import type { ShellSession, Workspace } from '../../types';
 import type { PluginApi, SessionViewContext, SessionViewPlugin } from './plugin';
@@ -405,7 +404,7 @@ export const agentsPlugin: SessionViewPlugin = {
     if (listPersonas().length === 0) return [];
     return [
       {
-        label: i18n._(t`New session with agent…`),
+        label: t`New session with agent…`,
         onClick: () =>
           void pickPersona().then((persona) => persona && launchPersonaSession(ctx, persona)),
       },
@@ -417,7 +416,7 @@ export const agentsPlugin: SessionViewPlugin = {
     if (!workspace.defaultFolder || listPersonas().length === 0) return [];
     return [
       {
-        label: i18n._(t`New session with agent…`),
+        label: t`New session with agent…`,
         onClick: () =>
           void pickPersona().then(
             (persona) => persona && launchPersonaSession(ctx, persona, workspace.defaultFolder),
@@ -431,7 +430,7 @@ export const agentsPlugin: SessionViewPlugin = {
     return (
       <>
         <RailItem
-          title="Agents"
+          title={t`Agents`}
           onClick={toggleView}
           active={viewActive}
           badge={personas.length > 0 ? personas.length : undefined}

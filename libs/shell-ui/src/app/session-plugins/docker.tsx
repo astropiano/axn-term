@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro';
 import { useEffect, useRef, useState } from 'react';
 import type { SessionViewPlugin } from './plugin';
 import type { SessionAttention, ShellSession } from '../../types';
@@ -567,7 +568,7 @@ function DockerRail({
     if (avail !== 'daemon-down') return null;
     return (
       <RailItem
-        title="Docker"
+        title={t`Docker`}
         status="daemon not running"
         onClick={toggleView}
         active={viewActive}
@@ -582,7 +583,7 @@ function DockerRail({
     return (
       // Running containers as the badge; everything else is in docker's accordion.
       <RailItem
-        title="Docker"
+        title={t`Docker`}
         onClick={toggleView}
         active={viewActive}
         badge={live.running > 0 ? live.running : undefined}

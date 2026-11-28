@@ -14,11 +14,16 @@ msgstr "{0} · 通过 {1}"
 msgid "{0} running {1} will be terminated"
 msgstr "将终止 {0} 个运行中的{1}"
 
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:765
+#. placeholder {0}: bulkIds!.length
+#: libs/shell-ui/src/app/SessionPanel.tsx:892
+msgid "{0} sessions selected"
+msgstr "已选择 {0} 个会话"
+
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:764
 msgid "{agent} is running in the main checkout — isolate it in a worktree?"
 msgstr "{agent} 正在主检出中运行 — 要隔离到 worktree 吗？"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2350
+#: libs/shell-ui/src/app/SessionPanel.tsx:2353
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount} 个等待中"
 
@@ -26,11 +31,11 @@ msgstr "{attentionCount} 个等待中"
 msgid "{cli} is installed"
 msgstr "已安装 {cli}"
 
-#: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:25
+#: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:24
 msgid "{days}d ago"
 msgstr "{days} 天前"
 
-#: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:23
+#: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:22
 msgid "{h}h ago"
 msgstr "{h} 小时前"
 
@@ -42,9 +47,14 @@ msgstr "{label}（十六进制）"
 msgid "{label}: theme {slot}"
 msgstr "{label}：主题 {slot}"
 
-#: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:21
+#: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:20
 msgid "{min}m ago"
 msgstr "{min} 分钟前"
+
+#. placeholder {0}: session.process
+#: libs/shell-ui/src/app/SessionPanel.tsx:843
+msgid "<0>{0}</0> is still running — it will be terminated."
+msgstr "<0>{0}</0> 仍在运行 — 将被终止。"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:1268
 msgid "A Lucide icon name (e.g. <0>GitFork</0>) or an inline SVG tag, e.g. <1>{SVG_HINT_EXAMPLE}</1>"
@@ -54,6 +64,10 @@ msgstr "一个 Lucide 图标名称（如 <0>GitFork</0>）或内联 SVG 标签�
 #~ msgid "Account"
 #~ msgstr "账户"
 
+#: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:510
+msgid "Add a path or URL — or '> a command'  (> label = cmd)"
+msgstr "添加路径或 URL — 或 \"> 命令\" (> 标签 = 命令)"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:1293
 #: libs/shell-ui/src/app/SettingsModal.tsx:1295
 msgid "Add icon"
@@ -62,6 +76,11 @@ msgstr "添加图标"
 #: libs/shell-ui/src/app/TagModal.tsx:178
 msgid "Add tag “{typed}”"
 msgstr "添加标签“{typed}”"
+
+#: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:516
+#: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:517
+msgid "Add to awesome list"
+msgstr "添加到 Awesome 列表"
 
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:263
 msgid "Add view"
@@ -79,6 +98,10 @@ msgstr "智能体"
 msgid "Agent"
 msgstr "智能体"
 
+#: libs/shell-ui/src/app/session-plugins/agents.tsx:433
+msgid "Agents"
+msgstr "代理"
+
 #: libs/shell-ui/src/app/session-plugins/TagFilter.tsx:66
 msgid "All"
 msgstr "全部"
@@ -95,6 +118,10 @@ msgstr "立即应用于正在运行的应用。日志在系统日志文件夹 (~
 msgid "Apply"
 msgstr "应用"
 
+#: libs/shell-ui/src/app/session-plugins/ram.tsx:195
+msgid "Approximate RSS of this session's process tree"
+msgstr "此会话进程树的近似 RSS"
+
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:150
 msgid "Asking <0>{asked}</0>, the default. Enter another host if yours is self-hosted."
 msgstr "正在查询默认主机 <0>{asked}</0>。如果使用自托管实例，请输入其他主机。"
@@ -102,6 +129,11 @@ msgstr "正在查询默认主机 <0>{asked}</0>。如果使用自托管实例，
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:146
 msgid "Asking <0>{asked}</0>."
 msgstr "正在查询 <0>{asked}</0>。"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1416
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1738
+msgid "Assigned to me / authored without assignee"
+msgstr "分配给我 / 无受理人由我创建"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:69
 #: libs/shell-ui/src/app/SettingsModal.tsx:998
@@ -115,6 +147,11 @@ msgstr "自动（WebGL → canvas → DOM）"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:630
 msgid "Away from home? Put the phone and this computer on the same Tailscale network — the app switches between Wi-Fi and Tailscale and stays the same device."
 msgstr "不在家？让手机和这台电脑加入同一个 Tailscale 网络——应用会在 Wi-Fi 和 Tailscale 之间切换，并保持为同一台设备。"
+
+#: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:483
+#: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:860
+msgid "Awesome list"
+msgstr "Awesome 列表"
 
 #: libs/shell-ui/src/app/ErrorBoundary.tsx:61
 msgid "axn-term hit an unexpected error"
@@ -137,6 +174,10 @@ msgstr "二进制文件"
 msgid "Both"
 msgstr "两者"
 
+#: libs/shell-ui/src/app/SessionPanel.tsx:997
+msgid "Browse folder"
+msgstr "浏览文件夹"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:505
 msgid "Built-in font"
 msgstr "内置字体"
@@ -145,7 +186,10 @@ msgstr "内置字体"
 #: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:116
 #: libs/shell-ui/src/app/FilePickerModal.tsx:232
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:52
+#: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:367
+#: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:368
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:120
+#: libs/shell-ui/src/app/SessionPanel.tsx:854
 #: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:68
 #: libs/shell-ui/src/app/SettingsModal.tsx:1279
 #: libs/shell-ui/src/app/TagModal.tsx:185
@@ -153,7 +197,7 @@ msgid "Cancel"
 msgstr "取消"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2979
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2978
 msgid "Cannot move from {0} to {state}"
 msgstr "无法从 {0} 移至 {state}"
 
@@ -179,6 +223,18 @@ msgstr "重新检查"
 msgid "Choose your {forgeName} host"
 msgstr "选择 {forgeName} 主机"
 
+#: libs/shell-ui/src/app/session-plugins/scratchpad.tsx:826
+msgid "Clean up old drafts…"
+msgstr "清理旧草稿…"
+
+#: libs/shell-ui/src/app/SessionPanel.tsx:419
+msgid "Clear default folder"
+msgstr "清除默认文件夹"
+
+#: libs/shell-ui/src/app/SessionPanel.tsx:280
+msgid "Clear filter"
+msgstr "清除筛选"
+
 #~ msgid "Client ID"
 #~ msgstr "客户端 ID"
 
@@ -201,11 +257,37 @@ msgstr "：{0}"
 msgid "Clipboard writes from programs"
 msgstr "程序写入剪贴板"
 
+#: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:494
+#: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:495
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:814
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:815
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1358
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1359
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1689
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1690
+#: libs/shell-ui/src/app/SessionPanel.tsx:864
 #: libs/shell-ui/src/app/SettingsModal.tsx:170
 msgid "Close"
 msgstr "关闭"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3370
+#. placeholder {0}: bulkIds!.length
+#: libs/shell-ui/src/app/SessionPanel.tsx:920
+msgid "Close {0} sessions"
+msgstr "关闭 {0} 个会话"
+
+#: libs/shell-ui/src/app/SessionPanel.tsx:1090
+msgid "Close session"
+msgstr "关闭会话"
+
+#: libs/shell-ui/src/app/SessionPanel.tsx:840
+msgid "Close session?"
+msgstr "关闭会话？"
+
+#: libs/shell-ui/src/app/ShellApp.tsx:3372
+#: libs/shell-ui/src/app/ShellApp.tsx:3490
+#: libs/shell-ui/src/app/ShellApp.tsx:3491
 msgid "Close tab"
 msgstr "关闭标签页"
 
@@ -214,7 +296,7 @@ msgstr "关闭标签页"
 msgid "Close this view"
 msgstr "关闭此视图"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:583
+#: libs/shell-ui/src/app/SessionPanel.tsx:628
 msgid "Collapse"
 msgstr "折叠"
 
@@ -285,6 +367,11 @@ msgstr "已复制"
 msgid "Copy"
 msgstr "复制"
 
+#: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:439
+#: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:440
+msgid "Copy command"
+msgstr "复制命令"
+
 #: libs/shell-ui/src/app/preview-plugins/image.tsx:61
 #: libs/shell-ui/src/PathActionMenu.tsx:300
 msgid "Copy image to clipboard"
@@ -298,6 +385,10 @@ msgstr "复制键"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:640
 msgid "Copy link"
 msgstr "复制链接"
+
+#: libs/shell-ui/src/app/SessionPanel.tsx:1021
+msgid "Copy path"
+msgstr "复制路径"
 
 #: libs/shell-ui/src/PathActionMenu.tsx:284
 #: libs/shell-ui/src/PathActionMenu.tsx:288
@@ -324,7 +415,7 @@ msgstr "无法打开 {0}"
 msgid "Could not parse the file as YAML."
 msgstr "无法将该文件解析为 YAML。"
 
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:543
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:542
 msgid "Create or reuse this ticket's worktree and open a session in it"
 msgstr "创建或复用此工单的工作树，并在其中打开会话"
 
@@ -356,12 +447,17 @@ msgstr "减小行高"
 msgid "Default folder"
 msgstr "默认文件夹"
 
+#. placeholder {0}: workspace.defaultFolder
+#: libs/shell-ui/src/app/SessionPanel.tsx:367
+msgid "default folder: {0}"
+msgstr "默认文件夹：{0}"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:454
 msgid "Default shell"
 msgstr "默认 Shell"
 
 #. placeholder {0}: wt.branch
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:791
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:790
 msgid "Delete {0}"
 msgstr "删除 {0}"
 
@@ -370,7 +466,7 @@ msgid "Delete {name}"
 msgstr "删除 {name}"
 
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:84
-#: libs/shell-ui/src/app/SessionPanel.tsx:626
+#: libs/shell-ui/src/app/SessionPanel.tsx:671
 msgid "Delete workspace"
 msgstr "删除工作区"
 
@@ -378,6 +474,10 @@ msgstr "删除工作区"
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:45
 msgid "Delete workspace “{0}”?"
 msgstr "删除工作区“{0}”？"
+
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2833
+msgid "Dev workflows"
+msgstr "开发工作流"
 
 #: libs/shell-ui/src/PathActionMenu.tsx:42
 msgid "Directory"
@@ -387,7 +487,13 @@ msgstr "目录"
 msgid "disabled"
 msgstr "已禁用"
 
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:767
+#: libs/shell-ui/src/app/session-plugins/docker.tsx:571
+#: libs/shell-ui/src/app/session-plugins/docker.tsx:586
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:340
+msgid "Docker"
+msgstr "Docker"
+
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:766
 msgid "Don't ask again"
 msgstr "不再询问"
 
@@ -396,9 +502,13 @@ msgid "done"
 msgstr "已完成"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2978
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2977
 msgid "Drop here to move from {0} to {state}"
 msgstr "拖放到此处，从 {0} 移至 {state}"
+
+#: libs/shell-ui/src/app/SessionPanel.tsx:962
+msgid "Duplicate session"
+msgstr "复制会话"
 
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:238
 msgid "Each view gets its own rail item. Give a URL, or a command that prints one when the view opens (for addresses carrying a token — it is never saved)."
@@ -412,7 +522,7 @@ msgstr "编辑"
 msgid "Edit icon"
 msgstr "编辑图标"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:880
+#: libs/shell-ui/src/app/SessionPanel.tsx:951
 msgid "Edit summary…"
 msgstr "编辑摘要…"
 
@@ -442,7 +552,7 @@ msgstr "会话列表末尾"
 #~ msgid "Enter code {0} in the browser to finish sign-in."
 #~ msgstr "在浏览器中输入代码 {0} 以完成登录。"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:583
+#: libs/shell-ui/src/app/SessionPanel.tsx:628
 msgid "Expand"
 msgstr "展开"
 
@@ -458,7 +568,7 @@ msgstr "导出…"
 msgid "Exported."
 msgstr "已导出。"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:864
+#: libs/shell-ui/src/app/SessionPanel.tsx:935
 msgid "F2 · double-click"
 msgstr "F2 · 双击"
 
@@ -471,7 +581,7 @@ msgstr "失败"
 #~ msgid "Failed: {0}"
 #~ msgstr "\\u5931\\u8d25\\uff1a{0}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:862
+#: libs/shell-ui/src/app/SessionPanel.tsx:933
 msgid "Faster: F2 on the selected session, or double-click its name"
 msgstr "更快：在所选会话上按 F2，或双击其名称"
 
@@ -487,9 +597,21 @@ msgstr "文件预览"
 msgid "Filter by tag: {tag}"
 msgstr "按标签筛选：{tag}"
 
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:345
+msgid "Filter containers…"
+msgstr "筛选容器…"
+
+#: libs/shell-ui/src/app/session-plugins/scratchpad.tsx:804
+msgid "Filter drafts…"
+msgstr "筛选草稿…"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:873
 msgid "Filter plugins…"
 msgstr "筛选插件…"
+
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:737
+msgid "Filter scenarios…"
+msgstr "筛选场景…"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:273
 msgid "Filter sessions…"
@@ -498,6 +620,10 @@ msgstr "筛选会话…"
 #: libs/shell-ui/src/app/SettingsModal.tsx:386
 msgid "Filter settings…"
 msgstr "筛选设置…"
+
+#: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:534
+msgid "Filter…"
+msgstr "筛选…"
 
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:44
 msgid "Fix the path or open the session in your home folder."
@@ -523,7 +649,7 @@ msgstr "字号（px）"
 msgid "For launchers such as the MR dashboard: `axn-term command axn-session create … --command`. Any program running as you can then start a command here, as with agterm."
 msgstr "用于 MR 仪表板等启动器：`axn-term command axn-session create … --command`。以你的用户身份运行的任何程序都可以在此启动命令，与 agterm 相同。"
 
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:782
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:781
 msgid "Force remove"
 msgstr "强制移除"
 
@@ -539,6 +665,10 @@ msgstr "来自某个已打开会话的远程仓库"
 msgid "General"
 msgstr "常规"
 
+#: libs/shell-ui/src/app/ShellApp.tsx:2816
+msgid "Hide sessions"
+msgstr "隐藏会话"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:370
 #~ msgid "host — this machine"
 #~ msgstr " — "
@@ -550,6 +680,10 @@ msgstr "Hub \\u5730\\u5740"
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:247
 msgid "Icon"
 msgstr "图标"
+
+#: libs/shell-ui/src/app/SessionPanel.tsx:1008
+msgid "IDE view"
+msgstr "IDE 视图"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:740
 msgid "Import replaces all settings with the picked config.yaml."
@@ -588,6 +722,18 @@ msgstr "界面字体"
 msgid "Invalid default folder"
 msgstr "无效的默认文件夹"
 
+#: libs/shell-ui/src/app/session-plugins/jira.tsx:659
+msgid "Jira"
+msgstr "Jira"
+
+#: libs/shell-ui/src/app/session-plugins/jira.tsx:691
+msgid "Jira tickets"
+msgstr "Jira 工单"
+
+#: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:341
+msgid "Label (optional)"
+msgstr "标签 (可选)"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:434
 msgid "Language"
 msgstr "语言"
@@ -611,6 +757,11 @@ msgstr "浅色主题"
 #: libs/shell-ui/src/app/SettingsModal.tsx:282
 msgid "Line height"
 msgstr "行高"
+
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:743
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:744
+msgid "List view"
+msgstr "列表视图"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:1584
 #~ msgid "Load workspace set"
@@ -644,31 +795,48 @@ msgstr "将可执行文件名或插件 ID 映射到 Lucide 图标（如 Bot、Sq
 #~ msgid "Map executable names to a Lucide icon (e.g., Bot, SquareTerminal) or an SVG tag."
 #~ msgstr "将可执行文件名映射到 Lucide 图标（如 Bot、SquareTerminal）或 SVG 标签。"
 
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1426
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1653
+msgid "Merge requests"
+msgstr "合并请求"
+
 #: libs/shell-ui/src/app/MoveToWorkspaceModal.tsx:58
 msgid "Move “{sessionName}” to workspace"
 msgstr "将“{sessionName}”移到工作区"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1035
+#: libs/shell-ui/src/app/SessionPanel.tsx:491
+msgid "Move down"
+msgstr "下移"
+
+#: libs/shell-ui/src/app/SessionPanel.tsx:1070
 msgid "Move to new window"
 msgstr "移到新窗口"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1019
+#: libs/shell-ui/src/app/SessionPanel.tsx:1054
 msgid "Move to workspace…"
 msgstr "移到工作区…"
+
+#: libs/shell-ui/src/app/SessionPanel.tsx:480
+msgid "Move up"
+msgstr "上移"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:338
 msgid "needs attention"
 msgstr "需要处理"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1614
+#: libs/shell-ui/src/app/SessionPanel.tsx:1631
 msgid "Needs you"
 msgstr "需要处理"
+
+#: libs/shell-ui/src/app/SessionPanel.tsx:432
+msgid "New agent session…"
+msgstr "新建代理会话…"
 
 #: libs/shell-ui/src/app/TagModal.tsx:136
 msgid "New name for {name}"
 msgstr "{name} 的新名称"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2541
+#: libs/shell-ui/src/app/SessionPanel.tsx:2544
 msgid "New session"
 msgstr "新建会话"
 
@@ -676,16 +844,16 @@ msgstr "新建会话"
 msgid "New session button"
 msgstr "新建会话按钮"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2665
+#: libs/shell-ui/src/app/SessionPanel.tsx:2668
 msgid "New session in folder…"
 msgstr "在文件夹中新建会话…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:612
+#: libs/shell-ui/src/app/SessionPanel.tsx:657
 msgid "New session in workspace"
 msgstr "在工作区中新建会话"
 
-#: libs/shell-ui/src/app/session-plugins/agents.tsx:408
-#: libs/shell-ui/src/app/session-plugins/agents.tsx:420
+#: libs/shell-ui/src/app/session-plugins/agents.tsx:407
+#: libs/shell-ui/src/app/session-plugins/agents.tsx:419
 msgid "New session with agent…"
 msgstr "新建代理会话…"
 
@@ -693,6 +861,10 @@ msgstr "新建代理会话…"
 #: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:46
 msgid "New sessions in “{0}” start in this folder. Leave empty for your home directory."
 msgstr "“{0}”中的新会话将在此文件夹中启动。留空则使用主目录。"
+
+#: libs/shell-ui/src/app/SessionPanel.tsx:973
+msgid "New sub-shell"
+msgstr "新建子 Shell"
 
 #: libs/shell-ui/src/app/session-plugins/TagColorSettings.tsx:87
 msgid "New tag colour"
@@ -709,7 +881,7 @@ msgstr "此窗口中的新工作区“{name}”"
 #~ msgid "New workspace “{trimmed}” in this window"
 #~ msgstr "此窗口中的新工作区“{trimmed}”"
 
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:766
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:765
 msgid "New worktree session"
 msgstr "新建 worktree 会话"
 
@@ -733,7 +905,7 @@ msgstr "没有匹配的字体"
 msgid "No sessions inside."
 msgstr "其中没有会话。"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:920
+#: libs/shell-ui/src/app/SessionPanel.tsx:451
 msgid "No shells found"
 msgstr "未找到 Shell。"
 
@@ -785,7 +957,7 @@ msgstr "未登录"
 msgid "not yet"
 msgstr "尚未"
 
-#: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:20
+#: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:19
 msgid "now"
 msgstr "刚刚"
 
@@ -809,6 +981,14 @@ msgstr "在同一 Wi-Fi 下，axn-term 应用会自动找到这台电脑。在�
 msgid "Only from the focused terminal"
 msgstr "仅限获得焦点的终端"
 
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:351
+msgid "Only list running containers"
+msgstr "仅显示运行中的容器"
+
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:769
+msgid "Only list running scenarios"
+msgstr "仅显示运行中的场景"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:820
 msgid "only this device, not viewing a session"
 msgstr "，"
@@ -825,7 +1005,7 @@ msgstr "打开"
 msgid "Open {title}"
 msgstr "打开{title}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2645
+#: libs/shell-ui/src/app/SessionPanel.tsx:2648
 msgid "Open a saved workspace set file"
 msgstr "打开已保存的工作区集文件"
 
@@ -860,11 +1040,11 @@ msgstr "打开日志文件夹…"
 msgid "Open preview in a tab"
 msgstr "在标签页中打开预览"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2653
+#: libs/shell-ui/src/app/SessionPanel.tsx:2656
 msgid "Open workspace set from file…"
 msgstr "从文件打开工作区集…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2315
+#: libs/shell-ui/src/app/SessionPanel.tsx:2318
 msgid "Open…"
 msgstr "打开…"
 
@@ -910,7 +1090,7 @@ msgstr "权限："
 msgid "phones and browsers signed in as the same account can attach"
 msgstr "使用同一账号登录的手机和浏览器可以连接"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2660
+#: libs/shell-ui/src/app/SessionPanel.tsx:2663
 msgid "Pick a folder — the new session starts in it"
 msgstr "选择文件夹 — 新会话在其中启动"
 
@@ -919,6 +1099,8 @@ msgid "Plugins"
 msgstr "插件"
 
 #: libs/shell-ui/src/app/FontPicker.tsx:246
+#: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:451
+#: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:452
 #: libs/shell-ui/src/PathActionMenu.tsx:263
 msgid "Preview"
 msgstr "预览"
@@ -953,6 +1135,11 @@ msgstr "发布"
 #~ msgid "Publishing \\u2014 connected"
 #~ msgstr "\\u5df2\\u53d1\\u5e03 \\u2014 \\u5df2\\u8fde\\u63a5"
 
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1089
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1322
+msgid "Pull requests"
+msgstr "拉取请求"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:1002
 msgid "Rail icon only"
 msgstr "仅侧栏图标"
@@ -960,6 +1147,22 @@ msgstr "仅侧栏图标"
 #: libs/shell-ui/src/app/SettingsModal.tsx:1002
 msgid "Rail item"
 msgstr "边栏项"
+
+#: libs/shell-ui/src/app/session-plugins/ram.tsx:179
+msgid "RAM usage"
+msgstr "内存使用"
+
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:805
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:806
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:371
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:372
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1349
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1350
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1680
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1681
+#: libs/shell-ui/src/app/session-plugins/scratchpad.tsx:823
+msgid "Refresh"
+msgstr "刷新"
 
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:164
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:164
@@ -1005,6 +1208,7 @@ msgstr "远程访问"
 #~ msgid "Remote control"
 #~ msgstr "\\u8fdc\\u7a0b\\u63a7\\u5236"
 
+#: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:471
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:248
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:248
 msgid "Remove"
@@ -1014,7 +1218,7 @@ msgstr "移除"
 msgid "Remove icon"
 msgstr "移除图标"
 
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:683
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:682
 msgid "Remove worktree"
 msgstr "移除 worktree"
 
@@ -1022,15 +1226,23 @@ msgstr "移除 worktree"
 msgid "Rename {name}"
 msgstr "重命名 {name}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1554
+#: libs/shell-ui/src/app/SessionPanel.tsx:1571
 msgid "Rename session"
 msgstr "重命名会话"
+
+#: libs/shell-ui/src/app/SessionPanel.tsx:383
+msgid "Rename workspace…"
+msgstr "重命名工作区…"
+
+#: libs/shell-ui/src/app/SessionPanel.tsx:930
+msgid "Rename…"
+msgstr "重命名…"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:584
 msgid "Render session summaries (set via axn-session-summary)"
 msgstr "显示会话摘要（通过 axn-session-summary 设置）"
 
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:412
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:411
 msgid "Repository"
 msgstr "仓库"
 
@@ -1049,11 +1261,12 @@ msgstr "重置 {tag} 的颜色"
 msgid "Reset to derived colour ({0})"
 msgstr "恢复为推导颜色 ({0})"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:827
+#: libs/shell-ui/src/app/SessionPanel.tsx:898
+#: libs/shell-ui/src/app/SessionPanel.tsx:899
 msgid "Reset to process name"
 msgstr "重置为进程名"
 
-#: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:75
+#: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:74
 msgid "Resume"
 msgstr "恢复"
 
@@ -1069,11 +1282,11 @@ msgstr "恢复"
 msgid "Resume {agent} session{0}"
 msgstr "恢复 {agent} 会话{0}"
 
-#: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:75
+#: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:74
 msgid "Resume {quoted}"
 msgstr "恢复 {quoted}"
 
-#: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:81
+#: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:80
 msgid "Resume an earlier {agent} session"
 msgstr "恢复之前的 {agent} 会话"
 
@@ -1093,7 +1306,12 @@ msgstr "立即重试"
 msgid "Retrying…"
 msgstr "…"
 
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:679
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1425
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1747
+msgid "Review requested"
+msgstr "请求审阅"
+
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:678
 msgid "Review worktree changes"
 msgstr "检查 worktree 更改"
 
@@ -1105,7 +1323,7 @@ msgstr "在 Shell 标签页中运行"
 msgid "Run the login in a shell, then check again."
 msgstr "在 Shell 中运行登录命令，然后重新检查。"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2604
+#: libs/shell-ui/src/app/SessionPanel.tsx:2607
 msgid "Running"
 msgstr "运行中"
 
@@ -1114,14 +1332,21 @@ msgid "sandboxed — no permissions (no shell, files or terminal access)"
 msgstr "已沙箱化 — 无权限（无 shell、文件或终端访问）"
 
 #: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:123
+#: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:358
+#: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:359
 #: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:75
 #: libs/shell-ui/src/app/SettingsModal.tsx:1287
 msgid "Save"
 msgstr "保存"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2311
+#: libs/shell-ui/src/app/SessionPanel.tsx:2314
 msgid "Save workspace set"
 msgstr "保存工作区集"
+
+#: libs/shell-ui/src/app/session-plugins/scratchpad.tsx:802
+#: libs/shell-ui/src/app/session-plugins/scratchpad.tsx:1114
+msgid "Scratchpad"
+msgstr "Scratchpad"
 
 #: libs/shell-ui/src/app/TabStrip.tsx:75
 msgid "Scroll tabs left"
@@ -1165,8 +1390,8 @@ msgstr "服务器地址"
 #~ msgid "Server URL"
 #~ msgstr "服务器 URL"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1590
-#: libs/shell-ui/src/app/SessionPanel.tsx:1592
+#: libs/shell-ui/src/app/SessionPanel.tsx:1607
+#: libs/shell-ui/src/app/SessionPanel.tsx:1609
 msgid "Session actions"
 msgstr "会话操作"
 
@@ -1198,7 +1423,7 @@ msgstr "会话摘要"
 msgid "Session: {0}"
 msgstr "会话：{0}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2599
+#: libs/shell-ui/src/app/SessionPanel.tsx:2602
 msgid "Sessions"
 msgstr "会话"
 
@@ -1211,11 +1436,17 @@ msgstr " ({0})"
 #~ msgid "Set colour"
 #~ msgstr "设置颜色"
 
+#: libs/shell-ui/src/app/SessionPanel.tsx:406
+msgid "Set default folder to session dir"
+msgstr "将会话目录设为默认文件夹"
+
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:59
+#: libs/shell-ui/src/app/SessionPanel.tsx:394
 msgid "Set default folder…"
 msgstr "设置默认文件夹…"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
+#: libs/shell-ui/src/app/ShellApp.tsx:3104
 msgid "Settings"
 msgstr "设置"
 
@@ -1232,17 +1463,29 @@ msgstr "Shell"
 msgid "Shell font"
 msgstr "Shell 字体"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2343
+#: libs/shell-ui/src/app/SessionPanel.tsx:2346
 msgid "Show all sessions"
 msgstr "显示所有会话"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2343
+#: libs/shell-ui/src/app/SessionPanel.tsx:2346
 msgid "Show only sessions that need you"
 msgstr "仅显示需要处理的会话"
+
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:781
+msgid "Show scenarios from linked worktrees"
+msgstr "显示链接工作树的场景"
+
+#: libs/shell-ui/src/app/ShellApp.tsx:2816
+msgid "Show sessions"
+msgstr "显示会话"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:994
 msgid "Show this plugin's status as an accordion in the session panel, or keep only its rail icon."
 msgstr "将此插件的状态以折叠面板显示在会话面板中，或仅保留其侧栏图标。"
+
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:782
+msgid "Show worktree scenarios"
+msgstr "显示工作树场景"
 
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:196
 msgid "Sign in"
@@ -1269,19 +1512,19 @@ msgid "Signed in as {0}"
 msgstr "已登录为 {0}"
 
 #. placeholder {0}: target.key
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:411
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:410
 msgid "Start {0} in…"
 msgstr "在…中开始 {0}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:912
+#: libs/shell-ui/src/app/SessionPanel.tsx:443
 msgid "Start session with…"
 msgstr "选择 Shell 启动会话…"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3553
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3552
 msgid "Start workflow…"
 msgstr "启动工作流…"
 
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:542
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:541
 msgid "Start worktree"
 msgstr "启动工作树"
 
@@ -1341,6 +1584,11 @@ msgstr "标签已不再使用 — 点击清除"
 #: libs/shell-ui/src/app/session-plugins/tagging.tsx:114
 msgid "Tag session"
 msgstr "为会话添加标签"
+
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:756
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:757
+msgid "Tag tree view"
+msgstr "标签树视图"
 
 #: libs/shell-ui/src/app/session-plugins/tagging.tsx:132
 msgid "Tag workspace"
@@ -1442,9 +1690,17 @@ msgstr "标题"
 msgid "to do"
 msgstr "待完成"
 
+#: libs/shell-ui/src/app/SessionPanel.tsx:985
+msgid "Turn into workspace"
+msgstr "转换为工作区"
+
 #: libs/shell-ui/src/app/TagModal.tsx:92
 msgid "Type a tag…"
 msgstr "输入标签…"
+
+#: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:431
+msgid "Type into session"
+msgstr "输入到会话"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:548
 msgid "UI zoom"
@@ -1496,11 +1752,11 @@ msgid "Workspace header"
 msgstr "工作区标题"
 
 #. placeholder {0}: String(e)
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:781
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:780
 msgid "worktree remove failed (dirty?): {0}"
 msgstr "worktree 移除失败（有未提交更改？）：{0}"
 
 #. placeholder {0}: wt.branch
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:790
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:789
 msgid "worktree removed — branch {0} kept"
 msgstr "worktree 已移除 — 分支 {0} 已保留"

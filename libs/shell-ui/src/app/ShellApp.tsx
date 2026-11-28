@@ -1,6 +1,6 @@
 import { createTargetHost, registerTargetHost } from './textTargets';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { ErrorBoundary } from './ErrorBoundary';
 import { dump } from 'js-yaml';
 import { PanelLeft, X, Settings, FileText, Folder, Eye } from 'lucide-react';
@@ -2812,12 +2812,14 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
   );
   // The session panel toggle (see where it is placed below). While the
   // panel is closed it shows how many attention flags are raised.
+  const { t } = useLingui();
+  const panelToggleLabel = sidebarOpen ? t`Hide sessions` : t`Show sessions`;
   const panelToggle = (
     <button
       type="button"
       onClick={() => setSidebarOpen((v) => !v)}
-      data-tip={`${sidebarOpen ? 'Hide sessions' : 'Show sessions'}\n${panelToggleShortcutLabel(isMac)}`}
-      aria-label={sidebarOpen ? 'Hide sessions' : 'Show sessions'}
+      data-tip={`${panelToggleLabel}\n${panelToggleShortcutLabel(isMac)}`}
+      aria-label={panelToggleLabel}
       aria-expanded={sidebarOpen}
       aria-keyshortcuts={isMac ? 'Control+Meta+S' : 'Control+Shift+S'}
       className={`relative ${ghostButtonClass}`}
@@ -3099,7 +3101,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
         {/* Settings is not a tool — a hairline sets it apart from them. */}
         <div className="mb-0.5 h-px w-5 shrink-0 bg-[var(--hairline)]" />
         <RailItem
-          title="Settings"
+          title={t`Settings`}
           onClick={() => setSettingsOpen((v) => !v)}
           active={settingsOpen}
         >
@@ -3485,8 +3487,8 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
                       <button
                         type="button"
                         onClick={() => closePluginTab(viewPlugin.id, ed.id)}
-                        data-tip="Close tab"
-                        aria-label="Close tab"
+                        data-tip={t`Close tab`}
+                        aria-label={t`Close tab`}
                         className="ml-1 flex h-[18px] w-[18px] items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-tertiary)] transition-colors duration-[var(--dur-1)] hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)]"
                       >
                         <X className="h-3 w-3" />

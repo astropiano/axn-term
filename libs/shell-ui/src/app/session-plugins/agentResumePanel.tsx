@@ -1,5 +1,4 @@
 import { t } from '@lingui/core/macro';
-import { i18n } from '../../i18n';
 import { Play } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { ContextMenu, menuDividerClass, menuItemClass } from '../../ContextMenu';
@@ -17,12 +16,12 @@ import {
 export function ageLabel(at: number, now = Date.now()): string {
   if (!at) return '';
   const min = Math.max(0, Math.round((now - at) / 60_000));
-  if (min < 1) return i18n._(t`now`);
-  if (min < 60) return i18n._(t`${min}m ago`);
+  if (min < 1) return t`now`;
+  if (min < 60) return t`${min}m ago`;
   const h = Math.round(min / 60);
-  if (h < 48) return i18n._(t`${h}h ago`);
+  if (h < 48) return t`${h}h ago`;
   const days = Math.round(h / 24);
-  return i18n._(t`${days}d ago`);
+  return t`${days}d ago`;
 }
 
 /** The folder a record ran in, shortened to its last segment. */
@@ -72,13 +71,13 @@ function ResumeButton({
           <Play className="h-2.5 w-2.5 shrink-0" />
         )}
         <span className="truncate">
-          {name ? i18n._(t`Resume ${quoted}`) : i18n._(t`Resume`)}
+          {name ? t`Resume ${quoted}` : t`Resume`}
         </span>
       </button>
       {menu && (
         <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)} widthClass="w-72">
           <div className="px-2 py-1 text-[11px] text-[var(--text-secondary)]">
-            {i18n._(t`Resume an earlier ${agent} session`)}
+            {t`Resume an earlier ${agent} session`}
           </div>
           <div className={menuDividerClass} />
           {entries.map((entry) => (

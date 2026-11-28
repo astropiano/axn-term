@@ -277,7 +277,7 @@ export function PanelSearch({
         <button
           type="button"
           onClick={() => onChange('')}
-          aria-label="Clear filter"
+          aria-label={t`Clear filter`}
           className="absolute right-1.5 flex h-4 w-4 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)]"
         >
           <X className="h-3 w-3" />
@@ -342,6 +342,7 @@ function WorkspaceContextMenu({
   // "Start session with…" expands its shell rows in place — the menu
   // re-places itself via ResizeObserver when it grows.
   const [shellPick, setShellPick] = useState(false);
+  const { t } = useLingui();
 
   const itemClass =
     'flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs text-[var(--text-primary)] transition-colors duration-[var(--dur-1)] hover:bg-[var(--fill-2)]';
@@ -363,7 +364,7 @@ function WorkspaceContextMenu({
       {workspace.defaultFolder && (
         <div
           className="flex items-center gap-2 truncate px-2 py-1 text-[11px] text-[var(--text-secondary)]"
-          data-tip={`default folder: ${workspace.defaultFolder}`}
+          data-tip={t`default folder: ${workspace.defaultFolder}`}
         >
           <FolderOpen className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">{workspace.defaultFolder.split('/').filter(Boolean).pop()}</span>
@@ -379,7 +380,7 @@ function WorkspaceContextMenu({
         className={itemClass}
       >
         <Pencil className="h-3.5 w-3.5 shrink-0" />
-        Rename workspace…
+        <Trans>Rename workspace…</Trans>
       </button>
       <button
         type="button"
@@ -390,7 +391,7 @@ function WorkspaceContextMenu({
         className={itemClass}
       >
         <FolderCog className="h-3.5 w-3.5 shrink-0" />
-        Set default folder…
+        <Trans>Set default folder…</Trans>
       </button>
       {hasSession && (
         <button
@@ -402,7 +403,7 @@ function WorkspaceContextMenu({
           className={itemClass}
         >
           <FolderOpen className="h-3.5 w-3.5 shrink-0" />
-          Set default folder to session dir
+          <Trans>Set default folder to session dir</Trans>
         </button>
       )}
       {workspace.defaultFolder && (
@@ -415,31 +416,9 @@ function WorkspaceContextMenu({
           className={itemClass}
         >
           <BrushCleaning className="h-3.5 w-3.5 shrink-0" />
-          Clear default folder
+          <Trans>Clear default folder</Trans>
         </button>
       )}
-      <button
-        type="button"
-        onClick={() => {
-          onMove(-1);
-          onClose();
-        }}
-        className={`${itemClass}${canMoveUp ? '' : disabled}`}
-      >
-        <ChevronUp className="h-3.5 w-3.5 shrink-0" />
-        Move up
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          onMove(1);
-          onClose();
-        }}
-        className={`${itemClass}${canMoveDown ? '' : disabled}`}
-      >
-        <ChevronDown className="h-3.5 w-3.5 shrink-0" />
-        Move down
-      </button>
       {onNewAgentSession && (
         <button
           type="button"
@@ -450,7 +429,7 @@ function WorkspaceContextMenu({
           className={itemClass}
         >
           <Bot className="h-3.5 w-3.5 shrink-0" />
-          New agent session…
+          <Trans>New agent session…</Trans>
         </button>
       )}
       {onSessionWithShell && (
@@ -489,6 +468,28 @@ function WorkspaceContextMenu({
             ))}
         </>
       )}
+      <button
+        type="button"
+        onClick={() => {
+          onMove(-1);
+          onClose();
+        }}
+        className={`${itemClass}${canMoveUp ? '' : disabled}`}
+      >
+        <ChevronUp className="h-3.5 w-3.5 shrink-0" />
+        <Trans>Move up</Trans>
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          onMove(1);
+          onClose();
+        }}
+        className={`${itemClass}${canMoveDown ? '' : disabled}`}
+      >
+        <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+        <Trans>Move down</Trans>
+      </button>
       {pluginItems && pluginItems.length > 0 && (
         <>
           <div className="my-1 h-px bg-[var(--hairline)]" />
@@ -836,11 +837,13 @@ function SessionContextMenu({
       {confirmClose ? (
         <div className="px-2 py-2">
           <div className="mb-1 text-xs font-semibold text-[var(--text-primary)]">
-            Close session?
+            <Trans>Close session?</Trans>
           </div>
           <div className="mb-2 text-[11px] text-[var(--text-secondary)]">
-            <span className="font-medium text-[var(--orange)]">{session.process}</span> is still
-            running — it will be terminated.
+            <Trans>
+              <span className="font-medium text-[var(--orange)]">{session.process}</span> is still
+              running — it will be terminated.
+            </Trans>
           </div>
           <div className="flex justify-end gap-2">
             <button
@@ -848,7 +851,7 @@ function SessionContextMenu({
               onClick={() => setConfirmClose(false)}
               className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-[11px] text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
             >
-              Cancel
+              <Trans>Cancel</Trans>
             </button>
             <button
               type="button"
@@ -858,7 +861,7 @@ function SessionContextMenu({
               }}
               className="rounded bg-[var(--red)] px-2 py-1 text-[11px] text-[var(--text-inverted)] hover:opacity-90"
             >
-              Close
+              <Trans>Close</Trans>
             </button>
           </div>
         </div>
@@ -886,14 +889,14 @@ function SessionContextMenu({
             className="min-w-0 flex-1 truncate px-2 py-1 text-[11px] text-[var(--text-secondary)]"
             data-tip={sessionDisplayName(session)}
           >
-            {(bulkIds?.length ?? 0) > 1 ? `${bulkIds!.length} sessions selected` : sessionDisplayName(session)}
+            {(bulkIds?.length ?? 0) > 1 ? <Trans>{bulkIds!.length} sessions selected</Trans> : sessionDisplayName(session)}
           </div>
         )}
         {session.customName && (
           <button
             type="button"
             data-tip={t`Reset to process name`}
-            aria-label="Reset to process name"
+            aria-label={t`Reset to process name`}
             onClick={resetName}
             className="shrink-0 rounded p-1 text-[var(--text-secondary)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
           >
@@ -914,7 +917,7 @@ function SessionContextMenu({
               className={itemClass}
             >
               <Trash2 className="h-3.5 w-3.5 shrink-0" />
-              {`Close ${bulkIds!.length} sessions`}
+              <Trans>Close {bulkIds!.length} sessions</Trans>
             </button>
           )}
           <div className="my-1 h-px bg-[var(--hairline)]" />
@@ -924,7 +927,7 @@ function SessionContextMenu({
         <>
           <button type="button" onClick={() => setRenaming(true)} className={itemClass}>
             <Pencil className="h-3.5 w-3.5 shrink-0" />
-            <span className="flex-1">Rename…</span>
+            <span className="flex-1"><Trans>Rename…</Trans></span>
             <span
               className="shrink-0 pl-4 text-[11px] text-[var(--text-secondary)]"
               data-tip={t`Faster: F2 on the selected session, or double-click its name`}
@@ -956,7 +959,7 @@ function SessionContextMenu({
         className={itemClass}
       >
         <Copy className="h-3.5 w-3.5 shrink-0" />
-        Duplicate session
+        <Trans>Duplicate session</Trans>
       </button>
       <button
         type="button"
@@ -967,7 +970,7 @@ function SessionContextMenu({
         className={itemClass}
       >
         <SquareTerminal className="h-3.5 w-3.5 shrink-0" />
-        New sub-shell
+        <Trans>New sub-shell</Trans>
       </button>
       {onTurnIntoWorkspace && (
         <button
@@ -979,7 +982,7 @@ function SessionContextMenu({
           className={itemClass}
         >
           <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
-          Turn into workspace
+          <Trans>Turn into workspace</Trans>
         </button>
       )}
       <button
@@ -991,7 +994,7 @@ function SessionContextMenu({
         className={itemClass}
       >
         <FolderOpen className="h-3.5 w-3.5 shrink-0" />
-        Browse folder
+        <Trans>Browse folder</Trans>
       </button>
       <button
         type="button"
@@ -1002,7 +1005,7 @@ function SessionContextMenu({
         className={itemClass}
       >
         <PanelLeft className="h-3.5 w-3.5 shrink-0" />
-        IDE view
+        <Trans>IDE view</Trans>
       </button>
 
       {onCopyPath && (
@@ -1015,7 +1018,7 @@ function SessionContextMenu({
           className={itemClass}
         >
           <Copy className="h-3.5 w-3.5 shrink-0" />
-          Copy path
+          <Trans>Copy path</Trans>
         </button>
       )}
       {(pluginItems?.length ?? 0) > 0 && (
@@ -1084,7 +1087,7 @@ function SessionContextMenu({
         className="flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs text-[var(--red)] transition-colors duration-[var(--dur-1)] hover:bg-[var(--fill-2)]"
       >
         <X className="h-3.5 w-3.5 shrink-0" />
-        Close session
+        <Trans>Close session</Trans>
       </button>
         </>
       )}

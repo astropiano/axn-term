@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro';
 import { useEffect } from 'react';
 import { MemoryStick } from 'lucide-react';
 import type { SessionViewPlugin } from './plugin';
@@ -175,7 +176,7 @@ function RamRail() {
   const level = pressureLevel(usedPct, swapUsedKb);
   return (
     <RailItem
-      title="RAM usage"
+      title={t`RAM usage`}
       status={stats && stats.totalKb > 0 ? `${usedPct}% used` : undefined}
       pip={level >= 3 ? 'attention' : level === 2 ? 'warning' : undefined}
     >
@@ -191,7 +192,7 @@ function RamSessionView({ sessionId }: { sessionId: string }) {
   return (
     <div
       className="flex items-center gap-1 text-[11px] text-[var(--text-secondary)]"
-      data-tip="Approximate RSS of this session's process tree"
+      data-tip={t`Approximate RSS of this session's process tree`}
     >
       <span>RAM</span>
       <span className="text-[var(--text-primary)]">{formatKb(entry.rssKb)}</span>

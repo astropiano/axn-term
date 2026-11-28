@@ -1,7 +1,6 @@
 import { GitFork } from 'lucide-react';
 import { StatusChip } from '../StatusChip';
 import { t } from '@lingui/core/macro';
-import { i18n } from '../../i18n';
 import type {
   PluginApi,
   RepoMenuItem,
@@ -676,11 +675,11 @@ export const worktreesPlugin: SessionViewPlugin = {
     if (wt) {
       return [
         {
-          label: i18n._(t`Review worktree changes`),
+          label: t`Review worktree changes`,
           onClick: () => ctx.openTab({ path: wt.path, kind: 'git' }),
         },
         {
-          label: i18n._(t`Remove worktree`),
+          label: t`Remove worktree`,
           onClick: () => void removeWorktree(ctx, wt, false),
         },
       ];
@@ -762,9 +761,9 @@ function clearStaleIsolationBanner(ctx: Ctx): void {
 function raiseIsolationBanner(ctx: Ctx, agent: string) {
   ctx.setBanner({
     level: 'warning',
-    message: i18n._(t`${agent} is running in the main checkout — isolate it in a worktree?`),
-    actions: [{ id: 'isolate', label: i18n._(t`New worktree session`) }],
-    trailingActions: [{ id: 'never-isolate', label: i18n._(t`Don't ask again`) }],
+    message: t`${agent} is running in the main checkout — isolate it in a worktree?`,
+    actions: [{ id: 'isolate', label: t`New worktree session` }],
+    trailingActions: [{ id: 'never-isolate', label: t`Don't ask again` }],
   });
 }
 
@@ -778,8 +777,8 @@ async function removeWorktree(
   } catch (e) {
     ctx.setBanner({
       level: 'error',
-      message: i18n._(t`worktree remove failed (dirty?): ${String(e)}`),
-      actions: [{ id: 'remove-force', label: i18n._(t`Force remove`) }],
+      message: t`worktree remove failed (dirty?): ${String(e)}`,
+      actions: [{ id: 'remove-force', label: t`Force remove` }],
     });
     return;
   }
@@ -787,7 +786,7 @@ async function removeWorktree(
   removedWorktrees.set(ctx.session.id, wt);
   ctx.setBanner({
     level: 'info',
-    message: i18n._(t`worktree removed — branch ${wt.branch} kept`),
-    actions: [{ id: 'remove-branch', label: i18n._(t`Delete ${wt.branch}`) }],
+    message: t`worktree removed — branch ${wt.branch} kept`,
+    actions: [{ id: 'remove-branch', label: t`Delete ${wt.branch}` }],
   });
 }

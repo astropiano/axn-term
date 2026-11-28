@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro';
 import { useEffect, useSyncExternalStore } from 'react';
 import { PublishPanelStatus } from '../PanelStatusSection';
 import { ghostButtonClass } from '../chromeStyles';
@@ -733,14 +734,14 @@ function AxnDevView({
           <PanelSearch
             value={query}
             onChange={(v) => updateAppState({ query: v })}
-            placeholder="Filter scenarios…"
+            placeholder={t`Filter scenarios…`}
           />
         </div>
         <button
           type="button"
           onClick={() => updateAppState({ view: 'list' })}
-          data-tip="List view"
-          aria-label="List view"
+          data-tip={t`List view`}
+          aria-label={t`List view`}
           className={`${viewButton} ${
             !treeView
               ? 'bg-[var(--fill-accent)] text-[var(--accent)]'
@@ -752,8 +753,8 @@ function AxnDevView({
         <button
           type="button"
           onClick={() => updateAppState({ view: 'tree' })}
-          data-tip="Tag tree view"
-          aria-label="Tag tree view"
+          data-tip={t`Tag tree view`}
+          aria-label={t`Tag tree view`}
           className={`${viewButton} ${
             treeView
               ? 'bg-[var(--fill-accent)] text-[var(--accent)]'
@@ -765,7 +766,7 @@ function AxnDevView({
         <button
           type="button"
           onClick={() => updateAppState({ runningOnly: !runningOnly })}
-          data-tip="Only list running scenarios"
+          data-tip={t`Only list running scenarios`}
           className={`flex h-7 shrink-0 items-center rounded-[var(--radius-md)] px-2.5 text-xs transition-colors duration-[var(--dur-1)] ${
             runningOnly
               ? 'bg-[var(--fill-accent)] text-[var(--accent)]'
@@ -777,8 +778,8 @@ function AxnDevView({
         <button
           type="button"
           onClick={() => updateAppState({ showWorktrees: !showWorktrees })}
-          data-tip="Show scenarios from linked worktrees"
-          aria-label="Show worktree scenarios"
+          data-tip={t`Show scenarios from linked worktrees`}
+          aria-label={t`Show worktree scenarios`}
           className={`${viewButton} ${
             showWorktrees
               ? 'bg-[var(--fill-accent)] text-[var(--accent)]'
@@ -801,8 +802,8 @@ function AxnDevView({
         <button
           type="button"
           onClick={() => void refreshScenarios()}
-          data-tip="Refresh"
-          aria-label="Refresh"
+          data-tip={t`Refresh`}
+          aria-label={t`Refresh`}
           className={ghostButtonClass}
         >
           <RefreshCw className={`h-3.5 w-3.5 ${data.status === 'loading' ? 'animate-spin' : ''}`} />
@@ -810,8 +811,8 @@ function AxnDevView({
         <button
           type="button"
           onClick={close}
-          data-tip="Close"
-          aria-label="Close"
+          data-tip={t`Close`}
+          aria-label={t`Close`}
           className={ghostButtonClass}
         >
           <X className="h-3.5 w-3.5" />
