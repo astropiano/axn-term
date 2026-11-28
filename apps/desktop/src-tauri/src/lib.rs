@@ -1,7 +1,6 @@
 mod acp;
 mod announce;
 pub mod cli;
-#[cfg(unix)]
 pub mod control;
 mod devhmr;
 mod exec;
@@ -257,7 +256,7 @@ pub fn run() {
                         let _ = app.emit_to(label.as_str(), "menu-settings", ());
                     } else if let Some(w) = app.get_webview_window("settings") {
                         let _ = w.set_focus();
-                    } else if let Ok(w) = tauri::WebviewWindowBuilder::new(
+                    } else if let Ok(_w) = tauri::WebviewWindowBuilder::new(
                         app,
                         "settings",
                         tauri::WebviewUrl::App("index.html#axn-settings".into()),
@@ -267,7 +266,7 @@ pub fn run() {
                     .build()
                     {
                         #[cfg(target_os = "linux")]
-                        window::configure_linux_titlebar(&w);
+                        window::configure_linux_titlebar(&_w);
                     }
                 }
                 "axn-quit" => {
