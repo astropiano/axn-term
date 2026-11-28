@@ -279,6 +279,27 @@ fn cmd_title_report(cmd: &mut CommandBuilder, shell: &str) {
     cmd.env("PROMPT", format!("$E]0;$P$E\\{prompt}"));
 }
 
+/// POSIX-family shells on Windows (Git Bash, MSYS2, Cygwin) only build a
+/// working environment as login shells — `/etc/profile` prepends `/usr/bin`
+/// & friends, so a bare `bash.exe` cannot even run `ls`. Spawn them the
+/// way Git Bash's own shortcut does (`bash --login -i`); the pty already
+/// makes them interactive, `-i` just pins it.
+#[cfg(windows)]
+fn posix_login_args(cmd: &mut CommandBuilder, shell: &str) {
+    let posix = std::path::Path::new(shell)
+        .file_stem()
+        .is_some_and(|s| {
+            matches!(
+                s.to_string_lossy().to_ascii_lowercase().as_str(),
+                "sh" | "bash" | "dash" | "zsh" | "ksh" | "mksh"
+            )
+        });
+    if posix {
+        cmd.arg("-l");
+        cmd.arg("-i");
+    }
+}
+
 #[tauri::command]
 pub(crate) fn get_default_shell() -> String {
     resolve_shell(None)
@@ -674,7 +695,10 @@ pub(crate) fn create_session(
     let mut cmd = CommandBuilder::new(&shell);
     cmd.env("SHELL", &shell);
     #[cfg(windows)]
-    cmd_title_report(&mut cmd, &shell);
+    {
+        posix_login_args(&mut cmd, &shell);
+        cmd_title_report(&mut cmd, &shell);
+    }
 
     spawn_pty(
         &app,
@@ -760,6 +784,7 @@ pub(crate) fn create_subshell(
         #[cfg(windows)]
         None => {
             let mut c = CommandBuilder::new(&shell);
+            posix_login_args(&mut c, &shell);
             cmd_title_report(&mut c, &shell);
             c
         }

@@ -299,6 +299,31 @@ fn posix_shell() -> Option<String> {
         .next()
 }
 
+/// Toolchain dirs for a POSIX shell's environment: its own dir, plus the
+/// sibling `bin` when it sits in `<root>\usr\bin` — Git for Windows puts
+/// coreutils in `usr\bin` and `bin`. A plain `sh -c` inherits the app's
+/// PATH, which normally lacks both.
+#[cfg(any(windows, test))]
+fn msys_path_dirs(shell: &str) -> Vec<std::path::PathBuf> {
+    let mut dirs = Vec::new();
+    let Some(dir) = Path::new(shell).parent() else {
+        return dirs;
+    };
+    dirs.push(dir.to_path_buf());
+    if dir.file_name().is_some_and(|n| n.eq_ignore_ascii_case("bin")) {
+        if let Some(bin) = dir
+            .parent()
+            .and_then(|usr| usr.parent())
+            .map(|root| root.join("bin"))
+        {
+            if bin != dir && bin.exists() {
+                dirs.push(bin);
+            }
+        }
+    }
+    dirs
+}
+
 /// The interpreter `plugin_exec` hands its line to: a POSIX shell when one
 /// is discoverable (the only thing that parses the plugins' syntax),
 /// otherwise `cmd /C` verbatim as before — simple command lines still run.
@@ -306,8 +331,21 @@ fn posix_shell() -> Option<String> {
 fn plugin_command(command: &str) -> std::process::Command {
     match posix_shell() {
         Some(sh) => {
-            let mut c = std::process::Command::new(sh);
+            let mut c = std::process::Command::new(&sh);
             c.arg("-c").arg(command);
+            // `sh -c` is not a login shell (a login would source a possibly
+            // chatty /etc/profile into JSON output); prepend the shell's
+            // own toolchain dirs instead so unix coreutils (ls, sed, grep)
+            // resolve alongside the inherited Windows PATH.
+            let mut dirs = msys_path_dirs(&sh);
+            if !dirs.is_empty() {
+                if let Some(path) = std::env::var_os("PATH") {
+                    dirs.extend(std::env::split_paths(&path));
+                }
+                if let Ok(joined) = std::env::join_paths(&dirs) {
+                    c.env("PATH", joined);
+                }
+            }
             c
         }
         None => {
