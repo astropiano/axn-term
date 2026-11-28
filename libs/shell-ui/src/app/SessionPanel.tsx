@@ -311,6 +311,8 @@ function WorkspaceContextMenu({
   onClearDefaultFolder,
   hasSession,
   onNewAgentSession,
+  onSessionWithShell,
+  shellChoices,
   pluginItems,
 }: {
   workspace: Workspace;
@@ -331,10 +333,15 @@ function WorkspaceContextMenu({
   hasSession: boolean;
   /** Opens the agent picker and starts a `mainView:'agent'` session; absent where no process backend exists. */
   onNewAgentSession?: () => void;
+  /** Starts a session in this workspace with the picked shell program; `shellChoices` lists the menu's entries. */
+  onSessionWithShell?: (shell: string) => void;
+  shellChoices?: string[];
   /** Rows contributed by enabled plugins via `workspaceMenuItems`. */
   pluginItems?: RepoMenuItem[];
 }) {
-
+  // "Start session with…" expands its shell rows in place — the menu
+  // re-places itself via ResizeObserver when it grows.
+  const [shellPick, setShellPick] = useState(false);
 
   const itemClass =
     'flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs text-[var(--text-primary)] transition-colors duration-[var(--dur-1)] hover:bg-[var(--fill-2)]';
@@ -446,6 +453,42 @@ function WorkspaceContextMenu({
           New agent session…
         </button>
       )}
+      {onSessionWithShell && (
+        <>
+          <button
+            type="button"
+            onClick={() => setShellPick((v) => !v)}
+            className={itemClass}
+          >
+            <SquareTerminal className="h-3.5 w-3.5 shrink-0" />
+            <span className="flex-1 text-left"><Trans>Start session with…</Trans></span>
+            <ChevronDown
+              className={`h-3 w-3 shrink-0 transition-transform ${shellPick ? 'rotate-180' : ''}`}
+            />
+          </button>
+          {shellPick &&
+            ((shellChoices?.length ?? 0) === 0 ? (
+              <div className="py-1 pl-8 pr-2 text-[11px] text-[var(--text-secondary)]">
+                <Trans>No shells found</Trans>
+              </div>
+            ) : (
+              shellChoices!.map((sh) => (
+                <button
+                  key={sh}
+                  type="button"
+                  data-tip={sh}
+                  onClick={() => {
+                    onSessionWithShell(sh);
+                    onClose();
+                  }}
+                  className={`${itemClass} pl-8`}
+                >
+                  <span className="truncate">{shellLabel(sh)}</span>
+                </button>
+              ))
+            ))}
+        </>
+      )}
       {pluginItems && pluginItems.length > 0 && (
         <>
           <div className="my-1 h-px bg-[var(--hairline)]" />
@@ -513,7 +556,7 @@ function WorkspaceHeader({
   canMoveDown: boolean;
   isDragging: boolean;
   onToggle: () => void;
-  onAddSession: () => void;
+  onAddSession: (shell?: string) => void;
   onRename: (name: string) => void;
   onMove: (delta: -1 | 1) => void;
   onDelete: () => void;
@@ -535,6 +578,7 @@ function WorkspaceHeader({
   const { editing, input, startEdit } = useEditableName(workspace.name, onRename);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPos, setMenuPos] = useState<MenuPosition>({ x: 0, y: 0 });
+  const { choices: shellChoices, canPick: canPickShell } = useShellChoices(menuOpen);
   const {
     onContextMenu,
     onMouseDown,
@@ -655,6 +699,10 @@ function WorkspaceHeader({
                   )
               : undefined
           }
+          onSessionWithShell={
+            canPickShell ? (sh) => onAddSession(sh) : undefined
+          }
+          shellChoices={shellChoices}
           pluginItems={pluginItems}
         />
       )}
@@ -667,6 +715,36 @@ function WorkspaceHeader({
 function shellLabel(path: string): string {
   const base = path.split(/[\\/]/).pop() ?? path;
   return base.replace(/\.exe$/i, '');
+}
+
+/**
+ * "Start session with…" choices: config.yaml's `shells` first, then the
+ * backend's discovered programs, deduped — refetched per menu `open` so a
+ * config.yaml edit or a new install shows up immediately. `canPick` is
+ * false where neither a process backend nor configured shells exist —
+ * callers hide the row.
+ */
+function useShellChoices(open: boolean): { choices: string[]; canPick: boolean } {
+  const backend = useSessionBackend();
+  const { settings } = useSettings();
+  const [choices, setChoices] = useState<string[]>([]);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    const custom = (settings.shells ?? []).map((s) => s.trim()).filter(Boolean);
+    void (backend.getShells?.() ?? Promise.resolve([] as string[])).then((found) => {
+      if (!live) return;
+      const seen = new Set(custom.map((s) => s.toLowerCase()));
+      setChoices([...custom, ...found.filter((f) => !seen.has(f.toLowerCase()))]);
+    });
+    return () => {
+      live = false;
+    };
+  }, [open, backend, settings.shells]);
+  return {
+    choices,
+    canPick: Boolean(backend.getShells) || Boolean(settings.shells?.length),
+  };
 }
 
 interface SessionContextMenuProps {
@@ -1235,24 +1313,7 @@ export function SessionItem({
   const [taskListMaxHeight, setTaskListMaxHeight] = useState<number | undefined>(undefined);
   const { pluginSettings } = usePluginSettings();
   const { settings, activeTheme } = useSettings();
-  // "Start session with…" choices: config.yaml's `shells` first, then the
-  // backend's discovered programs, deduped — refetched per menu open so a
-  // config.yaml edit or a new install shows up immediately.
-  const [shellChoices, setShellChoices] = useState<string[]>([]);
-  useEffect(() => {
-    if (!menuOpen) return;
-    let live = true;
-    const custom = (settings.shells ?? []).map((s) => s.trim()).filter(Boolean);
-    void (backend.getShells?.() ?? Promise.resolve([] as string[])).then((found) => {
-      if (!live) return;
-      const seen = new Set(custom.map((s) => s.toLowerCase()));
-      setShellChoices([...custom, ...found.filter((f) => !seen.has(f.toLowerCase()))]);
-    });
-    return () => {
-      live = false;
-    };
-  }, [menuOpen, backend, settings.shells]);
-  const canPickShell = Boolean(backend.getShells) || Boolean(settings.shells?.length);
+  const { choices: shellChoices, canPick: canPickShell } = useShellChoices(menuOpen);
   const tagPalette = themeTagPalette(activeTheme);
   const attention = summarizeAttention(sessionAttention(session, plugins));
   const attentionColor = attention?.level === 'warning' ? 'var(--orange)' : 'var(--attention)';
@@ -2021,10 +2082,11 @@ export function SessionPanel({
   // when it is set — a path that doesn't resolve to a directory raises the
   // invalid-folder modal (fix it, or open in the home folder) instead of a
   // dead terminal.
-  const handleAddSession = (workspace: Workspace) => {
+  const handleAddSession = (workspace: Workspace, shell?: string) => {
+    const opts = shell ? { shell } : undefined;
     const folder = workspace.defaultFolder?.trim();
     if (!folder) {
-      onAddSession(workspace.id);
+      onAddSession(workspace.id, undefined, undefined, undefined, opts);
       return;
     }
     const rep = representativeSession(workspace) ?? sessions[0];
@@ -2032,16 +2094,16 @@ export function SessionPanel({
     if (!pty || !backend.statPath) {
       // No way to verify (no live session / backend can't stat) — attempt the
       // spawn; the terminal surfaces the failure as before.
-      onAddSession(workspace.id, folder);
+      onAddSession(workspace.id, folder, undefined, undefined, opts);
       return;
     }
     void backend
       .statPath(pty, '/', folder)
       .then((stat) => {
-        if (stat?.isDir) onAddSession(workspace.id, stat.path);
+        if (stat?.isDir) onAddSession(workspace.id, stat.path, undefined, undefined, opts);
         else setFolderError(workspace);
       })
-      .catch(() => onAddSession(workspace.id, folder));
+      .catch(() => onAddSession(workspace.id, folder, undefined, undefined, opts));
   };
 
   // Whether a session drag left the window — a drag that ends outside every
@@ -2439,7 +2501,7 @@ export function SessionPanel({
                   canMoveDown={index < visibleWorkspaces.length - 1}
                   isDragging={dragWorkspaceId === workspace.id}
                   onToggle={() => onToggleWorkspace(workspace.id)}
-                  onAddSession={() => handleAddSession(workspace)}
+                  onAddSession={(shell) => handleAddSession(workspace, shell)}
                   onRename={(name) => onRenameWorkspace(workspace.id, name)}
                   onMove={(delta) => onMoveWorkspace(workspace.id, delta)}
                   onDelete={() => setDeleteConfirm(workspace)}
