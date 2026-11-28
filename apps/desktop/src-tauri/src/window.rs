@@ -339,8 +339,12 @@ pub(crate) fn create_window(app: AppHandle, options: Option<NewWindowOptions>) -
 
 /// Paints the native window background in the theme's chrome color. On macOS
 /// that is what shows behind the overlay title bar while the webview loads
-/// or resizes; other platforms keep their default chrome, so the call is a
-/// no-op there.
+/// or resizes. On Linux the call switches GTK's dark-variant preference:
+/// where the compositor draws no server-side decorations (GNOME), the kept
+/// GtkHeaderBar then renders in the desktop theme's dark variant — a dark
+/// app theme gets a dark Yaru/Adwaita bar instead of a light strip. It is a
+/// visual no-op where the compositor draws the frame (KDE, wlroots, X11).
+/// Windows keeps its default chrome.
 #[tauri::command]
 pub(crate) fn set_titlebar_color(
     window: tauri::WebviewWindow,
@@ -360,7 +364,19 @@ pub(crate) fn set_titlebar_color(
             .set_background_color(Some(tauri::window::Color(r, g, b, 255)))
             .map_err(|e| e.to_string())?;
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "linux")]
+    {
+        // set_theme reaches tao's WindowRequest::SetTheme →
+        // gtk-application-prefer-dark-theme, so the desktop theme keeps
+        // drawing the headerbar — just its dark variant when the app is dark.
+        let dark = r as u32 * 299 + g as u32 * 587 + b as u32 * 114 < 128 * 1000;
+        let _ = window.set_theme(Some(if dark {
+            tauri::Theme::Dark
+        } else {
+            tauri::Theme::Light
+        }));
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     {
         let _ = (window, r, g, b);
     }
