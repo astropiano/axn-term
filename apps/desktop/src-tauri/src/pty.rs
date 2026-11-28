@@ -279,6 +279,35 @@ fn cmd_title_report(cmd: &mut CommandBuilder, shell: &str) {
     cmd.env("PROMPT", format!("$E]0;$P$E\\{prompt}"));
 }
 
+/// PowerShell has no env-settable prompt like cmd's PROMPT — the prompt is a
+/// function. Spawn `-NoExit -Command` defining `global:prompt` so it emits an
+/// OSC 0 title report (cwd) ahead of the usual `PS <path>> ` text, making the
+/// session name track the folder instead of staying the exe path. -Command
+/// runs after the profile, so the definition wins over a user-set prompt; the
+/// script is the last arg, so PowerShell consumes it even unquoted. Only
+/// single-quoted literals are used — no quoting ambiguity on the command line.
+#[cfg(windows)]
+fn powershell_title_args(cmd: &mut CommandBuilder, shell: &str) {
+    let is_ps = std::path::Path::new(shell)
+        .file_stem()
+        .is_some_and(|s| {
+            matches!(
+                s.to_string_lossy().to_ascii_lowercase().as_str(),
+                "pwsh" | "powershell"
+            )
+        });
+    if !is_ps {
+        return;
+    }
+    cmd.args([
+        "-NoExit",
+        "-Command",
+        "function global:prompt { $loc = $executionContext.SessionState.Path.CurrentLocation; \
+         $p = $loc.ProviderPath; if (!$p) { $p = $loc.Path }; \
+         [string]::Concat([char]27, ']0;', $p, [char]7, 'PS ', $loc.Path, '>' * ($nestedPromptLevel + 1), ' ') }",
+    ]);
+}
+
 /// POSIX-family shells on Windows (Git Bash, MSYS2, Cygwin) only build a
 /// working environment as login shells — `/etc/profile` prepends `/usr/bin`
 /// & friends, so a bare `bash.exe` cannot even run `ls`. Spawn them the
@@ -698,6 +727,7 @@ pub(crate) fn create_session(
     {
         posix_login_args(&mut cmd, &shell);
         cmd_title_report(&mut cmd, &shell);
+        powershell_title_args(&mut cmd, &shell);
     }
 
     spawn_pty(
@@ -786,6 +816,7 @@ pub(crate) fn create_subshell(
             let mut c = CommandBuilder::new(&shell);
             posix_login_args(&mut c, &shell);
             cmd_title_report(&mut c, &shell);
+            powershell_title_args(&mut c, &shell);
             c
         }
     };
