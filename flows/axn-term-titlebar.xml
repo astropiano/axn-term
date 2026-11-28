@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flows>
+  <flow name="axn-term - GNOME titlebar" adapter="axn-term">
+    <description>
+      Launch axn-term on a private headless Weston compositor the app sees as
+      GNOME (XDG_CURRENT_DESKTOP=GNOME). GNOME offers no server-side
+      decorations, so the window must keep its themed GTK headerbar — not the
+      bare light fallback strip that stripping the titlebar leaves. The
+      display capture is the evidence; a real GNOME session cannot be
+      screenshotted at all (org.gnome.Shell.Screenshot is AccessDenied since
+      GNOME 46), which is why the flow owns the compositor.
+    </description>
+    <tags>
+      <tag>axn-term</tag>
+      <tag>linux</tag>
+      <tag>wayland</tag>
+    </tags>
+    <setup>
+      <env>
+        <var name="AXN_TERM_BINARY" value="target/release/axn-term" />
+        <var name="AXN_TERM_TEST_VARIANT" value="shell" />
+      </env>
+    </setup>
+    <steps>
+      <step adapter="axn-term" action="prepare" description="Create temp state: one window, one plain shell session" />
+      <step adapter="axn-term" action="startTestWayland" description="Start a private headless Weston compositor presented as GNOME" />
+      <step adapter="axn-term" action="start" description="Launch axn-term on the Weston display" />
+      <picture name="titlebar" adapter="axn-term" description="The window on the test display — its themed GTK headerbar" />
+      <step adapter="axn-term" action="closeAndStopDisplay" description="Close the app and stop Weston" />
+    </steps>
+  </flow>
+</flows>

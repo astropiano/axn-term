@@ -42,7 +42,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["app", "deb", "rpm", "appimage", "nsis", "msi"],
     "macOS": {
       "signingIdentity": "axn-term Code Signing"
     },

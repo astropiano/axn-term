@@ -1,6 +1,6 @@
 import { spawn, execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, openSync, rmSync, writeFileSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, readFileSync, realpathSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
@@ -261,10 +261,14 @@ async function startApp(env) {
         ? { SHELL: env.AXN_TERM_SHELL_PATH }
         : existsSync(shellShim) ? { SHELL: shellShim } : {}),
       ...(env.AXN_TERM_INPUTRC ? { INPUTRC: env.AXN_TERM_INPUTRC } : {}),
+      // startTestWayland: run on the private headless Weston socket — the
+      // declared XDG_CURRENT_DESKTOP steers the headerbar decision
+      // (server_side_decorations), GNOME meaning no server-side decorations.
       // startTestDisplay: run on the private X server instead of the user's
       // desktop (GTK would pick Wayland first while WAYLAND_DISPLAY is set).
-      // The X server has no GPU buffers for WebKit's DMA-BUF renderer.
-      ...(env.AXN_TERM_TEST_DISPLAY ? { ...testDisplayEnv(env), WEBKIT_DISABLE_DMABUF_RENDERER: "1" } : {}),
+      // The test displays have no GPU buffers for WebKit's DMA-BUF renderer.
+      ...(env.AXN_TERM_TEST_WAYLAND ? testWaylandEnv(env)
+        : env.AXN_TERM_TEST_DISPLAY ? { ...testDisplayEnv(env), WEBKIT_DISABLE_DMABUF_RENDERER: "1" } : {}),
     },
     stdio: ["ignore", logFd, logFd],
     detached: true,
@@ -1114,7 +1118,7 @@ async function startTestDisplay(env) {
 }
 
 function stopTestDisplay(env) {
-  for (const key of ["AXN_TERM_DRAG_SOURCE_PID", "AXN_TERM_CLIP_OWNER_PID", "AXN_TERM_TEST_DISPLAY_PID"]) {
+  for (const key of ["AXN_TERM_DRAG_SOURCE_PID", "AXN_TERM_CLIP_OWNER_PID", "AXN_TERM_TEST_DISPLAY_PID", "AXN_TERM_TEST_WAYLAND_PID"]) {
     const pid = Number(env[key]);
     if (pid) {
       try {
@@ -1124,6 +1128,116 @@ function stopTestDisplay(env) {
     delete env[key];
   }
   delete env.AXN_TERM_TEST_DISPLAY;
+  delete env.AXN_TERM_TEST_WAYLAND;
+  delete env.AXN_TERM_TEST_DESKTOP;
+}
+
+// ---- Wayland test display (headless Weston) --------------------------------
+// The X server above exercises the X11 path; the Wayland path — including the
+// GTK-headerbar decision in window.rs — needs a Wayland compositor. A private
+// headless Weston is one we own: no session surface is touched, its
+// XDG_CURRENT_DESKTOP is whatever the test declares (GNOME → no server-side
+// decorations → the themed headerbar stays), and weston-screenshooter can
+// capture it — real GNOME sessions refuse screenshots altogether
+// (org.gnome.Shell.Screenshot is AccessDenied since GNOME 46).
+
+/** App env on the test compositor: Wayland only, the declared desktop, no GPU. */
+function testWaylandEnv(env) {
+  return {
+    WAYLAND_DISPLAY: env.AXN_TERM_TEST_WAYLAND,
+    // Empty (not unset) so nothing inherits the user's X session.
+    DISPLAY: "",
+    // window.rs::server_side_decorations keys off this, not off the real
+    // compositor — GNOME exercises the CSD/headerbar path the fix covers.
+    XDG_CURRENT_DESKTOP: env.AXN_TERM_TEST_DESKTOP ?? "GNOME",
+    // server_side_decorations also treats a leaked KDE_SESSION_VERSION (host
+    // running KDE) as SSD — drop it so the declared desktop alone decides.
+    KDE_SESSION_VERSION: undefined,
+    // Pin the backend: an empty value leaves GDK nothing to try, an x11
+    // carry-over would flip server_side_decorations to the SSD branch.
+    GDK_BACKEND: "wayland",
+    WEBKIT_DISABLE_DMABUF_RENDERER: "1",
+    // Headless Weston has no GPU for WebKit to composite on — without these
+    // the webview comes up as a blank white surface and never runs the app
+    // (WebKitGTK 2.4x+ rasterizes through Skia, which needs the CPU flag;
+    // DISABLE_COMPOSITING_MODE covers older versions).
+    WEBKIT_SKIA_ENABLE_CPU_RENDERING: "1",
+    WEBKIT_DISABLE_COMPOSITING_MODE: "1",
+    LIBGL_ALWAYS_SOFTWARE: "1",
+  };
+}
+
+async function startTestWayland(env, desktop = "GNOME") {
+  if (process.platform !== "linux") throw new Error("the Wayland test display needs Linux");
+  if (!onPath("weston") || !onPath("weston-screenshooter")) {
+    throw new Error("the Wayland test display needs weston (apt install weston)");
+  }
+  const runtimeDir = process.env.XDG_RUNTIME_DIR ?? `/run/user/${process.getuid()}`;
+  let n = 0;
+  while (existsSync(join(runtimeDir, `axn-term-test-${n}`))) n++;
+  const socket = `axn-term-test-${n}`;
+  const logFd = openSync(join(env.AXN_TERM_STATE_DIR, "weston.log"), "a");
+  // --debug authorizes weston-screenshooter (refused as "unauthorized"
+  // without it); headless + pixman needs no GPU.
+  const child = spawn("weston", [
+    "--backend=headless", `--socket=${socket}`, "--width=1400", "--height=900",
+    "--renderer=pixman", "--idle-time=0", "--debug",
+  ], { stdio: ["ignore", logFd, logFd], detached: true });
+  child.unref();
+  env.AXN_TERM_TEST_WAYLAND = socket;
+  env.AXN_TERM_TEST_WAYLAND_PID = String(child.pid);
+  env.AXN_TERM_TEST_DESKTOP = desktop;
+  const start = Date.now();
+  while (!existsSync(join(runtimeDir, socket))) {
+    if (Date.now() - start > 10000) {
+      throw new Error(`weston did not create ${runtimeDir}/${socket} — see ${join(env.AXN_TERM_STATE_DIR, "weston.log")}`);
+    }
+    await sleep(100);
+  }
+  return `test wayland display ${socket} (weston headless, desktop=${desktop})`;
+}
+
+/**
+ * Capture what the app is showing as `<dir>/<name>.png` and return the file's
+ * path — printed as the last stdout line, which is what the flow runner's
+ * `<picture>` dispatch records as evidence. Per platform:
+ * the Wayland test display (weston-screenshooter), the X11 test display
+ * (x11drive shot), macOS (screencapture), Windows (PowerShell). A real Linux
+ * session has no allowed capture API — GNOME refuses screenshots.
+ */
+function captureScreen(env, dir, name) {
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, `${name}.png`);
+  if (env.AXN_TERM_TEST_WAYLAND) {
+    execFileSync("weston-screenshooter", [], {
+      env: { ...process.env, WAYLAND_DISPLAY: env.AXN_TERM_TEST_WAYLAND },
+      cwd: dir,
+      encoding: "utf8",
+    });
+    // weston-screenshooter writes wayland-screenshot-<timestamp>.png in cwd.
+    const shots = readdirSync(dir).filter((f) => f.startsWith("wayland-screenshot-") && f.endsWith(".png"));
+    if (!shots.length) throw new Error(`weston-screenshooter produced no file in ${dir}`);
+    const latest = shots.map((f) => [f, statSync(join(dir, f)).mtimeMs]).sort((a, b) => b[1] - a[1])[0][0];
+    renameSync(join(dir, latest), file);
+  } else if (env.AXN_TERM_TEST_DISPLAY) {
+    x11drive(env, ["shot", file]);
+  } else if (process.platform === "darwin") {
+    execFileSync("screencapture", ["-x", file]);
+  } else if (process.platform === "win32") {
+    execFileSync("powershell", ["-NoProfile", "-Command",
+      `Add-Type -AssemblyName System.Drawing,System.Windows.Forms; ` +
+      `$b=[System.Windows.Forms.SystemInformation]::VirtualScreen; ` +
+      `$bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height; ` +
+      `$g=[System.Drawing.Graphics]::FromImage($bmp); ` +
+      `$g.CopyFromScreen($b.Left,$b.Top,0,0,$bmp.Size); ` +
+      `$bmp.Save('${file}'); $g.Dispose(); $bmp.Dispose()`]);
+  } else {
+    throw new Error(
+      "nothing to capture: no test display (startTestDisplay/startTestWayland) and a real Linux session refuses screenshots — GNOME blocks org.gnome.Shell.Screenshot",
+    );
+  }
+  if (!existsSync(file)) throw new Error(`screenshot produced no file at ${file}`);
+  return file;
 }
 
 /**
@@ -2311,10 +2425,24 @@ export async function run(step, env) {
     case "startTestDisplay":
       return await startTestDisplay(env);
 
+    // Wayland test display (flows/axn-term-titlebar.xml) — a private headless
+    // Weston; args.desktop picks the XDG_CURRENT_DESKTOP the app sees
+    // ("GNOME" by default → the CSD/headerbar path).
+    case "startTestWayland":
+      return await startTestWayland(env, step.args?.desktop);
+
+    // <picture name adapter="axn-term"> dispatches here with args.dir +
+    // AXN_EVIDENCE_DIR; the returned path prints last on stdout = evidence.
+    case "picture":
+      return captureScreen(
+        env,
+        step.args?.dir ?? env.AXN_EVIDENCE_DIR ?? env.AXN_TERM_STATE_DIR,
+        step.name ?? step.args?.name ?? "picture",
+      );
+
     case "screenshot": {
       const file = step.args?.file ?? join(env.AXN_TERM_STATE_DIR, "screen.png");
-      x11drive(env, ["shot", file]);
-      return `screenshot: ${file}`;
+      return `screenshot: ${captureScreen(env, dirname(file), basename(file).replace(/\.png$/, ""))}`;
     }
 
     case "dropBesideTerminal":

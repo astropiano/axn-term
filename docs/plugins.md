@@ -1,0 +1,597 @@
+# Plugins
+
+The session-view plugin system, its built-in plugins, file preview plugins,
+and the sandboxed external tier. Plugin-facing agent docs live in
+[agents.md](agents.md); the dev-workflow plugin has its own deep doc in
+[dev-workflow.md](dev-workflow.md).
+
+## Plugin contract
+
+Session-view plugins implement `SessionViewPlugin`
+(`libs/shell-ui/src/app/session-plugins/plugin.ts`): `id`, `title`,
+`version`, `dependsOn`, `stateKey`/`settingsKey`, `defaultEnabled`, plus
+optional `sessionFields` (see **Session card**), `onOutput`, `onCommand`,
+`onSessionOpen`, `onClose`, `repoMenuItems`, `sessionMenuItems` (rows in the
+session right-click menu), `workspaceMenuItems(ctx, workspace)` (rows in the
+workspace-header menu; `ctx` binds to a representative session — the
+selected one when it lives in that workspace, else the first; workspaces
+without sessions get no plugin rows).
+
+- `version` (`x.y.z`) is matched by `dependsOn` — each `{ id, version? }`
+  must be registered, enabled, and satisfy the optional constraint
+  (`1.2.3`, `>=`/`>`/`<=`/`<`, `^` same-major) or the plugin counts as
+  disabled (unmet deps are listed in Settings; cycles resolve to disabled).
+  Built-ins carry `version: '0.1.0'`.
+- `processPattern` (regex on `session.process`, anchored e.g. `/^claude/i`)
+  binds a plugin to a foreground process; on exit `onProcessEnd` fires once —
+  use it to clear process-bound UI (task lists, progress bars).
+- `agentInput: { title? }` (devin declares it) marks a program that edits
+  its own input line: while foreground, hidden-command interception switches
+  to `'agent'` mode instead of off, and `session.agentInput` carries the
+  plugin id — set from the 1 s process poll, or earlier from an OSC title
+  matching `title`. Resolution goes through
+  `agentInputPluginFor`/`agentInputPluginForTitle` in `agentHookBridge.ts`.
+
+Every `PluginApi` ctx comes from one builder,
+`createPluginApi(session, plugin, deps)` (`session-plugins/plugin.ts`):
+ShellApp's lifecycle dispatch passes live lookups (`getLiveSession`,
+`getSessionCount`) and `onAttention` (OS notification); panel/card call
+sites pass snapshots — identical behaviour, so the two cannot drift.
+
+`PluginApi` provides: `writeToSession`, `pluginState`/`updatePluginState`
+(merged against latest state; per-session, persisted in `state.json` under
+`sessions[].pluginState.<plugin-id>`), `pluginSettings`,
+`exec(command, cwd?)` (`sh -c` via `plugin_exec`),
+`readFile`/`writeFile`/`statPath` (via `backendFileService`, desktop and
+web; `statPath` resolves null when absent), `listDir`, `waitForSessionOutput`,
+`openBrowser(path)`, `openTab({ path, kind, base? })` (deduplicates by
+kind+path), `repoMenuItems(repo)`, `setBanner`, `setAttention`,
+`setRestoring`, `appState`/`updateAppState` (app-level counterpart of
+pluginState, backed by window state `pluginData.<settingsKey>` — how
+`axn-awesome` keeps its list outside the plugin view), `openSubShell`,
+`openSession`, `getWorkspace`/`getWorkspaces`, `runCommand`, `activateTab`.
+
+### Lifecycle hooks and command outcomes
+
+`onCommand` can observe/intercept a submitted input line and replace or
+swallow it (the devin plugin arms its `/exit` capture there and invalidates
+the remembered session on a manual `devin -r <name>`). Handlers may return a
+Promise. Outcomes follow `applySessionCommandResult`
+(`app/hiddenCommands.ts`): `undefined` → submit unchanged; `false` → swallow
+silently; a string → replace and run in the shell; `echo '<msg>'` → user
+feedback, not a command (`echoReply`, POSIX single-quoted so the payload
+can't expand `$(…)`/backticks when typed into a session; the legacy
+`echo "<json>"` form is still parsed). With the terminal's `writeDisplay` channel the
+typed line stays on screen and `<msg>` is drawn below like real output (the
+`\x15` kill goes to the PTY after the display write so the shell's erase
+lands on the empty line underneath); without it the `echo` is typed into the
+shell. The remote `axn-term session command` path (`controlReply` in
+`app/controlCommands.ts`) parses the same `echo` shape back into the CLI's
+reply.
+
+### Plugin-declared commands
+
+`commands?: (string | PluginCommand)[]` joins the built-in `axn-*` names for
+Tab completion. A plain string is completion-only (handled via `onCommand`);
+a `PluginCommand` `{ name, run, takesArg?, argCompletion?, completeArg? }`
+owns the command — a submitted line whose first word matches is dispatched
+to `run(ctx, arg, line)` before any `onCommand`. `run` returns a replacement
+command, `false` to swallow, or a Promise. `takesArg` appends a space on
+completion; `argCompletion: 'workspace' | 'dir' | 'file'` gives built-in
+argument completion, `completeArg(ctx, prefix)` a dynamic candidate list.
+Examples: `axn-devin-resume`, `axn-worktree`, `axn-claude-resume`,
+`axn-codex-resume`, `axn-agy-resume`, `axn-opencode-resume`, `axn-awesome`,
+`axn-git`, `axn-workflow …`, `axn-agent`, `axn-scratch`/`axn-draft`.
+
+`ctx.runCommand(line)` dispatches a line through the same pipeline (plugin
+commands, `onCommand` hooks), resolving `false` when swallowed, a
+replacement string, or `undefined` for pass-through — how plugin code
+invokes hidden commands without faking PTY input (`writeToSession` never
+reaches interception). Host registers the dispatch in a module-level holder
+(`registerSessionCommandDispatch`); sandboxed plugins call
+`axn.session(id).runCommand(line)`. `ctx.activateTab(tabId)` is sugar for
+dispatching `axn-focus <tabId>` through `runCommand`.
+
+### Panel colours, banners, attention
+
+`sessionColors(ctx)` and `workspaceColors({ workspace, pluginSettings })`
+return colours the panel combines (plugin order) into equal left-to-right
+bands via `resolveTint` (`session-plugins/tint.ts`). A colour is a hex or a
+theme tag slot (`red`…`magenta`, resolved via `themeTagPalette` in
+`themes.ts`; `applyTheme` also sets `--tag-<slot>`). The host owns the
+shades (`TINT_INTENSITY`): one colour mixed with `--chrome` — workspace
+block 20 %, session card 32 %, selected card 50 %, selected card's title row
+100 % with contrast-picked text (`tintTextVars`); set through a `--tint`
+custom property. Non-hex values drop; a throwing hook contributes nothing.
+`Workspace.pluginState[<settingsKey>]` is the workspace counterpart of a
+session's `pluginState`.
+
+`setBanner` shows a dismissible strip above the session's tab strip (stored
+in pluginState under `banner`; `SessionBanner` with `level`, `dismissible`,
+`actions`/`trailingActions` → `onBannerAction`; rendered by `app/Banner.tsx`,
+stacked across plugins, also usable for app-level notices).
+`setAttention` raises a per-plugin needs-you flag (`SessionAttention {
+message?, level }`, `critical` red default / `warning` orange, pulsing disc
+under the process icon); it also fires `services.notify` once per flag
+content, only for sessions the user isn't looking at. `renderRail` plugins
+get `setAppAttention` for app-level flags (`app/attention.ts`, aggregated
+into the rail's dot). Selecting a session clears its flags
+(`clearSessionAttention`, including sub-shell `tab.hookAttention` — also
+cleared by user input via `onUserInput`).
+
+`setRestoring(label)` raises the plugin's blocking `RestoringOverlay` over
+the terminal (in-memory `app/restoring.ts`). A plugin that injects commands
+on session open declares `pendingRestore(ctx)` — evaluated only on a fresh
+spawn, right before `onSessionOpen` (never on reattach); the overlay steals
+focus so keystrokes can't race the injected command. It clears on
+`setRestoring(null)` — the plugin must call it on every resolve path — or
+via the overlay's ×.
+
+### Icons
+
+`logo` — a Lucide name or inline `<svg>` — is the has-an-icon capability:
+only declaring plugins get the Settings → Plugins Logo field and
+`customIcons` bag overrides (`PluginIcon`/`resolvePluginIcon`); others
+render a generic Puzzle. `logo` + `processPattern` doubles as the
+session-icon fallback for matching foreground processes
+(`resolveProcessIcon`), so for agent plugins whose id is the process name
+the Logo field and Session-icons row edit the same icon. The flat bag
+`customIcons` (config.yaml, keyed by process name or plugin id; legacy
+`sessionIcons`/`pluginIcons` merge underneath — `collectIconBag`) resolves
+`bag[process]` → matching plugin's `logo` (or `bag[plugin.id]` override) →
+terminal glyph. The bag is shared state: ShellApp publishes it as
+`app:icons` (`platform.publishSharedState`; desktop authority →
+`RemoteAuthority.setSharedState`, remote viewer → `/vm/setPluginState`), so
+viewers resolve the same icons via `IconBagContext` while theme/zoom stay
+per-device.
+
+## Session card
+
+Plugins only *provide* fields; the panel assembles each card.
+`sessionFields: SessionField[]` = `{ id, label, kind: 'inline' | 'block',
+zone, value(ctx), tip?(ctx), search?(ctx) }`; addressed `<pluginId>.<id>`.
+Zones (`app/sessionCardLayout.ts`): **title** (one row, inline only),
+**always**, **selected**; several inline fields on a row render `·`-joined.
+The `sessionCard` config.yaml setting (`{ title, always, selected,
+hidden }`) lays it out: a configured zone replaces its default, a field
+placed anywhere leaves default zones, unknown ids skip, blocks in title move
+to selected, `core.name` is always in the title. **A plugin field shows only
+where a layout names it** (`resolveCardLayout`) — `zone` is a hint; unset
+zones fall back to `DEFAULT_SESSION_CARD`, so a new plugin's fields must be
+added there or they never render. `findSessionField(plugin, id)` looks one
+up; legacy `renderRow`/`rowTip`/`render` hooks on `.mjs` plugins adapt to
+`<id>.row`/`<id>.panel` fields. `search(ctx)` returns the plain-text terms
+the panel filter matches — only placed fields are searched. Built-in ids:
+`core.*` (`name`, `status`, `summary`, `process`, `tasks`, `progress`),
+`git-status.branch`/`.repo`, `glab-mr.mr`/`.mrs`, `gh-pr.pr`/`.prs`,
+`agents.persona`, `worktrees.worktree`, `vibe.attention`/`.panel`,
+`<agent>.resume`, `devin.panel`, `dev-workflow.state`, `ram.memory`,
+`jira.tickets`, `tagging.tags`; sandboxed plugins push `<id>.row`/`<id>.panel`.
+
+## Views and surfaces
+
+- `renderView` → full-area plugin view behind a rail item; the rail ctx
+  gains `viewActive`/`toggleView`. The view gets `{ pluginSettings, close,
+  appState, updateAppState, openTab, sessions, selectSession, sessionApi }`;
+  `sessionApi(sessionId)` returns a `PluginApi` bound to any session (the
+  dev-workflow kanban moves states on cards). Selecting a session closes the
+  view; the selected session's terminal stays mounted, hidden.
+- `railEntries` → one rail item per entry (view key `pluginId/entryId`;
+  `app/railOrder.ts`), e.g. external-views. Unranked entries sort after
+  ranked plugins; runtime entries are never saved.
+- `keepViewMounted` → opened views stay mounted (hidden, `inert`).
+- `hostsTabs` → a tab strip inside the view: `renderView` pinned leftmost,
+  hosted browser/editor/preview tabs persisted in `pluginTabs.<plugin-id>`.
+  Right-click a session tab → "Move to" a tab-hosting view; right-click a
+  hosted tab → move back. Sub-shells are never hosted (PTYs stay
+  session-bound).
+- `repoDirs(ctx)` → report local repos (`RepoDir { path, name?, remote?,
+  worktrees? }`; `ctx.exec` runs `sh -c`). ShellApp publishes providers to
+  `app/repoDirectory.ts`; `localCheckouts(exec, roots)` combines them with a
+  cached (5 min) root search that reads git metadata files instead of
+  running git (`repoProbeScript`), expands linked worktrees, dedups by path.
+  `remoteMatchesProject` matches a forge project path exactly.
+- `openSubShell(command?, cwd?, label?, agent?)` opens a session sub-shell
+  tab and returns the tab/PTY id that `onSubShellExit(ctx, tabId, exitCode)`
+  reports (desktop carries the real code, web `null`). `agent` (`AgentCli`)
+  marks the tab as hosting an agent conversation so re-spawns resume it.
+- `openSession(cwd?, name?, workspaceId?)` opens and selects a session;
+  `getWorkspace()`/`getWorkspaces()` expose the workspace list. All three
+  are also in the sandboxed API.
+- `pickFromList()` (`app/pickerHost.tsx`, `PickerHost` mounted in ShellApp)
+  is the shared searchable picker plugins await from a menu row.
+- `searchFilter?: PluginSearchFilter<T>` — a separate UI in the panel
+  search area (`renderUI`) with an `enabled` toggle gate and
+  `matchesSession`/`matchesWorkspace` predicates applied alongside text
+  search and waiting filters (the tagging plugin's `tagFilter` ships it).
+- `sessionIdentifiers` — keys a plugin advertises for a session (the forge
+  plugins publish ticket keys spotted in MR/PR titles via their
+  `ticket-regex` setting — first capture group, else the whole match,
+  uppercased; `extractTicketFromTitle`). Other plugins read them through
+  `ctx.getOtherIdentifiers` (never their own — no cycles).
+- `textTargets: { scan?(text, settings), fromUrl?(url, settings) }` +
+  `targetActions(target, ctx)` — things a plugin recognizes in text the
+  app shows (`app/textTargets.ts`), with a hover card of actions. Readers
+  are synchronous per terminal line and merge leftmost-first, overlaps
+  dropped; `ctx.api(sessionId?)` is the plugin's `PluginApi` bound to the
+  hovered session by default. ShellApp registers the host
+  (`registerTargetHost(createTargetHost(…))`) over the enabled plugins.
+  Surfaces: the terminal link provider underlines bare targets and a
+  claimed URL opens the `TargetCard` instead of opening silently — only
+  when some plugin offers an action — and any `CardChip` carrying `target`
+  opens the same card as a `TargetHover` popover. Card order is fixed:
+  Open link first, then plugin actions, then Copy URL/Copy key. Keys are
+  matched in one place, `app/ticketKeys.ts`
+  (`scanIssueKeys`/`findIssueKey(s)`, `issueKeyFromUrl`,
+  `extractTicketFromTitle`).
+
+## Settings and enablement
+
+- Enabled per-user in `~/.axn-term/plugins.yaml` via
+  `<settingsKey>.enabled: true|false`; kebab-case keys normalize to
+  camelCase. Built-ins default on; `~/.axn-term/plugins/*.mjs` files are
+  always opt-in.
+- `settings?: PluginSettingField[]` — pure data
+  (`{ key, label, description?, type: 'boolean'|'number'|'string',
+  options?, secret?, default? }`; `secret` masks) rendered generically, so
+  `.mjs` plugins declare fields too. Built-ins may use `renderSettings` for
+  a custom view. Changes persist via `updatePluginSection` (shallow section
+  merge; camelCase → kebab on write).
+- `git-status`, `glab-mr`, `gh-pr` declare `show-in-panel` (selected-card
+  block) and `show-in-title` (title badge + tooltip); legacy
+  `show-in-header` still reads.
+
+## File preview plugins
+
+Preview tabs (`editors[].kind === 'preview'`, `app/PreviewView.tsx`) are
+rendered by `FilePreviewPlugin`s (`preview-plugins/`): `id`, `title`,
+`settingsKey`, `defaultEnabled`, `matches(path)`, `render(ctx)` where ctx is
+`{ path, resolvedPath, cwd, readFile()/readBytes()/readSibling(rel),
+pluginSettings, isVisible }`. `render` returns a ReactNode; a string is
+DOMPurify-sanitized HTML (the form external plugins use).
+`resolveFilePreviewPlugin` picks the first enabled match; `text` is
+registered last as fallback.
+
+Built-ins: `svg`, `image` (raster, plus a Copy button putting the image on
+the clipboard via `services.copyImage`), `markdown`, `asciidoc`, `mermaid`,
+`text`. marked/asciidoctor/mermaid/dompurify lazy-load via `import()`.
+`preview-plugins/html.tsx` post-processes markup: `code.language-mermaid`
+blocks render as diagrams (mermaid fences in markdown,
+`[source,mermaid]`/`[mermaid]` in asciidoc) and relative `img[src]` rewrite
+to blob URLs. Mermaid follows theme light/dark; `securityLevel: 'strict'`.
+
+External `.mjs` plugins attach a `preview` capability to their default
+export: `{ extensions: ['foo'] | match(path), title?, render(ctx) }` —
+registers as a `FilePreviewPlugin` sharing the plugin's plugins.yaml
+section, still opt-in.
+
+## External plugins
+
+Two tiers, both under `~/.axn-term/plugins/`:
+
+**`.mjs` files** `export default` the plugin object (no JSX — a field
+`value` or legacy `render` may return a string). Loaded at startup through
+`loadExternalPlugins()` once plugins.yaml is read — the file *watch* only
+reloads settings, new `.mjs` files need a restart. They can declare
+`hookSpec` (see hook bridging) for the full agent-hook bridge with no
+lifecycle code. Example: `plugins/axn-dev-scenarios.mjs`.
+
+**Sandboxed plugins** (`<dir>/plugin.json` + `plugin.mjs` + optional
+`index.html`) run in `sandbox="allow-scripts"` iframes — opaque origin, no
+app DOM/storage/Tauri. The frames are `srcdoc` documents and inherit the
+shipped webview's CSP (`tauri.conf.json` `app.security.csp`), so it must
+stay a superset of their own policy (`sandbox.tsx::frameDoc` — inline +
+`https:` scripts); `dangerousDisableAssetCspModification` keeps Tauri from
+appending per-script hashes, which would disable `'unsafe-inline'` for
+those frames. The only channel is the postMessage contract in
+`libs/plugin-sdk`: `contract.ts` wire format (`{ axn: 'plugin-v1' }`,
+`AXN_PLUGIN_API_VERSION`), `api.ts` public types, `hooks.ts` the agent-hook
+contract, `shim.js` the client inlined as `window.axn` (injected — plugin
+files stay self-contained; sibling `./app.js` references don't resolve).
+`sandbox.tsx` builds a `SessionViewPlugin` stub per dir: hooks forward
+subscribed events (`sessionOpen`, `output`, `close`, `line`, `command`,
+`completeArg`, `processEnd`, `subShellExit`, `bannerAction`,
+`surfaceAction`); `axn.*` calls resolve to per-session `PluginApi` ctxs via
+`sandboxRuntime.buildApi`; `axn.setSurface('render'|'row', …)` pushes
+sanitized-HTML surfaces as `<id>.panel`/`<id>.row` fields
+(`[data-axn-action]` clicks → `surfaceAction`). `renderView` mounts the view
+iframe (theme CSS vars + live `theme`/`sessions`/`appState` pushes; `peer`
+relays between logic and view frames). Sandboxes boot/dispose with the
+enabled set (`syncSandboxes`). Capabilities are opt-in via `permissions`
+(`exec`, `terminal-input`, `terminal-output`, `fs-read`, `fs-write`,
+`sessions` — undeclared calls error and undeclared hooks never deliver;
+`pendingRestore`/`repoMenuItems`/`sessionMenuItems`/`renderSettings` stay
+in-process-only). Desktop reads dirs via `list_external_plugin_dirs`/
+`read_external_plugin_file`; web has none. Example: `plugins/axn-demo-note/`.
+
+## `session.process` — foreground identity
+
+The foreground process-group leader's argv, resolved by `process_identity`
+(`src-tauri/src/lib.rs`): `/proc/<pid>/cmdline` on Linux,
+`sysctl(KERN_PROCARGS2)` on macOS (`proc_name` fallback), so paths with
+spaces stay one token; the cwd poll reads `/proc/<pid>/cwd` /
+`proc_pidinfo`. The 1 s per-terminal polls never spawn `ps`/`lsof`. argv0
+basename, except interpreter launches unwrap to the script
+(`python3.13 /x/bin/vibe` → `vibe`, `node cli.js` → `cli`, `python -m pkg` →
+the module). `sessionIcons` keys match this name lowercased, so script-based
+tools (uv/pipx CLIs, npm shims) get icons and `processPattern` matches.
+
+## Agent hook bridging
+
+Shared and public: the pure half lives in `libs/plugin-sdk` `hooks.ts`
+(`AgentHookSpec`/`AgentHookEffect`, `agentHookScript`,
+`agentEventDir`/`agentEventFile`, `readHookLog`, `mergeHookSettings`,
+`parseHookEvent`), the host half in `session-plugins/agentHookBridge.ts`. A
+plugin declares `hookSpec` — built-in or `.mjs` — and the host drives the
+bridge: `maybeWireHookSpec` syncs the agent's config per `installHooks` and
+polls while `processPattern` matches; `releaseHookSpec`/`dropHookSpec` clean
+up. The spec carries the agent id, event list, config file
+(`~/.claude/settings.json`, `~/.codex/hooks.json`,
+`~/.gemini/config/hooks.json` — grouped `hooks.<Event>` schema + a
+`hook_event_name` stdin payload; agy uses named hook groups with a required
+JSON response, so its spec installs `agy-hook.sh` via custom `install`), and
+the event→status/attention map; non-JSON configs provide a custom `install`.
+
+The bridge installs `~/.axn-term/agent-hook.sh <agent>`, which appends each
+hook's stdin JSON as one line to
+`$AXN_TERM_STATE_DIR/<agent>-events/pty-<AXN_TERM_PTY_ID>.jsonl` — payloads
+over ~3.5 KB shrink to the discriminator fields so each append is atomic;
+past 64 KB the log rotates to `.jsonl.1` under a `mkdir` lock. While the
+agent is foreground the host polls (1.5 s, offset + first-line cursor,
+follows rotation); the first read applies only the newest event, and a
+warning never downgrades a live critical flag. Once any event lands, hooks
+own `session.status` and screen scans only contribute task content. Agents
+in sub-shell tabs write to their tab PTY's log: `SubShellView`'s poll drives
+`createTabHookWatcher` (`app/subShellHooks.ts`) setting `tab.hookStatus` /
+`tab.hookAttention` (rolled up as `tab:<label>`). `screenTasks(lines)`
+plugins (claude, devin) also get tab task lists via `tabTaskPatch`. Install
+merges axn-term-owned entries into the agent's config (foreign entries
+preserved, removed on disable). The manifest tier has no `hookSpec` —
+`mapEvent` can't cross postMessage; a declarative map is planned.
+
+## Built-in plugins
+
+- **devin** — task/progress detection scans the live screen
+  (`ctx.getScreenLines()`, ~1/s) for the `│ glyph N.` todo rows — Devin
+  ≥3000.11 renders them in the TUI live region, never scrollback; the
+  resolved buffer holds them (fallback `parseDevinTasks` scrollback parser
+  for older CLIs). Idle detection: a quiet screen for
+  `devin.idle-timeout-seconds` (45) raises a warning guessing "waiting for
+  input" vs "possibly finished" — only once the user has selected the
+  session and the screen changed after (`noteSessionSelected`,
+  `watchedOutput`); `screenSeen` fingerprints skip repaint-identical chunks
+  and "finished" requires `workSeen` (the `(esc twice to interrupt)` hint)
+  since the user's last look. Restore requires the agent to have been
+  running when the session went away (`devinActive`): kept when `onClose` or
+  a crash stops it; the captured name powers `pendingRestore` →
+  `devin session '<name>'` and `axn-devin-resume`. Name capture: an
+  authoritative capture arms just before the separate Enter submits `/exit`
+  (or `onClose`'s Ctrl-C×2) and consumes only subsequent chunks; exits the
+  plugin did not drive are parsed from a bounded 16 KB output *tail* —
+  a passive capture adopts a seen name but never erases a stored one. Never
+  use a scrollback offset as a capture cursor: scrollback is capped at
+  200,000 chars. Devin ≥3000.11 prints the exit hint on two lines
+  (`devin -r <name>` then `resumes this session …`); older versions print
+  `Resume this session with \`devin -r <name>\`` — `findDevinSessionName`
+  matches both.
+- **Agent resume records** — every agent exit publishes an `at`-stamped
+  "last session" into `pluginData.<key>.last` via `agentResume.ts`: the
+  exact resume line (`devin -r <name>`, `claude --resume <id>
+  --worktree`), else continue-latest (`devin -c`, `claude -c`,
+  `codex resume --last`, `agy -c`; vibe records named exits only). Exactly
+  ONE last exists across agents (newest by `at`). `agentResumeMenuItem` →
+  `Resume <agent> session '<name>'` in the session menu, only while no
+  process runs and only from the agent owning the last;
+  `agentResumePanel` is the same offer as a `<agent>.resume` field (per-plugin
+  `resume-button` setting). Records carry a `title` captured from
+  `autoName`/custom name (`stripAgentTitlePrefix`). A restore's 'gone'
+  outcome clears a matching record.
+- **claude** (opt-in) — parses Claude Code's `Update Todos` block from the
+  live screen into `session.tasks`/`session.progress` (`handlesProgress`);
+  resume via `restore-session` (captures the `--resume <id>` exit hint —
+  `onClose` sends Ctrl-C pairs so claude prints it, `onProcessEnd` reads
+  undriven exits) behind `pendingRestore`, fallback `claude -c`. Hooks
+  (`install-hooks`, `claudeHooks.ts`): `UserPromptSubmit`/`PreToolUse`/
+  `PostToolUse` → running + flag cleared, `PermissionRequest` → blocked +
+  critical flag, `Notification` → warning flag only (dropped once the
+  session is selected after it — `warningRaisedAt`), `Stop` → completed,
+  `StopFailure` → blocked, `SessionStart` → idle, `SessionEnd` clears,
+  `SubagentStop` ignored.
+- **codex** (opt-in, `codexHooks.ts`) — `PreToolUse`/`PostToolUse`/
+  `SubagentStart`/`SubagentStop`/`UserPromptSubmit` → running,
+  `PermissionRequest` → blocked + critical, `Stop` → completed,
+  `Interrupt`/`SessionStart` → idle; resume `codex resume --last`,
+  `axn-codex-resume`. Codex requires new hooks trusted once via `/hooks`.
+- **antigravity** (opt-in, `agy`; `antigravityHooks.ts`) — `SessionStart` →
+  idle, `PreInvocation`/`PostToolUse` → running, `Stop` → completed
+  (`USER_CANCELED`/`ERROR` → idle); no permission event → no blocked
+  signal; `PreToolUse` deliberately not wired (its required `decision`
+  response would approve tools). Captures the `agy --conversation <id>`
+  exit hint → `axn-agy-resume`, fallback `agy -c`.
+- **opencode** (opt-in) — devin/claude-style resume without a hookSpec:
+  resolves the ended conversation via `opencode session list --format json
+  -n 1` (top `ses_` id adopted only inside the observed run window, else
+  `opencode -c`) plus an output-tail scan; records `opencode -s <id>`/`-c`.
+- **vibe** (opt-in) — Mistral Vibe has no hooks, so screen/output parsing:
+  symbol task lines (`[ ]`/`[~]`/`[x]`/`[!]`, `○`/`●`/`✓`/`✗`) and `Task
+  X/Y` markers drive tasks/progress/status; attention patterns in session
+  names raise a warning + `vibe.attention`; idle timer like devin's.
+  `/exit` arms an 8 s capture reading the `vibe -r <name>` hint →
+  `restore-session`, `axn-vibe-resume` (with `cd` prefix when cwd differs).
+- **dev-workflow** (opt-in) — meta layer above agents; full spec in
+  [dev-workflow.md](dev-workflow.md). Workflows declared in
+  `dev-workflow.workflows.<id>` (states/steps/vars/`run-in`/`auto`);
+  state of record in `pluginState`, optional `tracking.file` mirror;
+  agents move it via `axn-workflow move`, `axn-workflow-state[<token>]:`
+  /`-run`/`-check`/`-var` whole-line markers (`<token>` = `$AXN_WORKFLOW_TOKEN`,
+  tokenless lines ignored). Kanban rail view, MR-row workflow buttons via
+  `mrActions.ts`, ticket-source linkage via `ticketSources.ts`. Starting
+  from a ticket routes through the worktrees plugin's
+  `prepareTicketWorktree` (`<repo>-<KEY>-<slug>` on `wt/<KEY>-<slug>` —
+  the same checkout the hover card's "Start worktree" lands on), stages
+  `<var>`/`<var>_summary`/`<var>_url` and enters at the ticket's entry
+  state (`pendingReviews` carries an optional start state).
+- **agents** (on by default) — **personas**: `agents.personas.<name>`
+  bundles (`cli`, `model`, `args`, `prompt`/`prompt-file`,
+  `instructions`/`instructions-file`, `description`) mirrored into the
+  shared `agentRegistry.ts` (always in the bundle). Launch lines are built
+  by per-CLI `registerAgentLauncher`s: claude `--append-system-prompt`,
+  codex `-c developer_instructions=`, devin/unregistered fold into the seed
+  prompt, agy sends seed via `-i`. Surfaces: `axn-agent <persona>`, "New
+  session with agent…" menus, the rail bot view. `pluginState.agents.persona`
+  stamps the session's badge.
+- **glab-mr** / **gh-pr** (on by default) — GitLab/GitLab MR + GitHub PR
+  tracking via `glab`/`gh`. Per session: branch-scoped list + per-item
+  detail calls (glab: `head_pipeline.status` + discussions → `openThreads`;
+  gh: one batched GraphQL `reviewThreads.isResolved`) when the signature
+  changes or cache is >5 min stale; results in `pluginState` `*.mrs`/`*.prs`.
+  App-wide poll on `*.refresh-interval-seconds` (120): glab GraphQL
+  assigned+authored+review lists (discussions in batches of 8 for changed
+  counters); gh `is:pr is:open` searches sized under the 500k-node limit.
+  `*.hostname` overrides `api --hostname`. Shared `forge.ts` helpers:
+  `forgeOfRemote` keeps each plugin to its forge, `forgeCliCommand` gates on
+  `command -v`, `classifyCliError` → `forgeRailMode` (hidden while CLI
+  missing, muted when signed out, red triangle only for real errors),
+  `shellQuote` for all args. `*.repo-roots` adds clone folders to `repoDirs`
+  providers; MR rows carry `mrActions` providers (dev-workflow's review
+  button fetches `merge-requests/N/head`/`pull/N/head` into a `wt/mr-<iid>`
+  worktree off the main checkout — `mainCheckoutOf`). **Merged branches**
+  (shared `mrMerged.ts`): when the branch has no open MR/PR, both ask the
+  forge for merged ones (`glab mr list --merged`, `gh pr list --state
+  merged`) and keep the newest whose source head is an ancestor of HEAD —
+  squash merges make the merge commit useless, and a reused branch name's
+  older MR is skipped because its head isn't in the history. The result
+  lives in `pluginState.merged` (not `mrs`/`prs`, so watchers and the panel
+  never see it) and the title chip shows `<ref> merged` in violet, or
+  `<ref> merged+` in orange with the reasons (new commits, dirty/untracked
+  files) in the tooltip; the probe signature is stored so a change re-runs
+  the probe. REST thread state ignores system notes — a resolved thread
+  holding one used to read as "waiting on you". Both also publish ticket
+  keys as `sessionIdentifiers` from MR/PR titles (`ticket-regex` setting);
+  jira reads them via `ctx.getOtherIdentifiers` before MR titles, branch
+  and name.
+- **Card enrichers** (`cardEnrichers.tsx`) — cross-plugin context for MR/PR
+  rows and workflow cards: `registerCardEnricher` at module scope
+  (`enabled`, cheap `match(subject)` → key, batched `enrich(keys)`; 30 ms
+  batch, per-enricher `ttlMs` 5 min, failed batches keep stale). Results are
+  data — `chips` rendered by `ChipView` (`color`: named theme color or hex),
+  `fields` namespaced (`jira.status`); `settingsKey` fingerprints
+  invalidate. `useEnrichedKeys`: `null` = answered without the key (hide),
+  `undefined` = failed (never hide).
+- **jira** (opt-in) — the first enricher. Settings: `base-url`, `email`,
+  `project-keys` (only these keys match), token via `token` (plaintext;
+  visible to same-user `ps` for the request's duration) or `token-from:
+  keychain` (macOS `security find-generic-password`, Linux `secret-tool`) —
+  the token never reaches curl's argv (`buildRequestScript` pipes `curl -K -`).
+  Lookups `POST /rest/api/3/issue/bulkfetch` via `appRuntime().exec` (works
+  on remote backends, dodges CORS). Chips `KEY · Status` colored by
+  category (`status-colors` overrides). Session field `jira.tickets` reads
+  keys from MR/PR titles → branch → name → cwd basename
+  (`sessionTicketKeys`); also a `ticketSources.ts` source for dev-workflow
+  backlog queries.
+- **git-status** / **git-inspect** — git-status (titled `git`) reports
+  repo/branch fields; git-inspect (`dependsOn git-status`) owns entry points
+  only: `repoMenuItems` rows + `axn-git [ref]` → `ctx.openTab({ path, kind:
+  'git', base? })`. The `git` tab view itself lives in the app
+  (`GitInspectView`), so persisted tabs survive a disabled plugin. Its
+  `review-agent` setting (off/Devin/Claude/Gemini/Codex) enables "Explain
+  this change" / "Talk about this change" rows (`app/gitReview.ts`): explain
+  runs `<agent> -p` via `exec` with a quoted heredoc prompt, stores the
+  answer in `services.storage` keyed `commit:<sha>[:<path>]`/`wt:<path>`
+  (bounded 200); talk opens an `agent`-marked sub-shell that re-spawns into
+  the resume command.
+- **tagging** — typed string tags on sessions (`pluginState.tagging.tags`)
+  or workspaces; colour = theme tag slot hashed from the string (`tagColor`)
+  or the plugin's `colors` map (slot name or hex). Edited in Settings →
+  Plugins → Tags (`TagColorSettings` lists every tag in use) or via the
+  tag's dot in `TagModal` (`openTagModal`, `TagHost`). `tagging.tags` shows
+  only where `sessionCard` places it; a workspace tag paints the whole
+  block. Its `searchFilter` ships a `tagFilter` setting: enabled, a tag
+  chip row (`TagFilter.tsx`) renders under the search bar — selecting a
+  tag shows workspaces whose sessions all carry it, and sessions that
+  have the tag or live in a tagged workspace. Design:
+  `docs/superpowers/specs/2026-11-17-tagging-plugin-design.md`.
+- **awesome-list** (FolderHeart rail icon) — favorites: paths, URLs, shell
+  commands in `pluginData['awesome-list'].items`. Click opens dirs as
+  browser tabs / files as editor tabs in the view; commands run in the
+  view's `selectedSessionId` via `runCommand` + PTY write (`axn-*`
+  favorites dispatch). `axn-awesome` hidden command mirrors the list
+  (`ls`/`add`/`cmd`/`run`/`rm`, `completeArg` targets). Leading `>` in the
+  add input stores a command (`> [label =] command`).
+- **worktrees** (opt-in) — plain `git` argv via `ctx.exec`. `git worktree
+  add <repo-parent>/worktrees/<repo>-<name> -b wt/<name>` — the one naming
+  scheme every app-created worktree follows (MR reviews `mr-<N>`, tickets
+  `<KEY>-<slug>`; the axn-dev sibling-worktrees convention, so the CLI
+  discovers them via `git worktree list`; `worktrees.worktree-root`
+  overrides the parent) then `openSession`. Entry points: session menu
+  ("New worktree session"/"with <agent>"), workspace menu, `axn-worktree
+  [name]`.
+  `pluginState.worktree` drives the `⎇` badge, "Review worktree changes",
+  "Remove worktree" (dirty → "Force remove" banner, success → "Delete
+  branch"). Isolation nudge: `session.process` matching `worktrees.agents`
+  in a main checkout raises a banner seeding the agent's resume command
+  (`worktrees.suggest-isolation` gates; `default-agent` picks). On a
+  ticket target it offers "Start worktree" (`targetActions`): a
+  `pickFromList` over the main checkouts (`ticketRepoCandidates`, the
+  hovered session's own on top — skipped when there's only one), then
+  `prepareTicketWorktree` — an existing worktree of the key in any layout
+  (`findTicketWorktree`, so older `<repo>-<KEY>`/`<repo>-wt-<key>-…`
+  checkouts are reused) or a new `<repo>-<KEY>-<slug>` on
+  `wt/<KEY>-<slug>` off `origin/HEAD` (`ticketWorktreeScript`); the slug is
+  the ticket summary's (`ticketSlug`) unless `worktrees.name-agent` answers
+  it in one `<agent> -p` call (`ticketNameAgentCmd`, summary fallback). A
+  session already open there is selected instead.
+- **scratchpad** (opt-in, needs `scratchpad.patterns` — `;`-separated
+  `<repo-regex>: <dir>, <dir>`) — per-repo draft dirs agents use as
+  filesystem context. A folder is repo-relative, absolute (`/…`) or
+  home-based (`~/…`), and `{repo}` stands for the repo's remote name, so
+  `*: .local-drafts, ~/Magnolia/Drafts/{repo}` adds a central per-project
+  folder next to the in-repo one. Session menu rows (`Open <dir>/` per dir
+  from `pluginState.dirs`, "New or open draft…", "Copy agent hint", "Tell
+  agent…"), `axn-scratch ls|dir|new|open|browse|hint|tell`, NotebookPen rail
+  view (`hostsTabs`) laid out like the Docker view: drafts of every open
+  session's repo grouped by repo name (sorted, collapsible, newest first,
+  each with its age), a text filter plus a repo `Dropdown`, a right-click
+  menu (preview / editor / reveal / copy path) and a cleanup button
+  (`ScratchpadCleanupModal` → `trashScript`: `trash` CLI, else Finder via
+  `osascript` so Put Back works, else `gio trash`/a plain move). The scan
+  is cached at module level (`draftsStore`), refreshed only while the view
+  is open, and the last result rides the view's `appState.snapshot` so a
+  cold open shows the previous list with its age. `sessionIdentifiers`
+  (jira ticket keys) feed the `scratchpad.currentDrafts` card field:
+  drafts whose name contains the session's ticket key and that changed
+  within `scratchpad.recentDraftHours` (default 24), at most 5. New drafts
+  mkdir the primary dir and seed a `*`
+  `.gitignore` (`scratchpad.gitignore-drafts`).
+- **docker** — rail-only: whale icon, container counts, one `BarStrip`
+  triple bar (CPU/MEM/disk; `pressureColor` fills, label drawn twice so
+  glyphs flip under the fill). CPU/MEM prefer real **VM** pressure —
+  `docker exec` a read-only /proc snapshot in the first running container
+  (proc isn't cgroup-namespaced: VM kernel numbers on colima/Desktop/
+  podman-machine, host on native Linux); `docker stats` sums are the
+  tooltip fallback; disk prefers `docker exec <cid> df -k /`. Two probes:
+  fast `DOCKER_STATS_CMD` every `docker.refresh-interval-seconds` (15, min
+  5), slow `DOCKER_DISK_CMD` every `DISK_POLL_EVERY` (4) polls. Hides when
+  docker/exec unavailable. ≥80/≥90 % disk or memory → warning/critical app
+  attention.
+- **axn-dev** — read-only `axn-dev list` mirror (`parseAxnDevList`; polls
+  via `appRuntime().exec` on `axn-dev.refresh-interval-seconds`, 30/min 10).
+  Rail `running/found`; view lists sections with endpoint links and a
+  persisted running-only filter. Also a `repoDirs` provider via
+  `axn-dev git repos --json`.
+- **progress** — scans the live screen for indicators (`45%`, `[###---]`,
+  `3/10`): bottom-most wins, must persist ~500 ms, withdrawn when gone.
+  Allowlist via `progress.include-processes` (default
+  `DEFAULT_INCLUDED_PROCESSES` — curl/rsync/pv/dd, package managers, git,
+  ffmpeg); `progress.exclude-processes` substring-excludes;
+  `BUILTIN_EXCLUDED_PROCESSES` covers monitors/editors/pagers.
+- **ram** — machine memory/swap meters; can raise an app-level flag on
+  pressure (`setAppAttention`).
+
+The rail slot under the hamburger is a permanent `active/total` session
+counter; raised flags render pulsing-dot + level icon inside the same
+fixed-height slot (click opens the attention modal) so rail views never
+shift. Rail icons drag-reorder via `startRailDrag`/`railDropIndexAt`
+(pointer-driven — WebKit won't HTML5-drag a `<button>`; press, move 4 px,
+release; Esc cancels, post-drag click swallowed), persisted in
+`pluginData['axn-rail'].order`.
