@@ -1,4 +1,6 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { stripUserHost } from './shellTitle';
+import { perfMark } from '../perf';
 import type { ShellStateStore } from '../platform';
 import { clearSessionRestoring } from './restoring';
 import type { PluginTabSet, ShellSession, WindowState, Workspace } from '../types';
@@ -363,6 +365,7 @@ export function useShellSessions(
 
     loadWindowState(stateStore, windowId)
       .then((saved) => {
+        perfMark('state_loaded');
         if (cancelled) return;
         // A tear-off window with no saved state boots without a shell: the
         // session it was opened for arrives by adoption.
@@ -653,7 +656,13 @@ export function useShellSessions(
   );
 
   const addSession = useCallback(
-    (workspaceId?: string, cwd?: string, name?: string, background?: boolean) => {
+    (
+      workspaceId?: string,
+      cwd?: string,
+      name?: string,
+      background?: boolean,
+      opts?: { mainView?: 'shell' | 'agent'; acpCommand?: string[] },
+    ) => {
       // Only ids that exist right now — a stale/unknown id would create a
       // session no workspace lists (invisible, yet selected), which surfaces
       // as "click → nothing happened" (MR review hit this).
@@ -673,6 +682,8 @@ export function useShellSessions(
       // reset still falls back to the terminal-reported name.
       if (name?.trim()) session.customName = name.trim();
       if (cwd) session.cwd = cwd;
+      if (opts?.mainView) session.mainView = opts.mainView;
+      if (opts?.acpCommand) session.acpCommand = opts.acpCommand;
       setSessionsWithRef((prev) => [...prev, session]);
       // `background` (agent-driven `axn-session --background`) leaves the
       // user's selection alone — the session spawns silently in its workspace.
@@ -781,7 +792,7 @@ export function useShellSessions(
    */
   const applySessionAutoName = useCallback(
     (sessionId: string, name: string) => {
-      const trimmed = name.trim();
+      const trimmed = stripUserHost(name.trim());
       if (!trimmed) return;
       setSessionsWithRef((prev) =>
         prev.map((s) =>

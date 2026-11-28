@@ -4,6 +4,7 @@ import type { ShellPlatform } from '../platform';
 import { ptyIdOf, type ShellSession, type Workspace } from '../types';
 import { axnLog } from './log';
 import { runCommandChain } from './hiddenCommands';
+import { echoReply } from '../shellQuote';
 import { controlReply, dispatchAppCommand, sessionForPty, type ControlReply } from './controlCommands';
 import { AXN_VIEW_COMMANDS, completePathArg, parseSessionArgs } from './shellCommandSupport';
 import {
@@ -29,8 +30,21 @@ export interface SessionCommandDeps {
   /** A plugin's settings section — the ctx of app-level (`appRun`) commands. */
   pluginSettingsOf?: (plugin: SessionViewPlugin) => unknown;
   /** Returns the new session's id (undefined when no valid workspace). */
-  openSession: (workspaceId: string, cwd?: string, name?: string, background?: boolean) => string | undefined;
+  openSession: (
+    workspaceId: string,
+    cwd?: string,
+    name?: string,
+    background?: boolean,
+    opts?: { mainView?: 'shell' | 'agent'; acpCommand?: string[] },
+  ) => string | undefined;
   openSubShell: (sessionId: string, command?: string, cwd?: string) => string | undefined;
+  /** Open an agent-chat (ACP) tab — `argv` is the agent executable + args (`axn-acp`). */
+  openAcpTab: (
+    sessionId: string,
+    argv: string[],
+    cwd?: string,
+    label?: string,
+  ) => string | undefined;
   addWorkspace: (name: string) => string;
   moveSessionToWorkspace: (sessionId: string, workspaceId: string, beforeSessionId?: string | null) => void;
   moveWorkspace: (workspaceId: string, delta: -1 | 1) => void;
@@ -123,7 +137,7 @@ export function useSessionCommands(input: SessionCommandDeps) {
               | Promise<string | false | undefined>;
           } catch (e) {
             console.warn(`[plugin:${plugin.id}] command ${word} failed:`, e);
-            return `echo ${JSON.stringify(`${word}: command failed`)}`;
+            return echoReply(`${word}: command failed`);
           }
         }
         if (word.startsWith('axn-')) {

@@ -51,3 +51,9 @@ scenarios/**/certs/
 
 # Container build artifacts (apps/mobile/build/android/build.sh)
 /apps/mobile/build/artifacts
+
+# Local worktrees
+worktrees/
+
+# axn-dev local tooling (knowledge corpus, machine state)
+.axn-dev/

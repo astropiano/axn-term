@@ -135,8 +135,37 @@ export interface AppSettings {
    * including WebGL context loss), `webgl`, `canvas`, or `dom` to force.
    */
   terminalRenderer?: 'auto' | 'webgl' | 'canvas' | 'dom';
+  /**
+   * OSC 52 clipboard writes from programs in a terminal (Claude Code and
+   * other TUIs copy this way): `focused` (default) honours them only from
+   * the visible terminal the user is in, `off` ignores them all.
+   */
+  terminalClipboardWrites?: 'focused' | 'off';
+  /**
+   * How many sessions start at once while a window restores (default: half
+   * the cores, 2 to 6): the selected one first, the next released when a
+   * started one has settled.
+   * `0` starts them all at once, as before.
+   */
+  restoreConcurrency?: number;
   /** UI language — one of the locales bundled in libs/shell-ui (`en`, `ko`). */
   language?: 'system' | 'en' | 'ko' | 'de' | 'fr' | 'it' | 'nl' | 'zh' | 'ja';
+  /**
+   * Defaults for newly created sessions: `mainView` picks the pinned main
+   * view ('shell' hosts the PTY, 'agent' an ACP chat), `acpAgent` the
+   * agent command used when a session/workspace selects 'agent' without
+   * its own command (space-split, e.g. `claude-agent-acp`).
+   */
+  sessionDefaults?: { mainView?: 'shell' | 'agent'; acpAgent?: string };
+  /**
+   * ACP agents for the "New agent session…" picker — name → command line
+   * (space-split argv), e.g. `Mistral Vibe: vibe-acp`. None ship by default;
+   * the workspace menu row appears only when at least one is configured (and
+   * the backend can spawn processes). Row and session icons come from
+   * `customIcons` keyed by the executable (`vibe-acp: <svg…>` or a Lucide
+   * name).
+   */
+  acpAgents?: Record<string, string>;
   /**
    * Extra directories (absolute or `~/…`) the desktop file views — axn-edit,
    * axn-browse, axn-preview — may read and write, on top of `$HOME`. Applied

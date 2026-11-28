@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { PublishPanelStatus } from '../PanelStatusSection';
 import { ghostButtonClass } from '../chromeStyles';
 import { PanelHeader, PanelHeaderButton, PanelHeaderChip, PanelHeaderSpacer } from '../PanelHeader';
@@ -15,7 +15,13 @@ import {
   AlertTriangle,
   Check,
 } from 'lucide-react';
-import type { PluginApi, SessionViewContext, SessionViewPlugin } from './plugin';
+import type {
+  PluginApi,
+  SessionIdentifier,
+  SessionIdentifierContext,
+  SessionViewContext,
+  SessionViewPlugin,
+} from './plugin';
 import type { ShellSession, SessionAttention} from '../../types';
 import {
   createMrPeopleCache,
@@ -25,7 +31,15 @@ import {
   type MrRowEnv,
 } from './mrActions';
 import { CardChips } from './cardEnrichers';
+import { MrStatusChip, worstTone, type MrTone } from './mrStatus';
 import { MrDescription } from './mrDescription';
+import {
+  findMerged,
+  mergedVerdict,
+  repoSig,
+  type MergedCandidate,
+  type SessionMerged,
+} from './mrMerged';
 import { shellQuote } from '../../shellQuote';
 import { sessionLastSelectedAt } from '../attention';
 import { getSessionViewPlugins, isPluginEnabled } from './index';
@@ -38,7 +52,8 @@ import {
   defaultHostNote,
   classifyCliError,
   compactCliError,
-  GRAPHQL_TIMEOUT_SUMMARY,
+  assertNotTruncated,
+  isAuthHintRelevant,
   forgeCheckouts,
   forgeCliCommand,
   forgeHost,
@@ -48,6 +63,7 @@ import {
   splitByRole,
   type CliFailure,
 } from './forge';
+import { relativeAgo } from './relativeTime';
 
 // ---------------------------------------------------------------------------
 // Shared types
@@ -59,6 +75,15 @@ export interface MrDiscussion {
   resolved: boolean;
   /** Note authors in chronological order. */
   notes: string[];
+  /** When the newest note was posted (ISO), when known. */
+  lastAt?: string;
+}
+
+export interface MrThreadSummary {
+  waitingForMe: number;
+  waitingForOther: number;
+  /** The newest note across the open threads; `author` is `you` for mine. */
+  lastComment?: { author: string; at: string };
 }
 
 /** An open merge request as tracked by the glab-mr plugin. */
@@ -95,6 +120,7 @@ export interface GlabMrItem {
   openThreadCount?: number;
   /** User (non-system) notes as counted by GitLab. */
   noteCount?: number;
+  threadSummary?: MrThreadSummary;
 }
 
 /** Per-session MR summary stored in pluginState (`glab-mr.mrs`). */
@@ -108,6 +134,7 @@ interface SessionMr {
   discussionsResolved: boolean;
   /** Unresolved resolvable threads; absent when the discussions fetch failed. */
   openThreads?: number;
+  threadSummary?: MrThreadSummary;
   mergeStatus: string;
   pipeline: string | null;
 }
@@ -145,19 +172,177 @@ export function myThreadsAnswered(
   return myOpenThreads(mr, me).some((d) => d.notes[d.notes.length - 1] !== me);
 }
 
+export function summarizeOpenThreads(
+  mr: Pick<GlabMrItem, 'discussions'>,
+  me: string,
+): MrThreadSummary {
+  const summary: MrThreadSummary = { waitingForMe: 0, waitingForOther: 0 };
+  for (const discussion of mr.discussions) {
+    if (!discussion.resolvable || discussion.resolved) continue;
+    const last = discussion.notes[discussion.notes.length - 1];
+    if (!last) continue;
+    if (last === me) summary.waitingForOther += 1;
+    else summary.waitingForMe += 1;
+    const at = discussion.lastAt;
+    if (at && (!summary.lastComment || Date.parse(at) > Date.parse(summary.lastComment.at))) {
+      summary.lastComment = { author: last === me ? 'you' : last, at };
+    }
+  }
+  return summary;
+}
+
+import { extractTicketFromTitle } from '../ticketKeys';
+export { extractTicketFromTitle };
+
+/** Publishes ticket keys spotted in the session's merge request titles via ticketRegex. */
+export function glabMrIdentifiers(ctx: SessionIdentifierContext): SessionIdentifier[] {
+  const settings = ctx.pluginSettings as { ticketRegex?: string } | undefined;
+  if (!settings?.ticketRegex) return [];
+  const mrs = (ctx.pluginState as { mrs?: SessionMr[] } | undefined)?.mrs;
+  if (!Array.isArray(mrs) || mrs.length === 0) return [];
+
+  const out: SessionIdentifier[] = [];
+  const seen = new Set<string>();
+  for (const mr of mrs) {
+    const ticket = extractTicketFromTitle(mr.title, settings.ticketRegex);
+    if (ticket && !seen.has(ticket)) {
+      seen.add(ticket);
+      out.push({
+        value: ticket,
+        source: 'glab-mr',
+        label: 'MR',
+      });
+    }
+  }
+  return out;
+}
+
 /**
  * "Needs action" for an MR I own (assignee, or author without assignee):
- * merge conflicts, open threads, already approved (ready to merge), or a
- * failing pipeline.
+ * merge conflicts, a failing pipeline, a thread someone else answered last,
+ * or approved (ready to merge). The thread *count* is every open thread, but
+ * only threads waiting on me make it an action: when each open thread was
+ * last answered by me, only others can resolve them — an approved MR that GitLab
+ * will not merge yet then stays yellow rather than red, as in mr-inbox. Without a
+ * thread summary (discussions unavailable) any open thread counts, to be safe.
  */
 export function mrNeedsAction(
-  mr: Pick<GlabMrItem, 'conflicts' | 'approved' | 'pipeline' | 'discussions' | 'openThreadCount'>,
+  mr: Pick<GlabMrItem, 'conflicts' | 'approved' | 'pipeline' | 'discussions' | 'openThreadCount'> &
+    Partial<Pick<GlabMrItem, 'threadSummary' | 'mergeStatus'>>,
 ): boolean {
+  if (mr.conflicts || mr.pipeline === 'failed') return true;
+  const summary = mr.threadSummary;
+  const open = openThreads(mr);
+  if (!summary) return mr.approved || open > 0;
+  if (summary.waitingForMe > 0) return true;
+  return mr.approved && !(open > 0 && mr.mergeStatus !== 'mergeable');
+}
+
+/** Open threads that only others can resolve (every one was last answered by me). */
+export function mrAwaitingOthers(
+  mr: Pick<GlabMrItem, 'discussions' | 'openThreadCount'> & Partial<Pick<GlabMrItem, 'threadSummary'>>,
+): boolean {
+  return !!mr.threadSummary && mr.threadSummary.waitingForMe === 0 && openThreads(mr) > 0;
+}
+
+/** What the header chip needs from an MR/PR — the GitLab and GitHub session state both fit. */
+export interface MrStatusFacts {
+  draft: boolean;
+  conflicts: boolean;
+  /** head pipeline / aggregated checks, lowercased; null when none. */
+  pipeline: string | null;
+  /** `detailed_merge_status` (GitLab) or `mergeStateStatus` (GitHub), lowercased. */
+  mergeStatus: string;
+  /** Unresolved threads; undefined when the fetch failed. */
+  openThreads?: number;
+  discussionsResolved?: boolean;
+  threadSummary?: MrThreadSummary;
+  /** GitHub `reviewDecision === changes_requested`. */
+  changesRequested?: boolean;
+}
+
+/** The chip for a branch whose MR/PR already merged (see `mrMerged.ts`). */
+export function SessionMergedChip({
+  forge,
+  icon,
+  merged,
+}: {
+  forge: 'GitLab' | 'GitHub';
+  icon: ReactNode;
+  merged: SessionMerged;
+}) {
+  const { tone, reasons } = mergedVerdict(merged);
+  const tip = [forge, `${merged.reference} ${merged.title}`, `  ${reasons.join(' · ')}`].join('\n');
   return (
-    mr.conflicts ||
-    mr.approved ||
-    mr.pipeline === 'failed' ||
-    openThreads(mr) > 0
+    <MrStatusChip tone={tone} href={merged.url} tip={tip} icon={icon}>
+      {merged.reference} {tone === 'violet' ? 'merged' : 'merged+'}
+    </MrStatusChip>
+  );
+}
+
+const PIPELINE_RUNNING = ['running', 'pending', 'created', 'preparing', 'scheduled', 'waiting_for_resource'];
+
+/**
+ * The chip colour, shared by the GitLab and GitHub plugins (same thread
+ * colours as `ThreadIndicator`): red = your move — failing pipeline, conflicts,
+ * changes requested, a thread someone else answered last, or all green and
+ * ready to merge; orange = blocked on something outside the MR (a dependency
+ * MR, a rebase) or threads we could not load; yellow = waiting on others
+ * (pipeline running, every open thread last answered by you); green = nothing
+ * to do; gray = draft with nothing wrong. Highest severity wins; `reasons`
+ * explain it in the tooltip.
+ */
+export function mrStatusTone(f: MrStatusFacts): { tone: MrTone; reasons: string[] } {
+  const red: string[] = [];
+  const orange: string[] = [];
+  const yellow: string[] = [];
+  if (f.conflicts) red.push('merge conflicts');
+  if (f.pipeline === 'failed') red.push('pipeline failed');
+  if (f.changesRequested) red.push('changes requested');
+  const mine = f.threadSummary?.waitingForMe ?? 0;
+  if (mine > 0) red.push(`${mine} open thread${mine === 1 ? '' : 's'} waiting on you`);
+  const ready = f.mergeStatus === 'mergeable' || f.mergeStatus === 'clean';
+  if (ready && !f.draft && f.pipeline !== 'failed' && !f.conflicts) red.push('ready to merge — your move');
+
+  if (f.mergeStatus === 'blocked_status') orange.push('blocked by another merge request');
+  if (f.mergeStatus === 'need_rebase' || f.mergeStatus === 'behind') orange.push('needs a rebase');
+  const unknownThreads = f.openThreads === undefined && f.discussionsResolved === false;
+  if (unknownThreads) orange.push('open threads (details unavailable)');
+
+  if (f.pipeline && PIPELINE_RUNNING.includes(f.pipeline)) yellow.push(`pipeline ${f.pipeline}`);
+  const theirs = f.threadSummary?.waitingForOther ?? 0;
+  if (theirs > 0) yellow.push(`${theirs} open thread${theirs === 1 ? '' : 's'} waiting on others`);
+  if ((f.openThreads ?? 0) > 0 && !f.threadSummary && !unknownThreads) yellow.push('open threads');
+
+  if (red.length) return { tone: 'red', reasons: red };
+  if (orange.length) return { tone: 'orange', reasons: orange };
+  if (yellow.length) return { tone: 'yellow', reasons: yellow };
+  if (f.draft) return { tone: 'gray', reasons: ['draft'] };
+  return { tone: 'green', reasons: ['nothing to do'] };
+}
+
+/** The shared header chip for a session's MRs/PRs: first ref (+N), worst tone, reasons per item. */
+export function SessionMrChip({
+  forge,
+  icon,
+  items,
+}: {
+  forge: 'GitLab' | 'GitHub';
+  icon: ReactNode;
+  items: Array<MrStatusFacts & { reference: string; title: string; url: string }>;
+}) {
+  const verdicts = items.map((m) => ({ m, v: mrStatusTone(m) }));
+  const tone = worstTone(verdicts.map((x) => x.v.tone));
+  const tip = [
+    forge,
+    ...verdicts.map(({ m, v }) => `${m.reference} ${m.title}\n  ${v.reasons.join(' · ')}`),
+  ].join('\n');
+  const first = items[0];
+  return (
+    <MrStatusChip tone={tone} href={first.url} tip={tip} icon={icon}>
+      {first.reference}
+      {items.length > 1 ? `+${items.length - 1}` : ''}
+    </MrStatusChip>
   );
 }
 
@@ -183,9 +368,33 @@ const MR_STALE_MS = 300_000;
 const sessionTimers = new Map<string, number>();
 const sessionLastFetch = new Map<string, number>();
 const sessionLastKey = new Map<string, string>();
+const sessionMe = new Map<string, string>();
+const sessionMeInFlight = new Map<string, Promise<string | undefined>>();
+const hostArg = (host: string) => `--hostname ${shellQuote(host)}`;
+
+async function currentMrUser(ctx: SessionViewContext & PluginApi, hostname: unknown): Promise<string | undefined> {
+  const host = forgeHost(hostname) ?? 'gitlab.com';
+  const cached = sessionMe.get(host);
+  if (cached) return cached;
+  const running = sessionMeInFlight.get(host);
+  if (running) return running;
+  const request = ctx
+    .exec(forgeCliCommand('glab', `api ${hostArg(host)} user`))
+    .then((out) => {
+      const username = (JSON.parse(out) as { username?: string }).username;
+      if (username) sessionMe.set(host, username);
+      return username;
+    })
+    .catch(() => undefined)
+    .finally(() => sessionMeInFlight.delete(host));
+  sessionMeInFlight.set(host, request);
+  return request;
+}
 
 interface RawMrListItem {
   iid?: number;
+  sha?: string;
+  merged_at?: string;
   title?: string;
   draft?: boolean;
   web_url?: string;
@@ -215,7 +424,14 @@ export function restMrPeople(raw: RawMrDetail): MrPeople {
 }
 
 interface RawMrDiscussion {
-  notes?: { resolvable?: boolean; resolved?: boolean | null }[];
+  notes?: {
+    resolvable?: boolean;
+    resolved?: boolean | null;
+    /** GitLab's own bookkeeping ("changed the description", …) — never a reply. */
+    system?: boolean;
+    created_at?: string;
+    author?: { username?: string };
+  }[];
 }
 
 /**
@@ -229,16 +445,55 @@ export function countOpenThreads(discussions: RawMrDiscussion[]): number {
   ).length;
 }
 
+/**
+ * REST discussions → the shared thread shape. A thread is resolved when none
+ * of its resolvable notes is open — a system note inside it (`resolved: null`)
+ * must neither keep it open nor count as the last word, or a finished thread
+ * reads as "waiting on you" (same rule as `countOpenThreads`).
+ */
+export function normalizeRestDiscussions(discussions: RawMrDiscussion[]): MrDiscussion[] {
+  return discussions.map((discussion) => {
+    const notes = discussion.notes ?? [];
+    const replies = notes.filter((note) => note.system !== true);
+    return {
+      resolvable: notes.some((note) => note.resolvable === true),
+      resolved: !notes.some((note) => note.resolvable === true && note.resolved !== true),
+      notes: replies.map((note) => note.author?.username ?? '').filter(Boolean),
+      lastAt: replies[replies.length - 1]?.created_at,
+    };
+  });
+}
+
+async function fetchAllRestDiscussions(
+  ctx: SessionViewContext & PluginApi,
+  root: string,
+  iid: number,
+): Promise<RawMrDiscussion[]> {
+  const discussions: RawMrDiscussion[] = [];
+  for (let page = 1; ; page += 1) {
+    const out = await ctx.exec(
+      `glab api "projects/:fullpath/merge_requests/${iid}/discussions?per_page=100&page=${page}"`,
+      root,
+    );
+    const parsed = JSON.parse(out) as unknown;
+    if (!Array.isArray(parsed)) break;
+    discussions.push(...(parsed as RawMrDiscussion[]));
+    if (parsed.length < 100) break;
+  }
+  return discussions;
+}
+
 async function refreshSessionMrs(ctx: SessionViewContext & PluginApi) {
   const session = ctx.getSession();
   const root = session.repo?.root;
   const branch = session.repo?.branch;
   const had =
-    (((ctx.pluginState as { mrs?: SessionMr[] } | undefined)?.mrs?.length) ?? 0) > 0;
+    (((ctx.pluginState as { mrs?: SessionMr[] } | undefined)?.mrs?.length) ?? 0) > 0 ||
+    !!(ctx.pluginState as { merged?: SessionMerged | null } | undefined)?.merged;
   const hostname = (ctx.pluginSettings as { hostname?: unknown } | undefined)?.hostname;
   // A repo on GitHub is gh-pr's — don't spawn glab for it on every refresh.
   if (!root || !branch || forgeOfRemote(session.repo?.remote, { gitlab: hostname }) === 'github') {
-    if (had) ctx.updatePluginState({ mrs: [] });
+    if (had) ctx.updatePluginState({ mrs: [], merged: null });
     return;
   }
 
@@ -258,11 +513,13 @@ async function refreshSessionMrs(ctx: SessionViewContext & PluginApi) {
 
   // Per-MR detail calls add the head pipeline status and the open-thread
   // count (both absent from list output).
+  const me = await currentMrUser(ctx, hostname);
   const mrs = await Promise.all(
     list.slice(0, 5).map(async (item): Promise<SessionMr> => {
       const iid = Math.trunc(Number(item.iid));
       let pipeline: string | null = null;
       let threadCount: number | undefined;
+      let threadSummary: MrThreadSummary | undefined;
       try {
         const detail = await ctx.exec(
           `glab api "projects/:fullpath/merge_requests/${iid}"`,
@@ -277,13 +534,13 @@ async function refreshSessionMrs(ctx: SessionViewContext & PluginApi) {
         // pipeline stays unknown
       }
       try {
-        const out = await ctx.exec(
-          `glab api "projects/:fullpath/merge_requests/${iid}/discussions?per_page=100"`,
-          root,
-        );
-        const parsed = JSON.parse(out) as unknown;
-        if (Array.isArray(parsed)) {
-          threadCount = countOpenThreads(parsed as RawMrDiscussion[]);
+        const discussions = await fetchAllRestDiscussions(ctx, root, iid);
+        threadCount = countOpenThreads(discussions);
+        if (me) {
+          threadSummary = summarizeOpenThreads(
+            { discussions: normalizeRestDiscussions(discussions) },
+            me,
+          );
         }
       } catch {
         // thread count stays unknown — the panel falls back to the boolean chip
@@ -297,13 +554,45 @@ async function refreshSessionMrs(ctx: SessionViewContext & PluginApi) {
         conflicts: item.has_conflicts ?? false,
         discussionsResolved: item.blocking_discussions_resolved ?? true,
         openThreads: threadCount,
+        threadSummary,
         mergeStatus: (item.detailed_merge_status ?? '').toLowerCase(),
         pipeline,
       };
     }),
   );
 
-  ctx.updatePluginState({ mrs });
+  ctx.updatePluginState({ mrs, merged: mrs.length === 0 ? await mergedFor(ctx, root, branch) : null });
+}
+
+/** The branch's merged MR when no open one exists and HEAD continues it. */
+async function mergedFor(
+  ctx: SessionViewContext & PluginApi,
+  root: string,
+  branch: string,
+): Promise<SessionMerged | null> {
+  let list: RawMrListItem[];
+  try {
+    const parsed = JSON.parse((await ctx.exec(mergedMrListCommand(branch), root)) || '[]') as unknown;
+    list = Array.isArray(parsed) ? (parsed as RawMrListItem[]) : [];
+  } catch {
+    return null;
+  }
+  const candidates: MergedCandidate[] = list.flatMap((item) =>
+    item.sha
+      ? [
+          {
+            reference: item.references?.short ?? `!${item.iid}`,
+            title: item.title ?? '',
+            url: item.web_url ?? '',
+            sha: item.sha,
+            mergedAt: item.merged_at,
+          },
+        ]
+      : [],
+  );
+  return (
+    (await findMerged(candidates, (script) => ctx.exec(script, root), repoSig(ctx.getSession().repo))) ?? null
+  );
 }
 
 function scheduleSessionRefresh(
@@ -323,7 +612,10 @@ function scheduleSessionRefresh(
         const branch = session.repo?.branch;
         const key = root && branch ? `${root}@${branch}` : '';
         const stale = Date.now() - (sessionLastFetch.get(id) ?? 0) > MR_STALE_MS;
-        if (key !== sessionLastKey.get(id) || stale) {
+        // a merged branch: new commits/edits since the last probe change the chip
+        const merged = (ctx.pluginState as { merged?: SessionMerged | null } | undefined)?.merged;
+        const moved = !!merged && merged.sig !== repoSig(session.repo);
+        if (key !== sessionLastKey.get(id) || stale || moved) {
           void refreshSessionMrs(ctx);
         }
       },
@@ -503,10 +795,11 @@ async function mrWatchTick(args: {
  *
  * 1. One query for the three lists, with GitLab's own thread/note counters
  *    instead of discussions (2–6 s). That covers everything "mine" needs.
- * 2. Discussions (who wrote last in my threads) only for review MRs, which
- *    `mrWaitingForMe` reads — `DISCUSSION_BATCH` MRs per aliased query
- *    (8 took ~7 s), and only for MRs whose counters changed since the last
- *    refresh (`discussionCache`). A quiet poll is a single glab call.
+ * 2. Discussions (who wrote last in open threads) for every displayed MR
+ *    with open threads — `DISCUSSION_BATCH` MRs per aliased query
+ *    (8 took ~7 s), following each connection's cursor until complete, and
+ *    only for MRs whose counters changed since the last refresh
+ *    (`discussionCache`). A quiet poll is a single glab call.
  *
  * `updatedAt` is no change signal: a comment can land after it unchanged.
  */
@@ -520,7 +813,8 @@ const MR_OVERVIEW_QUERY = `query { currentUser { username
 
 // notes(last: 20): only a thread's newest notes matter — `mrWaitingForMe`
 // reads who wrote last — the same window as gh-pr's `comments(last: 20)`.
-const MR_DISCUSSIONS_FIELDS = `discussions(first: 100) { nodes { resolvable resolved notes(last: 20) { nodes { author { username } } } } }`;
+const mrDiscussionsFields = (afterVar?: string) =>
+  `discussions(first: 100${afterVar ? `, after: $${afterVar}` : ''}) { pageInfo { hasNextPage endCursor } nodes { resolvable resolved notes(last: 20) { nodes { createdAt system author { username } } } } }`;
 
 /** MRs per discussions query, and how many such queries run at once. */
 const DISCUSSION_BATCH = 8;
@@ -554,9 +848,6 @@ function setOverview(next: MrOverview) {
 
 /** The GitLab host a URL host stands for in the overview (`undefined` = gitlab.com). */
 const overviewHost = () => (overview.host ?? 'gitlab.com').toLowerCase();
-
-/** `--hostname` for one GitLab host. */
-const hostArg = (host: string) => `--hostname ${shellQuote(host)}`;
 
 /**
  * Per-MR people cache behind dev-workflow's role lookup (`MrResolver`):
@@ -624,10 +915,11 @@ interface RawGqlMr {
   project?: { fullPath?: string };
   headPipeline?: { status?: string } | null;
   discussions?: {
+    pageInfo?: { hasNextPage?: boolean; endCursor?: string | null };
     nodes?: {
       resolvable?: boolean;
       resolved?: boolean;
-      notes?: { nodes?: { author?: { username?: string } }[] };
+      notes?: { nodes?: { createdAt?: string; system?: boolean; author?: { username?: string } }[] };
     }[];
   };
 }
@@ -668,11 +960,15 @@ function normalizeMr(raw: RawGqlMr): GlabMrItem {
 }
 
 function normalizeDiscussions(raw: RawGqlMr['discussions']): MrDiscussion[] {
-  return (raw?.nodes ?? []).map((d) => ({
-    resolvable: d.resolvable ?? false,
-    resolved: d.resolved ?? false,
-    notes: (d.notes?.nodes ?? []).map((n) => n.author?.username ?? ''),
-  }));
+  return (raw?.nodes ?? []).map((d) => {
+    const replies = (d.notes?.nodes ?? []).filter((n) => n.system !== true);
+    return {
+      resolvable: d.resolvable ?? false,
+      resolved: d.resolved ?? false,
+      notes: replies.map((n) => n.author?.username ?? ''),
+      lastAt: replies[replies.length - 1]?.createdAt,
+    };
+  });
 }
 
 /** The same key `normalizeMr` gives the item. */
@@ -697,15 +993,15 @@ export function mergeMine<T extends GlabMrItem>(
 
 let refreshInFlight: Promise<void> | null = null;
 
-const EXEC_TRUNCATED_MARKER = '[axn-term: output truncated';
-
-/** Auth hint only fits errors glab itself raised, not output-size ones. */
-const isAuthHintRelevant = (error?: string) =>
-  !(error ?? '').startsWith('glab output too large') && !(error ?? '').includes(GRAPHQL_TIMEOUT_SUMMARY);
 
 /** `glab mr list` for the MRs whose source is `branch` (single-quoted: git allows `$(…)` in names). */
 export function mrListCommand(branch: string): string {
   return forgeCliCommand('glab', `mr list -s ${shellQuote(branch)} -F json -P 10`);
+}
+
+/** `glab mr list --merged` for the branch: its merged MRs with the head they merged at. */
+export function mergedMrListCommand(branch: string): string {
+  return forgeCliCommand('glab', `mr list -s ${shellQuote(branch)} --merged -F json -P 5`);
 }
 
 /** The app-wide overview command (`--hostname` for self-hosted GitLab). */
@@ -732,32 +1028,71 @@ export function mrOverviewCommand(hostname?: unknown): string {
  */
 export function mrDiscussionsCommand(
   hostname: unknown,
-  mrs: { project: string; iid: number | string }[],
+  mrs: { project: string; iid: number | string; after?: string }[],
 ): string {
-  const decl = mrs.map((_, i) => `$p${i}: ID!, $i${i}: String!`).join(', ');
+  const decl = mrs
+    .map((mr, i) => `$p${i}: ID!, $i${i}: String!${mr.after ? `, $a${i}: String!` : ''}`)
+    .join(', ');
   const body = mrs
-    .map((_, i) => `m${i}: project(fullPath: $p${i}) { mergeRequest(iid: $i${i}) { ${MR_DISCUSSIONS_FIELDS} } }`)
+    .map((mr, i) => `m${i}: project(fullPath: $p${i}) { mergeRequest(iid: $i${i}) { ${mrDiscussionsFields(mr.after ? `a${i}` : undefined)} } }`)
     .join(' ');
   const vars: Record<string, string> = {};
   mrs.forEach((mr, i) => {
     vars[`p${i}`] = mr.project;
     vars[`i${i}`] = String(mr.iid);
+    if (mr.after) vars[`a${i}`] = mr.after;
   });
   return graphqlCommand(hostname, `query(${decl}) { ${body} }`, vars);
 }
 
 /** Parse `glab api graphql` output into its `data`; throws on any failure. */
 function parseGraphql<T>(out: string): T | undefined {
-  // plugin_exec caps output and appends a marker; JSON.parse would only
-  // report "Expected '}'" — name the real cause instead.
-  if (out.includes(EXEC_TRUNCATED_MARKER)) {
-    throw new Error(`glab output too large: ${out.slice(out.lastIndexOf('[axn-term:'))}`);
-  }
+  assertNotTruncated('glab', out);
   const parsed = JSON.parse(out) as { data?: T; errors?: { message?: string }[] };
   if (parsed.errors?.length) {
     throw new Error(parsed.errors.map((e) => e.message ?? 'graphql error').join(' '));
   }
   return parsed.data;
+}
+
+async function fetchDiscussionBatch(
+  exec: (command: string) => Promise<string>,
+  hostname: unknown,
+  batch: RawGqlMr[],
+): Promise<Map<string, MrDiscussion[]>> {
+  const discussions = new Map<string, MrDiscussion[]>();
+  const cursors = new Map<string, string | undefined>();
+  let pending = batch;
+  while (pending.length > 0) {
+    type Gql = { mergeRequest?: { discussions?: RawGqlMr['discussions'] } | null } | null;
+    const data = parseGraphql<Record<string, Gql>>(
+      await exec(
+        mrDiscussionsCommand(
+          hostname,
+          pending.map((raw) => ({
+            project: raw.project?.fullPath ?? '',
+            iid: raw.iid ?? '',
+            after: cursors.get(rawKey(raw)),
+          })),
+        ),
+      ),
+    );
+    const next: RawGqlMr[] = [];
+    pending.forEach((raw, i) => {
+      const page = data?.[`m${i}`]?.mergeRequest?.discussions;
+      const key = rawKey(raw);
+      discussions.set(key, [
+        ...(discussions.get(key) ?? []),
+        ...normalizeDiscussions(page),
+      ]);
+      if (page?.pageInfo?.hasNextPage && page.pageInfo.endCursor) {
+        cursors.set(key, page.pageInfo.endCursor);
+        next.push(raw);
+      }
+    });
+    pending = next;
+  }
+  return discussions;
 }
 
 /** `fn` over `items`, at most `limit` at a time; results keep the input order. */
@@ -808,12 +1143,23 @@ export function refreshMrOverview(settings?: {
       const authoredRaw = user.authoredMergeRequests?.nodes ?? [];
       const reviewRaw = user.reviewRequestedMergeRequests?.nodes ?? [];
 
-      // Step two: discussions for review MRs whose counters moved.
-      const reviewKeys = new Set(reviewRaw.map(rawKey));
-      for (const key of discussionCache.keys()) if (!reviewKeys.has(key)) discussionCache.delete(key);
+      // Step two: paginate discussions for every displayed MR whose counters moved.
+      // The overview counters are authoritative for the total; the discussions
+      // pages provide the latest author needed for responsibility classification.
+      const allRaw = [...assignedRaw, ...authoredRaw, ...reviewRaw];
+      const allKeys = new Set(allRaw.map(rawKey));
+      for (const key of discussionCache.keys()) if (!allKeys.has(key)) discussionCache.delete(key);
       const stale = new Map<string, RawGqlMr>();
-      for (const raw of reviewRaw) {
-        if (discussionCache.get(rawKey(raw))?.stamp !== discussionStamp(raw)) stale.set(rawKey(raw), raw);
+      for (const raw of allRaw) {
+        const hasOpen =
+          raw.resolvableDiscussionsCount === undefined ||
+          raw.resolvedDiscussionsCount === undefined ||
+          raw.resolvableDiscussionsCount > raw.resolvedDiscussionsCount;
+        if (hasOpen && discussionCache.get(rawKey(raw))?.stamp !== discussionStamp(raw)) {
+          stale.set(rawKey(raw), raw);
+        } else if (!hasOpen) {
+          discussionCache.delete(rawKey(raw));
+        }
       }
       const batches: RawGqlMr[][] = [];
       const pending = [...stale.values()];
@@ -822,19 +1168,15 @@ export function refreshMrOverview(settings?: {
       let firstError: unknown;
       await mapLimit(batches, DISCUSSION_BATCHES_AT_ONCE, async (batch) => {
         try {
-          type Gql = { mergeRequest?: { discussions?: RawGqlMr['discussions'] } | null } | null;
-          const d = parseGraphql<Record<string, Gql>>(
-            await rt.exec(
-              mrDiscussionsCommand(
-                settings?.hostname,
-                batch.map((raw) => ({ project: raw.project?.fullPath ?? '', iid: raw.iid ?? '' })),
-              ),
-            ),
+          const discussions = await fetchDiscussionBatch(
+            (command) => rt.exec(command),
+            settings?.hostname,
+            batch,
           );
-          batch.forEach((raw, i) => {
+          batch.forEach((raw) => {
             discussionCache.set(rawKey(raw), {
               stamp: discussionStamp(raw),
-              discussions: normalizeDiscussions(d?.[`m${i}`]?.mergeRequest?.discussions),
+              discussions: discussions.get(rawKey(raw)) ?? [],
             });
           });
         } catch (e) {
@@ -845,10 +1187,16 @@ export function refreshMrOverview(settings?: {
         }
       });
       if (batches.length > 0 && failed === batches.length) throw firstError;
-      const toItem = (raw: RawGqlMr): GlabMrItem => ({
-        ...normalizeMr(raw),
-        discussions: discussionCache.get(rawKey(raw))?.discussions ?? [],
-      });
+      const toItem = (raw: RawGqlMr): GlabMrItem => {
+        const cached = discussionCache.get(rawKey(raw));
+        return {
+          ...normalizeMr(raw),
+          discussions: cached?.discussions ?? [],
+          threadSummary: cached
+            ? summarizeOpenThreads({ discussions: cached.discussions }, user.username ?? '')
+            : undefined,
+        };
+      };
       const assigned = assignedRaw.map(toItem);
       const authored = authoredRaw.map(toItem);
       const review = reviewRaw.map(toItem);
@@ -905,6 +1253,58 @@ function projectShort(fullPath: string): string {
   return parts.length > 1 ? parts.slice(1).join('/') : fullPath;
 }
 
+export { relativeAgo };
+
+export function threadSummaryTip(open: number, summary?: MrThreadSummary, now = Date.now()): string {
+  const plural = (n: number) => `${n} open thread${n === 1 ? '' : 's'}`;
+  if (!summary) return `${plural(open)} · last commenter unavailable`;
+  const lines = [plural(open)];
+  if (summary.waitingForMe > 0) lines.push(`• ${summary.waitingForMe} last answered by someone else — your move`);
+  if (summary.waitingForOther > 0) lines.push(`• ${summary.waitingForOther} last answered by you — waiting on others`);
+  const unknown = open - summary.waitingForMe - summary.waitingForOther;
+  if (unknown > 0) lines.push(`• ${unknown} without a loaded last comment`);
+  if (summary.lastComment) {
+    const ago = relativeAgo(summary.lastComment.at, now);
+    lines.push(`Last comment by ${summary.lastComment.author}${ago ? ` · ${ago}` : ''}`);
+  }
+  return lines.join('\n');
+}
+
+function threadSummaryColor(summary?: MrThreadSummary): string {
+  if (!summary) return 'var(--orange)';
+  if (summary.waitingForMe > 0) return 'var(--red)';
+  if (summary.waitingForOther > 0) return 'var(--yellow)';
+  return 'var(--orange)';
+}
+
+export function ThreadIndicator({
+  open,
+  summary,
+  children,
+}: {
+  open: number;
+  summary?: MrThreadSummary;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className="flex shrink-0 items-center gap-0.5"
+      data-tip={threadSummaryTip(open, summary)}
+      style={{ color: threadSummaryColor(summary) }}
+    >
+      <MessageSquare className="h-3 w-3" />
+      {children}
+    </span>
+  );
+}
+
+function sessionThreadLabel(mr: SessionMr): string | null {
+  if (mr.openThreads === undefined) return mr.discussionsResolved ? null : 'open threads';
+  return mr.openThreads > 0
+    ? `${mr.openThreads} open thread${mr.openThreads === 1 ? '' : 's'}`
+    : null;
+}
+
 // ---------------------------------------------------------------------------
 // Session view — MRs open on the session's current branch
 // ---------------------------------------------------------------------------
@@ -926,16 +1326,7 @@ function SessionMrs({ ctx }: { ctx: SessionViewContext & PluginApi }) {
     <div className="mb-2">
       <div className="flex flex-col gap-1 text-[11px]">
         {mrs.map((mr) => {
-          // `openThreads` is authoritative once fetched; snapshots without it
-          // fall back to the boolean `discussionsResolved` chip.
-          const threadLabel =
-            mr.openThreads !== undefined
-              ? mr.openThreads > 0
-                ? `${mr.openThreads} open thread${mr.openThreads === 1 ? '' : 's'}`
-                : null
-              : mr.discussionsResolved
-                ? null
-                : 'open threads';
+          const threadLabel = sessionThreadLabel(mr);
           return (
             <div key={mr.iid} className="flex flex-col gap-0.5">
               <div className="flex items-center gap-1">
@@ -958,10 +1349,9 @@ function SessionMrs({ ctx }: { ctx: SessionViewContext & PluginApi }) {
                   <span className="rounded bg-[color-mix(in_srgb,var(--red)_20%,transparent)] px-1 text-[var(--red)]">conflicts</span>
                 )}
                 {threadLabel && (
-                  <span className="flex items-center gap-0.5 text-[var(--orange)]">
-                    <MessageSquare className="h-3 w-3" />
+                  <ThreadIndicator open={mr.openThreads ?? 0} summary={mr.threadSummary}>
                     {threadLabel}
-                  </span>
+                  </ThreadIndicator>
                 )}
                 {mr.pipeline && <PipelineChip status={mr.pipeline} />}
               </div>
@@ -1139,10 +1529,9 @@ function MrRow({ mr, badge, env, showDescription = true }: { showDescription?: b
             </span>
           )}
           {threads > 0 && (
-            <span className="flex shrink-0 items-center gap-0.5 text-[10px] text-[var(--orange)]">
-              <MessageSquare className="h-3 w-3" />
+            <ThreadIndicator open={threads} summary={mr.threadSummary}>
               {threads}
-            </span>
+            </ThreadIndicator>
           )}
           {mr.pipeline && (
             <span className="shrink-0 text-[10px]">
@@ -1333,7 +1722,7 @@ function GlabMrView({
           <div className="rounded-[var(--radius-lg)] bg-[var(--raised)] p-3.5 text-xs leading-relaxed text-[var(--text-primary)] shadow-[0_0_0_1px_var(--hairline)]">
             <div className="mb-1 font-semibold text-[var(--red)]">Failed to load merge requests</div>
             <div className="mb-2 text-[var(--text-secondary)]">{data.error}</div>
-            {isAuthHintRelevant(data.error) && (
+            {isAuthHintRelevant('glab', data.error) && (
               <div className="text-[var(--text-secondary)]">
                 Check <code className="text-[var(--accent)]">{authCommand('glab', 'status', data.host)}</code> in a shell.
               </div>
@@ -1381,7 +1770,15 @@ export const glabMrPlugin: SessionViewPlugin = {
   title: 'GitLab merge requests',
   logo: 'GitMerge',
   version: '0.1.0',
+  sessionIdentifiers: glabMrIdentifiers,
   settings: [
+    {
+      key: 'ticketRegex',
+      label: 'Ticket regex',
+      description:
+        'Regex for spotting ticket keys in merge request titles (e.g. `[A-Z][A-Z0-9_]+-\\d+`). When set, spotted tickets are advertised as session identifiers.',
+      type: 'string',
+    },
     {
       key: 'showInPanel',
       label: 'Show merge requests in the session panel',
@@ -1451,29 +1848,23 @@ export const glabMrPlugin: SessionViewPlugin = {
         if (settings?.showInTitle === false) return null;
         const state = ctx.pluginState as { mrs?: SessionMr[] } | undefined;
         const mrs = state?.mrs ?? [];
-        if (mrs.length === 0) return null;
-        const first = mrs[0];
-        return (
-          <a
-            href={first.url}
-            target="_blank"
-            rel="noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            data-tip={['GitLab', ...mrs.map((m) => `${m.reference} ${m.title}`)].join('\n')}
-            className="flex shrink-0 items-center gap-0.5 font-mono text-[9px] leading-none text-[var(--accent)] hover:underline"
-          >
-            <GitMerge className="h-2.5 w-2.5" />
-            {first.reference}
-            {mrs.length > 1 ? `+${mrs.length - 1}` : ''}
-          </a>
-        );
+        if (mrs.length === 0) {
+          const merged = (ctx.pluginState as { merged?: SessionMerged | null } | undefined)?.merged;
+          return merged ? (
+            <SessionMergedChip forge="GitLab" icon={<GitMerge className="h-2.5 w-2.5" />} merged={merged} />
+          ) : null;
+        }
+        return <SessionMrChip forge="GitLab" icon={<GitMerge className="h-2.5 w-2.5" />} items={mrs} />;
       },
       tip: (ctx) => {
         const settings = ctx.pluginSettings as { showInTitle?: boolean } | undefined;
         if (settings?.showInTitle === false) return null;
         const mrs =
           (ctx.pluginState as { mrs?: SessionMr[] } | undefined)?.mrs ?? [];
-        if (mrs.length === 0) return null;
+        if (mrs.length === 0) {
+          const merged = (ctx.pluginState as { merged?: SessionMerged | null } | undefined)?.merged;
+          return merged ? `${merged.reference}: merged — ${merged.title}` : null;
+        }
         const first = mrs[0];
         return `${first.reference}${mrs.length > 1 ? ` +${mrs.length - 1}` : ''}: open merge request${mrs.length > 1 ? 's' : ''} on this branch — ${first.title}`;
       },

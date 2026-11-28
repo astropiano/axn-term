@@ -2,15 +2,16 @@ import { t } from '@lingui/core/macro';
 import { PublishPanelStatus } from '../PanelStatusSection';
 import { i18n } from '../../i18n';
 import { useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { load as loadYaml, dump as dumpYaml } from 'js-yaml';
-import { AlertTriangle, ChevronLeft, ChevronRight, Columns3, Loader2, Play, Workflow } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, ChevronRight, Columns3, GripVertical, Loader2, Play, Workflow } from 'lucide-react';
 import type { ShellSession, Workspace } from '../../types';
 import { SessionIcon } from '../SessionPanel';
 import { RailItem } from '../RailItem';
 import { usePluginSettings } from '../PluginSettingsProvider';
 import { WorkspacePicker } from '../../WorkspacePicker';
 import { axnLog } from '../log';
-import { promptArg, shellQuote, shellWord } from '../../shellQuote';
+import { bracketedPaste, echoReply, promptArg, shellQuote, shellWord } from '../../shellQuote';
 import { shellTokens } from '../shellCommandSupport';
 import { forgeOfRemote } from './forge';
 import { pickFromList } from '../pickerHost';
@@ -28,15 +29,27 @@ import {
 } from './mrActions';
 import { MR_ROLES, type MrRole } from './forge';
 import { normalizeReviewAgent } from '../gitReview';
-import { checkoutsOf, localCheckouts, parseRepoRoots, remoteMatchesProject } from '../repoDirectory';
+import {
+  checkoutsOf,
+  remoteMatchesProject,
+  type RepoCheckout,
+} from '../repoDirectory';
 import { ticketListKey, useTicketLists, type Ticket } from './ticketSources';
 import type { PluginSettings } from '../pluginSettings';
 import { shellServices } from '../../services';
 import {
+  mainCheckoutOf,
   normPath,
+  prepareTicketWorktree,
+  resolveMainCheckout,
+  ticketRepoCandidates,
+  ticketWorktreeScript,
   worktreeBranchFor,
   worktreeDirFor,
 } from './worktrees';
+
+// Moved to the worktrees plugin (one worktree convention); re-exported for importers.
+export { mainCheckoutOf, ticketWorktreeScript };
 import type {
   PluginApi,
   PluginCommand,
@@ -194,6 +207,16 @@ export interface WorkflowDef {
   vars?: WorkflowVarSpec[];
   /** Optional allowlist: state -> states it may move to. Absent = free movement. */
   transitions?: Record<string, string[]>;
+  /**
+   * Which clone an MR review hangs its worktree off. `first` (default): the
+   * best clone of the MR's project from repo discovery — the axn-dev
+   * `repos:` entry, else the lowest-numbered main checkout. `session`: the
+   * clicking session's clone, as before. Either falls back to the other
+   * when it finds nothing.
+   */
+  clone?: 'first' | 'session';
+  /** Optional workflow-card content. Unlisted sections use the default card. */
+  card?: WorkflowCardField[];
   /** Runnable actions per state — several named actions may share one state. */
   steps: Record<string, WorkflowAction[]>;
   /**
@@ -208,7 +231,22 @@ export interface WorkflowDef {
    * `description` key inside a named-actions map.
    */
   descriptions?: Record<string, string>;
+  /**
+   * Workspace (by name, case-insensitive) the review button opens its session in,
+   * ahead of the clicking session's workspace. An unknown name falls back to
+   * the usual choice.
+   */
+  workspace?: string;
 }
+
+export type WorkflowCardField = 'summary' | 'ticket' | 'vars' | 'navigation' | 'actions';
+const DEFAULT_WORKFLOW_CARD: WorkflowCardField[] = [
+  'summary',
+  'ticket',
+  'vars',
+  'navigation',
+  'actions',
+];
 
 export interface WorkflowTickets {
   /** Enricher id whose fields carry the status (default `jira`). */
@@ -407,6 +445,16 @@ export function parseWorkflows(settings: unknown): WorkflowDef[] {
         ? (to as unknown[]).filter((s): s is string => typeof s === 'string')
         : [];
     }
+    const cardRaw = w.card;
+    const cardValues =
+      cardRaw && typeof cardRaw === 'object' && !Array.isArray(cardRaw)
+        ? (cardRaw as Record<string, unknown>).fields
+        : cardRaw;
+    const card = Array.isArray(cardValues)
+      ? cardValues.filter((v): v is WorkflowCardField =>
+          typeof v === 'string' && DEFAULT_WORKFLOW_CARD.includes(v as WorkflowCardField),
+        )
+      : undefined;
     const steps: WorkflowDef['steps'] = {};
     const descriptions: Record<string, string> = {};
     const stepsRaw = (w.steps ?? {}) as Record<string, unknown>;
@@ -454,9 +502,12 @@ export function parseWorkflows(settings: unknown): WorkflowDef[] {
         return vars.length > 0 ? vars : undefined;
       })(),
       transitions: Object.keys(transitions).length > 0 ? transitions : undefined,
+      clone: w.clone === 'session' ? 'session' : undefined,
+      card: card && card.length > 0 ? card : undefined,
       tickets: parseWorkflowTickets(w.tickets, states),
       steps,
       descriptions: Object.keys(descriptions).length > 0 ? descriptions : undefined,
+      workspace: typeof w.workspace === 'string' && w.workspace.trim() ? w.workspace.trim() : undefined,
     });
   }
   return defs;
@@ -1486,6 +1537,8 @@ function affordanceKey(ctx: Ctx, def: WorkflowDef, state: string, checks?: Recor
  */
 const pendingChecks = new Map<string, { sessionId: string; state: string; name: string }>();
 
+export { bracketedPaste };
+
 /**
  * Execute the Run action for one named action. `shell` actions type the
  * launch command at a free prompt; when the action's agent already owns the
@@ -1585,7 +1638,7 @@ async function runAction(
       axnLog('warn', 'dev-workflow', `run '${action.name}': no prompt to send to '${process}'`);
       return;
     }
-    await ctx.writeToSession(`\x1b[200~${prompt}\x1b[201~\r`).catch(() => {});
+    await ctx.writeToSession(`${bracketedPaste(prompt)}\r`).catch(() => {});
     return;
   }
   try {
@@ -1921,7 +1974,7 @@ function scheduleReconcile(ctx: Ctx): void {
 // Commands + menu items
 // ---------------------------------------------------------------------------
 
-const echo = (msg: string) => `echo ${JSON.stringify(msg)}`;
+const echo = (msg: string) => echoReply(msg);
 
 /** Shell-ish tokenizer for command args — honours single/double quotes. */
 export { shellTokens };
@@ -2069,29 +2122,6 @@ const pendingReviews = new Map<
 >();
 
 /**
- * The main checkout behind `root`, given git's absolute common dir
- * (`git rev-parse --path-format=absolute --git-common-dir`). A linked
- * worktree's common dir is the main checkout's `.git`, so its parent is the
- * repo every review worktree hangs off — without this, a review started from
- * a session in `…/worktrees/foo` nested its worktree at
- * `…/worktrees/worktrees/foo-mr-N`. Bare repos and unexpected output keep
- * `root`.
- */
-export function mainCheckoutOf(root: string, commonDir: string): string {
-  const dir = commonDir.trim().replace(/\/+$/, '');
-  if (!dir.startsWith('/') || !dir.endsWith('/.git')) return root;
-  return dir.slice(0, -'/.git'.length) || root;
-}
-
-/** `mainCheckoutOf` through git; any failure keeps `root`. */
-async function resolveMainCheckout(api: Ctx, root: string): Promise<string> {
-  const out = await api
-    .exec(`git -C ${shellQuote(root)} rev-parse --path-format=absolute --git-common-dir`, root)
-    .catch(() => '');
-  return mainCheckoutOf(root, String(out ?? ''));
-}
-
-/**
  * The 'review' contribution rendered on MR rows in glab-mr: resolve the
  * session whose repo hosts the MR, fetch the merge/pull-request head ref
  * (GitLab `merge-requests/N/head`, GitHub `pull/N/head`), create a worktree
@@ -2142,17 +2172,24 @@ export async function startMrReview(
   // misleading 'couldn't find remote ref' error. The any-repo fallback is
   // for project-less refs (session MR rows, bare `!N`), where the repo is
   // implied by the session the row lives on.
-  const sess = mrReviewSession(env, project);
+  // Default: the project's best known clone, not whichever session was last
+  // selected (that picked ai-accelerator-10 over the first clone). The git
+  // work runs through any session — every command names the repo explicitly
+  // with `git -C`. `clone: session` restores the clicking session's clone.
+  let clone: RepoCheckout | undefined;
+  if (def.clone !== 'session' && project && env.checkouts) {
+    clone = checkoutsOf(await env.checkouts().catch(() => []), project)[0];
+  }
+  const sess = clone ? undefined : mrReviewSession(env, project);
   const api = sess ? env.apiFor(sess.id) : undefined;
   let root = sess?.repo?.root;
   let remote = sess?.repo?.remote;
   let host = root ? api : undefined;
   if (!root && project && env.checkouts) {
-    // No session inside the repo: a local clone known to repo discovery
-    // (repo-dir providers such as axn-dev + the forge plugin's repo-roots).
-    // The git work runs through any session — every command names the repo
-    // explicitly with `git -C`.
-    const clone = checkoutsOf(await env.checkouts().catch(() => []), project)[0];
+    // No session inside the repo (or `clone: session` found none): a local
+    // clone known to repo discovery (repo-dir providers such as axn-dev +
+    // the forge plugin's repo-roots).
+    clone ??= checkoutsOf(await env.checkouts().catch(() => []), project)[0];
     host = env.sessions.map((s) => env.apiFor(s.id)).find(Boolean);
     if (clone && host) {
       root = clone.path;
@@ -2304,46 +2341,9 @@ export interface TicketStartEnv {
 }
 
 /**
- * Main checkouts a ticket can start in: repo-dir providers (axn-dev) plus the
- * forge plugins' `repo-roots`, and the repos of open sessions that are not
- * themselves linked worktrees.
- */
-async function ticketRepoCandidates(host: Ctx, env: TicketStartEnv): Promise<string[]> {
-  const roots = [
-    ...parseRepoRoots(env.settings['glab-mr']?.repoRoots),
-    ...parseRepoRoots(env.settings['gh-pr']?.repoRoots),
-  ];
-  const found = await localCheckouts((c, cwd) => host.exec(c, cwd), roots).catch(() => []);
-  const paths = new Set<string>();
-  for (const c of found) if (c.isMain !== false) paths.add(normPath(c.path));
-  for (const s of env.sessions) {
-    const root = s.repo?.root;
-    if (root && !/\/worktrees\//.test(root)) paths.add(normPath(root));
-  }
-  return [...paths].sort((a, b) => a.localeCompare(b));
-}
-
-/** Shell script: reuse or create the ticket worktree off the default branch. */
-export function ticketWorktreeScript(root: string, dir: string, branch: string): string {
-  const r = shellQuote(root);
-  const d = shellQuote(dir);
-  const b = shellQuote(branch);
-  return [
-    `if git -C ${d} rev-parse --is-inside-work-tree >/dev/null 2>&1; then exit 0; fi`,
-    `git -C ${r} fetch origin >/dev/null 2>&1 || true`,
-    `base=$(git -C ${r} symbolic-ref -q --short refs/remotes/origin/HEAD || echo HEAD)`,
-    `if git -C ${r} show-ref --verify --quiet refs/heads/${branch}; then`,
-    `  git -C ${r} worktree add ${d} ${b}`,
-    'else',
-    `  git -C ${r} worktree add -b ${b} ${d} "$base"`,
-    'fi',
-  ].join('\n');
-}
-
-/**
- * Start a backlog ticket: pick a repo, reuse or create
- * `<parent>/worktrees/<repo>-<KEY>` on `wt/<KEY>` (off origin's default
- * branch), open a session there and stage the binding — the ticket var
+ * Start a backlog ticket: pick a repo, reuse or create the ticket's
+ * worktree (`prepareTicketWorktree` — `<parent>/worktrees/<repo>-<KEY>-<slug>`
+ * on `wt/<KEY>-<slug>` off origin's default branch, or the one it already has), open a session there and stage the binding — the ticket var
  * filled, started in the state its tracker status enters at. A session
  * already open in that worktree is selected instead. Resolves an error
  * message, or undefined (also when the picker is dismissed).
@@ -2355,7 +2355,7 @@ export async function startTicket(
 ): Promise<string | undefined> {
   const host = env.sessions.map((s) => env.apiFor(s.id)).find(Boolean);
   if (!host) return 'open any session first — it runs the git commands';
-  const candidates = await ticketRepoCandidates(host, env);
+  const candidates = await ticketRepoCandidates(host, env.sessions, env.settings);
   if (candidates.length === 0) {
     return 'no local repo found — open a session in the repo, or set repo-roots on glab-mr/gh-pr';
   }
@@ -2369,17 +2369,23 @@ export async function startTicket(
     })),
   });
   if (!root) return undefined;
-  const dir = worktreeDirFor(root, ticket.key);
+  const wt = (env.settings.worktrees ?? {}) as { worktreeRoot?: string; nameAgent?: string };
+  let dir: string;
+  let branch: string;
+  try {
+    ({ dir, branch } = await prepareTicketWorktree(
+      host,
+      root,
+      { key: ticket.key, summary: ticket.summary },
+      { worktreeRoot: wt.worktreeRoot, nameAgent: wt.nameAgent },
+    ));
+  } catch (e) {
+    return `${ticket.key} worktree failed: ${String(e).split('\n')[0].slice(0, 200)}`;
+  }
   const open = env.sessions.find((s) => normPath(s.repo?.root ?? s.cwd) === normPath(dir));
   if (open) {
     env.selectSession(open.id);
     return undefined;
-  }
-  const branch = worktreeBranchFor(ticket.key);
-  try {
-    await host.exec(ticketWorktreeScript(root, dir, branch), root);
-  } catch (e) {
-    return `${ticket.key} worktree failed: ${String(e).split('\n')[0].slice(0, 200)}`;
   }
   const varKey = def.tickets?.var ?? 'ticket';
   const vars = expandVars(def, { [varKey]: ticket.key }, {
@@ -2421,7 +2427,11 @@ export function backlogTickets(
 export function mrReviewLaunch(
   env: MrRowEnv,
   mr: MrRef,
+  def?: Pick<WorkflowDef, 'workspace'>,
 ): { kind: 'launch'; workspaceId?: string } | { kind: 'pick' } {
+  const pinned = def?.workspace?.toLowerCase();
+  const home = pinned && (env.workspaces ?? []).find((w) => w.name.trim().toLowerCase() === pinned);
+  if (home) return { kind: 'launch', workspaceId: home.id };
   // The first workspace hosting the repo used to win, so reviews landed in
   // whichever workspace happened to hold some clone of it (VectorDB rather
   // than the one being worked in) — where nobody looked for them.
@@ -2528,7 +2538,7 @@ function MrReviewButton({ mr, env }: MrActionProps) {
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            const target = mrReviewLaunch(env, mr);
+            const target = mrReviewLaunch(env, mr, def);
             if (target.kind === 'launch') {
               launch(def, target.workspaceId);
             } else {
@@ -2891,6 +2901,7 @@ function DevWorkflowView({
     null,
   );
   const [over, setOver] = useState<string | null>(null);
+  const dragTimer = useRef<number | undefined>(undefined);
 
   const dropInstance = (sessionId: string) => {
     const next = { ...instances };
@@ -2924,6 +2935,7 @@ function DevWorkflowView({
       </div>
       {defs.map((def) => {
         const cards = Object.entries(instances).filter(([, i]) => i.workflow === def.id);
+        const cardFields = new Set<WorkflowCardField>(def.card ?? DEFAULT_WORKFLOW_CARD);
         const ticketList = def.tickets?.query
           ? ticketLists.get(ticketListKey(def.tickets.source, def.tickets.query))
           : undefined;
@@ -2943,16 +2955,30 @@ function DevWorkflowView({
                   drag.workflow === def.id &&
                   drag.from !== state &&
                   transitionAllowed(def, drag.from, state);
+                // The column the card is dragged from stays untouched: WebKit
+                // cancels a drag whose source gets restyled (opacity makes a
+                // new compositing layer) while `dragstart` is still running.
+                const isSource = drag !== null && drag.workflow === def.id && drag.from === state;
                 const dropCls = drag
-                  ? canDrop
-                    ? over === overKey
-                      ? ' border-[var(--accent)] bg-[var(--surface-hover)]'
-                      : ' border-dashed border-[var(--accent)]'
-                    : ' opacity-60'
+                  ? isSource
+                    ? ''
+                    : canDrop
+                      ? over === overKey
+                        ? ' border-[var(--accent)] bg-[var(--surface-hover)]'
+                        : ' border-dashed border-[var(--accent)]'
+                      : ' cursor-not-allowed opacity-50'
                   : '';
                 return (
                 <div
                   key={state}
+                  aria-disabled={drag !== null && !canDrop && !isSource}
+                  data-tip={
+                    drag && !isSource
+                      ? canDrop
+                        ? t`Drop here to move from ${drag.from} to ${state}`
+                        : t`Cannot move from ${drag.from} to ${state}`
+                      : undefined
+                  }
                   onDragOver={(e) => {
                     if (!canDrop) return;
                     e.preventDefault();
@@ -3018,12 +3044,23 @@ function DevWorkflowView({
                         <div
                           key={sessionId}
                           draggable={live}
+                          // WebKit otherwise treats dragging selectable card
+                          // text as a selection instead of starting HTML5 DnD.
+                          style={
+                            live
+                              ? ({ WebkitUserDrag: 'element', userSelect: 'none' } as CSSProperties)
+                              : undefined
+                          }
                           onDragStart={(e) => {
+                            e.stopPropagation();
                             e.dataTransfer.setData('application/x-axn-workflow-session', sessionId);
                             e.dataTransfer.effectAllowed = 'move';
-                            setDrag({ sessionId, workflow: def.id, from: inst.state });
+                            // After dragstart returns: restyling during it cancels the drag in WebKit.
+                            const started = { sessionId, workflow: def.id, from: inst.state };
+                            dragTimer.current = window.setTimeout(() => setDrag(started), 0);
                           }}
                           onDragEnd={() => {
+                            window.clearTimeout(dragTimer.current);
                             setDrag(null);
                             setOver(null);
                           }}
@@ -3034,6 +3071,10 @@ function DevWorkflowView({
                           }`}
                         >
                           <div className="flex items-center gap-1.5">
+                            <GripVertical
+                              aria-hidden="true"
+                              className="h-3 w-3 shrink-0 text-[var(--text-tertiary)]"
+                            />
                             {/* flex wrapper blockifies SessionIcon's inline
                                 span so its h-/w- classes apply — without it a
                                 raw-svg icon (width=100%) resolves against the
@@ -3053,7 +3094,7 @@ function DevWorkflowView({
                               {inst.sessionName ?? sessionId}
                             </span>
                           </div>
-                          {session?.summary && (
+                          {cardFields.has('summary') && session?.summary && (
                             <div
                               className="line-clamp-3 whitespace-pre-line break-words text-[11px] text-[var(--text-secondary)]"
                               data-tip={session.summary}
@@ -3061,21 +3102,23 @@ function DevWorkflowView({
                               {session.summary}
                             </div>
                           )}
-                          <TicketCardInfo
-                            def={def}
-                            state={inst.state}
-                            subject={{
-                              vars: live
-                                ? ((sessionApi(sessionId)?.pluginState as BindingState | undefined)
-                                    ?.vars ?? inst.vars)
-                                : inst.vars,
-                              session: {
-                                name: inst.sessionName ?? session?.name,
-                                cwd: inst.cwd,
-                              },
-                            }}
-                          />
-                          {(def.vars?.length ?? 0) > 0 && (
+                          {cardFields.has('ticket') && (
+                            <TicketCardInfo
+                              def={def}
+                              state={inst.state}
+                              subject={{
+                                vars: live
+                                  ? ((sessionApi(sessionId)?.pluginState as BindingState | undefined)
+                                      ?.vars ?? inst.vars)
+                                  : inst.vars,
+                                session: {
+                                  name: inst.sessionName ?? session?.name,
+                                  cwd: inst.cwd,
+                                },
+                              }}
+                            />
+                          )}
+                          {cardFields.has('vars') && (def.vars?.length ?? 0) > 0 && (
                             <div className="mt-0.5 flex flex-col gap-0.5">
                               {def.vars!.map((spec) => {
                                 const vars = live
@@ -3098,6 +3141,7 @@ function DevWorkflowView({
                               })}
                             </div>
                           )}
+                          {cardFields.has('navigation') && (
                           <div className="mt-1 flex items-center justify-between">
                             <span className="flex w-4 justify-start">
                               {live && canPrev && (
@@ -3138,7 +3182,8 @@ function DevWorkflowView({
                               )}
                             </span>
                           </div>
-                          {actions.length > 0 && (
+                          )}
+                          {cardFields.has('actions') && actions.length > 0 && (
                             <div className="mt-1 flex flex-col gap-1">
                               {actions.map((action) => {
                                 const info = actionRunInfo(action, proc, inst.state);

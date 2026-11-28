@@ -144,6 +144,23 @@ requested id instead of respawning (`spawned=false`, so `onSessionOpen`
 does not fire); `terminalRegistry.keepPtyAlive` flags PTYs whose views
 unmount during swaps.
 
+A window's sessions are **restored a few at a time** (`app/restoreQueue.ts`,
+wired in ShellApp's spawn effect): all together their login shells (and
+agent restore commands) saturate every core and the session on screen gets
+its prompt last. `restoreConcurrency` in config.yaml (default half the
+cores, 2 to 6; `0` = all at once) is how many sessions start at once, the
+selected one first; the next is released when a started session has
+*settled* — output quiet for 500 ms and no plugin restore overlay raised
+on it, 10 s at most — because an agent's heavy start-up begins only after
+the prompt. A view that mounts (the user selects a session still waiting)
+spawns its own PTY on the spot, outside the queue. Separately the headless
+session buffers are written through `app/outputScheduler.ts` (at most two
+parse at once, the selected session first, a queue past 4 MB pauses its
+PTY — vote-counted with the view's own flow control, `ptyPause.ts`).
+Measure with `flows/axn-term-perf.xml` ("perf - restore storm" / "select a
+waiting session"; `flows/PERF.md`) — on macOS the perf lib samples with
+`ps`.
+
 ## Moving sessions between windows
 
 Picking another window's workspace, or dropping a session row there, hands

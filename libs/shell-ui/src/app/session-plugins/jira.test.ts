@@ -9,6 +9,7 @@ import {
   findIssueKey,
   issueEnrichment,
   jiraConfig,
+  jiraPlugin,
   matchSubject,
   parseBulkFetch,
   parseProjectKeys,
@@ -72,6 +73,23 @@ describe('jiraConfig', () => {
   });
 });
 
+describe('session identifiers', () => {
+  it('publishes configured ticket keys for a session', () => {
+    const session = {
+      name: 'work',
+      autoName: 'work',
+      cwd: '/repo',
+      repo: { branch: 'feature/AIACC-123', root: '/repo' },
+      pluginState: {},
+    } as never;
+    expect(jiraPlugin.sessionIdentifiers?.({
+      session,
+      pluginSettings: { ...base, token: 't' },
+      pluginState: {},
+    })).toEqual([{ value: 'AIACC-123', source: 'jira', label: 'Jira' }]);
+  });
+});
+
 describe('findIssueKey', () => {
   const keys = ['AIACC', 'MGNL'];
   it('finds keys of configured projects in titles and branch names', () => {
@@ -128,6 +146,13 @@ describe('splitStatus / parseBulkFetch', () => {
         tip: 'Embeddings REST endpoint\nStory · Ann',
         href: 'https://example.atlassian.net/browse/AIACC-717',
         tone: 'progress',
+        target: {
+          kind: 'ticket',
+          key: 'AIACC-717',
+          url: 'https://example.atlassian.net/browse/AIACC-717',
+          source: 'jira',
+          summary: 'Embeddings REST endpoint',
+        },
       },
     ]);
     expect(out['AIACC-717'].fields?.['jira.status']).toBe('In Progress');
@@ -192,7 +217,7 @@ describe('buildRequestScript', () => {
   });
 });
 
-import { parseSearch } from './jira';
+import { jiraTextTargets, parseSearch } from './jira';
 
 describe('parseSearch', () => {
   it('maps search issues to tickets', () => {
@@ -318,6 +343,21 @@ describe('session ticket sources', () => {
     // an earlier source still wins
     expect(sessionTicketKeys({ mrTitles: [], branch: 'AIACC-1-x', cwd: '/w/VECTORDB-29-y' }, keys)).toEqual(['AIACC-1']);
   });
+
+  it('prefers advertised identifiers over MR titles and branch names', () => {
+    expect(
+      sessionTicketKeys(
+        {
+          identifiers: ['MGNL-9 from pull request'],
+          mrTitles: ['AIACC-1 title'],
+          branch: 'AIACC-2-branch',
+          name: 'AIACC-3 name',
+          cwd: '/w/AIACC-4',
+        },
+        ['AIACC', 'MGNL'],
+      ),
+    ).toEqual(['MGNL-9']);
+  });
 });
 
 describe('sessionsTicketKeys', () => {
@@ -337,5 +377,35 @@ describe('sessionsTicketKeys', () => {
         keys,
       ),
     ).toEqual(['AIACC-1', 'MGNL-2']);
+  });
+});
+
+describe('jiraTextTargets', () => {
+  const settings = {
+    enabled: true,
+    baseUrl: 'https://example.atlassian.net',
+    email: 'me@example.com',
+    projectKeys: 'AIACC',
+    token: 't',
+  };
+
+  it('finds bare keys of the configured projects with their ranges', () => {
+    const found = jiraTextTargets.scan!('see aiacc-7 and UTF-8', settings);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({
+      start: 4,
+      end: 11,
+      target: { kind: 'ticket', key: 'AIACC-7', source: 'jira', url: 'https://example.atlassian.net/browse/AIACC-7' },
+    });
+  });
+
+  it('reads browse links on the configured site only', () => {
+    expect(jiraTextTargets.fromUrl!('https://example.atlassian.net/browse/AIACC-7', settings)?.key).toBe('AIACC-7');
+    expect(jiraTextTargets.fromUrl!('https://other.net/browse/AIACC-7', settings)).toBeUndefined();
+  });
+
+  it('is silent while the plugin is not configured', () => {
+    expect(jiraTextTargets.scan!('AIACC-7', { ...settings, enabled: false })).toEqual([]);
+    expect(jiraTextTargets.fromUrl!('https://example.atlassian.net/browse/AIACC-7', {})).toBeUndefined();
   });
 });

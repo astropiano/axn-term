@@ -1,3 +1,4 @@
+import { createTargetHost, registerTargetHost } from './textTargets';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Trans } from '@lingui/react/macro';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -18,6 +19,7 @@ import { RestoringOverlay } from './RestoringOverlay';
 import { TooltipHost } from './Tooltip';
 import {
   clearSessionRestoring,
+  isSessionRestoring,
   setSessionRestoring,
   useRestoring,
 } from './restoring';
@@ -28,6 +30,8 @@ import { useEditorClose } from './useEditorClose';
 import { BrowserView } from './BrowserView';
 import { SubShellView } from './SubShellView';
 import { PreviewView } from './PreviewView';
+import { perfMark } from '../perf';
+import { AcpSessionTab } from './acp/AcpSessionTab';
 import { backendFileService, resolvePath } from './fileService';
 import { useShellSessions, MAX_OUTPUT_LENGTH } from './useShellSessions';
 import { useAgentTasks } from './useAgentTasks';
@@ -38,7 +42,10 @@ import {
   isPluginEnabled,
 } from './session-plugins';
 import { useSettings, CONFIG_ATTENTION_SOURCE } from '../SettingsProvider';
-import { dropSessionBuffer, keepPtyAlive, serializeTerminal, sessionBufferIds, setPendingReplay, stashTerminalReplays, takePtyKeepAlive, terminalAt, terminalIdOf, trackSessionBuffer } from '../terminalRegistry';
+import { timeOutput } from './outputStats';
+import { setPtyPaused } from './ptyPause';
+import { createRestoreQueue, createSettleSignal, defaultRestoreConcurrency } from './restoreQueue';
+import { dropSessionBuffer, keepPtyAlive, setBufferPriority, writeSessionBuffer, serializeTerminal, sessionBufferIds, setPendingReplay, stashTerminalReplays, takePtyKeepAlive, terminalAt, terminalIdOf, trackSessionBuffer } from '../terminalRegistry';
 import { acquirePty, syncRetainedPtys } from '../ptyLifetime';
 import { foregroundStatusPatch } from '../foregroundStatus';
 import { agentInputPluginFor } from './session-plugins/agentHookBridge';
@@ -122,7 +129,7 @@ import { browserTabPatch, ideTabPatch, resolveSessionPath } from './shellCommand
 import { BroadcastDeck } from './BroadcastDeck';
 import { broadcastSet, useBroadcastSet } from './broadcastSet';
 import { installDropGuard } from './dropGuard';
-import type { AgentCli, EditorTab, SessionAttention, ShellSession, WindowState } from '../types';
+import type { AgentCli, EditorTab, SessionAttention, SessionMainView, ShellSession, WindowState } from '../types';
 import type { AppSettings } from '../themes';
 import type { SessionViewPlugin } from './session-plugins/plugin';
 import { pushSandboxViewData, sandboxRuntime, syncSandboxes } from './session-plugins/sandbox';
@@ -148,6 +155,14 @@ import { resolveStatusDisplay, type StatusDisplay } from './panelStatus';
 const SMALL_SCREEN_QUERY = '(max-width: 639px)';
 /** How often batched terminal output reaches session state and plugins. */
 const OUTPUT_FLUSH_INTERVAL_MS = 50;
+/** Sessions whose shells start at once while a window restores. */
+const RESTORE_CONCURRENCY = defaultRestoreConcurrency(
+  typeof navigator === 'undefined' ? undefined : navigator.hardwareConcurrency,
+);
+/** Output quiet for this long (and no plugin restore running) = a restored session has settled. */
+const RESTORE_QUIET_MS = 500;
+/** …but never hold a restore slot longer than this. */
+const RESTORE_SLOT_TIMEOUT_MS = 10_000;
 
 
 
@@ -176,6 +191,7 @@ interface RailSlot {
 }
 
 export function ShellApp({ backend, services, platform, fileReader, tasksWsUrl }: ShellAppProps) {
+  useEffect(() => perfMark('app_mounted'), []);
   useEffect(() => {
     // Load Monaco in the background once startup has settled, so it never
     // competes with the first terminals but the first editor still opens fast.
@@ -629,6 +645,9 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
   selectedWorkspaceIdRef.current = selectedWorkspaceId;
   sessionsRef.current = sessions;
   selectedSessionIdRef.current = selectedSessionId;
+  useEffect(() => {
+    setBufferPriority(selectedSessionId ?? undefined);
+  }, [selectedSessionId]);
   workspacesRef.current = workspaces;
   selectedSessionRef.current = selectedSession;
   pluginTabsRef.current = pluginTabs;
@@ -733,21 +752,59 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
     [updateSessionWith]
   );
 
+  // Open an agent-chat (ACP) tab: `acpCommand` is the agent executable +
+  // argv the backend spawns and pipes NDJSON to (`axn-acp <cmd> [args]`).
+  const openAcpTab = useCallback(
+    (sessionId: string, acpCommand: string[], cwd?: string, label?: string) => {
+      const session = sessionsRef.current.find((s) => s.id === sessionId);
+      if (!session) return undefined;
+      const id = `acp-${crypto.randomUUID()}`;
+      updateSession(sessionId, {
+        editors: [
+          ...(session.editors ?? []),
+          { id, path: '', kind: 'acp', acpCommand, cwd, label },
+        ],
+        activeTab: id,
+      });
+      return id;
+    },
+    [updateSession]
+  );
+
   // Opening a session — plugin api, `axn-session`, the panel's New button —
   // selects it and dismisses a covering plugin view so the user lands on it.
   // `background` (`axn-session --background`, plugin openSession) does
   // neither — the session spawns without taking focus.
+  // `opts.mainView` picks the pinned main view; absent, it resolves
+  // workspace.mainView → settings.sessionDefaults.mainView → 'shell'.
   const openSession = useCallback(
-    (workspaceId?: string, cwd?: string, name?: string, background?: boolean) => {
+    (
+      workspaceId?: string,
+      cwd?: string,
+      name?: string,
+      background?: boolean,
+      opts?: { mainView?: SessionMainView; acpCommand?: string[] },
+    ) => {
       if (!background) setActivePluginView(null);
-      const id = addSession(workspaceId, cwd, name, background);
+      const ws = [workspaceId, selectedWorkspaceIdRef.current, workspacesRef.current[0]?.id]
+        .map((id) => workspacesRef.current.find((w) => w.id === id))
+        .find(Boolean);
+      const agent =
+        opts?.acpCommand ??
+        ws?.acpAgent?.split(/\s+/).filter(Boolean) ??
+        settings.sessionDefaults?.acpAgent?.split(/\s+/).filter(Boolean);
+      const mainView = opts?.mainView ?? ws?.mainView ?? settings.sessionDefaults?.mainView;
+      const id = addSession(workspaceId, cwd, name, background, {
+        mainView: mainView && (mainView !== 'agent' || agent?.length) ? mainView : undefined,
+        acpCommand: opts?.acpCommand ?? agent,
+      });
       // Opening a session navigates to it — like a panel click it becomes
       // the only selection, otherwise a live broadcast set would leave it
       // stranded beneath the broadcast view.
       if (id && !background) broadcastSet.replaceAll([id]);
       return id;
     },
-    [addSession],
+    [addSession, settings],
   );
 
   // Activate one of a session's tabs ('shell' = the main terminal) and bring
@@ -921,6 +978,23 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
       selectSessionRef.current?.(sessionId);
   }, [buildPluginApi, mergePluginData]);
 
+  // Text targets (ticket keys, tracker links …): the terminal link provider
+  // and chips ask this host for the enabled plugins' readers and actions.
+  useEffect(
+    () =>
+      registerTargetHost(
+        createTargetHost({
+          plugins: () => enabledPluginsRef.current,
+          settings: () => pluginSettingsRef.current,
+          sessions: () => sessionsRef.current,
+          selectedSessionId: () => selectedSessionIdRef.current ?? undefined,
+          buildApi: buildPluginApi,
+          selectSession: (sessionId) => selectSessionRef.current?.(sessionId),
+        }),
+      ),
+    [buildPluginApi],
+  );
+
   useEffect(() => {
     syncSandboxes(
       getSessionViewPlugins(),
@@ -933,7 +1007,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
   // per-chunk updates re-rendered the whole app thousands of times a second
   // during bursts (`cat` of a big file, build logs). The terminal itself
   // writes every chunk immediately; only the text copy for plugins waits.
-  const flushSessionOutput = useCallback(() => {
+  const flushSessionOutput = useCallback(() => timeOutput('flush', 0, () => {
     if (outputFlushTimerRef.current !== null) {
       clearTimeout(outputFlushTimerRef.current);
       outputFlushTimerRef.current = null;
@@ -958,7 +1032,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
         if (plugin.hookSpec) maybeWireHookSpec(plugin, ctx);
       }
     }
-  }, [appendSessionOutput, buildPluginApi]);
+  }), [appendSessionOutput, buildPluginApi]);
   flushSessionOutputRef.current = flushSessionOutput;
 
   const handleSessionOutput = useCallback((sessionId: string, text: string) => {
@@ -993,6 +1067,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
     )
     .join('\u0000');
   useEffect(() => {
+    perfMark('buffers_effect_start');
     const retained: string[] = [];
     const offs: (() => void)[] = [];
     const live = new Set<string>();
@@ -1005,22 +1080,28 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
       // The headless buffer keeps the session's screen current while no
       // view is mounted — plugins read it via getScreenLines, a remount
       // serializes it for the repaint.
-      const buffer = trackSessionBuffer(sessionId);
+      trackSessionBuffer(sessionId, {
+        pause: () => setPtyPaused(backend, ptyId, 'buffer', true),
+        resume: () => setPtyPaused(backend, ptyId, 'buffer', false),
+      });
       const decoder = new TextDecoder();
       // PTY chunks split escape sequences mid-way — hold back a trailing
       // incomplete sequence so stripAnsi never leaks `7;file://` /
       // `2;ls` fragments into retained output and plugin hooks.
       let pending = '';
       offs.push(
-        backend.onOutput(ptyId, (bytes) => {
-          buffer.write(bytes);
-          const [complete, tail] = splitAnsiTail(
-            pending + decoder.decode(bytes, { stream: true }),
-          );
-          pending = tail;
-          const text = stripAnsi(complete);
-          if (text) handleSessionOutput(sessionId, text);
-        }),
+        backend.onOutput(ptyId, (bytes) =>
+          timeOutput('headless', bytes.length, () => {
+            firstOutputWaitersRef.current.get(sessionId)?.(); // a restoring shell is up
+            writeSessionBuffer(sessionId, bytes);
+            const [complete, tail] = splitAnsiTail(
+              pending + decoder.decode(bytes, { stream: true }),
+            );
+            pending = tail;
+            const text = stripAnsi(complete);
+            if (text) handleSessionOutput(sessionId, text);
+          }),
+        ),
       );
 
       // cwd + foreground-process polling used to ride each session's
@@ -1028,7 +1109,12 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
       // track agent exits and where devin actually ran for restore).
       const timers: ReturnType<typeof setInterval>[] = [];
       if (backend.getCwd) {
+        // In-flight guard: a host slow to answer must not get a new
+        // request stacked on every tick.
+        let cwdBusy = false;
         const pollCwd = async () => {
+          if (cwdBusy) return;
+          cwdBusy = true;
           try {
             const cwd = (await backend.getCwd!(ptyId)) ?? null;
             const current = sessionsRef.current.find((s) => s.id === sessionId);
@@ -1036,13 +1122,18 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
             if (current && cwd && cwd !== current.cwd) updateSession(sessionId, { cwd });
           } catch {
             // ignore
+          } finally {
+            cwdBusy = false;
           }
         };
         void pollCwd();
         timers.push(setInterval(pollCwd, 1000));
       }
       if (backend.getForegroundProcess) {
+        let processBusy = false;
         const pollProcess = async () => {
+          if (processBusy) return;
+          processBusy = true;
           try {
             const process = (await backend.getForegroundProcess!(ptyId)) ?? null;
             const session = sessionsRef.current.find((s) => s.id === sessionId);
@@ -1065,6 +1156,8 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
             if (Object.keys(patch).length > 0) updateSession(sessionId, patch);
           } catch {
             // ignore
+          } finally {
+            processBusy = false;
           }
         };
         void pollProcess();
@@ -1076,6 +1169,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
       if (!live.has(id)) dropSessionBuffer(id);
     }
     syncRetainedPtys(retained);
+    perfMark('buffers_effect_end');
     return () => {
       for (const off of offs) safely('session output listener', off);
     };
@@ -1560,6 +1654,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
       pluginSettingsRef.current[(plugin.settingsKey ?? plugin.id) as keyof typeof pluginSettings],
     openSession,
     openSubShell,
+    openAcpTab,
     addWorkspace,
     moveSessionToWorkspace,
     moveWorkspace,
@@ -1619,32 +1714,104 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
   // own acquire can still claim the spawn first (child effects run before
   // this parent effect); whichever claims it fires handleSessionReady once
   // via the notified flag.
+  //
+  // A window's sessions start a few at a time, the selected one first
+  // (restoreQueue.ts): all together their login shells saturate every core and
+  // the one the user is looking at gets its prompt last. The leases are taken
+  // at once; only the spawn itself waits its turn.
+  const restoreConcurrencyRef = useRef(settings.restoreConcurrency);
+  restoreConcurrencyRef.current = settings.restoreConcurrency;
+  const restoreQueueRef = useRef(createRestoreQueue({
+      concurrency: () => {
+        const c = restoreConcurrencyRef.current;
+        return c === undefined ? RESTORE_CONCURRENCY : c <= 0 ? Number.MAX_SAFE_INTEGER : c;
+      },
+      readyTimeoutMs: RESTORE_SLOT_TIMEOUT_MS,
+    }));
+  const queuedForRestoreRef = useRef(new Set<string>());
+  const firstOutputWaitersRef = useRef(new Map<string, () => void>());
+  const spawnHandlesRef = useRef(new Map<string, ReturnType<typeof acquirePty>>());
   useEffect(() => {
-    const handles = sessionPtyKey
+    const queue = restoreQueueRef.current;
+    const queued = queuedForRestoreRef.current;
+    const pairs = sessionPtyKey
       .split('\u0000')
       .filter(Boolean)
       .map((pair) => {
         const [sessionId, rest] = pair.split('=');
-        const [ptyId] = rest.split(':');
-        const session = sessionsRef.current.find((s) => s.id === sessionId);
-        if (!session) return undefined;
-        const handle = acquirePty(backend, ptyId, () =>
-          backend.createSession(ptyId, {
-            shell: settings.defaultShell?.trim() || undefined,
-            cwd: session.cwd,
-            // No view exists to fit — the backend default size; a mounted
-            // view's post-spawn resize corrects it once it attaches.
-            cols: 80,
-            rows: 24,
-          }),
-        );
-        void handle.start().then((spawned: boolean) => {
-          if (spawned) handleSessionReady(session);
-        });
-        return handle;
+        return { sessionId, ptyId: rest.split(':')[0] };
       });
+    perfMark('spawn_effect_start', String(pairs.length));
+    // the selected session first, the rest in panel order
+    const selectedId = selectedSessionIdRef.current;
+    pairs.sort((x, y) => Number(y.sessionId === selectedId) - Number(x.sessionId === selectedId));
+    // a session that went away before its turn is forgotten
+    const live = new Set(pairs.map((p) => p.sessionId));
+    for (const id of [...queued]) {
+      if (!live.has(id)) {
+        queue.cancel(id);
+        queued.delete(id);
+        spawnHandlesRef.current.delete(id);
+      }
+    }
+    const handles = pairs.map(({ sessionId, ptyId }) => {
+      const session = sessionsRef.current.find((s) => s.id === sessionId);
+      if (!session) return undefined;
+      const handle = acquirePty(backend, ptyId, () =>
+        backend.createSession(ptyId, {
+          shell: settings.defaultShell?.trim() || undefined,
+          cwd: session.cwd,
+          // No view exists to fit — the backend default size; a mounted
+          // view's post-spawn resize corrects it once it attaches.
+          cols: 80,
+          rows: 24,
+        }),
+      );
+      spawnHandlesRef.current.set(sessionId, handle);
+      if (!queued.has(sessionId)) {
+        queued.add(sessionId);
+        queue.enqueue(sessionId, async () => {
+          const current = spawnHandlesRef.current.get(sessionId);
+          if (!current) return undefined;
+          // The slot is free once the session has settled: its first output has
+          // come (the rc ran), the output has been quiet for a moment and no
+          // plugin restore (`devin -r`, `claude --resume`) is still running on
+          // it — that agent start-up is the heavy part and begins only after the
+          // prompt. The session's headless buffer subscription reports each
+          // output (`firstOutputWaitersRef`).
+          const waiters = firstOutputWaitersRef.current;
+          const signal = createSettleSignal({
+            quietMs: RESTORE_QUIET_MS,
+            isBusy: () => isSessionRestoring(sessionId),
+          });
+          waiters.set(sessionId, signal.touch);
+          const firstOutput = signal.settled;
+          let spawned = false;
+          try {
+            spawned = await current.start();
+          } catch {
+            spawned = false;
+          }
+          if (!spawned) {
+            waiters.delete(sessionId);
+            return undefined; // already running (a mounted view claimed it) or failed
+          }
+          const live = sessionsRef.current.find((s) => s.id === sessionId);
+          if (live) handleSessionReady(live);
+          return { ready: firstOutput.finally(() => waiters.delete(sessionId)) };
+        });
+      }
+      return handle;
+    });
+    perfMark('spawn_effect_end');
     return () => handles.forEach((h) => h?.release());
   }, [backend, sessionPtyKey, handleSessionReady, settings.defaultShell]);
+
+  // Switching to a session that is still waiting its turn: its view spawns it
+  // on mount; this only moves it to the front for the ones nobody asked for.
+  useEffect(() => {
+    if (selectedSessionId) restoreQueueRef.current.prioritize(selectedSessionId);
+  }, [selectedSessionId]);
 
   // Fire plugin.onProcessEnd when a session's foreground process stops matching
   // the plugin's processPattern (e.g. devin exits and the shell takes over).
@@ -2726,6 +2893,16 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
                         fileService={backendFileService(backend, session.id)}
                         onDirtyChange={(dirty) => setEditorDirty(session.id, ed.id, dirty)}
                       />
+                    ) : ed.kind === 'acp' ? (
+                      <AcpSessionTab
+                        session={session}
+                        tab={ed}
+                        backend={backend}
+                        isVisible={visible}
+                        onUpdateTab={(patch) => updateEditorTab(session.id, ed.id, patch)}
+                        notify={services.notify}
+                        onAxnCommand={(line) => Promise.resolve(handleSessionCommand(session.id, line))}
+                      />
                     ) : ed.kind === 'git' ? (
                       <GitInspectView
                         session={session}
@@ -2736,6 +2913,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
                         onOpenSubShell={(command, cwd, label, agent) =>
                           openSubShell(session.id, command, cwd, label, agent)
                         }
+                        onUpdateTab={(patch) => updateEditorTab(session.id, ed.id, patch)}
                       />
                     ) : (
                       <EditorView
@@ -2956,6 +3134,9 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
                 onToggleWorkspace={toggleWorkspaceCollapsed}
                 updateWorkspace={updateWorkspace}
                 onAddSession={openSession}
+                onNewAgentSession={(ws, cwd, argv) =>
+                  openSession(ws, cwd, undefined, undefined, { mainView: 'agent', acpCommand: argv })
+                }
                 onMoveSession={moveSessionToWorkspace}
                 onRequestMoveSession={setMoveDialogSessionId}
                 onReorderWorkspace={reorderWorkspace}
@@ -3106,6 +3287,8 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
                   <SessionTabStrip
                   editors={editors}
                   activeTab={activeTab}
+                  mainView={session.mainView}
+                  mainLabel={session.acpCommand?.[0]}
                   onSelect={(tabId) => updateSession(session.id, { activeTab: tabId })}
                   onTabMenu={(tab, x, y) => setTabMenu({ session, tab, x, y })}
                   onReorder={(dragId, targetId) => reorderTab(session, dragId, targetId)}
@@ -3119,6 +3302,36 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
                     activeTab === 'shell' ? 'relative h-full w-full' : 'hidden'
                   }
                 >
+                  {session.mainView === 'agent' ? (
+                    // Agent-first session: the pinned main view is the ACP
+                    // chat — no session PTY; shells live as sub-shell tabs.
+                    <AcpSessionTab
+                      session={session}
+                      tab={{
+                        id: `acp-main-${session.id}`,
+                        path: '',
+                        kind: 'acp',
+                        acpCommand: session.acpCommand,
+                        acpSessionId: session.acpSessionId,
+                        cwd: session.cwd,
+                      }}
+                      backend={backend}
+                      isVisible={isVisible && activeTab === 'shell'}
+                      onUpdateTab={(patch) => {
+                        const sp: Partial<ShellSession> = {};
+                        if ('hookStatus' in patch) sp.status = patch.hookStatus ?? 'idle';
+                        if ('hookAttention' in patch)
+                          sp.agentAttention = patch.hookAttention ?? null;
+                        if ('tasks' in patch && patch.tasks) sp.tasks = patch.tasks;
+                        if ('progress' in patch) sp.progress = patch.progress ?? 0;
+                        if ('acpSessionId' in patch) sp.acpSessionId = patch.acpSessionId;
+                        if (Object.keys(sp).length) updateSession(session.id, sp);
+                      }}
+                      notify={services.notify}
+                      onAxnCommand={(line) => Promise.resolve(handleSessionCommand(session.id, line))}
+                    />
+                  ) : (
+                  <>
                   <ShellTerminal
                     session={session}
                     backend={backend}
@@ -3139,6 +3352,8 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
                       labels={restoringLabels[session.id]}
                       onDismiss={() => clearSessionRestoring(session.id)}
                     />
+                  )}
+                  </>
                   )}
                 </div>
                 {editors.map((ed) => (
@@ -3359,12 +3574,14 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
           position={{ x: tabMenu.x, y: tabMenu.y }}
           onClose={() => setTabMenu(null)}
           onRename={
-            tabMenu.session && tabMenu.tab.kind === 'shell'
+            tabMenu.session && (tabMenu.tab.kind === 'shell' || tabMenu.tab.kind === 'acp')
               ? (label) => renameTab(tabMenu.session!.id, tabMenu.tab.id, label)
               : undefined
           }
           onMakeMain={
-            tabMenu.session && tabMenu.tab.kind === 'shell'
+            tabMenu.session &&
+            tabMenu.session.mainView !== 'agent' &&
+            tabMenu.tab.kind === 'shell'
               ? () => promoteSubShell(tabMenu.session!.id, tabMenu.tab.id)
               : undefined
           }
@@ -3391,8 +3608,10 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
           }
           moveTargets={
             tabMenu.session
-              ? // Sub-shell and git inspect tabs stay bound to their session.
-                tabMenu.tab.kind === 'shell' || tabMenu.tab.kind === 'git'
+              ? // Sub-shell, acp chat and git inspect tabs stay bound to their session.
+                tabMenu.tab.kind === 'shell' ||
+                  tabMenu.tab.kind === 'acp' ||
+                  tabMenu.tab.kind === 'git'
                 ? []
                 : enabledPlugins
                     .filter((p) => p.hostsTabs && p.renderView)

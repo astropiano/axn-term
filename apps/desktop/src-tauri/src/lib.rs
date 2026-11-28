@@ -1,3 +1,4 @@
+mod acp;
 mod announce;
 pub mod cli;
 #[cfg(unix)]
@@ -7,6 +8,7 @@ mod exec;
 mod files;
 mod git;
 mod logfile;
+mod perf_trace;
 mod persist;
 mod procinfo;
 mod pty;
@@ -201,6 +203,7 @@ fn app_menu(handle: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri:
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    perf_trace::init();
     // First, while the process is still single-threaded: it edits the env.
     let remote_control = remote::RemoteControl::from_env();
 
@@ -303,6 +306,7 @@ pub fn run() {
     let builder = builder.manage(Arc::new(control::ControlState::default()));
     builder
         .setup(move |app| -> Result<(), Box<dyn std::error::Error>> {
+            perf_trace::mark("setup_begin", None);
             app.listen("log", |event| {
                 if let Ok(p) = serde_json::from_str::<LogPayload>(event.payload()) {
                     log::log!(p.level.to_level(), "[{}] {}", p.target, p.message);
@@ -359,6 +363,7 @@ pub fn run() {
                     }
                 }
             }
+            perf_trace::mark("windows_created", None);
             // When the OS tears the session down (logout / restart /
             // shutdown), systemd and the session manager terminate apps with
             // SIGTERM. Turn it into an `os-shutdown` event so the frontend
@@ -422,6 +427,10 @@ pub fn run() {
             procinfo::get_session_tty,
             procinfo::get_memory_stats,
             files::stat_path,
+            files::fs_read_text,
+            files::fs_read_bytes,
+            files::fs_read_dir,
+            files::fs_exists,
             files::open_directory,
             files::reveal_path,
             files::clipboard_write_text,
@@ -461,11 +470,24 @@ pub fn run() {
             logfile::log_dir,
             devhmr::dev_hmr_status,
             devhmr::dev_hmr_set_repo,
+            devhmr::dev_hmr_set_real_state,
             devhmr::dev_hmr_start,
             devhmr::dev_hmr_stop,
+            devhmr::dev_hmr_free_port,
             devhmr::dev_hmr_install,
             devhmr::dev_hmr_open_main,
+            perf_trace::perf_mark,
+            acp::acp_spawn,
+            acp::acp_write,
+            acp::acp_close,
         ])
+        .on_page_load(|webview, payload| {
+            let name = match payload.event() {
+                tauri::webview::PageLoadEvent::Started => "page_started",
+                tauri::webview::PageLoadEvent::Finished => "page_finished",
+            };
+            perf_trace::mark(name, Some(webview.label()));
+        })
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app_handle, event| {

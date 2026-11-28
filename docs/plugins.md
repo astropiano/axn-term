@@ -58,8 +58,10 @@ swallow it (the devin plugin arms its `/exit` capture there and invalidates
 the remembered session on a manual `devin -r <name>`). Handlers may return a
 Promise. Outcomes follow `applySessionCommandResult`
 (`app/hiddenCommands.ts`): `undefined` → submit unchanged; `false` → swallow
-silently; a string → replace and run in the shell; `echo "<msg>"` → user
-feedback, not a command. With the terminal's `writeDisplay` channel the
+silently; a string → replace and run in the shell; `echo '<msg>'` → user
+feedback, not a command (`echoReply`, POSIX single-quoted so the payload
+can't expand `$(…)`/backticks when typed into a session; the legacy
+`echo "<json>"` form is still parsed). With the terminal's `writeDisplay` channel the
 typed line stays on screen and `<msg>` is drawn below like real output (the
 `\x15` kill goes to the PTY after the display write so the shell's erase
 lands on the empty line underneath); without it the `echo` is typed into the
@@ -198,6 +200,30 @@ the panel filter matches — only placed fields are searched. Built-in ids:
   are also in the sandboxed API.
 - `pickFromList()` (`app/pickerHost.tsx`, `PickerHost` mounted in ShellApp)
   is the shared searchable picker plugins await from a menu row.
+- `searchFilter?: PluginSearchFilter<T>` — a separate UI in the panel
+  search area (`renderUI`) with an `enabled` toggle gate and
+  `matchesSession`/`matchesWorkspace` predicates applied alongside text
+  search and waiting filters (the tagging plugin's `tagFilter` ships it).
+- `sessionIdentifiers` — keys a plugin advertises for a session (the forge
+  plugins publish ticket keys spotted in MR/PR titles via their
+  `ticket-regex` setting — first capture group, else the whole match,
+  uppercased; `extractTicketFromTitle`). Other plugins read them through
+  `ctx.getOtherIdentifiers` (never their own — no cycles).
+- `textTargets: { scan?(text, settings), fromUrl?(url, settings) }` +
+  `targetActions(target, ctx)` — things a plugin recognizes in text the
+  app shows (`app/textTargets.ts`), with a hover card of actions. Readers
+  are synchronous per terminal line and merge leftmost-first, overlaps
+  dropped; `ctx.api(sessionId?)` is the plugin's `PluginApi` bound to the
+  hovered session by default. ShellApp registers the host
+  (`registerTargetHost(createTargetHost(…))`) over the enabled plugins.
+  Surfaces: the terminal link provider underlines bare targets and a
+  claimed URL opens the `TargetCard` instead of opening silently — only
+  when some plugin offers an action — and any `CardChip` carrying `target`
+  opens the same card as a `TargetHover` popover. Card order is fixed:
+  Open link first, then plugin actions, then Copy URL/Copy key. Keys are
+  matched in one place, `app/ticketKeys.ts`
+  (`scanIssueKeys`/`findIssueKey(s)`, `issueKeyFromUrl`,
+  `extractTicketFromTitle`).
 
 ## Settings and enablement
 
@@ -252,7 +278,12 @@ lifecycle code. Example: `plugins/axn-dev-scenarios.mjs`.
 
 **Sandboxed plugins** (`<dir>/plugin.json` + `plugin.mjs` + optional
 `index.html`) run in `sandbox="allow-scripts"` iframes — opaque origin, no
-app DOM/storage/Tauri. The only channel is the postMessage contract in
+app DOM/storage/Tauri. The frames are `srcdoc` documents and inherit the
+shipped webview's CSP (`tauri.conf.json` `app.security.csp`), so it must
+stay a superset of their own policy (`sandbox.tsx::frameDoc` — inline +
+`https:` scripts); `dangerousDisableAssetCspModification` keeps Tauri from
+appending per-script hashes, which would disable `'unsafe-inline'` for
+those frames. The only channel is the postMessage contract in
 `libs/plugin-sdk`: `contract.ts` wire format (`{ axn: 'plugin-v1' }`,
 `AXN_PLUGIN_API_VERSION`), `api.ts` public types, `hooks.ts` the agent-hook
 contract, `shim.js` the client inlined as `window.axn` (injected — plugin
@@ -394,7 +425,12 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   agents move it via `axn-workflow move`, `axn-workflow-state[<token>]:`
   /`-run`/`-check`/`-var` whole-line markers (`<token>` = `$AXN_WORKFLOW_TOKEN`,
   tokenless lines ignored). Kanban rail view, MR-row workflow buttons via
-  `mrActions.ts`, ticket-source linkage via `ticketSources.ts`.
+  `mrActions.ts`, ticket-source linkage via `ticketSources.ts`. Starting
+  from a ticket routes through the worktrees plugin's
+  `prepareTicketWorktree` (`<repo>-<KEY>-<slug>` on `wt/<KEY>-<slug>` —
+  the same checkout the hover card's "Start worktree" lands on), stages
+  `<var>`/`<var>_summary`/`<var>_url` and enters at the ticket's entry
+  state (`pendingReviews` carries an optional start state).
 - **agents** (on by default) — **personas**: `agents.personas.<name>`
   bundles (`cli`, `model`, `args`, `prompt`/`prompt-file`,
   `instructions`/`instructions-file`, `description`) mirrored into the
@@ -419,7 +455,21 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   `shellQuote` for all args. `*.repo-roots` adds clone folders to `repoDirs`
   providers; MR rows carry `mrActions` providers (dev-workflow's review
   button fetches `merge-requests/N/head`/`pull/N/head` into a `wt/mr-<iid>`
-  worktree off the main checkout — `mainCheckoutOf`).
+  worktree off the main checkout — `mainCheckoutOf`). **Merged branches**
+  (shared `mrMerged.ts`): when the branch has no open MR/PR, both ask the
+  forge for merged ones (`glab mr list --merged`, `gh pr list --state
+  merged`) and keep the newest whose source head is an ancestor of HEAD —
+  squash merges make the merge commit useless, and a reused branch name's
+  older MR is skipped because its head isn't in the history. The result
+  lives in `pluginState.merged` (not `mrs`/`prs`, so watchers and the panel
+  never see it) and the title chip shows `<ref> merged` in violet, or
+  `<ref> merged+` in orange with the reasons (new commits, dirty/untracked
+  files) in the tooltip; the probe signature is stored so a change re-runs
+  the probe. REST thread state ignores system notes — a resolved thread
+  holding one used to read as "waiting on you". Both also publish ticket
+  keys as `sessionIdentifiers` from MR/PR titles (`ticket-regex` setting);
+  jira reads them via `ctx.getOtherIdentifiers` before MR titles, branch
+  and name.
 - **Card enrichers** (`cardEnrichers.tsx`) — cross-plugin context for MR/PR
   rows and workflow cards: `registerCardEnricher` at module scope
   (`enabled`, cheap `match(subject)` → key, batched `enrich(keys)`; 30 ms
@@ -456,7 +506,11 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   Plugins → Tags (`TagColorSettings` lists every tag in use) or via the
   tag's dot in `TagModal` (`openTagModal`, `TagHost`). `tagging.tags` shows
   only where `sessionCard` places it; a workspace tag paints the whole
-  block. Design: `docs/superpowers/specs/2026-11-17-tagging-plugin-design.md`.
+  block. Its `searchFilter` ships a `tagFilter` setting: enabled, a tag
+  chip row (`TagFilter.tsx`) renders under the search bar — selecting a
+  tag shows workspaces whose sessions all carry it, and sessions that
+  have the tag or live in a tagged workspace. Design:
+  `docs/superpowers/specs/2026-11-17-tagging-plugin-design.md`.
 - **awesome-list** (FolderHeart rail icon) — favorites: paths, URLs, shell
   commands in `pluginData['awesome-list'].items`. Click opens dirs as
   browser tabs / files as editor tabs in the view; commands run in the
@@ -465,21 +519,49 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   (`ls`/`add`/`cmd`/`run`/`rm`, `completeArg` targets). Leading `>` in the
   add input stores a command (`> [label =] command`).
 - **worktrees** (opt-in) — plain `git` argv via `ctx.exec`. `git worktree
-  add <repo-parent>/worktrees/<repo>-wt-<slug> -b wt/<slug>` (axn-dev
-  convention; `worktrees.worktree-root` overrides the parent) then
-  `openSession`. Entry points: session menu ("New worktree session"/"with
-  <agent>"), workspace menu, `axn-worktree [name]`.
+  add <repo-parent>/worktrees/<repo>-<name> -b wt/<name>` — the one naming
+  scheme every app-created worktree follows (MR reviews `mr-<N>`, tickets
+  `<KEY>-<slug>`; the axn-dev sibling-worktrees convention, so the CLI
+  discovers them via `git worktree list`; `worktrees.worktree-root`
+  overrides the parent) then `openSession`. Entry points: session menu
+  ("New worktree session"/"with <agent>"), workspace menu, `axn-worktree
+  [name]`.
   `pluginState.worktree` drives the `⎇` badge, "Review worktree changes",
   "Remove worktree" (dirty → "Force remove" banner, success → "Delete
   branch"). Isolation nudge: `session.process` matching `worktrees.agents`
   in a main checkout raises a banner seeding the agent's resume command
-  (`worktrees.suggest-isolation` gates; `default-agent` picks).
+  (`worktrees.suggest-isolation` gates; `default-agent` picks). On a
+  ticket target it offers "Start worktree" (`targetActions`): a
+  `pickFromList` over the main checkouts (`ticketRepoCandidates`, the
+  hovered session's own on top — skipped when there's only one), then
+  `prepareTicketWorktree` — an existing worktree of the key in any layout
+  (`findTicketWorktree`, so older `<repo>-<KEY>`/`<repo>-wt-<key>-…`
+  checkouts are reused) or a new `<repo>-<KEY>-<slug>` on
+  `wt/<KEY>-<slug>` off `origin/HEAD` (`ticketWorktreeScript`); the slug is
+  the ticket summary's (`ticketSlug`) unless `worktrees.name-agent` answers
+  it in one `<agent> -p` call (`ticketNameAgentCmd`, summary fallback). A
+  session already open there is selected instead.
 - **scratchpad** (opt-in, needs `scratchpad.patterns` — `;`-separated
   `<repo-regex>: <dir>, <dir>`) — per-repo draft dirs agents use as
-  filesystem context. Session menu rows (`Open <dir>/` per dir from
-  `pluginState.dirs`, "New or open draft…", "Copy agent hint", "Tell
+  filesystem context. A folder is repo-relative, absolute (`/…`) or
+  home-based (`~/…`), and `{repo}` stands for the repo's remote name, so
+  `*: .local-drafts, ~/Magnolia/Drafts/{repo}` adds a central per-project
+  folder next to the in-repo one. Session menu rows (`Open <dir>/` per dir
+  from `pluginState.dirs`, "New or open draft…", "Copy agent hint", "Tell
   agent…"), `axn-scratch ls|dir|new|open|browse|hint|tell`, NotebookPen rail
-  view (`hostsTabs`). New drafts mkdir the primary dir and seed a `*`
+  view (`hostsTabs`) laid out like the Docker view: drafts of every open
+  session's repo grouped by repo name (sorted, collapsible, newest first,
+  each with its age), a text filter plus a repo `Dropdown`, a right-click
+  menu (preview / editor / reveal / copy path) and a cleanup button
+  (`ScratchpadCleanupModal` → `trashScript`: `trash` CLI, else Finder via
+  `osascript` so Put Back works, else `gio trash`/a plain move). The scan
+  is cached at module level (`draftsStore`), refreshed only while the view
+  is open, and the last result rides the view's `appState.snapshot` so a
+  cold open shows the previous list with its age. `sessionIdentifiers`
+  (jira ticket keys) feed the `scratchpad.currentDrafts` card field:
+  drafts whose name contains the session's ticket key and that changed
+  within `scratchpad.recentDraftHours` (default 24), at most 5. New drafts
+  mkdir the primary dir and seed a `*`
   `.gitignore` (`scratchpad.gitignore-drafts`).
 - **docker** — rail-only: whale icon, container counts, one `BarStrip`
   triple bar (CPU/MEM/disk; `pressureColor` fills, label drawn twice so

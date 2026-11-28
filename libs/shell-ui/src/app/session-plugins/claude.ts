@@ -3,10 +3,12 @@ import type { SessionStatus, ShellSession, Task } from '../../types';
 import { axnLog } from '../log';
 import { hookStatusOwned } from './agentHookBridge';
 import { claudeHookSpec } from './claudeHooks';
+import { declaredActive } from './declaredProgress';
 import { registerAgentLauncher } from './agentRegistry';
 import {
   agentResumeMenuItem,
   forgetLastAgentSession,
+  noteAgentTitle,
   rememberLastAgentSession,
 } from './agentResume';
 import { agentResumePanel } from './agentResumePanel';
@@ -126,12 +128,16 @@ function scanTodos(ctx: SessionViewContext & PluginApi): void {
   // then only contributes task content, not status guesses.
   const hooksOwn = hookStatusOwned(claudeHookSpec, session.id);
   const statusChanged = !hooksOwn && status !== (session.status ?? 'idle');
+  // An explicit axn-progress declaration owns the bar — the task list and
+  // status still update, the progress field does not.
+  const declared = declaredActive(session.id);
   if (
     tasksKey(simple) !== tasksKey(session.tasks ?? []) ||
-    progress !== (session.progress ?? 0) ||
+    (!declared && progress !== (session.progress ?? 0)) ||
     statusChanged
   ) {
-    const patch: Partial<ShellSession> = { tasks: simple, progress };
+    const patch: Partial<ShellSession> = { tasks: simple };
+    if (!declared) patch.progress = progress;
     if (!hooksOwn) patch.status = status;
     ctx.updateSession(session.id, patch);
   }
@@ -146,16 +152,18 @@ function clearTasks(ctx: SessionViewContext & PluginApi): void {
   const tasks = session.tasks ?? [];
   // A fully done run keeps its 'completed' badge — the "done" signal.
   const allDone = tasks.length > 0 && tasks.every((t) => t.done);
+  const declared = declaredActive(session.id);
   if (
     tasks.length > 0 ||
-    (session.progress ?? 0) !== 0 ||
+    (!declared && (session.progress ?? 0) !== 0) ||
     (session.status ?? 'idle') !== 'idle'
   ) {
-    ctx.updateSession(session.id, {
+    const patch: Partial<ShellSession> = {
       tasks: [],
-      progress: 0,
       status: allDone || session.status === 'completed' ? 'completed' : 'idle',
-    });
+    };
+    if (!declared) patch.progress = 0;
+    ctx.updateSession(session.id, patch);
   }
 }
 
@@ -206,39 +214,78 @@ function claudeResumeCommand(state: ClaudePluginState, sessionCwd: string | unde
 /**
  * Publish the just-exited claude conversation as this agent's last session
  * (app-level pluginData — see agentResume.ts): the captured id's exact
- * `claude --resume <id>` line (with its --worktree when one was hinted),
- * else `claude -c` — continue the latest conversation in the directory.
- * Unlike claudeResumeCommand the `cd` prefix is always folded in — the
- * menu resume can run from any session's shell.
+ * `claude --resume <id>` line (with its --worktree when one was hinted).
+ * Without an id — or when the transcript shows the conversation never got
+ * an answer — nothing is recorded. Unlike
+ * claudeResumeCommand the `cd` prefix is always folded in — the menu resume
+ * can run from any session's shell.
  */
-function rememberClaudeLast(ctx: SessionViewContext & PluginApi, state: ClaudePluginState): void {
+function rememberClaudeLast(ctx: SessionViewContext & PluginApi, state: ClaudePluginState): Promise<void> {
+  // claude prints its resume id only for a conversation that has content — no
+  // id means an empty one (opened and left), which is not worth resuming.
+  if (!state.claudeResumeId) return Promise.resolve();
   const cwd = state.claudeCwd ?? ctx.getSession().cwd;
   const worktree = state.claudeWorktree ? ` --worktree ${shellQuote(state.claudeWorktree)}` : '';
-  const resume = state.claudeResumeId
-    ? `claude${worktree} --resume ${state.claudeResumeId}`
-    : 'claude -c';
-  rememberLastAgentSession(ctx, 'claude', {
-    name: state.claudeResumeId,
-    cwd,
-    command: cwd ? `cd ${shellQuote(cwd)} && ${resume}` : resume,
+  const resume = `claude${worktree} --resume ${state.claudeResumeId}`;
+  const id = state.claudeResumeId;
+  return conversationIsEmpty(ctx, cwd, id).then((empty) => {
+    if (empty) {
+      axnLog('debug', 'claude', `conversation ${id} is empty — not recorded`);
+      return;
+    }
+    rememberLastAgentSession(ctx, 'claude', {
+      name: id,
+      cwd,
+      command: cwd ? `cd ${shellQuote(cwd)} && ${resume}` : resume,
+    });
   });
+}
+
+/**
+ * True when claude's transcript of this conversation exists and holds no
+ * assistant message — it was opened, maybe named (/rename), and left. claude
+ * prints the resume hint for those too. Anything unknown (no cwd, the file
+ * unreadable, no exec) counts as not empty: a real conversation must never
+ * be dropped.
+ */
+async function conversationIsEmpty(
+  ctx: SessionViewContext & PluginApi,
+  cwd: string | undefined,
+  id: string,
+): Promise<boolean> {
+  if (!cwd || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id)) return false;
+  // claude keys the project folder by the cwd with every non-alphanumeric
+  // character replaced by '-'.
+  const folder = cwd.replace(/[^A-Za-z0-9]/g, '-');
+  try {
+    const out = await ctx.exec(
+      `f="\${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/${shellQuote(folder)}/${shellQuote(id)}.jsonl; if [ -f "$f" ] && ! grep -q '"type":"assistant"' "$f"; then echo empty; fi`,
+    );
+    return /\bempty\b/.test(out ?? '');
+  } catch {
+    return false;
+  }
 }
 
 // Claude Code prints its resume hint on exit (double Ctrl-C, /exit, /quit):
 //   Resume this session with:
 //   claude --resume <id>
-// or, inside a worktree, `claude --worktree "<name>" --resume <id>` / the
-// short `claude -w "<name>" -r <id>`. The trailing newline marks the line
-// complete, so an id split across output chunks is never taken half-way.
+// echoing the flags the session was launched with — `claude --model haiku
+// --resume <id>` — and inside a worktree `claude --worktree "<name>" --resume
+// <id>` / the short `claude -w "<name>" -r <id>`. The trailing newline marks
+// the line complete, so an id split across output chunks is never taken
+// half-way.
 const ANSI_RE = /\x1b\[[0-9;?]*[A-Za-z]/g;
 const RESUME_HINT_RE =
-  /Resume this session with:[ \t]*\r?\n[ \t]*claude(?: (?:--worktree|-w) "([^"\r\n]+)")? (?:--resume|-r) ([A-Za-z0-9][A-Za-z0-9._-]*)[ \t]*\r?\n/g;
+  /Resume this session with:[ \t]*\r?\n[ \t]*claude((?:[ \t]+[^\r\n]*?)?)[ \t]+(?:--resume|-r)[ \t]+([A-Za-z0-9][A-Za-z0-9._-]*)[ \t]*\r?\n/g;
+const HINT_WORKTREE_RE = /(?:^|[ \t])(?:--worktree|-w)[ \t]+"([^"\r\n]+)"/;
 
 export function parseClaudeResumeHint(output: string): { id: string; worktree?: string } | undefined {
   let last: RegExpExecArray | undefined;
   for (const m of output.replace(ANSI_RE, '').matchAll(RESUME_HINT_RE)) last = m;
   if (!last) return undefined;
-  return last[1] ? { id: last[2], worktree: last[1] } : { id: last[2] };
+  const worktree = HINT_WORKTREE_RE.exec(last[1] ?? '')?.[1];
+  return worktree ? { id: last[2], worktree } : { id: last[2] };
 }
 
 // Exit capture: once claude is closing (onClose's Ctrl-C, or any exit seen
@@ -293,7 +340,7 @@ function adoptResumeHint(
     ctx.updatePluginState({ claudeResumeId: hint.id, claudeWorktree: hint.worktree });
     axnLog('debug', 'claude-close', `session ${ctx.session.id}: captured resume id ${hint.id}`);
   }
-  rememberClaudeLast(ctx, {
+  void rememberClaudeLast(ctx, {
     ...getStateLive(ctx),
     claudeResumeId: hint.id,
     claudeWorktree: hint.worktree,
@@ -439,7 +486,7 @@ export const claudePlugin: SessionViewPlugin = {
         beginExitCapture(ctx, PASSIVE_CAPTURE_MS);
         // Publish the just-exited conversation as the last session — a hint
         // arriving inside the capture upgrades the record to the exact id.
-        rememberClaudeLast(ctx, getStateLive(ctx));
+        void rememberClaudeLast(ctx, getStateLive(ctx));
       }
     }
   },
@@ -465,6 +512,16 @@ export const claudePlugin: SessionViewPlugin = {
       pendingRestore.recent = (pendingRestore.recent + text).slice(-8_192);
       if (RESTORE_FAILED_RE.test(pendingRestore.recent)) finishRestore(ctx, 'gone');
       else if (isClaudeProcess(ctx.getSession().process)) finishRestore(ctx, 'ok');
+    }
+
+    // The conversation's name (`/rename`, topic) only exists while claude
+    // runs. A fresh run forgets the previous run's name, so a conversation
+    // that never recorded (empty) cannot lend its name to the next one.
+    if (isClaudeProcess(ctx.getSession().process)) {
+      if (!state.claudeActive && (state as { seenTitle?: string }).seenTitle) {
+        ctx.updatePluginState({ seenTitle: undefined });
+      }
+      noteAgentTitle(ctx, 'claude', text);
     }
 
     // Remember that this session ran claude, and in which directory, so the
@@ -513,7 +570,7 @@ export const claudePlugin: SessionViewPlugin = {
       label: 'Resume Claude Code',
       kind: 'block',
       zone: 'selected',
-      value: (ctx) => agentResumePanel(ctx, 'claude'),
+      value: (ctx) => agentResumePanel(ctx, 'claude', claudePlugin),
     },
   ],
   // A submitted command starts new shell work — a terminal badge left by a
@@ -538,12 +595,15 @@ export const claudePlugin: SessionViewPlugin = {
     const state0 = getState(ctx);
     if (state0.wroteTasks) ctx.updatePluginState({ wroteTasks: false });
     const live = ctx.getSession();
+    const declared = declaredActive(live.id);
     if (
       (live.tasks ?? []).length > 0 ||
-      (live.progress ?? 0) !== 0 ||
+      (!declared && (live.progress ?? 0) !== 0) ||
       (live.status ?? 'idle') !== 'idle'
     ) {
-      ctx.updateSession(live.id, { tasks: [], progress: 0, status: 'idle' });
+      const patch: Partial<ShellSession> = { tasks: [], status: 'idle' };
+      if (!declared) patch.progress = 0;
+      ctx.updateSession(live.id, patch);
     }
     exitCaptures.get(ctx.session.id)?.finish();
     cancelPendingRestore(ctx.session.id);
@@ -602,7 +662,7 @@ export const claudePlugin: SessionViewPlugin = {
     const pending = exitCaptures.get(ctx.session.id);
     if (pending) {
       await pending.done;
-      rememberClaudeLast(ctx, getStateLive(ctx));
+      await rememberClaudeLast(ctx, getStateLive(ctx));
       return;
     }
     if (!isClaudeProcess(ctx.getSession().process)) {
@@ -623,9 +683,9 @@ export const claudePlugin: SessionViewPlugin = {
       await Promise.race([capture.done, pause(1_500)]);
     }
     await capture.done;
-    // No hint within the capture window still leaves a resumable last
-    // session — `claude -c` continues the latest conversation in its dir.
-    rememberClaudeLast(ctx, getStateLive(ctx));
+    // A hint that arrived in the window was recorded when it came in; with
+    // none there is no conversation id to record.
+    await rememberClaudeLast(ctx, getStateLive(ctx));
   },
 };
 

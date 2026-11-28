@@ -1,10 +1,9 @@
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, Fragment, type CSSProperties, type ReactNode } from 'react';
-import { useIconBag, resolveIcon, resolveProcessIcon, type IconBag } from './iconModel';
+import { useIconBag, resolveProcessIcon } from './iconModel';
 import { ContextMenu, menuItemClass } from '../ContextMenu';
 import { broadcastSet, useBroadcastMarked, useBroadcastSet } from './broadcastSet';
-import { Plus, Save, FolderOpen, FolderCog, FolderPlus, Search, ChevronRight, ChevronDown, ChevronUp, Trash2, Bot, SquareTerminal, Copy, Pencil, BrushCleaning, LayoutGrid, X, MoveRight, AppWindow, FileText, PanelLeft, Radio, Check, AlertTriangle, MoreHorizontal } from 'lucide-react';
+import { Plus, Save, FolderOpen, FolderCog, FolderPlus, Search, Bot, ChevronRight, ChevronDown, ChevronUp, Trash2, SquareTerminal, Copy, Pencil, BrushCleaning, LayoutGrid, X, MoveRight, AppWindow, FileText, PanelLeft, Radio, Check, AlertTriangle, MoreHorizontal } from 'lucide-react';
 import { Trans, useLingui } from '@lingui/react/macro';
-import dynamicIconImports from 'lucide-react/dynamicIconImports';
 import { useSessionBackend, useShellPlatform, useShellServices } from '../services';
 import { pluginSessionFields } from './session-plugins/plugin';
 import { CORE_FIELDS, parseCardLayout, resolveCardLayout, type FieldMeta } from './sessionCardLayout';
@@ -26,7 +25,6 @@ import {
   toggleExpandedGroup,
 } from './panelStatus';
 import { orderRailPlugins } from './railOrder';
-import { sanitizeSvgIcon } from './sanitizeSvg';
 import { useContextMenuTrigger } from '../useContextMenuTrigger';
 import type { MenuPosition } from '../useContextMenuTrigger';
 import type { AgentCli, AttentionLevel, ShellSession, Workspace } from '../types';
@@ -34,6 +32,7 @@ import { sessionDisplayName, ptyIdOf } from '../types';
 import type { RepoMenuItem, SessionViewPlugin } from './session-plugins/plugin';
 import type { TaskStateSnapshot } from './useAgentTasks';
 import { SetDefaultFolderModal } from './SetDefaultFolderModal';
+import { pickAcpAgent } from './acp/acpAgentPicker';
 import { EditSessionSummaryModal } from './EditSessionSummaryModal';
 import { InvalidDefaultFolderModal } from './InvalidDefaultFolderModal';
 import { DeleteWorkspaceModal } from './DeleteWorkspaceModal';
@@ -61,6 +60,8 @@ interface SessionPanelProps {
   onToggleWorkspace: (id: string) => void;
   updateWorkspace: (workspaceId: string, patch: Partial<Workspace>) => void;
   onAddSession: (workspaceId?: string, cwd?: string, name?: string) => void;
+  /** Starts an agent (`mainView:'agent'`) session with argv from the agent picker; absent where no process backend exists. */
+  onNewAgentSession?: (workspaceId: string, cwd: string | undefined, acpCommand: string[]) => void;
   onMoveSession: (sessionId: string, workspaceId: string, beforeSessionId?: string | null) => void;
   /** Opens the "Move to workspace" picker for a session (menu row). */
   onRequestMoveSession?: (sessionId: string) => void;
@@ -303,6 +304,7 @@ function WorkspaceContextMenu({
   onSetDefaultFolder,
   onClearDefaultFolder,
   hasSession,
+  onNewAgentSession,
   pluginItems,
 }: {
   workspace: Workspace;
@@ -321,6 +323,8 @@ function WorkspaceContextMenu({
   onClearDefaultFolder: () => void;
   /** False when the workspace has no sessions — folder-from-session hidden. */
   hasSession: boolean;
+  /** Opens the agent picker and starts a `mainView:'agent'` session; absent where no process backend exists. */
+  onNewAgentSession?: () => void;
   /** Rows contributed by enabled plugins via `workspaceMenuItems`. */
   pluginItems?: RepoMenuItem[];
 }) {
@@ -423,6 +427,19 @@ function WorkspaceContextMenu({
         <ChevronDown className="h-3.5 w-3.5 shrink-0" />
         Move down
       </button>
+      {onNewAgentSession && (
+        <button
+          type="button"
+          onClick={() => {
+            onNewAgentSession();
+            onClose();
+          }}
+          className={itemClass}
+        >
+          <Bot className="h-3.5 w-3.5 shrink-0" />
+          New agent session…
+        </button>
+      )}
       {pluginItems && pluginItems.length > 0 && (
         <>
           <div className="my-1 h-px bg-[var(--hairline)]" />
@@ -477,6 +494,7 @@ function WorkspaceHeader({
   onSetDefaultFolder,
   onClearDefaultFolder,
   hasSession,
+  onNewAgentSession,
   pluginItems,
   searchQuery,
   onDragStart,
@@ -497,6 +515,8 @@ function WorkspaceHeader({
   onSetDefaultFolder: () => void;
   onClearDefaultFolder: () => void;
   hasSession: boolean;
+  /** Starts an agent session in this workspace with the picked argv; absent where no process backend exists. */
+  onNewAgentSession?: (acpCommand: string[]) => void;
   pluginItems?: RepoMenuItem[];
   /** Active panel filter — matched name substring is highlighted. */
   searchQuery?: string;
@@ -505,6 +525,7 @@ function WorkspaceHeader({
 }) {
   const { t } = useLingui();
   const { settings } = useSettings();
+  const iconBag = useIconBag();
   const { editing, input, startEdit } = useEditableName(workspace.name, onRename);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPos, setMenuPos] = useState<MenuPosition>({ x: 0, y: 0 });
@@ -620,6 +641,14 @@ function WorkspaceHeader({
           onSetDefaultFolder={onSetDefaultFolder}
           onClearDefaultFolder={onClearDefaultFolder}
           hasSession={hasSession}
+          onNewAgentSession={
+            onNewAgentSession
+              ? () =>
+                  void pickAcpAgent(settings.acpAgents ?? {}, iconBag).then(
+                    (argv) => argv && onNewAgentSession(argv),
+                  )
+              : undefined
+          }
           pluginItems={pluginItems}
         />
       )}
@@ -974,114 +1003,27 @@ function SessionContextMenu({
   );
 }
 
-function isSvgString(value: string): boolean {
-  return value.trim().toLowerCase().startsWith('<svg');
-}
-
-function toKebabCase(name: string): string {
-  return name
-    .replace(/([a-z])([A-Z])/g, '$1-$2')
-    .replace(/[\s_]+/g, '-')
-    .toLowerCase();
-}
-
-/** Render a sessionIcons value: a Lucide icon name or an inline SVG tag. */
-export function SessionIconGlyph({
-  value,
-  className = 'h-4 w-4 shrink-0',
-}: {
-  value: string;
-  className?: string;
-}) {
-  const [DynamicIcon, setDynamicIcon] = useState<React.ComponentType<{ className?: string }> | null>(null);
-
-  useEffect(() => {
-    if (isSvgString(value)) {
-      setDynamicIcon(null);
-      return;
-    }
-
-    const lower = value.toLowerCase();
-    if (lower === 'bot') {
-      setDynamicIcon(() => Bot);
-      return;
-    }
-    if (lower === 'square-terminal' || lower === 'terminal-squared' || lower === 'squareterminal') {
-      setDynamicIcon(() => SquareTerminal);
-      return;
-    }
-
-    const key = toKebabCase(value);
-    const loader = (dynamicIconImports as unknown as Record<string, () => Promise<{ default: React.ComponentType<{ className?: string }> }>>)[key];
-    if (!loader) {
-      setDynamicIcon(() => SquareTerminal);
-      return;
-    }
-
-    let cancelled = false;
-    loader()
-      .then((mod) => {
-        if (!cancelled) setDynamicIcon(() => mod.default);
-      })
-      .catch(() => {
-        if (!cancelled) setDynamicIcon(() => SquareTerminal);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [value]);
-
-  const svg = useMemo(() => (isSvgString(value) ? sanitizeSvgIcon(value) : null), [value]);
-
-  if (svg !== null) {
-    return (
-      <span
-        className={`${className} text-[var(--text-primary)]`}
-        dangerouslySetInnerHTML={{ __html: svg }}
-      />
-    );
-  }
-
-  const IconComponent = DynamicIcon ?? SquareTerminal;
-  return <IconComponent className={className} />;
-}
-
-export function resolvePluginIcon(plugin: { id: string; logo?: string }, bag: IconBag): string {
-  // Declaring `logo` is the has-an-icon capability: without it a plugin
-  // shows the generic Puzzle and the bag is not consulted.
-  if (plugin.logo === undefined) return 'Puzzle';
-  return resolveIcon(bag, plugin.id, plugin.logo);
-}
-
-/** A plugin's logo: `pluginIcons` override, else the declared `logo`, else a generic Puzzle. */
-export function PluginIcon({
-  plugin,
-  className = 'h-4 w-4 shrink-0',
-}: {
-  plugin: { id: string; logo?: string };
-  className?: string;
-}) {
-  const bag = useIconBag();
-  return (
-    <SessionIconGlyph
-      value={resolvePluginIcon(plugin, bag)}
-      className={className}
-    />
-  );
-}
+export { SessionIconGlyph, resolvePluginIcon, PluginIcon } from './iconGlyph';
+import { SessionIconGlyph, PluginIcon } from './iconGlyph';
 
 export function SessionIcon({
   process,
+  acpCommand,
   className = 'h-4 w-4 shrink-0',
 }: {
   process?: string;
+  /** Agent argv for ACP sessions — its executable looks up the icon bag. */
+  acpCommand?: string[];
   className?: string;
 }) {
   const bag = useIconBag();
   return (
     <SessionIconGlyph
-      value={resolveProcessIcon(process, bag)}
+      value={resolveProcessIcon(
+        acpCommand?.[0] ?? process,
+        bag,
+        acpCommand ? 'Bot' : 'SquareTerminal',
+      )}
       className={className}
     />
   );
@@ -1518,7 +1460,7 @@ export function SessionItem({
               />
             )}
             <span className="relative flex">
-              <SessionIcon process={session.process} className="h-3.5 w-3.5 shrink-0" />
+              <SessionIcon process={session.process} acpCommand={session.acpCommand} className="h-3.5 w-3.5 shrink-0" />
             </span>
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
@@ -1592,10 +1534,10 @@ export function SessionItem({
           {/* Status: idle shows nothing — the default state stays quiet. */}
           {session.status === 'running' && (session.progress ?? 0) > 0 ? (
             <span
-              className="flex shrink-0 items-center gap-1.5"
+              className="flex min-w-0 shrink items-center gap-1.5"
               data-tip={`running — ${session.progress}%`}
             >
-              <span className="h-1 w-10 overflow-hidden rounded-full bg-[var(--fill-2)]">
+              <span className="h-1 w-10 min-w-2 shrink overflow-hidden rounded-full bg-[var(--fill-2)]">
                 <span
                   className="block h-full rounded-full transition-all"
                   style={{
@@ -1604,7 +1546,7 @@ export function SessionItem({
                   }}
                 />
               </span>
-              <span className="text-[11px] tabular-nums text-[var(--text-secondary)]">
+              <span className="shrink-0 text-[11px] tabular-nums text-[var(--text-secondary)]">
                 {session.progress}%
               </span>
             </span>
@@ -1751,6 +1693,7 @@ export function SessionPanel({
   onToggleWorkspace,
   updateWorkspace,
   onAddSession,
+  onNewAgentSession,
   onMoveSession,
   onRequestMoveSession,
   onReorderWorkspace,
@@ -1860,11 +1803,22 @@ export function SessionPanel({
   useEffect(() => {
     if (attentionCount === 0) setAttentionOnly(false);
   }, [attentionCount]);
-  const filtering = q !== '' || attentionOnly;
-  // Field-aware text match (name, branch, MR/Jira fields…) plus the
-  // "only sessions that need you" gate when the waiting filter is on.
-  const sessionVisible = (session: ShellSession) =>
-    sessionMatches(session) && (!attentionOnly || attentionIds.has(session.id));
+  const [filterValues, setFilterValues] = useState<Record<string, unknown>>({});
+
+  const activeSearchFilters = useMemo(() => {
+    return plugins.flatMap((p) => {
+      if (!p.searchFilter) return [];
+      const settings = pluginSettings[p.settingsKey ?? p.id];
+      if (p.searchFilter.enabled && !p.searchFilter.enabled(settings)) return [];
+      return [{ plugin: p, filter: p.searchFilter, settings }];
+    });
+  }, [plugins, pluginSettings]);
+
+  const hasActiveSearchFilter = activeSearchFilters.some((item) =>
+    item.filter.isActive(filterValues[item.plugin.id]),
+  );
+
+  const filtering = q !== '' || attentionOnly || hasActiveSearchFilter;
 
   // The open button's dropdown — the bare FolderOpen icon reads as "open a
   // folder", so the click opens labeled rows instead of a file dialog.
@@ -2143,15 +2097,72 @@ export function SessionPanel({
       return hit;
     };
   })();
+  const sessionWorkspace = (session: ShellSession): Workspace | undefined =>
+    workspaces.find((w) => w.id === session.workspaceId);
+
+  const sessionMatchesSearchFilters = (session: ShellSession, ws?: Workspace) => {
+    for (const item of activeSearchFilters) {
+      const val = filterValues[item.plugin.id];
+      if (!item.filter.isActive(val)) continue;
+      if (
+        item.filter.matchesSession &&
+        !item.filter.matchesSession(session, ws, val, { pluginSettings: item.settings })
+      ) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const workspaceMatchesSearchFilters = (workspace: Workspace) => {
+    for (const item of activeSearchFilters) {
+      const val = filterValues[item.plugin.id];
+      if (!item.filter.isActive(val)) continue;
+      const wsDirectMatch =
+        item.filter.matchesWorkspace?.(workspace, val, { pluginSettings: item.settings }) ?? false;
+      if (wsDirectMatch) continue;
+      const hasMatchingSession = sessions.some(
+        (s) =>
+          s.workspaceId === workspace.id &&
+          (item.filter.matchesSession
+            ? item.filter.matchesSession(s, workspace, val, { pluginSettings: item.settings })
+            : true),
+      );
+      if (!hasMatchingSession) return false;
+    }
+    return true;
+  };
+
+  // Field-aware text match (name, branch, MR/Jira fields…), waiting gate,
+  // and active plugin search filters.
+  const sessionVisible = (session: ShellSession) => {
+    const ws = sessionWorkspace(session);
+    return (
+      sessionMatches(session) &&
+      (!attentionOnly || attentionIds.has(session.id)) &&
+      sessionMatchesSearchFilters(session, ws)
+    );
+  };
+
   // A workspace stays listed when its own name matches or it hosts a matching
-  // session.
+  // session, provided it satisfies any active search filters.
   const visibleWorkspaces = filtering
-    ? workspaces.filter(
-        (ws) =>
-          // A matching workspace name only counts for the text filter.
-          (q !== '' && !attentionOnly && matchesFilter(ws.name)) ||
-          sessions.some((s) => s.workspaceId === ws.id && sessionVisible(s)),
-      )
+    ? workspaces.filter((ws) => {
+        if (!workspaceMatchesSearchFilters(ws)) return false;
+        if (q !== '' && !attentionOnly && matchesFilter(ws.name)) return true;
+        if (sessions.some((s) => s.workspaceId === ws.id && sessionVisible(s))) return true;
+        if (q === '' && !attentionOnly) {
+          const directMatch = activeSearchFilters.every((item) => {
+            const val = filterValues[item.plugin.id];
+            if (!item.filter.isActive(val)) return true;
+            return (
+              item.filter.matchesWorkspace?.(ws, val, { pluginSettings: item.settings }) ?? false
+            );
+          });
+          if (directMatch) return true;
+        }
+        return false;
+      })
     : workspaces;
 
   // The session backend fs calls (listDir/statPath) are routed through:
@@ -2243,8 +2254,20 @@ export function SessionPanel({
           )}
         </div>
       </div>
-      <div className="flex shrink-0 px-2.5 pb-2">
+      <div className="flex shrink-0 flex-col gap-1.5 px-2.5 pb-2">
         <PanelSearch value={query} onChange={setQuery} />
+        {activeSearchFilters.map(({ plugin, filter, settings: filterPluginSettings }) => (
+          <Fragment key={plugin.id}>
+            {filter.renderUI({
+              value: filterValues[plugin.id],
+              onChange: (next) =>
+                setFilterValues((prev) => ({ ...prev, [plugin.id]: next })),
+              sessions,
+              workspaces,
+              pluginSettings: filterPluginSettings,
+            })}
+          </Fragment>
+        ))}
       </div>
 
       {/* panelFontSize scales the list only — the toolbar row must keep its
@@ -2328,6 +2351,11 @@ export function SessionPanel({
                     updateWorkspace(workspace.id, { defaultFolder: undefined })
                   }
                   hasSession={representativeSession(workspace) !== undefined}
+                  onNewAgentSession={
+                    backend.spawnProcess && onNewAgentSession && Object.keys(settings.acpAgents ?? {}).length > 0
+                      ? (argv) => onNewAgentSession(workspace.id, workspace.defaultFolder, argv)
+                      : undefined
+                  }
                   pluginItems={workspacePluginItems(workspace)}
                   searchQuery={q}
                   onDragStart={(e) => handleWorkspaceDragStart(e, workspace.id)}

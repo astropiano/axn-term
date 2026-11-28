@@ -11,10 +11,26 @@ import { getScreenLines } from '../../terminalRegistry';
 import { setSessionRestoring } from '../restoring';
 import { axnLog } from '../log';
 import { activeView, onViewChanged, openView, removeView, selectView } from '../viewHost';
+import type { TargetAction, TargetActionContext, TextTarget, TextTargetReader } from '../textTargets';
 
 export interface SessionViewContext {
   session: ShellSession;
   updateSession: (sessionId: string, patch: Partial<ShellSession>) => void;
+}
+
+/** A stable, human-readable value another plugin may use to identify a session. */
+export interface SessionIdentifier {
+  value: string;
+  source: string;
+  label?: string;
+}
+
+export interface SessionIdentifierContext {
+  session: ShellSession;
+  pluginSettings: unknown;
+  pluginState: unknown;
+  /** Identifiers published by other enabled plugins for this session. */
+  getOtherIdentifiers?: () => SessionIdentifier[];
 }
 
 /** The rail-view operations every plugin ctx carries (backed by `app/viewHost.ts`). */
@@ -36,6 +52,8 @@ export interface PluginAppCommandContext extends PluginViewApi {
 }
 
 export interface PluginApi extends PluginViewApi {
+  /** Identifiers published by all enabled plugins for this session. */
+  getSessionIdentifiers: () => SessionIdentifier[];
   writeToSession: (data: string) => Promise<void>;
   updatePluginState: (patch: unknown) => void;
   pluginState: unknown;
@@ -161,10 +179,18 @@ export interface PluginApi extends PluginViewApi {
    * workspace other than this session's own; `background` spawns it without
    * selecting it or dismissing a covering plugin view (the
    * `axn-session --background` behaviour — the user's focus stays put).
+   * `opts.mainView: 'agent'` + `opts.acpCommand` makes the new session an
+   * agent (ACP) chat instead of a shell session.
    * The PTY spawns when the session's terminal mounts, so `writeToSession`
    * into it only works once `onSessionOpen` has fired for the new session.
    */
-  openSession: (cwd?: string, name?: string, workspaceId?: string, background?: boolean) => void;
+  openSession: (
+    cwd?: string,
+    name?: string,
+    workspaceId?: string,
+    background?: boolean,
+    opts?: { mainView?: 'shell' | 'agent'; acpCommand?: string[] },
+  ) => void;
   /**
    * The workspace this session belongs to — carries `defaultFolder`, the
    * workspace's anchor directory set from its context menu.
@@ -501,6 +527,61 @@ export interface PluginSettingsViewContext {
   workspaces: readonly Workspace[];
 }
 
+/** ctx handed to a plugin's `searchFilter.renderUI` search filter view. */
+export interface PluginSearchFilterRenderContext<T = unknown> {
+  /** The current filter value. `null` or `undefined` when no filter is active. */
+  value: T;
+  /** Set or clear the filter value. */
+  onChange: (value: T) => void;
+  /** Live sessions in the current window. */
+  sessions: readonly ShellSession[];
+  /** Workspaces in the current window. */
+  workspaces: readonly Workspace[];
+  /** The plugin's normalized settings section. */
+  pluginSettings: unknown;
+}
+
+/**
+ * Capability that ships a filter for the panel search:
+ * an additional filter predicate for sessions/workspaces and a separate UI.
+ */
+export interface PluginSearchFilter<T = unknown> {
+  /** Optional identifier for the search filter. */
+  id?: string;
+  /**
+   * Whether this search filter is enabled (e.g. from plugin settings).
+   * When omitted or returning true, the filter UI is rendered and its predicate applied.
+   */
+  enabled?: (settings: unknown) => boolean;
+  /**
+   * Returns true if `value` represents an active filter (e.g. non-null, non-empty).
+   */
+  isActive: (value: T) => boolean;
+  /**
+   * Filter predicate for a session.
+   * Return true if the session matches the filter.
+   */
+  matchesSession?: (
+    session: ShellSession,
+    workspace: Workspace | undefined,
+    value: T,
+    ctx: { pluginSettings: unknown },
+  ) => boolean;
+  /**
+   * Filter predicate for a workspace.
+   * Return true if the workspace itself satisfies the filter.
+   */
+  matchesWorkspace?: (
+    workspace: Workspace,
+    value: T,
+    ctx: { pluginSettings: unknown },
+  ) => boolean;
+  /**
+   * Renders the separate filter UI in the panel search area.
+   */
+  renderUI: (ctx: PluginSearchFilterRenderContext<T>) => ReactNode;
+}
+
 /**
  * One piece of session information a plugin offers the session panel (see
  * `SessionViewPlugin.sessionFields`). The plugin only provides it — where
@@ -632,6 +713,12 @@ export interface SessionViewPlugin {
    * editing either side updates both.
    */
   logo?: string;
+  /**
+   * The icon-bag key when it is not the plugin id: the process name the
+   * plugin's sessions run as (antigravity → `agy`), so the Logo field and the
+   * `agy` row of the Session-icons editor are one entry. Unset = the id.
+   */
+  iconKey?: string;
   /** Plugin version (`x.y.z`); shown in Settings and matched by `dependsOn`. */
   version?: string;
   /**
@@ -642,6 +729,16 @@ export interface SessionViewPlugin {
   dependsOn?: PluginDependency[];
   stateKey?: string;
   settingsKey?: string;
+  /** Publishes stable values that other session plugins may consume. */
+  sessionIdentifiers?: (ctx: SessionIdentifierContext) => SessionIdentifier[];
+  /**
+   * Recognizes this plugin's targets in text the app shows — bare
+   * occurrences in terminal lines (`scan`) and URLs (`fromUrl`). Hovering one
+   * opens a card with every plugin's `targetActions` (`app/textTargets.ts`).
+   */
+  textTargets?: TextTargetReader;
+  /** Buttons this plugin offers on a recognized target's hover card. */
+  targetActions?: (target: TextTarget, ctx: TargetActionContext) => TargetAction[];
   /**
    * Whether the plugin is active when the user has not set `<id>.enabled` in
    * plugins.yaml. Defaults to `true` for built-in plugins; external plugins
@@ -941,6 +1038,11 @@ export interface SessionViewPlugin {
    * into the plugin's plugins.yaml section and persists it.
    */
   renderSettings?: (ctx: PluginSettingsViewContext) => ReactNode;
+  /**
+   * Ships a filter for the panel search: an additional filter predicate
+   * applied to workspaces and sessions, and a separate UI.
+   */
+  searchFilter?: PluginSearchFilter<any>;
 }
 
 /**
@@ -995,7 +1097,13 @@ export interface PluginApiDeps {
     label?: string,
     agent?: AgentCli,
   ) => string | undefined;
-  openSession: (workspaceId: string, cwd?: string, name?: string, background?: boolean) => void;
+  openSession: (
+    workspaceId: string,
+    cwd?: string,
+    name?: string,
+    background?: boolean,
+    opts?: { mainView?: 'shell' | 'agent'; acpCommand?: string[] },
+  ) => void;
   getWorkspaces?: () => Workspace[];
   pluginData: Record<string, unknown>;
   mergePluginData: (key: string, patch: Record<string, unknown>) => void;
@@ -1028,6 +1136,23 @@ export function createPluginApi(
   const live = () => deps.getLiveSession?.(session.id) ?? session;
   const enabledPlugins = () =>
     deps.plugins.filter((p) => isPluginEnabled(p, deps.pluginSettings, deps.plugins));
+  const queryIdentifiers = (excludePluginId?: string): SessionIdentifier[] =>
+    enabledPlugins()
+      .filter((p) => !excludePluginId || p.id !== excludePluginId)
+      .flatMap((p) => {
+        if (!p.sessionIdentifiers) return [];
+        try {
+          return p.sessionIdentifiers({
+            session: live(),
+            pluginSettings: deps.pluginSettings[p.settingsKey ?? p.id],
+            pluginState: (live().pluginState ?? {})[p.stateKey ?? p.id],
+            getOtherIdentifiers: () => queryIdentifiers(p.id),
+          });
+        } catch {
+          return [];
+        }
+      });
+  const getSessionIdentifiers = (): SessionIdentifier[] => queryIdentifiers(plugin.id);
   const writeToSession = async (data: string) => {
     await deps.backend.write(ptyId, data);
   };
@@ -1053,6 +1178,7 @@ export function createPluginApi(
   return {
     session,
     updateSession: deps.updateSession,
+    getSessionIdentifiers,
     writeToSession,
     // Merged against the latest session state inside the host's updater — a
     // stale snapshot must never resurrect old fields.
@@ -1082,8 +1208,8 @@ export function createPluginApi(
     openBrowser,
     openTab,
     openSubShell,
-    openSession: (cwd, name, workspaceId, background) =>
-      deps.openSession(workspaceId ?? session.workspaceId, cwd, name, background),
+    openSession: (cwd, name, workspaceId, background, opts) =>
+      deps.openSession(workspaceId ?? session.workspaceId, cwd, name, background, opts),
     getWorkspace: () =>
       deps.getWorkspaces?.().find((w) => w.id === session.workspaceId),
     getWorkspaces: () => deps.getWorkspaces?.() ?? [],

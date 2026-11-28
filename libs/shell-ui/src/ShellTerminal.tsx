@@ -8,7 +8,7 @@ import { placeHoverCard } from './hoverCardPlacement';
 import type { ShellSession } from './types';
 import { useSettings } from './SettingsProvider';
 import { getXtermColors, resolveShellFont } from './themes';
-import { registerTerminal, resizeSessionBuffer, serializeTerminal, setPendingReplay, takePendingReplay, takeReloadReplay, takePtyKeepAlive, unregisterTerminal, registerTerminalElement, terminalSelection, handleClipboardWrites, registerTerminalInput, unregisterTerminalInput, registerSelectionResolver, unregisterSelectionResolver, type SelectionResolver, type TerminalInput } from './terminalRegistry';
+import { registerTerminal, resizeSessionBuffer, serializeTerminal, setPendingReplay, takePendingReplay, takeReloadReplay, takePtyKeepAlive, unregisterTerminal, registerTerminalElement, terminalSelection, handleClipboardWrites, terminalHasFocus, registerTerminalInput, unregisterTerminalInput, registerSelectionResolver, unregisterSelectionResolver, type SelectionResolver, type TerminalInput } from './terminalRegistry';
 import { applyTerminalRenderer, createTerminalInput, isUserInput, OSC_REPORT_RAW_WAIT_MS, oscReportTarget, repaintTerminal, safely } from './terminalRenderer';
 import { acquirePty, nudgePtyRedraw } from './ptyLifetime';
 import {
@@ -29,6 +29,18 @@ import { isAppChromeShortcut, isAppNavigationShortcut, isReloadShortcut } from '
 import { useShellServices } from './services';
 import { axnLog } from './app/log';
 import { createFlowControl } from './flowControl';
+import { TargetCard } from './app/TargetCard';
+import {
+  scanTextTargets,
+  targetId,
+  textTargetActions,
+  textTargetFromUrl,
+  type TargetAction,
+  type TextTarget,
+} from './app/textTargets';
+import { setPtyPaused } from './app/ptyPause';
+import { perfMark } from './perf';
+import { timeOutput } from './app/outputStats';
 
 import '@xterm/xterm/css/xterm.css';
 
@@ -71,6 +83,9 @@ interface HoverCardState {
   isDir: boolean;
   isUrl?: boolean;
   copyOnly?: boolean;
+  /** A plugin-recognized target (ticket, …): the card is its `TargetCard`. */
+  target?: TextTarget;
+  targetActions?: TargetAction[];
 }
 
 const URL_TOKEN = /^https?:\/\/\S+$/i;
@@ -158,6 +173,8 @@ export function ShellTerminal({
   const onUserInputRef = useRef(onUserInput);
   onUserInputRef.current = onUserInput;
   const { activeTheme, settings } = useSettings();
+  const clipboardWritesRef = useRef(settings.terminalClipboardWrites);
+  clipboardWritesRef.current = settings.terminalClipboardWrites;
   const { services } = useShellServices();
   // Disposes the active GPU renderer addon when the setting hot-swaps; the
   // addon itself is also disposed by term.dispose() on teardown.
@@ -208,6 +225,29 @@ export function ShellTerminal({
       const x = event.clientX - rect.left;
       const y = event.clientY - rect.top;
       setHoverCard({ x, y, resolvedPath: stat.path, isDir: stat.isDir, isUrl, copyOnly });
+    }, delay);
+  };
+
+  /** The card of a plugin-recognized target; `url` when the hovered link is one. */
+  const showTargetCard = (
+    event: MouseEvent,
+    target: TextTarget,
+    url: string | undefined,
+    delay = HOVER_DELAY_MS,
+  ) => {
+    clearHoverTimers();
+    hoverShowTimer.current = setTimeout(() => {
+      const rect = terminalRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setHoverCard({
+        x: event.clientX - rect.left,
+        y: event.clientY - rect.top,
+        resolvedPath: url ?? `target:${targetId(target)}`,
+        isDir: false,
+        isUrl: url !== undefined,
+        target,
+        targetActions: textTargetActions(target, sessionRef.current.id),
+      });
     }, delay);
   };
 
@@ -290,7 +330,9 @@ export function ShellTerminal({
 
     const fit = new FitAddon();
     term.loadAddon(fit);
+    perfMark('term_open_start', session.id);
     term.open(terminalRef.current);
+    perfMark('term_open_done', session.id);
     // xterm@6 teardown race: refresh callbacks registered via
     // addRefreshCallback (Viewport._sync et al.) run inside xterm's own
     // rAF — once the renderer is torn down (WebGL context loss, fast
@@ -315,10 +357,21 @@ export function ShellTerminal({
       }
     });
     const unregisterElement = registerTerminalElement(terminalRef.current, term);
-    // OSC 52: TUIs with their own mouse selection (Claude Code) copy this way
-    const clipboardWrites = handleClipboardWrites(term, (text) => {
-      void Promise.resolve(services.copyText(text)).catch(() => {});
-    });
+    // OSC 52: TUIs with their own mouse selection (Claude Code) copy this way.
+    // Only the visible terminal the user is in may write the clipboard, and
+    // the `terminalClipboardWrites` setting can turn it off.
+    const clipboardWrites = handleClipboardWrites(
+      term,
+      (text) => {
+        void Promise.resolve(services.copyText(text)).catch(() => {});
+      },
+      () => {
+        const mode = clipboardWritesRef.current ?? 'focused';
+        const ok = mode !== 'off' && isVisibleRef.current === true && terminalHasFocus(term);
+        if (!ok) axnLog('info', 'terminal', `OSC 52 clipboard write ignored (${mode === 'off' ? 'disabled in settings' : 'terminal not focused'})`);
+        return ok;
+      },
+    );
     registerTerminal(session.id, term);
     // A remount after the view was dropped (selection moved, broadcast
     // deck), a session moved in from another window, or a page reload with
@@ -349,6 +402,7 @@ export function ShellTerminal({
           term,
           settings.terminalRenderer,
         ).dispose;
+        perfMark('renderer_attached', session.id);
       });
     }
 
@@ -447,6 +501,7 @@ export function ShellTerminal({
     let enterPollTimeout: ReturnType<typeof setTimeout> | null = null;
     let active = true;
     const decoder = new TextDecoder();
+    let firstOutput = true;
 
     const sessionId = session.id;
     // Backend PTY this view is bound to — normally the session itself, but a
@@ -454,8 +509,8 @@ export function ShellTerminal({
     // own PTY id.
     const ptyId = session.mainPtyId ?? session.id;
     const flow = createFlowControl(
-      () => backend.pause?.(ptyId),
-      () => backend.resume?.(ptyId),
+      () => setPtyPaused(backend, ptyId, 'view', true),
+      () => setPtyPaused(backend, ptyId, 'view', false),
     );
     const shell = settings.defaultShell?.trim() || undefined;
     const pty = acquirePty(backend, ptyId, () => {
@@ -493,15 +548,24 @@ export function ShellTerminal({
         // guard injects a link-closer into the parser once the leak is big
         // enough to be certain it wasn't a merely long legitimate link.
         const osc8Guard = createOsc8LeakGuard(() => term.write(OSC8_CLOSE));
-        unlisten = backend.onOutput(ptyId, (bytes) => {
-          term.write(bytes, flow.track(bytes.length));
+        unlisten = backend.onOutput(ptyId, (bytes) => timeOutput('visible', bytes.length, () => {
+          if (firstOutput) {
+            firstOutput = false;
+            const done = flow.track(bytes.length);
+            term.write(bytes, () => {
+              done();
+              requestAnimationFrame(() => perfMark('first_output_painted', sessionId));
+            });
+          } else {
+            term.write(bytes, flow.track(bytes.length));
+          }
 
           const raw = decoder.decode(bytes, { stream: true });
           osc8Guard(raw);
           // Text retention and plugin onOutput hooks are fed by a
           // session-level subscription in ShellApp — they must not depend
           // on any mounted view.
-        });
+        }));
         if (!active) return;
 
         // Spawn the PTY at the terminal's real size instead of the 80x24
@@ -517,6 +581,7 @@ export function ShellTerminal({
         // adopted session) — not a fresh spawn, so plugin onSessionOpen hooks
         // must not fire (they assume an empty shell and e.g. inject restore
         // commands).
+        perfMark('pty_spawn', session.id);
         const spawned = await pty.start();
         if (!active) return;
 
@@ -601,12 +666,38 @@ export function ShellTerminal({
             const lineIndex = bufferLineNumber - 1;
             const text = getLinkLine(lineIndex)?.text ?? '';
             const candidates = extractLinkTokens(text, 32, 2);
-            if (candidates.length === 0) {
+            // Plugin-recognized targets (bare ticket keys, …) — see
+            // app/textTargets.ts. Ones inside a URL token belong to the URL.
+            const targets = scanTextTargets(text);
+            if (candidates.length === 0 && targets.length === 0) {
               callback(undefined);
               return;
             }
+            // xterm 6 clears the hovered link and re-fires leave+hover on
+            // every viewport re-render (output, scroll) and on resize —
+            // restarting the 500ms show delay each time would starve it
+            // forever. Once the card is visible just keep it alive — retarget
+            // only to a different identity, since re-showing the same card at
+            // the latest event position makes it chase the cursor (or jump
+            // under it) while the user moves to click a button. While a show
+            // is already pending, only cancel the pending hide. After a
+            // synthetic leave ate the pending show, a re-hover of the same
+            // target shows instantly.
+            const onLinkHover = (identity: string, show: (delay?: number) => void) => {
+              if (hoverCardRef.current) {
+                cancelHideHoverCard();
+                if (hoverCardRef.current.resolvedPath !== identity) show(0);
+              } else if (hoverShowTimer.current) {
+                cancelHideHoverCard();
+              } else {
+                const reHover = lastHoverPathRef.current === identity;
+                lastHoverPathRef.current = identity;
+                show(reHover ? 0 : undefined);
+              }
+            };
             void (async () => {
               const links: ILink[] = [];
+              const urlRanges: Array<[number, number]> = [];
               for (const c of candidates) {
                 const end = c.start + c.token.length;
                 // A scheme token may continue onto the rows below; a plain
@@ -617,6 +708,15 @@ export function ShellTerminal({
                 const resolved = await resolveToken(wrapped?.url ?? c.token);
                 if (!resolved) continue;
                 const { stat, isUrl } = resolved;
+                if (isUrl) urlRanges.push([c.start, end]);
+                // A URL a plugin recognizes (a ticket page) gets the target
+                // card when anyone offers an action on it: "Open link" first,
+                // then the actions.
+                const urlTarget = isUrl ? textTargetFromUrl(stat.path) : undefined;
+                const withTarget =
+                  urlTarget && textTargetActions(urlTarget, sessionRef.current.id).length > 0
+                    ? urlTarget
+                    : undefined;
                 const last = wrapped?.segments[wrapped.segments.length - 1];
                 const link: ILink = {
                   range:
@@ -651,35 +751,36 @@ export function ShellTerminal({
                 // Files always get the preview card; a reconstructed URL gets
                 // one too so the joined link can be seen and copied before
                 // opening it.
-                if (!isUrl || wrapped) {
-                  link.hover = (event: MouseEvent) => {
-                    // xterm 6 clears the hovered link and re-fires
-                    // leave+hover on every viewport re-render (output,
-                    // scroll) and on resize — restarting the 500ms show
-                    // delay each time would starve it forever. Once the
-                    // card is visible just keep it alive — retarget only to
-                    // a different path, since re-showing the same card at the
-                    // latest event position makes it chase the cursor (or
-                    // jump under it) while the user moves to click a button.
-                    // While a show is already pending, only cancel the
-                    // pending hide. After a synthetic leave ate the pending
-                    // show, a re-hover of the same target shows instantly.
-                    if (hoverCardRef.current) {
-                      cancelHideHoverCard();
-                      if (hoverCardRef.current.resolvedPath !== stat.path) {
-                        showHoverCard(event, stat, isUrl, 0);
-                      }
-                    } else if (hoverShowTimer.current) {
-                      cancelHideHoverCard();
-                    } else {
-                      const reHover = lastHoverPathRef.current === stat.path;
-                      lastHoverPathRef.current = stat.path;
-                      showHoverCard(event, stat, isUrl, reHover ? 0 : undefined);
-                    }
-                  };
+                if (withTarget) {
+                  link.hover = (event: MouseEvent) =>
+                    onLinkHover(stat.path, (delay) => showTargetCard(event, withTarget, stat.path, delay));
+                  link.leave = () => scheduleHideHoverCard();
+                } else if (!isUrl || wrapped) {
+                  link.hover = (event: MouseEvent) =>
+                    onLinkHover(stat.path, (delay) => showHoverCard(event, stat, isUrl, delay));
                   link.leave = () => scheduleHideHoverCard();
                 }
                 links.push(link);
+              }
+              for (const m of targets) {
+                if (urlRanges.some(([a, b]) => m.start < b && m.end > a)) continue;
+                const identity = `target:${targetId(m.target)}`;
+                links.push({
+                  range: {
+                    start: { x: m.start + 1, y: bufferLineNumber },
+                    end: { x: m.end, y: bufferLineNumber },
+                  },
+                  text: text.slice(m.start, m.end),
+                  // A click opens the card at once (also the touch path).
+                  activate: (event: MouseEvent) => {
+                    if (event.button !== 0) return;
+                    showTargetCard(event, m.target, undefined, 0);
+                  },
+                  hover: (event: MouseEvent) =>
+                    onLinkHover(identity, (delay) => showTargetCard(event, m.target, undefined, delay)),
+                  leave: () => scheduleHideHoverCard(),
+                  decorations: { pointerCursor: true, underline: true },
+                });
               }
               callback(links.length > 0 ? links : undefined);
             })();
@@ -1021,16 +1122,25 @@ export function ShellTerminal({
           onMouseMove={cancelHideHoverCard}
           onMouseLeave={() => scheduleHideHoverCard()}
         >
-          <PathActionMenu
-            resolvedPath={hoverCard.resolvedPath}
-            isDir={hoverCard.isDir}
-            isUrl={hoverCard.isUrl}
-            sessionId={session.id}
-            copyOnly={hoverCard.copyOnly}
-            onEdit={(p) => onEditorRequestRef.current?.(session.id, p)}
-            onPreview={(p) => onPreviewRequestRef.current?.(session.id, p)}
-            onDismiss={() => setHoverCard(null)}
-          />
+          {hoverCard.target ? (
+            <TargetCard
+              target={hoverCard.target}
+              actions={hoverCard.targetActions ?? []}
+              url={hoverCard.isUrl ? hoverCard.resolvedPath : undefined}
+              onDismiss={() => setHoverCard(null)}
+            />
+          ) : (
+            <PathActionMenu
+              resolvedPath={hoverCard.resolvedPath}
+              isDir={hoverCard.isDir}
+              isUrl={hoverCard.isUrl}
+              sessionId={session.id}
+              copyOnly={hoverCard.copyOnly}
+              onEdit={(p) => onEditorRequestRef.current?.(session.id, p)}
+              onPreview={(p) => onPreviewRequestRef.current?.(session.id, p)}
+              onDismiss={() => setHoverCard(null)}
+            />
+          )}
         </div>
       )}
     </div>

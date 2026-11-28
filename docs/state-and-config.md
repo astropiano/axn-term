@@ -1,9 +1,22 @@
 # State and config
 
-Application state lives under the user's home directory. Desktop file and
-config access goes through dedicated Tauri commands — never the fs plugin;
-`$HOME` is the fs scope, widened at runtime by `fileAccessRoots` in
-config.yaml (`allow_file_roots`; grants are additive until restart).
+Application state lives under the user's home directory. Desktop file
+access splits on read vs write: reads (`readFile`/`readBytes`/`listDir`/
+`fsExists`) bypass `tauri-plugin-fs` entirely through the unscoped
+`fs_read_text`/`fs_read_bytes`/`fs_read_dir`/`fs_exists` commands
+(`std::fs`, `~` + cwd resolution) — a terminal can `cat` anything anyway,
+so scoping reads only produced `forbidden path` errors for previews and
+browsed paths outside `$HOME`. Writes (`writeFile`/`mkdir`) plus `watch`
+stay on `tauri-plugin-fs` scoped to `$HOME` as an accident rail, widened
+at runtime by `fileAccessRoots` in config.yaml (`allow_file_roots`;
+grants are additive until restart). Roots are canonicalized
+(`files.rs::file_access_root`): `..`, filesystem roots, ancestors of
+`$HOME` and system dirs (`/etc`, `/usr`, …) are refused. Writes deny
+`~/.ssh`, `~/.gnupg`, shell startup files, autostart dirs (LaunchAgents,
+`~/.config/autostart`, `~/.config/systemd`) and git internals
+(`~/.gitconfig`, `~/.config/git`, `**/.git/**` — a writable
+`core.hooksPath` or hook is RCE; git ops go through the PTY) — keep the
+two deny lists in `default.json` and its `dev-hmr.json` mirror equal.
 `tauri.conf.json` sets `plugins.fs.requireLiteralLeadingDot: false` —
 the Unix default makes `*`/`**` never match dot components, so `.env`,
 `~/.config`, `~/.axn-term` would all be `forbidden path` errors.
@@ -18,13 +31,18 @@ the Unix default makes `*`/`**` never match dot components, so `.env`,
   `state.json.tmp` + rename, so a failed save never clobbers good state.
 - `state.json.bak` — backup of the last valid `state.json`, rotated on each
   save.
-- `state.json.failed` — an unparseable `state.json` is quarantined here;
-  the backup is loaded instead and the window state carries
-  `restoredFromBackup`/`failedStateFile` markers (stripped on save) for a
-  frontend banner.
+- `state.json.failed` — an unparseable `state.json` is quarantined here
+  (`.failed.1`, `.failed.2`, … when the name is taken — an earlier
+  quarantined file is never overwritten); the backup is loaded instead and
+  the window state carries `restoredFromBackup`/`failedStateFile` markers
+  (stripped on save) for a frontend banner. Any other read error (EMFILE,
+  permissions) is not corruption: load/save/delete return the error and
+  write nothing, so a save never merges into empty or older state.
 - `sessions.json` — legacy single-window state, migrated into `state.json`.
 - `kv.json` — key-value store behind `services.storage` (desktop; web uses
-  `localStorage` under `axn-kv:`).
+  `localStorage` under `axn-kv:`). A missing file is an empty store; an
+  unparseable one is quarantined as `kv.json.failed[.<n>]`; any other read
+  error fails `kv_get`/`kv_set` without writing.
 - `themes/` — user themes: every `*.yaml`/`*.yml`/`*.json` directly in it,
   same format as `libs/shell-ui/themes/*.yaml` (`id`, `name`, `mode`,
   `colors`, optional `ui`/`tagColors`). Desktop reads via

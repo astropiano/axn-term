@@ -1,16 +1,19 @@
 import { useMemo } from 'react';
+import { StatusChip } from '../StatusChip';
 import type { ReactNode } from 'react';
 import { axnLog } from '../log';
 import { sessionLastSelectedAt } from '../attention';
 import type { SessionAttention, SessionBanner, SessionStatus, ShellSession, Task } from '../../types';
 import type { SessionViewContext, PluginApi, SessionViewPlugin } from './plugin';
+import { declaredActive } from './declaredProgress';
 import {
   agentResumeMenuItem,
   forgetLastAgentSession,
+  noteAgentTitle,
   rememberLastAgentSession,
 } from './agentResume';
 import { agentResumePanel } from './agentResumePanel';
-import { shellQuote } from '../../shellQuote';
+import { echoReply, shellQuote } from '../../shellQuote';
 
 // Anchored: session.process is the argv-derived basename, so 'vibe' and
 // 'vibe-agent' match while 'python -m vibe' (module launch) does not.
@@ -502,9 +505,9 @@ function VibeRow({ ctx }: { ctx: SessionViewContext & PluginApi }): ReactNode {
   const session = ctx.getSession();
   if (!sessionNameRequiresAttention(session.name)) return null;
   return (
-    <span className="text-[11px] text-[var(--red)]" data-tip="Session name indicates action required">
+    <StatusChip color="red" tip="Session name indicates action required">
       !
-    </span>
+    </StatusChip>
   );
 }
 
@@ -553,7 +556,7 @@ export const vibePlugin: SessionViewPlugin = {
         const remembered = rememberedVibeSession(ctx);
         if (!remembered) {
           axnLog('warn', 'vibe-resume', 'no remembered vibe session');
-          return `echo "axn-vibe-resume: no remembered vibe session"`;
+          return echoReply('axn-vibe-resume: no remembered vibe session');
         }
         ctx.updatePluginState({
           vibeSessionName: remembered.name,
@@ -587,7 +590,7 @@ export const vibePlugin: SessionViewPlugin = {
       zone: 'selected',
       value: (ctx) => (
         <>
-          {agentResumePanel(ctx, 'vibe')}
+          {agentResumePanel(ctx, 'vibe', vibePlugin)}
           <VibeTasks ctx={ctx} />
         </>
       ),
@@ -623,7 +626,12 @@ export const vibePlugin: SessionViewPlugin = {
     if (hasTasks || hasSessionProgress) {
       axnLog('debug', 'vibe', 'vibe process ended; clearing task list and progress');
       if (hasTasks) ctx.updatePluginState({ tasks: [] });
-      if (hasSessionProgress) {
+      if (declaredActive(ctx.session.id)) {
+        // The declaration owns the bar — release only the task list.
+        if ((ctx.session.tasks ?? []).length > 0) {
+          ctx.updateSession(ctx.session.id, { tasks: [] });
+        }
+      } else if (hasSessionProgress) {
         ctx.updateSession(ctx.session.id, { tasks: [], progress: 0 });
       }
     }
@@ -651,6 +659,7 @@ export const vibePlugin: SessionViewPlugin = {
     }
 
     if (isActive) {
+      noteAgentTitle(ctx, 'vibe', text);
       armIdleTimer(ctx);
       if (state.attention) patch.attention = undefined;
     }
@@ -716,13 +725,16 @@ export const vibePlugin: SessionViewPlugin = {
       // A parsed task list owns the lifecycle badge while vibe runs —
       // blocked/running/completed; an empty list means idle.
       const nextStatus = status ?? 'idle';
+      const declared = declaredActive(ctx.session.id);
       if (
         tasksKey(simple) !== tasksKey(ctx.session.tasks ?? []) ||
-        progress !== (ctx.session.progress ?? 0) ||
+        (!declared && progress !== (ctx.session.progress ?? 0)) ||
         nextStatus !== (ctx.session.status ?? 'idle')
       ) {
         axnLog('debug', 'vibe', `updating session progress: ${progress}% status=${nextStatus}`);
-        ctx.updateSession(ctx.session.id, { tasks: simple, progress, status: nextStatus });
+        const patch2: Partial<ShellSession> = { tasks: simple, status: nextStatus };
+        if (!declared) patch2.progress = progress;
+        ctx.updateSession(ctx.session.id, patch2);
       }
     }
 
@@ -800,8 +812,11 @@ export const vibePlugin: SessionViewPlugin = {
     if (state.attention) {
       ctx.updatePluginState({ attention: undefined });
     }
-    if ((ctx.session.tasks ?? []).length > 0 || (ctx.session.progress ?? 0) > 0) {
-      ctx.updateSession(ctx.session.id, { tasks: [], progress: 0 });
+    const declared = declaredActive(ctx.session.id);
+    if ((ctx.session.tasks ?? []).length > 0 || (!declared && (ctx.session.progress ?? 0) > 0)) {
+      const patch: Partial<ShellSession> = { tasks: [] };
+      if (!declared) patch.progress = 0;
+      ctx.updateSession(ctx.session.id, patch);
     }
     if ((ctx.getSession().status ?? 'idle') !== 'idle') {
       ctx.updateSession(ctx.session.id, { status: 'idle' });

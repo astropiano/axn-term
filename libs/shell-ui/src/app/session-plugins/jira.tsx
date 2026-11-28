@@ -17,8 +17,15 @@ import { PanelHeader } from '../PanelHeader';
 import { RailItem } from '../RailItem';
 import { PluginIcon } from '../SessionPanel';
 import { sessionDisplayName, type ShellSession } from '../../types';
-import type { PluginApi, SessionViewContext, SessionViewPlugin } from './plugin';
+import type {
+  PluginApi,
+  SessionIdentifier,
+  SessionIdentifierContext,
+  SessionViewContext,
+  SessionViewPlugin,
+} from './plugin';
 import { registerTicketSource, type Ticket } from './ticketSources';
+import type { TextTargetReader, TicketTarget } from '../textTargets';
 
 /**
  * Jira plugin — first slice: a card enricher only. Cards whose MR title,
@@ -139,32 +146,15 @@ export function jiraConfig(section: PluginSettingsSection | undefined): JiraConf
   };
 }
 
-/** First issue key of a configured project in `text` (case-insensitive, uppercased). */
-export function findIssueKey(text: string | undefined, projectKeys: string[]): string | undefined {
-  if (!text || projectKeys.length === 0) return undefined;
-  const alt = projectKeys.map((k) => k.replace(/[^A-Z0-9_]/g, '')).join('|');
-  // Not glued to a longer word on the left (`XAIACC-1`), not a longer
-  // number on the right — `_`/`/`/`-` around it are fine (branch names).
-  const re = new RegExp(`(?<![A-Za-z0-9])(${alt})-(\\d+)(?!\\d)`, 'i');
-  const m = re.exec(text);
-  return m ? `${m[1].toUpperCase()}-${m[2]}` : undefined;
-}
-
-/** Every distinct issue key of a configured project in `text`, in order. */
-export function findIssueKeys(text: string | undefined, projectKeys: string[]): string[] {
-  if (!text || projectKeys.length === 0) return [];
-  const alt = projectKeys.map((k) => k.replace(/[^A-Z0-9_]/g, '')).join('|');
-  const re = new RegExp(`(?<![A-Za-z0-9])(${alt})-(\\d+)(?!\\d)`, 'gi');
-  const out: string[] = [];
-  for (const m of text.matchAll(re)) {
-    const key = `${m[1].toUpperCase()}-${m[2]}`;
-    if (!out.includes(key)) out.push(key);
-  }
-  return out;
-}
+// The matcher lives in `app/ticketKeys.ts`, shared with the forge plugins
+// and the hover targets; re-exported for existing importers.
+import { findIssueKey, findIssueKeys, issueKeyFromUrl, scanIssueKeys } from '../ticketKeys';
+export { findIssueKey, findIssueKeys };
 
 /** What a session offers for ticket derivation (see `sessionTicketKeys`). */
 export interface SessionTicketSources {
+  /** Advertised session identifiers (e.g. from MR/PR plugins). */
+  identifiers?: string[];
   /** Titles of the session's MRs/PRs (glab-mr / gh-pr per-session state). */
   mrTitles: string[];
   branch?: string | null;
@@ -174,12 +164,15 @@ export interface SessionTicketSources {
 }
 
 /**
- * Ticket keys of a session, tried in order: its MR/PR titles, then the
- * branch, then the session name (custom, else terminal-reported), then the
- * cwd's folder name — the first source yielding any key wins (it may yield
- * several), so a stale name never adds noise to a branch.
+ * Ticket keys of a session, tried in order: advertised identifiers (e.g. from
+ * MR/PR plugins), its MR/PR titles, then the branch, then the session name
+ * (custom, else terminal-reported), then the cwd's folder name — the first
+ * source yielding any key wins (it may yield several), so a stale name never
+ * adds noise to a branch.
  */
 export function sessionTicketKeys(src: SessionTicketSources, projectKeys: string[]): string[] {
+  const fromIdentifiers = [...new Set((src.identifiers ?? []).flatMap((id) => findIssueKeys(id, projectKeys)))];
+  if (fromIdentifiers.length) return fromIdentifiers;
   const fromTitles = [...new Set(src.mrTitles.flatMap((t) => findIssueKeys(t, projectKeys)))];
   if (fromTitles.length) return fromTitles;
   const fromBranch = findIssueKeys(src.branch ?? undefined, projectKeys);
@@ -333,6 +326,7 @@ export function issueEnrichment(
         href: url,
         tone: TONE_BY_CATEGORY[category] ?? 'neutral',
         color: statusColor(colors, status, category),
+        target: { kind: 'ticket', key: issue.key, url, source: 'jira', summary: f.summary || undefined },
       },
     ],
     fields: {
@@ -414,6 +408,44 @@ async function fetchIssues(
   return out;
 }
 
+/** A hover target for `key`: its browse URL, the summary once cached, a lookup otherwise. */
+function ticketTarget(key: string, config: JiraConfig): TicketTarget {
+  const summary = peekEnrichment('jira', key)?.fields?.['jira.summary'] || undefined;
+  return {
+    kind: 'ticket',
+    key,
+    url: `${config.baseUrl}/browse/${key}`,
+    source: 'jira',
+    summary,
+    resolveSummary: async () => {
+      if (summary) return summary;
+      const found = await fetchIssues(config, [key]).catch(() => ({}) as Record<string, CardEnrichment>);
+      return found[key]?.fields?.['jira.summary'] || undefined;
+    },
+  };
+}
+
+/**
+ * Tickets in text: bare keys of the configured projects (the same matcher
+ * the session identifiers use — `app/ticketKeys.ts`) and `<base-url>/browse/KEY`
+ * links. A key Jira already answered as unknown is skipped.
+ */
+export const jiraTextTargets: TextTargetReader = {
+  scan: (text, settings) => {
+    const result = jiraConfig(settings as PluginSettingsSection | undefined);
+    if (!result.ok) return [];
+    return scanIssueKeys(text, result.config.projectKeys)
+      .filter((m) => peekEnrichment('jira', m.key) !== null)
+      .map((m) => ({ start: m.start, end: m.end, target: ticketTarget(m.key, result.config) }));
+  },
+  fromUrl: (url, settings) => {
+    const result = jiraConfig(settings as PluginSettingsSection | undefined);
+    if (!result.ok) return undefined;
+    const key = issueKeyFromUrl(url, result.config.baseUrl, result.config.projectKeys);
+    return key ? ticketTarget(key, result.config) : undefined;
+  },
+};
+
 /** Most tickets a backlog query returns (one page). */
 export const SEARCH_LIMIT = 50;
 
@@ -494,11 +526,16 @@ registerTicketSource({
   settingsKey: jiraSettingsKey,
 });
 
+/** A not-yet-fetched key: neutral, still a hover target. */
+function fallbackChip(key: string): CardChip {
+  return { label: key, tone: 'neutral', target: { kind: 'ticket', key, source: 'jira' } };
+}
+
 /**
  * A session's tickets as chips — `KEY · Status` once the bulk fetch lands,
  * the bare key until then (or for keys Jira does not know).
  */
-function SessionTickets({ keys }: { keys: string[] }) {
+function SessionTickets({ keys, sessionId }: { keys: string[]; sessionId?: string }) {
   const enriched = useEnrichedKeys('jira', keys);
   // Jira answered without a key: not a real ticket (a folder like
   // ai-accelerator-1 reads as ACCELERATOR-1) — show nothing for it.
@@ -507,39 +544,78 @@ function SessionTickets({ keys }: { keys: string[] }) {
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-1">
       {visible.map((key) => {
-        const chip = enriched[key]?.chips?.[0] ?? { label: key, tone: 'neutral' as const };
-        return <ChipView key={key} chip={chip} />;
+        const chip = enriched[key]?.chips?.[0] ?? fallbackChip(key);
+        return <ChipView key={key} chip={chip} originSessionId={sessionId} />;
       })}
     </span>
   );
 }
 
+/**
+ * Title-row variant: only the ticket key, no status text — still coloured by
+ * status and linking to the ticket, with status and summary in the tooltip.
+ */
+function SessionTicketKeys({ keys, sessionId }: { keys: string[]; sessionId?: string }) {
+  const enriched = useEnrichedKeys('jira', keys);
+  const visible = keys.filter((key) => enriched[key] !== null);
+  if (visible.length === 0) return null;
+  return (
+    <>
+      {visible.map((key) => {
+        const chip = enriched[key]?.chips?.[0] ?? fallbackChip(key);
+        return <ChipView key={key} chip={{ ...chip, label: key }} originSessionId={sessionId} />;
+      })}
+    </>
+  );
+}
+
 /** The session's ticket keys when the plugin is active, else none. */
-function ticketsOf(ctx: SessionViewContext & PluginApi): string[] {
-  const result = jiraConfig(ctx.pluginSettings as PluginSettingsSection | undefined);
+function ticketKeysForSession(
+  session: ShellSession,
+  settings: unknown,
+  otherIdentifiers?: SessionIdentifier[],
+): string[] {
+  const result = jiraConfig(settings as PluginSettingsSection | undefined);
   if (!result.ok) return [];
-  const s = ctx.session;
   return sessionTicketKeys(
     {
-      mrTitles: sessionMrTitles(s.pluginState as Record<string, unknown> | undefined),
-      branch: s.repo?.branch,
-      // The custom name, else the terminal-reported one (an agent's title).
-      name: s.name?.trim() || s.autoName,
-      cwd: s.cwd,
+      identifiers: otherIdentifiers?.map((id) => id.value),
+      mrTitles: sessionMrTitles(session.pluginState as Record<string, unknown> | undefined),
+      branch: session.repo?.branch,
+      name: session.name?.trim() || session.autoName,
+      cwd: session.cwd,
     },
     result.config.projectKeys,
   );
+}
+
+function ticketsOf(ctx: SessionViewContext & PluginApi): string[] {
+  return ticketKeysForSession(ctx.session, ctx.pluginSettings, ctx.getSessionIdentifiers());
+}
+
+function jiraIdentifiers(ctx: SessionIdentifierContext): SessionIdentifier[] {
+  return ticketKeysForSession(
+    ctx.session,
+    ctx.pluginSettings,
+    ctx.getOtherIdentifiers?.(),
+  ).map((value) => ({
+    value,
+    source: 'jira',
+    label: 'Jira',
+  }));
 }
 
 /** Live sessions grouped under the ticket keys they carry, in first-seen order. */
 export function sessionTicketGroups(
   sessions: ShellSession[],
   projectKeys: string[],
+  getIdentifiers?: (s: ShellSession) => SessionIdentifier[],
 ): { key: string; sessions: ShellSession[] }[] {
   const groups = new Map<string, ShellSession[]>();
   for (const s of sessions) {
     const keys = sessionTicketKeys(
       {
+        identifiers: getIdentifiers?.(s).map((id) => id.value),
         mrTitles: sessionMrTitles(s.pluginState as Record<string, unknown> | undefined),
         branch: s.repo?.branch,
         name: s.name?.trim() || s.autoName,
@@ -553,8 +629,12 @@ export function sessionTicketGroups(
 }
 
 /** Distinct ticket keys across the live sessions, in first-seen order. */
-export function sessionsTicketKeys(sessions: ShellSession[], projectKeys: string[]): string[] {
-  return sessionTicketGroups(sessions, projectKeys).map((g) => g.key);
+export function sessionsTicketKeys(
+  sessions: ShellSession[],
+  projectKeys: string[],
+  getIdentifiers?: (s: ShellSession) => SessionIdentifier[],
+): string[] {
+  return sessionTicketGroups(sessions, projectKeys, getIdentifiers).map((g) => g.key);
 }
 
 function JiraRail({
@@ -667,6 +747,8 @@ export const jiraPlugin: SessionViewPlugin = {
   logo: 'Ticket',
   version: '0.1.0',
   defaultEnabled: false,
+  sessionIdentifiers: jiraIdentifiers,
+  textTargets: jiraTextTargets,
   renderRail: ({ sessions, pluginSettings, viewActive, toggleView }) => (
     <JiraRail
       sessions={sessions}
@@ -699,7 +781,19 @@ export const jiraPlugin: SessionViewPlugin = {
         }),
       value: (ctx) => {
         const keys = ticketsOf(ctx);
-        return keys.length ? <SessionTickets keys={keys} /> : null;
+        return keys.length ? <SessionTickets keys={keys} sessionId={ctx.session.id} /> : null;
+      },
+    },
+    {
+      id: 'ticket',
+      label: 'Jira ticket (key only)',
+      kind: 'inline',
+      zone: 'title',
+      search: (ctx) =>
+        ticketsOf(ctx).flatMap((key) => (peekEnrichment('jira', key) === null ? [] : [key])),
+      value: (ctx) => {
+        const keys = ticketsOf(ctx);
+        return keys.length ? <SessionTicketKeys keys={keys} sessionId={ctx.session.id} /> : null;
       },
     },
   ],

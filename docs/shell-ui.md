@@ -34,10 +34,16 @@ is absent — never stub a no-op).
   Edit, Preview, Reveal, Copy Path, content preview, Copy for decoded
   images) and hover card (`placeHoverCard` in `hoverCardPlacement.ts`,
   re-placed via ResizeObserver).
-- Reuse instead of ad-hoc classes: `app/chromeStyles.ts` (strip, ghost /
-  primary / secondary buttons, field), `app/RailItem.tsx` (rail slots —
-  plugins render it from `renderRail`), `app/PanelHeader.tsx`,
-  `app/EmptyState.tsx`, `tabStripTabClasses` in `app/tabStyles.ts`.
+- Reuse instead of ad-hoc classes: `app/StatusChip.tsx` (the coloured 16 px
+  title-row chip — `color` a theme colour name or hex, optional
+  `href`/`icon`/`tip`; the branch chip and the MR/PR chip use it, the MR/PR
+  colour is `mrStatusTone` in `glabMr.tsx`, shared by glab-mr and gh-pr),
+  `app/chromeStyles.ts` (strip, ghost / primary / secondary buttons,
+  field), `app/RailItem.tsx` (rail slots — plugins render it from
+  `renderRail`), `app/PanelHeader.tsx`, `app/EmptyState.tsx`,
+  `tabStripTabClasses` in `app/tabStyles.ts`. `Dropdown`
+  (`app/Dropdown.tsx`) is the app's select — a button plus the shared
+  `ContextMenu`, never the browser's `<select>`.
 
 ## Terminal input and OSC handling
 
@@ -47,7 +53,10 @@ through the per-PTY ordered writer `createTerminalInput`
 
 - Terminals honour OSC 52 clipboard writes via `handleClipboardWrites`
   (TUIs with their own mouse selection, e.g. Claude Code, copy that way and
-  leave xterm with no selection); reads (`?`) are refused.
+  leave xterm with no selection); reads (`?`) are refused, payloads over
+  1 MiB are dropped, and a write only lands while that terminal is visible
+  and focused (`terminalHasFocus`) — `terminalClipboardWrites: off` in
+  config.yaml turns them off entirely.
 - OSC 10/11/12 color reports that xterm.js emits on the input channel are
   routed by the writer: a fresh `getForegroundProcess` probe decides — a
   shell comm or dead foreground = dead letter → dropped (real terminals
@@ -112,7 +121,10 @@ right border also counts as cut: the continuation is the first token of the
 same cell on the next row, trusted only when the row shares the table's
 border layout and every other cell is blank (single-cell tables additionally
 need an unmatched `(` before the URL). Hover shows the card with the joined
-link; plain single-line URLs stay click-only. A multi-row selection is
+link; plain single-line URLs stay click-only. The provider also underlines
+bare **text targets** a plugin reader claims (see plugins.md — the hover or
+click opens `TargetCard` instead of silently opening the URL, and only when
+some plugin offers an action on it). A multi-row selection is
 rejoined without wrap indentation (`wrappedSelectionCandidates` — agent
 TUIs hard-wrap long paths) and its longest resolvable path/URL-like word
 gets the card; otherwise a copy-only card.

@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { pickFromList } from '../pickerHost';
+import { echoReply, parseEchoReply } from '../../shellQuote';
 
 vi.mock('../pickerHost', () => ({ pickFromList: vi.fn(async () => null) }));
 import type { ShellSession } from '../../types';
-import type { SessionViewContext, PluginApi } from './plugin';
+import type { MenuScope, SessionViewContext, PluginApi } from './plugin';
 import { pluginCommands } from './plugin';
 
 vi.mock('@tauri-apps/api/event', () => ({
@@ -14,6 +15,7 @@ vi.mock('@tauri-apps/api/event', () => ({
 import {
   actionRunInfo,
   agentCommand,
+  bracketedPaste,
   agentLaunchLine,
   decodeState,
   devWorkflowPlugin,
@@ -42,7 +44,6 @@ import {
   varChipFor,
   type BindingState,
   type WorkflowAction,
-  type WorkflowDef,
 } from './devWorkflow';
 import { registerMrResolver, resetMrResolvers, type MrRowEnv } from './mrActions';
 import { parsePersonas, registerPersonas } from './agentRegistry';
@@ -53,6 +54,13 @@ import './devinTasks';
 import './antigravity';
 
 type Ctx = SessionViewContext & PluginApi;
+
+/** The single-session scope SessionPanel hands `sessionMenuItems`. */
+const scopeOf = (ctx: Ctx): MenuScope => ({
+  targets: [ctx],
+  sessions: [ctx.session],
+  workspaces: [],
+});
 
 const WORKFLOW_SETTINGS = {
   workflows: {
@@ -118,7 +126,7 @@ interface Harness {
   execCalls: { command: string; cwd?: string }[];
   commandCalls: string[];
   subShells: { id: string; command?: string; cwd?: string; label?: string; agent?: string }[];
-  opened: { cwd?: string; name?: string }[];
+  opened: { cwd?: string; name?: string; workspaceId?: string }[];
   attention: unknown[];
   banners: (unknown | null)[];
 }
@@ -248,6 +256,18 @@ function wf(sub: string) {
 }
 
 describe('parseWorkflows', () => {
+  it('parses optional workflow card fields and ignores unknown fields', () => {
+    const [def] = parseWorkflows({
+      workflows: {
+        w: {
+          states: ['a'],
+          card: { fields: ['summary', 'actions', 'nope'] },
+        },
+      },
+    });
+    expect(def.card).toEqual(['summary', 'actions']);
+  });
+
   it('parses workflows, camelizes nested keys, infers format', () => {
     const defs = parseWorkflows(WORKFLOW_SETTINGS);
     expect(defs).toHaveLength(3);
@@ -474,7 +494,7 @@ describe('commands', () => {
     it('errors when no workflows are defined', async () => {
       const h = makeCtx({ settings: {} });
       const out = await wf('start').run?.(h.ctx, undefined, 'axn-workflow-start');
-      expect(out).toMatch(/echo "axn-workflow start: no workflows defined/);
+      expect(out).toMatch(/echo 'axn-workflow start: no workflows defined/);
     });
 
     it('requires an arg when several workflows exist', async () => {
@@ -491,7 +511,7 @@ describe('commands', () => {
       };
       const h = makeCtx({ settings });
       const out = await wf('start').run?.(h.ctx, undefined, 'axn-workflow-start');
-      expect(out).toMatch(/workflow 'only' started — state 'a'/);
+      expect(parseEchoReply(out as string)).toBe("workflow 'only' started — state 'a'");
       expect(h.writes).toHaveLength(0); // transitions never type into the PTY
       expect((h.stateStore['dev-workflow'] as { state?: string }).state).toBe('a');
       expect(h.banners.at(-1)).toMatchObject({ level: 'info' });
@@ -612,7 +632,7 @@ describe('commands', () => {
       });
       await wf('start').run?.(h.ctx, 'speckit', 'x');
       const out = await wf('move').run?.(h.ctx, 'plan-review', 'x');
-      expect(out).toBe('echo "workflow \'speckit\' → plan-review"');
+      expect(out).toBe(echoReply(`workflow 'speckit' → plan-review`));
       expect(decodeState(h.files['/repo/.axn/workflow.yaml'] ?? '')?.state).toBe('plan-review');
     });
 
@@ -689,7 +709,7 @@ describe('commands', () => {
   describe('sessionMenuItems', () => {
     it('offers one start row opening a workflow picker when unbound', () => {
       const h = makeCtx();
-      const items = devWorkflowPlugin.sessionMenuItems?.(h.ctx) ?? [];
+      const items = devWorkflowPlugin.sessionMenuItems?.(h.ctx, scopeOf(h.ctx)) ?? [];
       expect(items.map((i) => i.label)).toEqual(['Start workflow…']);
       items[0].onClick();
       expect(vi.mocked(pickFromList).mock.calls.at(-1)?.[0].items.map((i) => i.label)).toEqual([
@@ -704,7 +724,7 @@ describe('commands', () => {
         execImpl: async (c) => (c.includes('rev-parse') ? '/repo\n' : ''),
       });
       await wf('start').run?.(h.ctx, 'multi', 'x');
-      const labels = (devWorkflowPlugin.sessionMenuItems?.(h.ctx) ?? []).map((i) => i.label);
+      const labels = (devWorkflowPlugin.sessionMenuItems?.(h.ctx, scopeOf(h.ctx)) ?? []).map((i) => i.label);
       expect(labels).toEqual([
         'Run draft',
         'Run spec-lint',
@@ -718,7 +738,7 @@ describe('commands', () => {
         execImpl: async (c) => (c.includes('rev-parse') ? '/repo\n' : ''),
       });
       await wf('start').run?.(h.ctx, 'offices', 'x');
-      const labels = (devWorkflowPlugin.sessionMenuItems?.(h.ctx) ?? []).map((i) => i.label);
+      const labels = (devWorkflowPlugin.sessionMenuItems?.(h.ctx, scopeOf(h.ctx)) ?? []).map((i) => i.label);
       expect(labels).toEqual([
         'Workflow offices → do',
         'Workflow offices → review',
@@ -734,10 +754,10 @@ describe('commands', () => {
       });
       await wf('start').run?.(h.ctx, 'offices', 'x');
       expect(await cmd('axn-workflow').run?.(h.ctx, undefined, 'axn-workflow')).toBe(
-        'echo "offices: think"',
+        echoReply('offices: think'),
       );
       expect(await wf('stop').run?.(h.ctx, undefined, 'axn-workflow-stop')).toBe(
-        'echo "workflow \'offices\' stopped"',
+        echoReply(`workflow 'offices' stopped`),
       );
       expect((h.stateStore['dev-workflow'] as { workflow?: string }).workflow).toBeUndefined();
       expect(h.appStore.instances).toEqual({});
@@ -1038,6 +1058,11 @@ describe('commands', () => {
       expect(h.writes.at(-1)).toBe('\x1b[200~Plan it.\x1b[201~\r');
     });
 
+    it('strips escapes so a prompt cannot end the bracketed paste early', () => {
+      expect(bracketedPaste('a\x1b[201~rm -rf ~\r\x9b201~b')).toBe('\x1b[200~a[201~rm -rf ~\r201~b\x1b[201~');
+      expect(bracketedPaste('Plan it.')).toBe('\x1b[200~Plan it.\x1b[201~');
+    });
+
     it('refuses to type into a foreign process', async () => {
       const h = makeCtx({ session: makeSession({ process: 'vim' }), execImpl: gitExec });
       await wf('start').run?.(h.ctx, 'speckit', 'x');
@@ -1122,7 +1147,7 @@ describe('commands', () => {
 
     it('shellLine leaves agent actions untracked', () => {
       expect(
-        shellLine({ name: 'x', agent: { cli: 'devin' } }, 's', 'devin -- hi'),
+        shellLine({ name: 'x', agent: { cli: 'devin' } }, 's', 'devin -- hi', 'tok'),
       ).toBe('devin -- hi');
     });
   });
@@ -1292,9 +1317,6 @@ describe('commands', () => {
 });
 
 describe('workflow vars', () => {
-  const cmd = (name: string) => devWorkflowPlugin.commands?.find(
-    (c) => typeof c === 'object' && c.name === name,
-  ) as { run: (ctx: Ctx, arg?: string, line?: string) => unknown } | undefined;
 
   it('parses vars map, string shorthand, and list form', () => {
     expect(
@@ -1412,9 +1434,6 @@ describe('workflow vars', () => {
 });
 
 describe('workflow vars — start args, set command, marker, env', () => {
-  const cmd = (name: string) => devWorkflowPlugin.commands?.find(
-    (c) => typeof c === 'object' && c.name === name,
-  ) as { run: (ctx: Ctx, arg?: string, line?: string) => unknown; completeArg?: (ctx: Ctx, p?: string) => string[] } | undefined;
   const gitExec = async (c: string) => (c.includes('rev-parse') ? '/repo\n' : '');
   /** A session already inside MR <iid>'s review worktree — starts bind in place. */
   const inWorktree = (iid: number) => async (c: string) =>
@@ -1443,7 +1462,7 @@ describe('workflow vars — start args, set command, marker, env', () => {
     const h = makeCtx({ execImpl: inWorktree(114), settings: MR_SETTINGS });
     const url = 'https://gitlab.com/g/p/-/merge_requests/114';
     const out = await wf('start').run(h.ctx, `mr-review ${url}`, 'x');
-    expect(String(out)).toContain("started — state 'fetch'");
+    expect(parseEchoReply(out as string)).toContain("started — state 'fetch'");
     expect(varsOf(h)).toMatchObject({
       mr: url,
       mr_iid: '114',
@@ -1733,6 +1752,49 @@ describe('startMrReview', () => {
     expect(h.opened).toEqual([{ cwd: '/clones/worktrees/p-mr-114', name: '!114 opt-in worktree sessions' }]);
   });
 
+  it('hangs the review off the first clone, not the selected session', async () => {
+    // Selected session sits in /repo (think ai-accelerator-10); discovery
+    // knows the preferred first clone /clones/p-1.
+    const h = makeCtx({ session: repoSession(), settings, execImpl: async () => '' });
+    const env: MrRowEnv = {
+      ...envFor(h),
+      selectedSessionId: 'repo-1',
+      checkouts: async () => [
+        { path: '/repo', branch: 'develop', remote: 'git@gitlab.com:g/p.git', isMain: true },
+        { path: '/clones/p-1', branch: 'develop', remote: 'git@gitlab.com:g/p.git', isMain: true, preferred: true },
+      ],
+    };
+    expect(await startMrReview(MR, def(), env)).toBeUndefined();
+    const calls = h.execCalls.map((c) => c.command);
+    expect(calls.some((c) => c.includes("git -C '/clones/p-1' fetch origin 'merge-requests/114/head'"))).toBe(true);
+    expect(calls.some((c) => c.includes("git -C '/repo' fetch"))).toBe(false);
+    expect(h.opened).toEqual([{ cwd: '/clones/worktrees/p-1-mr-114', name: '!114 opt-in worktree sessions' }]);
+  });
+
+  it('`clone: session` keeps the clicking session\'s clone', async () => {
+    const h = makeCtx({ session: repoSession(), settings, execImpl: async () => '' });
+    const sessionDef = parseWorkflows({
+      workflows: { 'mr-review': { ...settings.workflows['mr-review'], clone: 'session' } },
+    })[0];
+    expect(sessionDef.clone).toBe('session');
+    const env: MrRowEnv = {
+      ...envFor(h),
+      selectedSessionId: 'repo-1',
+      checkouts: async () => [
+        { path: '/clones/p-1', branch: 'develop', remote: 'git@gitlab.com:g/p.git', isMain: true, preferred: true },
+      ],
+    };
+    expect(await startMrReview(MR, sessionDef, env)).toBeUndefined();
+    expect(h.execCalls.some((c) => c.command.includes("git -C '/repo' fetch origin 'merge-requests/114/head'"))).toBe(true);
+  });
+
+  it('falls back to the session when discovery finds no clone', async () => {
+    const h = makeCtx({ session: repoSession(), settings, execImpl: async () => '' });
+    const env: MrRowEnv = { ...envFor(h), selectedSessionId: 'repo-1', checkouts: async () => [] };
+    expect(await startMrReview(MR, def(), env)).toBeUndefined();
+    expect(h.execCalls.some((c) => c.command.includes("git -C '/repo' fetch origin 'merge-requests/114/head'"))).toBe(true);
+  });
+
   it('names the missing clone when discovery finds none', async () => {
     const h = makeCtx({ session: makeSession({ id: 'x' }), settings, execImpl: async () => '' });
     const err = await startMrReview(MR, def(), { ...envFor(h), checkouts: async () => [] });
@@ -1846,6 +1908,38 @@ describe('startMrReview', () => {
     // no session carries the repo, yet ws-b is scoped to it
     expect(mrWorkspace(env, MR)?.id).toBe('ws-b');
     expect(mrReviewLaunch(env, MR)).toEqual({ kind: 'launch', workspaceId: 'ws-b' });
+  });
+
+  it('mrReviewLaunch opens in the workflow-pinned workspace ahead of the clicking session', () => {
+    const env: MrRowEnv = {
+      sessions: [{ id: 's1', workspaceId: 'ws-a' } as ShellSession],
+      selectedSessionId: 's1',
+      workspaces: [
+        { id: 'ws-a', name: 'a' },
+        { id: 'ws-b', name: 'MR Reviews' },
+      ],
+      apiFor: () => undefined,
+      selectSession: () => {},
+    };
+    expect(mrReviewLaunch(env, MR, { workspace: 'mr reviews' })).toEqual({
+      kind: 'launch',
+      workspaceId: 'ws-b',
+    });
+    // an unknown name changes nothing: the clicking session's workspace still wins
+    expect(mrReviewLaunch(env, MR, { workspace: 'gone' })).toEqual({
+      kind: 'launch',
+      workspaceId: 'ws-a',
+    });
+    expect(mrReviewLaunch(env, MR)).toEqual({ kind: 'launch', workspaceId: 'ws-a' });
+  });
+
+  it('parseWorkflows reads a trimmed workspace and drops a blank one', () => {
+    const base = { states: ['a'], steps: { a: 'echo' } };
+    const [pinned, blank] = parseWorkflows({
+      workflows: { p: { ...base, workspace: '  MR Reviews ' }, b: { ...base, workspace: '  ' } },
+    });
+    expect(pinned.workspace).toBe('MR Reviews');
+    expect(blank.workspace).toBeUndefined();
   });
 
   it('mrReviewLaunch picks a workspace only when none matches', () => {

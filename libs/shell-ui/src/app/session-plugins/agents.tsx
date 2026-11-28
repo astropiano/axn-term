@@ -1,9 +1,11 @@
 import { t } from '@lingui/core/macro';
+import { StatusChip } from '../StatusChip';
 import { PublishPanelStatus } from '../PanelStatusSection';
 import { i18n } from '../../i18n';
 import { Bot, Play } from 'lucide-react';
 import type { ShellSession, Workspace } from '../../types';
 import type { PluginApi, SessionViewContext, SessionViewPlugin } from './plugin';
+import { echoReply } from '../../shellQuote';
 import { axnLog } from '../log';
 import { pickFromList } from '../pickerHost';
 import { SessionIconGlyph } from '../SessionPanel';
@@ -63,7 +65,7 @@ function resolvePersonas(settings: unknown, appState: unknown): AgentPersona[] {
   return ((appState as { personas?: AgentPersona[] } | undefined)?.personas ?? local);
 }
 
-const echo = (msg: string) => `echo ${JSON.stringify(msg)}`;
+const echo = (msg: string) => echoReply(msg);
 
 /**
  * The launch line for a persona — inline prompt, else prompt-file text —
@@ -86,6 +88,14 @@ const pendingLaunches = new Map<string, AgentPersona[]>();
 
 /** Spawn a fresh session named after the persona and seed its launch line. */
 function launchPersonaSession(ctx: Ctx, persona: AgentPersona, cwd?: string): void {
+  // ACP personas open an agent-first session — no shell to type into.
+  if (persona.acp) {
+    ctx.openSession(cwd ?? ctx.session.cwd, persona.name, undefined, undefined, {
+      mainView: 'agent',
+      acpCommand: persona.acp.split(/\s+/).filter(Boolean),
+    });
+    return;
+  }
   const queue = pendingLaunches.get(persona.name) ?? [];
   queue.push(persona);
   pendingLaunches.set(persona.name, queue);
@@ -472,13 +482,12 @@ export const agentsPlugin: SessionViewPlugin = {
         const persona = personaOf(ctx.session);
         if (!persona) return null;
         return (
-          <span
-            className="flex shrink-0 items-center gap-0.5 font-mono text-[9px] leading-none text-[var(--accent)]"
-            data-tip={`persona: ${persona}`}
-          >
-            <Bot className="h-2.5 w-2.5 shrink-0" />
-            <span className="max-w-16 truncate">{persona}</span>
-          </span>
+          // Icon only — persona names run long; the full name is the tooltip.
+          <StatusChip
+            color="accent"
+            tip={persona}
+            icon={<Bot className="h-2.5 w-2.5 shrink-0" />}
+          />
         );
       },
       tip: (ctx) => {

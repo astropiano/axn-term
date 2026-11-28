@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { checkReachable, externalViewsPlugin, normalizeViews, resolveEntryUrl } from './externalViews';
 import { openView, resetViewHostForTests, runtimeViews } from '../viewHost';
 import { pluginViewApi } from './plugin';
+import { echoReply } from '../../shellQuote';
 
 beforeEach(() => resetViewHostForTests());
 
@@ -84,7 +85,7 @@ describe('checkReachable', () => {
 
 describe('resolveEntryUrl', () => {
   it('uses the url when set', async () => {
-    await expect(resolveEntryUrl({ id: 'a', title: 'A', url: 'https://a.example' }, undefined)).resolves.toBe(
+    await expect(resolveEntryUrl({ url: 'https://a.example' }, undefined)).resolves.toBe(
       'https://a.example',
     );
   });
@@ -96,7 +97,7 @@ describe('resolveEntryUrl', () => {
     await expect(resolveEntryUrl(entry, async () => 'javascript:alert(1)')).rejects.toThrow();
   });
   it('fails a urlCommand entry where commands cannot run', async () => {
-    await expect(resolveEntryUrl({ id: 'a', title: 'A', urlCommand: 'x' }, undefined)).rejects.toThrow();
+    await expect(resolveEntryUrl({ urlCommand: 'x' }, undefined)).rejects.toThrow();
   });
 });
 
@@ -117,10 +118,10 @@ describe('axn-views commands', () => {
   it('open adds a runtime view and replies with its key', async () => {
     const out = await cmd('axn-views').appRun!(ctx, 'open http://127.0.0.1:1/x MR dashboard', 'axn-views open http://127.0.0.1:1/x MR dashboard');
     expect(runtimeViews()[0].title).toBe('MR dashboard');
-    expect(out).toBe(`echo ${JSON.stringify(`external-views/${runtimeViews()[0].id}`)}`);
+    expect(out).toBe(echoReply(`external-views/${runtimeViews()[0].id}`));
   });
   it('current replies with the active view as JSON', async () => {
     const out = await cmd('axn-views').appRun!(ctx, 'current', 'axn-views current');
-    expect(out).toBe(`echo ${JSON.stringify('null')}`);
+    expect(out).toBe(echoReply('null'));
   });
 });
