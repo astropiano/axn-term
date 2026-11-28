@@ -57,6 +57,7 @@ const defaultYaml = `# axn-term plugin configuration
 #   e.g. 'markdown.enabled: false' disables markdown rendering.
 
 devin:
+  # enabled: true           # enable the devin plugin (task tracking, resume)
   # Automatically run 'devin -r <session>' when a session that previously ran
   # devin is reopened. The devin session name is always remembered; when this
   # is disabled, 'axn-devin-resume' can be typed in the shell to resume it.
@@ -76,14 +77,16 @@ devin:
 #   show-in-header: true    # branch + status indicators in the session header
 
 # Merge/pull requests: glab-mr (GitLab, needs 'glab auth login') and gh-pr
-# (GitHub, needs 'gh auth login'). Both are on by default and stay hidden
-# while their CLI is not installed; a repo only queries its own forge.
+# (GitHub, needs 'gh auth login'). Both are opt-in; a repo only queries its
+# own forge.
 # glab-mr:
+#   enabled: true           # enable GitLab merge request info
 #   show-in-panel: true     # MR info under the session
 #   # refresh-interval-seconds: 120
 #   # hostname: gitlab.example.com
 
 # gh-pr:
+#   enabled: true           # enable GitHub pull request info
 #   show-in-panel: true     # PR info under the session
 #   # refresh-interval-seconds: 120
 #   # hostname: github.enterprise.example.com  (GHES)

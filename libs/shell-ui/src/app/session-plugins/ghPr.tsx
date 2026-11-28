@@ -1471,6 +1471,8 @@ export const ghPrPlugin: SessionViewPlugin = {
   title: 'GitHub pull requests',
   logo: 'GitPullRequest',
   version: '0.1.0',
+  // Opt-in: needs the gh CLI; `gh-pr.enabled: true` in plugins.yaml turns it on.
+  defaultEnabled: false,
   sessionIdentifiers: ghPrIdentifiers,
   settings: [
     {

@@ -1770,6 +1770,8 @@ export const glabMrPlugin: SessionViewPlugin = {
   title: 'GitLab merge requests',
   logo: 'GitMerge',
   version: '0.1.0',
+  // Opt-in: needs the glab CLI; `glab-mr.enabled: true` in plugins.yaml turns it on.
+  defaultEnabled: false,
   sessionIdentifiers: glabMrIdentifiers,
   settings: [
     {

@@ -235,8 +235,9 @@ the panel filter matches — only placed fields are searched. Built-in ids:
 - Enabled per-user in `~/.axn-term/plugins.yaml` via
   `<settingsKey>.enabled: true|false`; kebab-case keys normalize to
   camelCase. Built-ins default on unless they declare `defaultEnabled:
-  false` (axn-dev — opt-in, `axn-dev.enabled: true`);
-  `~/.axn-term/plugins/*.mjs` files are always opt-in.
+  false` (claude, codex, devin, axn-dev, gh-pr, glab-mr, jira, … are opt-in
+  via `<id>.enabled: true`); `~/.axn-term/plugins/*.mjs` files are always
+  opt-in.
 - `settings?: PluginSettingField[]` — pure data
   (`{ key, label, description?, type: 'boolean'|'number'|'string',
   options?, secret?, default? }`; `secret` masks) rendered generically, so
@@ -357,7 +358,7 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
 
 ## Built-in plugins
 
-- **devin** — task/progress detection scans the live screen
+- **devin** (opt-in, `devin.enabled: true`) — task/progress detection scans the live screen
   (`ctx.getScreenLines()`, ~1/s) for the `│ glyph N.` todo rows — Devin
   ≥3000.11 renders them in the TUI live region, never scrollback; the
   resolved buffer holds them (fallback `parseDevinTasks` scrollback parser
@@ -446,7 +447,7 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   prompt, agy sends seed via `-i`. Surfaces: `axn-agent <persona>`, "New
   session with agent…" menus, the rail bot view. `pluginState.agents.persona`
   stamps the session's badge.
-- **glab-mr** / **gh-pr** (on by default) — GitLab/GitLab MR + GitHub PR
+- **glab-mr** / **gh-pr** (opt-in) — GitLab/GitLab MR + GitHub PR
   tracking via `glab`/`gh`. Per session: branch-scoped list + per-item
   detail calls (glab: `head_pipeline.status` + discussions → `openThreads`;
   gh: one batched GraphQL `reviewThreads.isResolved`) when the signature
