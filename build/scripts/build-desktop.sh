@@ -42,11 +42,12 @@ echo "==> Installing JS/TS dependencies..."
 pnpm install --frozen-lockfile
 
 echo "==> Building Tauri desktop app..."
-cd apps/desktop
 # linuxdeploy's bundled strip is too old for RELR (.relr.dyn) sections that
 # modern toolchains emit in every .so — it aborts the whole AppImage bundle.
 export NO_STRIP=1
-pnpm tauri build
+# Same wrapper as host builds (pnpm build:desktop) — bundle targets come from
+# tauri.conf.json, so the container produces deb + rpm + AppImage.
+pnpm build:desktop
 
 echo "==> Staging artifacts..."
 mkdir -p "$OUTPUT/desktop/bin" "$OUTPUT/desktop/bundle"

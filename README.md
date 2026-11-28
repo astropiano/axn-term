@@ -44,8 +44,9 @@ part of what this project is trying to find out.
 - `docs/` — development guide, architecture, agent-facing docs, packaging
   notes, test protocols.
 
-See `AGENTS.md` for the conventions in each area and
-[docs/architecture.md](docs/architecture.md) for the component map.
+See `AGENTS.md` for the project rules,
+[docs/architecture.md](docs/architecture.md) for the component map, and the
+rest of `docs/` for the per-area internals.
 
 ## Prerequisites
 
@@ -71,27 +72,30 @@ npx nx run-many -t test
 ### Building the app
 
 ```bash
-# macOS — .app lands in target/release/bundle/macos/, the DMG in
-# target/release/bundle/dmg/. The repo's signing identity only exists on
-# the dev machines; "-" signs adhoc instead (see docs/macos-packaging.md —
-# adhoc builds may re-ask for Local Network access).
-APPLE_SIGNING_IDENTITY="-" pnpm build:desktop
-
-# Linux — Docker builder, no host toolchain needed; artifacts land in
-# ./artifacts/desktop/
-pnpm build:desktop:docker
-
-# Windows — NSIS installer, Docker cross-build → ./artifacts/windows/bundle/
-pnpm build:desktop:windows
+pnpm build:desktop
 ```
+
+Builds the desktop app for the host OS — macOS: `.app` + DMG, Linux:
+deb/rpm/AppImage, Windows: NSIS/MSI — into `target/release/bundle/`.
+Docker builders, the Windows cross-build, the hmr dev variant, and how the
+bundle targets work: [docs/build.md](docs/build.md).
+
+On macOS the repo's signing identity only exists on the dev machines —
+use `APPLE_SIGNING_IDENTITY="-" pnpm build:desktop` for an adhoc build
+(caveat: adhoc builds may re-ask for Local Network access).
 
 ## Scripts
 
 - `pnpm dev:desktop` — start the Tauri desktop app.
-- `pnpm build:desktop` — build the desktop app for release.
+- `pnpm build:desktop` — build the desktop app for release on the host OS
+  (see [docs/build.md](docs/build.md)).
 - `pnpm build:hmr` — build **axn-term-hmr**, the hot-reload dev variant
   (yellow icon; see Development below).
+- `pnpm dmg` — package the built `.app` into a DMG (macOS; run
+  automatically by `build:desktop`).
 - `pnpm build:desktop:docker` — build the desktop app in the Docker builder.
+- `pnpm build:desktop:windows` — Windows NSIS installer via Docker
+  cross-build.
 - `pnpm serve:web` — serve the web app (`nx serve web`).
 - `pnpm dev:gateway` — run the .NET gateway.
 - `pnpm build:dotnet` — build the gateway and session host.
