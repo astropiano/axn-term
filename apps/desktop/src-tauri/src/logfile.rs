@@ -190,9 +190,10 @@ fn parse_level(s: &str) -> Option<LevelFilter> {
     }
 }
 
-/// Read `logLevel`/`logDir` scalars out of config.yaml without a YAML dep:
-/// only top-level `key: value` lines count, comments are stripped.
-fn config_scalars() -> Vec<(String, String)> {
+/// Read scalars like `logLevel`/`logDir`/`defaultShell` out of config.yaml
+/// without a YAML dep: only top-level `key: value` lines count, comments
+/// are stripped.
+pub(crate) fn config_scalars() -> Vec<(String, String)> {
     let Ok(path) = crate::persist::config_file() else { return Vec::new() };
     let Ok(raw) = std::fs::read_to_string(path) else { return Vec::new() };
     raw.lines()

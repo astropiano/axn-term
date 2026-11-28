@@ -176,7 +176,10 @@ export interface SessionBackend {
   writeFile?(sessionId: string, path: string, contents: string): Promise<FsResult>;
 
   /**
-   * Run a shell command (`sh -c`) in the session's environment and resolve
+   * Run a shell command (POSIX `sh -c`; on Windows the desktop resolves a
+   * POSIX shell — a `sh`-family `defaultShell`, `sh`/`bash` on PATH or a
+   * Git-Bash/MSYS2/Cygwin install — and only falls back to `cmd /C` when
+   * none exists) in the session's environment and resolve
    * with trimmed stdout. Absent when the environment cannot exec (UI that
    * depends on it should hide).
    */

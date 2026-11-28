@@ -41,7 +41,10 @@ sites pass snapshots — identical behaviour, so the two cannot drift.
 `PluginApi` provides: `writeToSession`, `pluginState`/`updatePluginState`
 (merged against latest state; per-session, persisted in `state.json` under
 `sessions[].pluginState.<plugin-id>`), `pluginSettings`,
-`exec(command, cwd?)` (`sh -c` via `plugin_exec`),
+`exec(command, cwd?)` (`sh -c` via `plugin_exec`; write POSIX sh — on
+Windows it is run by a resolved POSIX shell: a `sh`-family `defaultShell`
+or `SHELL`, `sh`/`bash` on PATH, or a Git-Bash/MSYS2/Cygwin install; `cmd
+/C` only when none is found),
 `readFile`/`writeFile`/`statPath` (via `backendFileService`, desktop and
 web; `statPath` resolves null when absent), `listDir`, `waitForSessionOutput`,
 `openBrowser(path)`, `openTab({ path, kind, base? })` (deduplicates by

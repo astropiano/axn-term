@@ -218,20 +218,116 @@ pub(crate) fn login_shell_path() -> Option<String> {
     .clone()
 }
 
+/// `path` names a Bourne-family shell (it takes `-c <line>` and parses
+/// `command -v`, `{ …; }`, `$(…)` and single quotes). PowerShell and
+/// nushell also take `-c` but cannot parse that syntax.
+#[cfg(any(windows, test))]
+fn is_posix_shell(path: &str) -> bool {
+    let stem = Path::new(path)
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    matches!(
+        stem.as_str(),
+        "sh" | "bash" | "dash" | "zsh" | "ksh" | "mksh" | "busybox"
+    )
+}
+
+/// `path` sits under `%SystemRoot%`: `%SystemRoot%\System32\bash.exe` is the
+/// WSL launcher, which runs the line inside a Linux distro — the Windows
+/// PATH tools (`gh`, `git`) and the Windows cwd the plugin expects are not
+/// there.
+#[cfg(any(windows, test))]
+fn is_wsl_shell(path: &str) -> bool {
+    std::env::var_os("SystemRoot")
+        .is_some_and(|root| Path::new(path).starts_with(Path::new(&root)))
+}
+
+/// A POSIX shell for `plugin_exec`'s command line, or `None` when none is
+/// found. Plugin commands are written for `sh` unconditionally; on Windows
+/// neither cmd.exe nor PowerShell parses them, so a POSIX shell must be
+/// found. Order: a `defaultShell`/`SHELL` that already speaks sh (the user
+/// configured Git Bash), then `sh`/`bash` on PATH, then the standard
+/// Git-for-Windows / MSYS2 / Cygwin install locations — Git is a
+/// requirement of the app itself, so `usr\bin\sh.exe` is nearly always
+/// there.
+#[cfg(any(windows, test))]
+fn posix_shell() -> Option<String> {
+    use std::path::PathBuf;
+
+    let configured = crate::logfile::config_scalars()
+        .into_iter()
+        .find(|(k, _)| k == "defaultShell")
+        .map(|(_, v)| v);
+    for candidate in [configured, std::env::var("SHELL").ok()].into_iter().flatten() {
+        if is_posix_shell(&candidate) && Path::new(&candidate).exists() && !is_wsl_shell(&candidate) {
+            return Some(candidate);
+        }
+    }
+    if let Some(path) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&path) {
+            for name in ["sh.exe", "bash.exe"] {
+                let candidate = dir.join(name);
+                if candidate.exists() && !is_wsl_shell(&candidate.to_string_lossy()) {
+                    return Some(candidate.to_string_lossy().into_owned());
+                }
+            }
+        }
+    }
+    let mut locations: Vec<PathBuf> = Vec::new();
+    for var in ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"] {
+        if let Some(root) = std::env::var_os(var) {
+            let base = PathBuf::from(root);
+            let git = if var == "LOCALAPPDATA" {
+                base.join("Programs\\Git")
+            } else {
+                base.join("Git")
+            };
+            locations.push(git.join("usr\\bin\\sh.exe"));
+            locations.push(git.join("bin\\bash.exe"));
+        }
+    }
+    if let Some(drive) = std::env::var_os("SystemDrive") {
+        let root = PathBuf::from(format!("{}\\", drive.to_string_lossy()));
+        locations.push(root.join("msys64\\usr\\bin\\sh.exe"));
+        locations.push(root.join("cygwin64\\bin\\sh.exe"));
+    }
+    locations
+        .into_iter()
+        .filter(|p| p.exists())
+        .map(|p| p.to_string_lossy().into_owned())
+        .next()
+}
+
+/// The interpreter `plugin_exec` hands its line to: a POSIX shell when one
+/// is discoverable (the only thing that parses the plugins' syntax),
+/// otherwise `cmd /C` verbatim as before — simple command lines still run.
+#[cfg(windows)]
+fn plugin_command(command: &str) -> std::process::Command {
+    match posix_shell() {
+        Some(sh) => {
+            let mut c = std::process::Command::new(sh);
+            c.arg("-c").arg(command);
+            c
+        }
+        None => {
+            use std::os::windows::process::CommandExt;
+            let mut c = std::process::Command::new("cmd");
+            // Pass the line verbatim: Rust's argv quoting would escape the
+            // command's own quotes, which cmd.exe does not unescape.
+            c.arg("/C").raw_arg(command);
+            c
+        }
+    }
+}
+
 pub(crate) fn plugin_exec_blocking(cwd: Option<String>, command: String) -> Result<String, String> {
     #[cfg(unix)]
     let mut cmd = std::process::Command::new("sh");
     #[cfg(unix)]
     cmd.arg("-c").arg(&command);
     #[cfg(windows)]
-    let mut cmd = std::process::Command::new("cmd");
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        // Pass the line verbatim: Rust's argv quoting would escape the
-        // command's own quotes, which cmd.exe does not unescape.
-        cmd.arg("/C").raw_arg(&command);
-    }
+    let mut cmd = plugin_command(&command);
     #[cfg(unix)]
     if let Some(path) = login_shell_path() {
         cmd.env("PATH", path);
@@ -366,6 +462,29 @@ mod exec_tests {
         assert_eq!((kept.len(), over, calls), (1000, true, 1));
         let (kept, over) = read_capped(&b"abc"[..], 3, || panic!("not over"));
         assert_eq!((kept, over), (b"abc".to_vec(), false));
+    }
+
+    #[test]
+    fn posix_shell_detection_uses_the_file_stem() {
+        assert!(is_posix_shell("C:\\Program Files\\Git\\usr\\bin\\sh.exe"));
+        assert!(is_posix_shell("C:\\Program Files\\Git\\bin\\bash.exe"));
+        assert!(is_posix_shell("/bin/zsh"));
+        assert!(!is_posix_shell("C:\\Program Files\\PowerShell\\7\\pwsh.exe"));
+        assert!(!is_posix_shell("C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"));
+        assert!(!is_posix_shell("C:\\Windows\\System32\\cmd.exe"));
+        assert!(!is_posix_shell("pwsh"));
+    }
+
+    #[test]
+    fn a_shell_under_systemroot_is_the_wsl_launcher() {
+        let saved = std::env::var_os("SystemRoot");
+        std::env::set_var("SystemRoot", "C:\\Windows");
+        assert!(is_wsl_shell("C:\\Windows\\System32\\bash.exe"));
+        assert!(!is_wsl_shell("C:\\Program Files\\Git\\bin\\bash.exe"));
+        match saved {
+            Some(v) => std::env::set_var("SystemRoot", v),
+            None => std::env::remove_var("SystemRoot"),
+        }
     }
 
     #[test]
