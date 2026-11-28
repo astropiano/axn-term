@@ -913,6 +913,9 @@ export const axnDevPlugin: SessionViewPlugin = {
   id: 'axn-dev',
   title: 'axn-dev scenarios',
   version: '0.1.0',
+  // Opt-in: without the `axn-dev` CLI installed the rail would only show a
+  // `list failed` poll. `axn-dev.enabled: true` in plugins.yaml turns it on.
+  defaultEnabled: false,
   repoDirs: axnDevRepoDirs,
   settings: [
     {

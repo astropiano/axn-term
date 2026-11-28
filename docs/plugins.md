@@ -234,8 +234,9 @@ the panel filter matches — only placed fields are searched. Built-in ids:
 
 - Enabled per-user in `~/.axn-term/plugins.yaml` via
   `<settingsKey>.enabled: true|false`; kebab-case keys normalize to
-  camelCase. Built-ins default on; `~/.axn-term/plugins/*.mjs` files are
-  always opt-in.
+  camelCase. Built-ins default on unless they declare `defaultEnabled:
+  false` (axn-dev — opt-in, `axn-dev.enabled: true`);
+  `~/.axn-term/plugins/*.mjs` files are always opt-in.
 - `settings?: PluginSettingField[]` — pure data
   (`{ key, label, description?, type: 'boolean'|'number'|'string',
   options?, secret?, default? }`; `secret` masks) rendered generically, so
@@ -579,7 +580,8 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   5), slow `DOCKER_DISK_CMD` every `DISK_POLL_EVERY` (4) polls. Hides when
   docker/exec unavailable. ≥80/≥90 % disk or memory → warning/critical app
   attention.
-- **axn-dev** — read-only `axn-dev list` mirror (`parseAxnDevList`; polls
+- **axn-dev** — read-only `axn-dev list` mirror, opt-in via
+  `axn-dev.enabled: true` (`defaultEnabled: false`; `parseAxnDevList`; polls
   via `appRuntime().exec` on `axn-dev.refresh-interval-seconds`, 30/min 10).
   Rail `running/found`; view lists sections with endpoint links and a
   persisted running-only filter. Also a `repoDirs` provider via
