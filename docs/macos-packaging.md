@@ -110,4 +110,4 @@ Gatekeeper still flags the app as unidentified. To publish properly:
 
 - Apple TN3179 — Understanding local network privacy
 - Apple TN3127 — Inside code signing: requirements
-- `AGENTS.md` → "macOS Local Network permission & code signing" (short ops summary)
+- `AGENTS.md` keeps only a one-line pointer to this document.

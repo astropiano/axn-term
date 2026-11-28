@@ -3,9 +3,12 @@
 axn-term is one shared web "shell" frontend running on top of pluggable
 session backends. The desktop app embeds it in Tauri with an in-process
 Rust PTY stack; the browser app runs the same UI against remote session
-hosts through a WebSocket gateway. This document is the map — the
-exhaustive per-area conventions live in `AGENTS.md`, developer workflow in
-[development.md](development.md).
+hosts through a WebSocket gateway. This document is the map — per-area
+internals live in [session-internals.md](session-internals.md),
+[plugins.md](plugins.md), [shell-ui.md](shell-ui.md),
+[state-and-config.md](state-and-config.md) and
+[session-hosts.md](session-hosts.md); the always-on rules are in
+`AGENTS.md`, developer workflow in [development.md](development.md).
 
 ## Monorepo layout
 
@@ -63,9 +66,12 @@ actions simply disappear on web), never a stubbed no-op.
   is set.
 - `libs/session-backend` — the port and its implementations:
   `SessionBackend` (create/write/resize/output/close + optional
-  fs/cwd/tty/foreground-process/default-shell probes), `ShellServices`,
-  `FileReader`, plus the remote-mirroring side (`RemoteAuthority`,
-  `MirrorStateStore`).
+  fs/cwd/tty/foreground-process/default-shell probes — `getTty` reports the
+  session PTY's controlling terminal so plugins can correlate tty-keyed
+  out-of-band events like agent hooks; desktop-only), `ShellServices`
+  (clipboard incl. `copyImage`, open-external, reveal, notify, kv
+  `storage`), `FileReader`, plus the remote-mirroring side
+  (`RemoteAuthority`, `MirrorStateStore`).
 - `libs/plugin-sdk`, `libs/ui` — the external-plugin contract and the
   shared theme CSS.
 

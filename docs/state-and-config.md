@@ -1,0 +1,85 @@
+# State and config
+
+Application state lives under the user's home directory. Desktop file and
+config access goes through dedicated Tauri commands — never the fs plugin;
+`$HOME` is the fs scope, widened at runtime by `fileAccessRoots` in
+config.yaml (`allow_file_roots`; grants are additive until restart).
+`tauri.conf.json` sets `plugins.fs.requireLiteralLeadingDot: false` —
+the Unix default makes `*`/`**` never match dot components, so `.env`,
+`~/.config`, `~/.axn-term` would all be `forbidden path` errors.
+
+## `~/.axn-term/`
+
+- `state.json` — persisted windows, workspaces, sessions, selections.
+  Structural changes (session/workspace add, close, rename, move, reorder,
+  tab open/close, plugin data) call `saveNow` eagerly; runtime churn
+  (status/progress/tasks/output, `pluginState`) stays on the ~2 s dirty
+  flush. Saves serialize through `saveChainRef`; writes go
+  `state.json.tmp` + rename, so a failed save never clobbers good state.
+- `state.json.bak` — backup of the last valid `state.json`, rotated on each
+  save.
+- `state.json.failed` — an unparseable `state.json` is quarantined here;
+  the backup is loaded instead and the window state carries
+  `restoredFromBackup`/`failedStateFile` markers (stripped on save) for a
+  frontend banner.
+- `sessions.json` — legacy single-window state, migrated into `state.json`.
+- `kv.json` — key-value store behind `services.storage` (desktop; web uses
+  `localStorage` under `axn-kv:`).
+- `themes/` — user themes: every `*.yaml`/`*.yml`/`*.json` directly in it,
+  same format as `libs/shell-ui/themes/*.yaml` (`id`, `name`, `mode`,
+  `colors`, optional `ui`/`tagColors`). Desktop reads via
+  `list_user_themes` (>256 KB skipped); `SettingsProvider.loadUserThemes`
+  polls every 3 s and `setUserThemes` merges — a user file with a
+  built-in's `id` replaces it, an unparseable file raises an `Invalid
+  theme` flag. No rebuild; web has no folder.
+- `plugins.yaml` — per-plugin config via `platform.pluginSettingsStore` →
+  `PluginSettingsProvider` (desktop `read_plugins`/`write_plugins`). The
+  desktop store polls `read_plugins` (~1.5 s `watch`) and live-reloads
+  external edits; the provider skips its own write echo and never writes
+  back so user formatting survives. Invalid YAML keeps the last valid
+  settings + raises `Invalid plugin settings`; while the file is invalid,
+  UI changes stay in memory (same for config.yaml). External `.mjs` plugin
+  *files* are still startup-only. Web has no `watch`.
+- `config.yaml` — app settings via `platform.configStore` →
+  `SettingsProvider` (`read_config`/`write_config`; a legacy
+  webview-localStorage blob migrates on first launch). Same watch rules as
+  plugins.yaml: ~1.5 s poll, own-write echo skipped, write-back suppressed
+  so formatting/comments survive; invalid file → `Invalid settings` flag
+  + last valid kept. Web keeps `localStorage` (`axn-term:settings`).
+  Settings → General → "Config file" offers Import/Export
+  (`platform.configFileStorage`).
+- `plugins/` — external plugins (`*.mjs` and sandboxed `<dir>/`); see
+  [plugins.md](plugins.md).
+- `control.sock` — the session-command socket; see
+  [session-internals.md](session-internals.md).
+
+The **axn-term-hmr** dev variant uses `~/.axn-term-hmr` and keeps window
+state in memory (`AppState.mem_shell_state`) — no `state.json` is ever
+written, but a page reload still finds its state.
+
+Notable settings: `terminalRenderer`, `sessionIcons`/`customIcons`,
+`sessionCard`, `sessionSummaries`, `shellFontFamily`/`shellFontSize` /
+`panelFontFamily`/`panelFontSize` (`resolveShellFont` in `themes.ts`;
+panel scales via CSS `zoom` against the 12 px base), `uiFontFamily`,
+`language`, `uiZoom`, `fileAccessRoots`, `allowExternalCommands`,
+`broadcastDangerPatterns`, `remoteAuthority*`, `remoteAuth*`.
+
+## Remote publishing
+
+Settings → Remote: `remoteAuthorityUrl` (+ optional
+`remoteAuthoritySession`/`remoteAuthorityToken`) mirrors this window's PTYs
+onto a `/remote` hub via `RemoteAuthority`;
+`platform.remoteAuthorityStatus` exposes
+idle/connecting/connected/failed. Account sign-in is OIDC **device flow**
+(`apps/desktop/src/app/remoteAuth.ts`): `remoteAuthIssuer` +
+`remoteAuthClientId` settings, browser-side authorization, refresh token in
+the OS keychain via `secure_get`/`secure_set` (keyring crate — Keychain,
+Credential Manager, Secret Service); access tokens refresh in memory via
+`getAccessToken()`. `platform.remoteAuth` exposes
+state/subscribe/signIn/signOut/getAccessToken; the signed-in JWT wins over
+the static token fallback and a sign-in flip restarts the authority so its
+hello carries the token. The gateway binds mirrored sessions to the JWT
+`sub` — viewers must authenticate as the same account
+(`RemoteAuthority__AllowAnonymous=true` bypasses for dev). Hello tokens
+must come from an allowed client (`azp`): `RemoteAuthority__ClientIds`,
+unset = `Authentication:ClientId` + `axn-term-desktop`.

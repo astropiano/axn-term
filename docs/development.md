@@ -74,6 +74,50 @@ adapter flag. `flows/check-agent-support.py` is a separate native
 contract test for the Claude/Codex hook integration (see
 docs/agents.md).
 
+### Flow reference
+
+- `axn-term-restore.xml`, `axn-term-restore-second-workspace.xml` —
+  window/session restore.
+- `axn-term-talk-restore.xml` — talk-tab resume (seeded `agent` shell tab →
+  `/exit` capture → `devin -r <name>` on reopen; `devin -c` fallback when
+  the app dies mid-session).
+- `axn-term-worktrees.xml` — temp git repo + `worktrees.enabled`;
+  `POST /sessions/<id>/command` submits `axn-worktree <name>` through the
+  frontend dispatch (unlike raw `/write`), then a fake `devin` launch in a
+  main checkout must raise the isolation banner.
+- `axn-term-drop-image.xml` (Linux) — a private X server (Xvfb or rootful
+  Xwayland) + GTK drag source; `flows/adapters/x11drive.py` performs a real
+  XDND drag with XTEST — a synthetic DOM drop cannot reproduce the webview
+  opening the file. Variant `shell` is a plain shell session for flows that
+  type into the terminal.
+- `axn-term-restore-real-devin.xml` — needs
+  `AXN_TERM_DEVIN_SESSION=<available-session>`; the adapter verifies the
+  exact configured name. Do not remove locks or close unrelated Devin
+  instances to run it.
+
+Mechanics worth knowing:
+
+- The remote-control server only starts with both
+  `AXN_TERM_REMOTE_CONTROL_PORT` and `AXN_TERM_REMOTE_CONTROL_TOKEN`
+  (removed from the app's env so PTYs never inherit it). Every endpoint
+  but `GET /health` needs `Authorization: Bearer <token>`; requests whose
+  `Host` isn't `127.0.0.1:<port>`/`localhost:<port>` are rejected
+  (DNS-rebinding guard). The adapter generates a token per run. The
+  per-session output buffer behind `GET /sessions/<id>` (last ~200 KB)
+  exists only while the server is enabled.
+- The adapter writes a `$SHELL` shim (`bin/axn-login-shell`) into the state
+  dir: command sub-shells run `sh -c` with `login_shell_path()` — the
+  login-shell PATH, not the app's env — so fake binaries would be
+  invisible without it. The shim answers the `-l -i -c env` probe with the
+  flow bin dir prepended and (for zsh) routes through a proxy `ZDOTDIR`
+  that re-sources the user's real dotfiles then re-prepends.
+- Devin CLI ≥3000.10 treats a combined `/exit\r` write as pasted multiline
+  input rather than submission — type `/exit`, settle, send `\r`
+  separately. A shell-script stand-in does not reproduce this.
+- On macOS the bare `target/release/axn-term` cannot host WKWebView; the
+  adapter prefers the bundled `.app` binary — run `tauri build --bundles
+  app` once after frontend changes.
+
 ## axn-term-hmr — the hot-reload dev variant
 
 `axn-term-hmr` is a separate build product of the desktop app: the same
@@ -163,11 +207,33 @@ With the flag on:
 The flag is deliberately opt-in: without it nothing reads, mounts, or
 stats a sibling path, so worktrees and CI need no neighbouring checkouts.
 
+## Internationalization
+
+UI strings are localized with Lingui 6 (macros via
+`@lingui/babel-plugin-lingui-macro`; catalogs in
+`libs/shell-ui/src/locales/{en,ko}/`, compiled `messages.ts` committed).
+After changing wrapped strings: `pnpm i18n:extract` → translate →
+`pnpm i18n:compile`. `i18n.test.ts` fails on missing `en` ids or empty
+non-`en` `msgstr`s and runs `lingui check sync`. Caveat: `@lingui/cli` 6.9
+gates subcommands on `import.meta.main`, which Node 22 lacks — a
+`patches/@lingui__cli@6.9.0.patch` replaces the gate with a
+`process.argv[1]` comparison; without it `extract`/`compile`/`check`
+silently exit 0.
+
 ## More docs
 
 - [docs/architecture.md](architecture.md) — component map and data flow.
+- [docs/build.md](build.md) — packaging: host builds, Docker builders,
+  DMG, icons.
+- [docs/session-internals.md](session-internals.md) — commands, sub-shells,
+  control socket, window lifecycle.
+- [docs/plugins.md](plugins.md) — the plugin system and its built-ins.
+- [docs/shell-ui.md](shell-ui.md) — shared UI internals.
+- [docs/state-and-config.md](state-and-config.md) — state files, settings,
+  remote publishing.
+- [docs/session-hosts.md](session-hosts.md) — gateway/session-host env.
 - [docs/agents.md](agents.md) — what the terminal exposes to AI agents.
 - [docs/dev-workflow.md](dev-workflow.md) — the dev-workflow plugin.
 - [docs/macos-packaging.md](macos-packaging.md) — signing & Local
   Network permission on macOS.
-- `AGENTS.md` — the exhaustive per-area conventions.
+- `AGENTS.md` — the always-on rules; the docs above carry the detail.
