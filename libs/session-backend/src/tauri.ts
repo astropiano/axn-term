@@ -220,6 +220,7 @@ export class TauriBackend implements SessionBackend {
       parentSessionId: opts.parentId,
       subshellId: ptyId,
       command: opts.command ?? null,
+      shell: opts.shell ?? null,
       cwd: opts.cwd ?? null,
       cols: opts.cols,
       rows: opts.rows,

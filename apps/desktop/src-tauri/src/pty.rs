@@ -565,7 +565,16 @@ pub(crate) fn create_session(
 
     let shell = resolve_shell(shell);
 
+    // unix: the default-prog builder spawns the resolved $SHELL as a login
+    // shell (argv0 `-name`) and falls back to the passwd-db shell when the
+    // resolved path is not executable.
+    #[cfg(unix)]
     let mut cmd = CommandBuilder::new_default_prog();
+    // Windows has no $SHELL spawn convention: the default-prog builder always
+    // resolves to %COMSPEC% (cmd.exe), which would ignore the configured
+    // shell — spawn the resolved shell directly.
+    #[cfg(windows)]
+    let mut cmd = CommandBuilder::new(&shell);
     cmd.env("SHELL", &shell);
 
     spawn_pty(
@@ -592,6 +601,7 @@ pub(crate) fn create_subshell(
     parent_session_id: String,
     subshell_id: String,
     command: Option<String>,
+    shell: Option<String>,
     cwd: Option<String>,
     cols: Option<u16>,
     rows: Option<u16>,
@@ -622,7 +632,7 @@ pub(crate) fn create_subshell(
     // Outside the session map lock: process_cwd spawns `lsof` on macOS.
     let cwd = cwd.or_else(|| process_cwd(parent_pid));
 
-    let shell = resolve_shell(None);
+    let shell = resolve_shell(shell);
     let mut cmd = match command.filter(|c| !c.trim().is_empty()) {
         Some(command) => {
             #[cfg(unix)]
@@ -644,7 +654,12 @@ pub(crate) fn create_subshell(
         }
         // Same spawn path as the main session PTY: the user's login shell
         // (argv0 `-shell`), so profile-sourced PATH/env apply to sub-shells.
+        // On Windows the default-prog builder would resolve to %COMSPEC%
+        // (cmd.exe) regardless of the configured shell — spawn it directly.
+        #[cfg(unix)]
         None => CommandBuilder::new_default_prog(),
+        #[cfg(windows)]
+        None => CommandBuilder::new(&shell),
     };
     cmd.env("SHELL", &shell);
     cmd.env("AXN_SESSION_ID", &parent_session_id);

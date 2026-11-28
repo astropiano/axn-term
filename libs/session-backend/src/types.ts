@@ -56,6 +56,10 @@ export interface SubshellSpawnOptions {
   parentId: string;
   /** One-shot `sh -c` command; undefined spawns an interactive shell. */
   command?: string;
+  /** Interactive sub-shell's program (e.g. the configured `defaultShell`);
+   *  absent resolves to the backend's default shell. Ignored for one-shot
+   *  `command` spawns, which keep their fixed `sh -c`/`cmd /C` interpreter. */
+  shell?: string;
   cwd?: string;
   cols: number;
   rows: number;
