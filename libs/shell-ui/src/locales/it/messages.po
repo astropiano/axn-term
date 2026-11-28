@@ -735,7 +735,7 @@ msgstr "Nessuna sessione all'interno."
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:920
 msgid "No shells found"
-msgstr ""
+msgstr "Nessuna shell trovata."
 
 #: libs/shell-ui/src/app/FilePickerModal.tsx:137
 msgid "No such path: {path}"
@@ -1275,7 +1275,7 @@ msgstr "Avvia {0} in…"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:912
 msgid "Start session with…"
-msgstr ""
+msgstr "Avvia sessione con…"
 
 #: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3553
 msgid "Start workflow…"

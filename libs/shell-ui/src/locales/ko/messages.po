@@ -736,7 +736,7 @@ msgstr "세션이 없습니다."
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:920
 msgid "No shells found"
-msgstr ""
+msgstr "셸을 찾을 수 없습니다."
 
 #: libs/shell-ui/src/app/FilePickerModal.tsx:137
 msgid "No such path: {path}"
@@ -1277,7 +1277,7 @@ msgstr "{0} 시작 위치…"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:912
 msgid "Start session with…"
-msgstr ""
+msgstr "셸 선택하여 세션 시작…"
 
 #: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3553
 msgid "Start workflow…"
