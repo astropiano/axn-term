@@ -160,6 +160,10 @@ export class TauriBackend implements SessionBackend {
     return invoke<string>('get_default_shell');
   }
 
+  getShells(): Promise<string[]> {
+    return invoke<string[]>('list_shells');
+  }
+
   statPath(_sessionId: string, cwd: string, path: string): Promise<PathStat | null> {
     return invoke<PathStat | null>('stat_path', { cwd, path });
   }

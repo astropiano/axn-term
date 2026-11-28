@@ -263,6 +263,7 @@ dependencies = [
  "tauri-plugin-notification",
  "tauri-plugin-opener",
  "tiny_http",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

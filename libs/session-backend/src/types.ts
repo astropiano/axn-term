@@ -164,6 +164,9 @@ export interface SessionBackend {
   /** Live cwd of the session PTY. */
   getCwd?(sessionId: string): Promise<string | null>;
   getDefaultShell?(): Promise<string>;
+  /** Shell programs discovered on the host (absolute paths), for "start
+   *  session with…" pickers — merged with the user's configured `shells`. */
+  getShells?(): Promise<string[]>;
   /**
    * Resolve a path-like token against a cwd. `cwd` is advisory — remote
    * backends may ignore it and always resolve against the live PTY cwd.

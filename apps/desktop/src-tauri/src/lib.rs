@@ -413,6 +413,7 @@ pub fn run() {
             files::allow_file_roots,
             window::allow_frame_origin,
             pty::get_default_shell,
+            pty::list_shells,
             pty::create_session,
             pty::write_session,
             #[cfg(unix)]

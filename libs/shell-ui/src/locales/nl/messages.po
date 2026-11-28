@@ -18,7 +18,7 @@ msgstr "{0} actieve {1} worden beëindigd"
 msgid "{agent} is running in the main checkout — isolate it in a worktree?"
 msgstr "{agent} draait in de hoofd-checkout — isoleren in een worktree?"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2252
+#: libs/shell-ui/src/app/SessionPanel.tsx:2350
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount} wachtend"
 
@@ -205,7 +205,7 @@ msgstr "Klembordschrijfacties van programma's"
 msgid "Close"
 msgstr "Sluiten"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3369
+#: libs/shell-ui/src/app/ShellApp.tsx:3370
 msgid "Close tab"
 msgstr "Tabblad sluiten"
 
@@ -214,7 +214,7 @@ msgstr "Tabblad sluiten"
 msgid "Close this view"
 msgstr "Deze weergave sluiten"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:577
+#: libs/shell-ui/src/app/SessionPanel.tsx:583
 msgid "Collapse"
 msgstr "Inklappen"
 
@@ -370,7 +370,7 @@ msgid "Delete {name}"
 msgstr "{name} verwijderen"
 
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:84
-#: libs/shell-ui/src/app/SessionPanel.tsx:620
+#: libs/shell-ui/src/app/SessionPanel.tsx:626
 msgid "Delete workspace"
 msgstr "Workspace verwijderen"
 
@@ -412,7 +412,7 @@ msgstr "Bewerken"
 msgid "Edit icon"
 msgstr "Icoon bewerken"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:857
+#: libs/shell-ui/src/app/SessionPanel.tsx:880
 msgid "Edit summary…"
 msgstr "Samenvatting bewerken…"
 
@@ -442,7 +442,7 @@ msgstr "Einde van de sessielijst"
 #~ msgid "Enter code {0} in the browser to finish sign-in."
 #~ msgstr "Voer code {0} in de browser in om het inloggen af te ronden."
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:577
+#: libs/shell-ui/src/app/SessionPanel.tsx:583
 msgid "Expand"
 msgstr "Uitklappen"
 
@@ -458,7 +458,7 @@ msgstr "Exporteren…"
 msgid "Exported."
 msgstr "Geëxporteerd."
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:841
+#: libs/shell-ui/src/app/SessionPanel.tsx:864
 msgid "F2 · double-click"
 msgstr "F2 · dubbelklik"
 
@@ -471,7 +471,7 @@ msgstr "mislukt"
 #~ msgid "Failed: {0}"
 #~ msgstr "Mislukt: {0}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:839
+#: libs/shell-ui/src/app/SessionPanel.tsx:862
 msgid "Faster: F2 on the selected session, or double-click its name"
 msgstr "Sneller: F2 op de geselecteerde sessie of dubbelklik op de naam"
 
@@ -491,7 +491,7 @@ msgstr "Filteren op tag: {tag}"
 msgid "Filter plugins…"
 msgstr "Plugins filteren…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:267
+#: libs/shell-ui/src/app/SessionPanel.tsx:273
 msgid "Filter sessions…"
 msgstr "Sessies filteren…"
 
@@ -648,11 +648,11 @@ msgstr "Koppel programmanamen of plug-in-ID's aan een Lucide-icoon (bijv. Bot, S
 msgid "Move “{sessionName}” to workspace"
 msgstr "„{sessionName}“ naar workspace verplaatsen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:976
+#: libs/shell-ui/src/app/SessionPanel.tsx:1035
 msgid "Move to new window"
 msgstr "Naar nieuw venster verplaatsen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:960
+#: libs/shell-ui/src/app/SessionPanel.tsx:1019
 msgid "Move to workspace…"
 msgstr "Naar workspace verplaatsen…"
 
@@ -660,7 +660,7 @@ msgstr "Naar workspace verplaatsen…"
 msgid "needs attention"
 msgstr "vraagt aandacht"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1531
+#: libs/shell-ui/src/app/SessionPanel.tsx:1614
 msgid "Needs you"
 msgstr "Wacht op jou"
 
@@ -668,7 +668,7 @@ msgstr "Wacht op jou"
 msgid "New name for {name}"
 msgstr "Nieuwe naam voor {name}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2443
+#: libs/shell-ui/src/app/SessionPanel.tsx:2541
 msgid "New session"
 msgstr "Nieuwe sessie"
 
@@ -676,11 +676,11 @@ msgstr "Nieuwe sessie"
 msgid "New session button"
 msgstr "Knop nieuwe sessie"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2567
+#: libs/shell-ui/src/app/SessionPanel.tsx:2665
 msgid "New session in folder…"
 msgstr "Nieuwe sessie in map…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:606
+#: libs/shell-ui/src/app/SessionPanel.tsx:612
 msgid "New session in workspace"
 msgstr "Nieuwe sessie in workspace"
 
@@ -698,7 +698,7 @@ msgstr "Nieuwe sessies in „{0}“ starten in deze map. Leeg laten voor je home
 msgid "New tag colour"
 msgstr "Nieuwe tagkleur"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:287
+#: libs/shell-ui/src/app/SessionPanel.tsx:293
 msgid "New workspace"
 msgstr "Nieuwe workspace"
 
@@ -732,6 +732,10 @@ msgstr "Geen overeenkomend lettertype"
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:49
 msgid "No sessions inside."
 msgstr "Geen sessies aanwezig."
+
+#: libs/shell-ui/src/app/SessionPanel.tsx:920
+msgid "No shells found"
+msgstr ""
 
 #: libs/shell-ui/src/app/FilePickerModal.tsx:137
 msgid "No such path: {path}"
@@ -821,7 +825,7 @@ msgstr "Openen"
 msgid "Open {title}"
 msgstr "{title} openen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2547
+#: libs/shell-ui/src/app/SessionPanel.tsx:2645
 msgid "Open a saved workspace set file"
 msgstr "Opgeslagen workspace-setbestand openen"
 
@@ -856,11 +860,11 @@ msgstr "Logmap openen…"
 msgid "Open preview in a tab"
 msgstr "Voorbeeld in een tabblad openen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2555
+#: libs/shell-ui/src/app/SessionPanel.tsx:2653
 msgid "Open workspace set from file…"
 msgstr "Workspace-set uit bestand openen…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2217
+#: libs/shell-ui/src/app/SessionPanel.tsx:2315
 msgid "Open…"
 msgstr "Openen…"
 
@@ -906,7 +910,7 @@ msgstr "machtigingen:"
 msgid "phones and browsers signed in as the same account can attach"
 msgstr "telefoons en browsers met hetzelfde account kunnen meekijken"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2562
+#: libs/shell-ui/src/app/SessionPanel.tsx:2660
 msgid "Pick a folder — the new session starts in it"
 msgstr "Kies een map — de nieuwe sessie start daarin"
 
@@ -1018,7 +1022,7 @@ msgstr "Worktree verwijderen"
 msgid "Rename {name}"
 msgstr "{name} hernoemen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1471
+#: libs/shell-ui/src/app/SessionPanel.tsx:1554
 msgid "Rename session"
 msgstr "Sessie hernoemen"
 
@@ -1045,7 +1049,7 @@ msgstr "Kleur van {tag} resetten"
 msgid "Reset to derived colour ({0})"
 msgstr "Terug naar afgeleide kleur ({0})"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:804
+#: libs/shell-ui/src/app/SessionPanel.tsx:827
 msgid "Reset to process name"
 msgstr "Terugzetten naar procesnaam"
 
@@ -1101,7 +1105,7 @@ msgstr "Uitvoeren in een shell-tabblad"
 msgid "Run the login in a shell, then check again."
 msgstr "Voer de aanmelding uit in een shell en controleer daarna opnieuw."
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2506
+#: libs/shell-ui/src/app/SessionPanel.tsx:2604
 msgid "Running"
 msgstr "Actief"
 
@@ -1115,7 +1119,7 @@ msgstr "gesandboxt — geen machtigingen (geen shell-, bestands- of terminaltoeg
 msgid "Save"
 msgstr "Opslaan"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2213
+#: libs/shell-ui/src/app/SessionPanel.tsx:2311
 msgid "Save workspace set"
 msgstr "Workspace-set opslaan"
 
@@ -1161,8 +1165,8 @@ msgstr "Serveradres"
 #~ msgid "Server URL"
 #~ msgstr "Server-URL"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1507
-#: libs/shell-ui/src/app/SessionPanel.tsx:1509
+#: libs/shell-ui/src/app/SessionPanel.tsx:1590
+#: libs/shell-ui/src/app/SessionPanel.tsx:1592
 msgid "Session actions"
 msgstr "Sessieacties"
 
@@ -1194,7 +1198,7 @@ msgstr "Sessiesamenvatting"
 msgid "Session: {0}"
 msgstr "Sessie: {0}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2501
+#: libs/shell-ui/src/app/SessionPanel.tsx:2599
 msgid "Sessions"
 msgstr "Sessies"
 
@@ -1228,11 +1232,11 @@ msgstr "Shell"
 msgid "Shell font"
 msgstr "Shell-lettertype"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2245
+#: libs/shell-ui/src/app/SessionPanel.tsx:2343
 msgid "Show all sessions"
 msgstr "Alle sessies tonen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2245
+#: libs/shell-ui/src/app/SessionPanel.tsx:2343
 msgid "Show only sessions that need you"
 msgstr "Alleen sessies tonen die op jou wachten"
 
@@ -1268,6 +1272,10 @@ msgstr "Ingelogd als {0}"
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx:411
 msgid "Start {0} in…"
 msgstr "{0} starten in…"
+
+#: libs/shell-ui/src/app/SessionPanel.tsx:912
+msgid "Start session with…"
+msgstr ""
 
 #: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3553
 msgid "Start workflow…"

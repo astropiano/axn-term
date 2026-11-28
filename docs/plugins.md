@@ -197,7 +197,9 @@ the panel filter matches — only placed fields are searched. Built-in ids:
   marks the tab as hosting an agent conversation so re-spawns resume it.
 - `openSession(cwd?, name?, workspaceId?)` opens and selects a session;
   `getWorkspace()`/`getWorkspaces()` expose the workspace list. All three
-  are also in the sandboxed API.
+  are also in the sandboxed API. `opts.shell` (absolute program path)
+  picks the session's shell — persisted on the session, restored on
+  reload; `opts.mainView`/`acpCommand` open an agent chat instead.
 - `pickFromList()` (`app/pickerHost.tsx`, `PickerHost` mounted in ShellApp)
   is the shared searchable picker plugins await from a menu row.
 - `searchFilter?: PluginSearchFilter<T>` — a separate UI in the panel

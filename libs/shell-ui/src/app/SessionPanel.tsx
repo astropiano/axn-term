@@ -59,7 +59,13 @@ interface SessionPanelProps {
   onDeleteWorkspace: (id: string) => void;
   onToggleWorkspace: (id: string) => void;
   updateWorkspace: (workspaceId: string, patch: Partial<Workspace>) => void;
-  onAddSession: (workspaceId?: string, cwd?: string, name?: string) => void;
+  onAddSession: (
+    workspaceId?: string,
+    cwd?: string,
+    name?: string,
+    background?: boolean,
+    opts?: { mainView?: 'shell' | 'agent'; acpCommand?: string[]; shell?: string },
+  ) => void;
   /** Starts an agent (`mainView:'agent'`) session with argv from the agent picker; absent where no process backend exists. */
   onNewAgentSession?: (workspaceId: string, cwd: string | undefined, acpCommand: string[]) => void;
   onMoveSession: (sessionId: string, workspaceId: string, beforeSessionId?: string | null) => void;
@@ -656,6 +662,13 @@ function WorkspaceHeader({
   );
 }
 
+/** Display label for a shell path in "Start session with…" —
+ *  `pwsh.exe` → `pwsh`, `/bin/zsh` → `zsh`. */
+function shellLabel(path: string): string {
+  const base = path.split(/[\\/]/).pop() ?? path;
+  return base.replace(/\.exe$/i, '');
+}
+
 interface SessionContextMenuProps {
   session: ShellSession;
   /** Multi-selected session ids when this session is in a multi-selection. */
@@ -672,6 +685,11 @@ interface SessionContextMenuProps {
   /** Moves the session into a new window; absent hides the row. */
   onMoveToNewWindow?: () => void;
   onSubShell: () => void;
+  /** Starts a new session in this session's cwd with the given shell
+   *  program; `shellChoices` lists the menu's entries (absent hides the row —
+   *  no process backend, no configured shells). */
+  onSessionWithShell?: (shell: string) => void;
+  shellChoices?: string[];
   onBrowse: () => void;
   onIde: () => void;
   /** Copies the shell's live working directory; absent where it can't be read. */
@@ -694,6 +712,8 @@ function SessionContextMenu({
   onRequestMove,
   onMoveToNewWindow,
   onSubShell,
+  onSessionWithShell,
+  shellChoices,
   onBrowse,
   onIde,
   onCopyPath,
@@ -706,6 +726,9 @@ function SessionContextMenu({
   // A foreground process makes "Close session" a kill — confirm inline
   // inside the menu instead of closing without a word.
   const [confirmClose, setConfirmClose] = useState(false);
+  // "Start session with…" expands its shell rows in place — the menu
+  // re-places itself via ResizeObserver as the list grows.
+  const [shellPick, setShellPick] = useState(false);
   const [name, setName] = useState(session.name);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -878,6 +901,42 @@ function SessionContextMenu({
         <SquareTerminal className="h-3.5 w-3.5 shrink-0" />
         New sub-shell
       </button>
+      {onSessionWithShell && (
+        <>
+          <button
+            type="button"
+            onClick={() => setShellPick((v) => !v)}
+            className={itemClass}
+          >
+            <SquareTerminal className="h-3.5 w-3.5 shrink-0" />
+            <span className="flex-1 text-left"><Trans>Start session with…</Trans></span>
+            <ChevronDown
+              className={`h-3 w-3 shrink-0 transition-transform ${shellPick ? 'rotate-180' : ''}`}
+            />
+          </button>
+          {shellPick &&
+            ((shellChoices?.length ?? 0) === 0 ? (
+              <div className="py-1 pl-8 pr-2 text-[11px] text-[var(--text-secondary)]">
+                <Trans>No shells found</Trans>
+              </div>
+            ) : (
+              shellChoices!.map((sh) => (
+                <button
+                  key={sh}
+                  type="button"
+                  data-tip={sh}
+                  onClick={() => {
+                    onSessionWithShell(sh);
+                    onClose();
+                  }}
+                  className={`${itemClass} pl-8`}
+                >
+                  <span className="truncate">{shellLabel(sh)}</span>
+                </button>
+              ))
+            ))}
+        </>
+      )}
       {onTurnIntoWorkspace && (
         <button
           type="button"
@@ -1093,7 +1152,13 @@ export function SessionItem({
     label?: string,
     agent?: AgentCli,
   ) => string | undefined;
-  onAddSession: (workspaceId?: string, cwd?: string, name?: string) => void;
+  onAddSession: (
+    workspaceId?: string,
+    cwd?: string,
+    name?: string,
+    background?: boolean,
+    opts?: { mainView?: 'shell' | 'agent'; acpCommand?: string[]; shell?: string },
+  ) => void;
   onTurnIntoWorkspace: (sessionId: string) => void;
   updateSession: (sessionId: string, patch: Partial<ShellSession>) => void;
   mergePluginState: (sessionId: string, stateKey: string, patch: Record<string, unknown>) => void;
@@ -1170,6 +1235,24 @@ export function SessionItem({
   const [taskListMaxHeight, setTaskListMaxHeight] = useState<number | undefined>(undefined);
   const { pluginSettings } = usePluginSettings();
   const { settings, activeTheme } = useSettings();
+  // "Start session with…" choices: config.yaml's `shells` first, then the
+  // backend's discovered programs, deduped — refetched per menu open so a
+  // config.yaml edit or a new install shows up immediately.
+  const [shellChoices, setShellChoices] = useState<string[]>([]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    let live = true;
+    const custom = (settings.shells ?? []).map((s) => s.trim()).filter(Boolean);
+    void (backend.getShells?.() ?? Promise.resolve([] as string[])).then((found) => {
+      if (!live) return;
+      const seen = new Set(custom.map((s) => s.toLowerCase()));
+      setShellChoices([...custom, ...found.filter((f) => !seen.has(f.toLowerCase()))]);
+    });
+    return () => {
+      live = false;
+    };
+  }, [menuOpen, backend, settings.shells]);
+  const canPickShell = Boolean(backend.getShells) || Boolean(settings.shells?.length);
   const tagPalette = themeTagPalette(activeTheme);
   const attention = summarizeAttention(sessionAttention(session, plugins));
   const attentionColor = attention?.level === 'warning' ? 'var(--orange)' : 'var(--attention)';
@@ -1622,6 +1705,21 @@ export function SessionItem({
           onMoveToNewWindow={onMoveToNewWindow}
           onCloseSession={onCloseSession}
           onSubShell={() => onOpenSubShell(session.id)}
+          onSessionWithShell={
+            canPickShell
+              ? (shellPath) => {
+                  void (async () => {
+                    // Same live-cwd resolution as Browse/Copy path — the new
+                    // session opens where this session's shell currently is.
+                    const cwd =
+                      (await backend.getCwd?.(ptyIdOf(session)).catch(() => null)) ??
+                      session.cwd;
+                    onAddSession(session.workspaceId, cwd, undefined, undefined, { shell: shellPath });
+                  })();
+                }
+              : undefined
+          }
+          shellChoices={shellChoices}
           onTurnIntoWorkspace={
             // Only offered when the session actually has sub-shell tabs.
             (session.editors ?? []).some((e) => e.kind === 'shell')

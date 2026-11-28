@@ -189,7 +189,7 @@ export interface PluginApi extends PluginViewApi {
     name?: string,
     workspaceId?: string,
     background?: boolean,
-    opts?: { mainView?: 'shell' | 'agent'; acpCommand?: string[] },
+    opts?: { mainView?: 'shell' | 'agent'; acpCommand?: string[]; shell?: string },
   ) => void;
   /**
    * The workspace this session belongs to — carries `defaultFolder`, the
@@ -1102,7 +1102,7 @@ export interface PluginApiDeps {
     cwd?: string,
     name?: string,
     background?: boolean,
-    opts?: { mainView?: 'shell' | 'agent'; acpCommand?: string[] },
+    opts?: { mainView?: 'shell' | 'agent'; acpCommand?: string[]; shell?: string },
   ) => void;
   getWorkspaces?: () => Workspace[];
   pluginData: Record<string, unknown>;

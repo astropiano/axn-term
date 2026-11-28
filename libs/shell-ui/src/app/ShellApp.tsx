@@ -783,7 +783,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
       cwd?: string,
       name?: string,
       background?: boolean,
-      opts?: { mainView?: SessionMainView; acpCommand?: string[] },
+      opts?: { mainView?: SessionMainView; acpCommand?: string[]; shell?: string },
     ) => {
       if (!background) setActivePluginView(null);
       const ws = [workspaceId, selectedWorkspaceIdRef.current, workspacesRef.current[0]?.id]
@@ -797,6 +797,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
       const id = addSession(workspaceId, cwd, name, background, {
         mainView: mainView && (mainView !== 'agent' || agent?.length) ? mainView : undefined,
         acpCommand: opts?.acpCommand ?? agent,
+        shell: opts?.shell,
       });
       // Opening a session navigates to it — like a panel click it becomes
       // the only selection, otherwise a live broadcast set would leave it
@@ -1759,7 +1760,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
       if (!session) return undefined;
       const handle = acquirePty(backend, ptyId, () =>
         backend.createSession(ptyId, {
-          shell: settings.defaultShell?.trim() || undefined,
+          shell: session.shell?.trim() || settings.defaultShell?.trim() || undefined,
           cwd: session.cwd,
           // No view exists to fit — the backend default size; a mounted
           // view's post-spawn resize corrects it once it attaches.

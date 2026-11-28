@@ -263,9 +263,106 @@ fn default_shell() -> String {
     std::env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".to_string())
 }
 
+/// Prepend an OSC 0 title report to cmd.exe's PROMPT so the terminal title —
+/// and with it the session name — tracks the working directory instead of
+/// staying the exe path ConPTY seeds it with. `$E` (ESC) is cmd's escape in
+/// PROMPT; a user-set PROMPT is preserved after the report.
+#[cfg(windows)]
+fn cmd_title_report(cmd: &mut CommandBuilder, shell: &str) {
+    let is_cmd = std::path::Path::new(shell)
+        .file_stem()
+        .is_some_and(|s| s.eq_ignore_ascii_case("cmd"));
+    if !is_cmd {
+        return;
+    }
+    let prompt = std::env::var("PROMPT").unwrap_or_else(|_| "$P$G".to_string());
+    cmd.env("PROMPT", format!("$E]0;$P$E\\{prompt}"));
+}
+
 #[tauri::command]
 pub(crate) fn get_default_shell() -> String {
     resolve_shell(None)
+}
+
+/// Shell programs offered by "Start session with…": the known standard
+/// locations per OS, filtered to what exists, deduped (case-insensitively —
+/// Windows paths are). The resolved default leads the list. config.yaml's
+/// `shells` merges over this on the frontend.
+#[tauri::command]
+pub(crate) fn list_shells() -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut push = |p: std::path::PathBuf| {
+        if p.exists() {
+            let s = p.to_string_lossy().into_owned();
+            if !out.iter().any(|e| e.eq_ignore_ascii_case(&s)) {
+                out.push(s);
+            }
+        }
+    };
+
+    #[cfg(windows)]
+    {
+        if let Some(pf) = std::env::var_os("ProgramFiles") {
+            push(std::path::PathBuf::from(&pf).join("PowerShell\\7\\pwsh.exe"));
+            push(std::path::PathBuf::from(&pf).join("Git\\bin\\bash.exe"));
+            push(std::path::PathBuf::from(pf).join("nu\\bin\\nu.exe"));
+        }
+        if let Some(pf86) = std::env::var_os("ProgramFiles(x86)") {
+            push(std::path::PathBuf::from(pf86).join("Git\\bin\\bash.exe"));
+        }
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            push(std::path::PathBuf::from(local).join("Programs\\Git\\bin\\bash.exe"));
+        }
+        if let Some(root) = std::env::var_os("SystemRoot") {
+            push(
+                std::path::PathBuf::from(&root)
+                    .join("System32\\WindowsPowerShell\\v1.0\\powershell.exe"),
+            );
+            push(std::path::PathBuf::from(root).join("System32\\wsl.exe"));
+        }
+        if let Some(home) = std::env::var_os("USERPROFILE") {
+            push(std::path::PathBuf::from(home).join(".cargo\\bin\\nu.exe"));
+        }
+        if let Ok(comspec) = std::env::var("COMSPEC") {
+            push(std::path::PathBuf::from(comspec));
+        }
+    }
+
+    #[cfg(unix)]
+    {
+        // /etc/shells is the admin's installed-shell list (brew/nix installs
+        // land there too); the fallbacks cover systems without it.
+        if let Ok(list) = std::fs::read_to_string("/etc/shells") {
+            for line in list.lines() {
+                let path = line.trim();
+                if path.starts_with('/') {
+                    push(std::path::PathBuf::from(path));
+                }
+            }
+        }
+        for path in [
+            "/bin/sh",
+            "/bin/bash",
+            "/bin/zsh",
+            "/bin/dash",
+            "/bin/fish",
+            "/usr/bin/fish",
+            "/usr/bin/nu",
+            "/usr/local/bin/fish",
+            "/usr/local/bin/nu",
+            "/opt/homebrew/bin/fish",
+            "/opt/homebrew/bin/nu",
+        ] {
+            push(std::path::PathBuf::from(path));
+        }
+    }
+
+    // The resolved default leads the list — the menu's top entry is the
+    // familiar one. resolve_shell only returns existing paths.
+    let default = resolve_shell(None);
+    out.retain(|e| !e.eq_ignore_ascii_case(&default));
+    out.insert(0, default);
+    out
 }
 
 /// How long an exited PTY's exit event waits for its reader to drain the
@@ -576,6 +673,8 @@ pub(crate) fn create_session(
     #[cfg(windows)]
     let mut cmd = CommandBuilder::new(&shell);
     cmd.env("SHELL", &shell);
+    #[cfg(windows)]
+    cmd_title_report(&mut cmd, &shell);
 
     spawn_pty(
         &app,
@@ -659,7 +758,11 @@ pub(crate) fn create_subshell(
         #[cfg(unix)]
         None => CommandBuilder::new_default_prog(),
         #[cfg(windows)]
-        None => CommandBuilder::new(&shell),
+        None => {
+            let mut c = CommandBuilder::new(&shell);
+            cmd_title_report(&mut c, &shell);
+            c
+        }
     };
     cmd.env("SHELL", &shell);
     cmd.env("AXN_SESSION_ID", &parent_session_id);

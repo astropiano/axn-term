@@ -512,7 +512,7 @@ export function ShellTerminal({
       () => setPtyPaused(backend, ptyId, 'view', true),
       () => setPtyPaused(backend, ptyId, 'view', false),
     );
-    const shell = settings.defaultShell?.trim() || undefined;
+    const shell = session.shell?.trim() || settings.defaultShell?.trim() || undefined;
     const pty = acquirePty(backend, ptyId, () => {
       const dims = isVisibleRef.current
         ? (safeFit(), proposeDims())
