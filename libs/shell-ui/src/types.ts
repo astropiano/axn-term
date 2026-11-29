@@ -32,6 +32,8 @@ export interface SessionAttention {
 export interface AttentionAction {
   id: string;
   label: string;
+  /** Run without closing the modal — the flag's own removal dismisses its row. */
+  keepOpen?: boolean;
 }
 
 export type BannerLevel = 'info' | 'warning' | 'error';
