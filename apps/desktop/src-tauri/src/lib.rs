@@ -457,6 +457,7 @@ pub fn run() {
             pty::create_subshell,
             pty::set_subshell_parent,
             exec::plugin_exec,
+            exec::resolve_processes,
             window::create_window,
             window::toggle_menu,
             window::set_titlebar_color,

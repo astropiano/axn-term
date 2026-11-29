@@ -1773,6 +1773,7 @@ export const glabMrPlugin: SessionViewPlugin = {
   version: '0.1.0',
   // Opt-in: needs the glab CLI; `glab-mr.enabled: true` in plugins.yaml turns it on.
   defaultEnabled: false,
+  detect: ['glab'],
   sessionIdentifiers: glabMrIdentifiers,
   settings: [
     {

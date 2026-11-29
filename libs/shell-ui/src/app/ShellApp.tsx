@@ -94,6 +94,7 @@ import { bindAppRuntime } from './appRuntime';
 import { setRepoDirProviders } from './repoDirectory';
 import { bindGitBackend } from './gitClient';
 import { AttentionModal } from './AttentionModal';
+import { PLUGIN_DETECT_ACTION, pluginDetections } from './pluginDetect';
 import { Banner, sessionBanners } from './Banner';
 import {
   isAppNavigationShortcut,
@@ -307,7 +308,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
     }),
     [backend, platform],
   );
-  const { pluginSettings, setPluginSettings, loaded: pluginSettingsLoaded } = usePluginSettings();
+  const { pluginSettings, setPluginSettings, updatePluginSection, loaded: pluginSettingsLoaded } = usePluginSettings();
   // Read via refs inside callbacks so their identity stays stable across
   // settings changes — a changing identity re-runs ShellTerminal's PTY
   // effect, whose teardown closes the PTY (every session dies and the
@@ -322,6 +323,38 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
     }),
     [services],
   );
+  const { t } = useLingui();
+  // One-shot-per-launch plugin enable suggestion: once a session is live
+  // (its id is needed to probe the session environment), opt-in plugins
+  // whose `detect` executables resolve get an app-attention flag with
+  // Enable/Dismiss — the decision is written to plugins.yaml, an ignored
+  // flag just re-raises next launch.
+  const detectCheckedRef = useRef(false);
+  useEffect(() => {
+    if (!pluginSettingsLoaded || detectCheckedRef.current) return;
+    if (!backend.resolveProcess) {
+      detectCheckedRef.current = true;
+      return;
+    }
+    const sid = resolveAnySessionId();
+    if (!sid) return;
+    const all = getSessionViewPlugins();
+    const names = [...new Set(all.flatMap((p) => p.detect ?? []))];
+    if (names.length === 0) return;
+    detectCheckedRef.current = true;
+    void backend.resolveProcess(sid, names).then((resolved) => {
+      for (const { plugin, found } of pluginDetections(all, pluginSettingsRef.current, resolved)) {
+        setAppAttention(plugin.title ?? plugin.id, {
+          message: t`${found.join(', ')} found — enable this plugin?`,
+          level: 'warning',
+          actions: [
+            { id: `${PLUGIN_DETECT_ACTION}enable:${plugin.id}`, label: t`Enable` },
+            { id: `${PLUGIN_DETECT_ACTION}dismiss:${plugin.id}`, label: t`Dismiss` },
+          ],
+        });
+      }
+    }, () => {});
+  }, [pluginSettingsLoaded, sessions, backend, services]);
   // Bumped after external .mjs plugins are registered so plugin consumers re-render.
   const [pluginsVersion, setPluginsVersion] = useState(0);
   const [railDragId, setRailDragId] = useState<string | null>(null);
@@ -2812,7 +2845,6 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
   );
   // The session panel toggle (see where it is placed below). While the
   // panel is closed it shows how many attention flags are raised.
-  const { t } = useLingui();
   const panelToggleLabel = sidebarOpen ? t`Hide sessions` : t`Show sessions`;
   const panelToggle = (
     <button
@@ -3681,6 +3713,22 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
             // `goto-session:<id>` is handled by the app; `<plugin>:<act>`
             // routes to that plugin's onAttentionAction with the ctx bound
             // to the flag's session.
+            if (actionId.startsWith(PLUGIN_DETECT_ACTION)) {
+              // `plugin-detect:<enable|dismiss>:<pluginId>` — write the
+              // decision to plugins.yaml and clear the flag.
+              const rest = actionId.slice(PLUGIN_DETECT_ACTION.length);
+              const sep = rest.indexOf(':');
+              const act = rest.slice(0, sep);
+              const id = rest.slice(sep + 1);
+              const plugin = getSessionViewPlugins().find((p) => p.id === id);
+              if (plugin) {
+                updatePluginSection(plugin.settingsKey ?? plugin.id, {
+                  enabled: act === 'enable',
+                });
+              }
+              setAppAttention(flag.source, null);
+              return;
+            }
             if (actionId.startsWith('goto-session:')) {
               const sessionId = actionId.slice('goto-session:'.length);
               const target = sessionsRef.current.find((s) => s.id === sessionId);

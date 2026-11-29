@@ -520,6 +520,7 @@ export const vibePlugin: SessionViewPlugin = {
   settingsKey: 'vibe',
   // Opt-in like the other agent plugins — users set `vibe.enabled: true`.
   defaultEnabled: false,
+  detect: ['vibe'],
   processPattern: VIBE_PROCESS_RE,
   handlesProgress: true,
   settings: [

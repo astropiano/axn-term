@@ -1474,6 +1474,7 @@ export const ghPrPlugin: SessionViewPlugin = {
   version: '0.1.0',
   // Opt-in: needs the gh CLI; `gh-pr.enabled: true` in plugins.yaml turns it on.
   defaultEnabled: false,
+  detect: ['gh'],
   sessionIdentifiers: ghPrIdentifiers,
   settings: [
     {
