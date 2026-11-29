@@ -18,7 +18,9 @@
     "typecheck": "pnpm --filter @axn-term/desktop typecheck",
     "i18n:extract": "lingui extract",
     "i18n:check": "lingui check sync",
-    "i18n:compile": "lingui compile --typescript"
+    "i18n:compile": "lingui compile --typescript",
+    "release:bump": "node ./build/scripts/bump-version.mjs",
+    "release:check": "node ./build/scripts/release-version.mjs"
   },
   "devDependencies": {
     "@lingui/cli": "6.9.0",

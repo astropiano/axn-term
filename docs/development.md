@@ -249,6 +249,7 @@ silently exit 0.
 - [docs/session-hosts.md](session-hosts.md) — gateway/session-host env.
 - [docs/agents.md](agents.md) — what the terminal exposes to AI agents.
 - [docs/dev-workflow.md](dev-workflow.md) — the dev-workflow plugin.
+- [docs/releasing.md](releasing.md) — cutting a release (GitHub Actions).
 - [docs/macos-packaging.md](macos-packaging.md) — signing & Local
   Network permission on macOS.
 - `AGENTS.md` — the always-on rules; the docs above carry the detail.
