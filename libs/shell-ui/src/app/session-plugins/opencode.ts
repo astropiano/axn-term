@@ -154,6 +154,7 @@ export const opencodePlugin: SessionViewPlugin = {
   settingsKey: 'opencode',
   // Opt-in: users must set `opencode.enabled: true` in plugins.yaml.
   defaultEnabled: false,
+  detect: ['opencode'],
   settings: [
     {
       key: 'restoreSession',

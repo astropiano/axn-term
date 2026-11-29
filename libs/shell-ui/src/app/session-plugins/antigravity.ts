@@ -99,6 +99,7 @@ export const antigravityPlugin: SessionViewPlugin = {
   settingsKey: 'antigravity',
   // Opt-in: users must set `antigravity.enabled: true` in plugins.yaml.
   defaultEnabled: false,
+  detect: ['agy'],
   settings: [
     {
       key: 'restoreSession',

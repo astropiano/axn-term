@@ -195,6 +195,11 @@ export class TauriBackend implements SessionBackend {
     return invoke<string>('git_exec', { cwd, args });
   }
 
+  async resolveProcess(_sessionId: string, names: string[]): Promise<Record<string, boolean>> {
+    const found = new Set(await invoke<string[]>('resolve_processes', { names }));
+    return Object.fromEntries(names.map((n) => [n, found.has(n)]));
+  }
+
   async listDir(_sessionId: string, path: string): Promise<DirEntry[]> {
     return invoke<DirEntry[]>('fs_read_dir', { path });
   }

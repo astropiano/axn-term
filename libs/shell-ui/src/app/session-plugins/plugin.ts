@@ -746,6 +746,15 @@ export interface SessionViewPlugin {
    */
   defaultEnabled?: boolean;
   /**
+   * Executables whose presence suggests enabling this plugin: when
+   * `<id>.enabled` is unset, the plugin is opt-in (`defaultEnabled` false)
+   * and one of these resolves on the session PATH
+   * (`SessionBackend.resolveProcess`), the startup detector lists the
+   * plugin in the enable-suggestion modal. Declare the CLI the plugin
+   * depends on (`gh-pr` → `['gh']`).
+   */
+  detect?: string[];
+  /**
    * Bind the plugin to a foreground process. The pattern is matched against
    * `session.process`; when it stops matching (the process exits and the shell
    * takes over again), `onProcessEnd` fires once.

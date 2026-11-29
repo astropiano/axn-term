@@ -714,6 +714,7 @@ export const devinPlugin: SessionViewPlugin = {
   settingsKey: 'devin',
   // Opt-in: users must set `devin.enabled: true` in plugins.yaml.
   defaultEnabled: false,
+  detect: ['devin'],
   processPattern: DEVIN_PROCESS_RE,
   // devin edits its own input line; it also sets the terminal title while it
   // runs, which marks the session before the process poll catches up.

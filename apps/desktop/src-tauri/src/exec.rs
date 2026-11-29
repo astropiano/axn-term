@@ -218,17 +218,74 @@ pub(crate) fn login_shell_path() -> Option<String> {
     .clone()
 }
 
+/// `name` (an executable basename, no separators) resolves on `path` —
+/// unix checks the exec bit, Windows the PATHEXT suffixes.
+fn executable_on_path(name: &str, path: Option<&str>) -> bool {
+    if name.is_empty() || name.contains('/') || name.contains('\\') {
+        return false;
+    }
+    let Some(path) = path else { return false };
+    for dir in std::env::split_paths(path) {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if dir
+                .join(name)
+                .metadata()
+                .map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+                .unwrap_or(false)
+            {
+                return true;
+            }
+        }
+        #[cfg(windows)]
+        {
+            let pathext = std::env::var("PATHEXT")
+                .unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_string());
+            if pathext
+                .split(';')
+                .any(|ext| dir.join(format!("{name}{ext}")).is_file())
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Which of `names` resolve as executables on the PATH sessions see —
+/// the captured login-shell PATH on unix (GUI apps inherit launchd's
+/// minimal PATH, see `login_shell_path`), the process PATH on Windows.
+/// Used by the plugin-enable suggestion to spot tools that exist.
+#[tauri::command]
+pub(crate) fn resolve_processes(names: Vec<String>) -> Vec<String> {
+    #[cfg(unix)]
+    let path = login_shell_path().or_else(|| std::env::var("PATH").ok());
+    #[cfg(windows)]
+    let path = std::env::var("PATH").ok();
+    names
+        .into_iter()
+        .filter(|n| executable_on_path(n, path.as_deref()))
+        .collect()
+}
+
+/// File name of `path`, accepting both `\` and `/` separators — Windows
+/// paths must parse on unix too (tests run there, and WSL-side strings may
+/// carry them).
+#[cfg(any(windows, test))]
+fn exe_file_name(path: &str) -> &str {
+    path.rsplit(['\\', '/']).next().unwrap_or(path)
+}
+
 /// `path` names a Bourne-family shell (it takes `-c <line>` and parses
 /// `command -v`, `{ …; }`, `$(…)` and single quotes). PowerShell and
 /// nushell also take `-c` but cannot parse that syntax.
 #[cfg(any(windows, test))]
 fn is_posix_shell(path: &str) -> bool {
-    let stem = Path::new(path)
-        .file_stem()
-        .map(|s| s.to_string_lossy().to_ascii_lowercase())
-        .unwrap_or_default();
+    let name = exe_file_name(path).to_ascii_lowercase();
+    let stem = name.strip_suffix(".exe").unwrap_or(&name);
     matches!(
-        stem.as_str(),
+        stem,
         "sh" | "bash" | "dash" | "zsh" | "ksh" | "mksh" | "busybox"
     )
 }
@@ -239,8 +296,15 @@ fn is_posix_shell(path: &str) -> bool {
 /// there.
 #[cfg(any(windows, test))]
 fn is_wsl_shell(path: &str) -> bool {
-    std::env::var_os("SystemRoot")
-        .is_some_and(|root| Path::new(path).starts_with(Path::new(&root)))
+    let Some(root) = std::env::var_os("SystemRoot") else {
+        return false;
+    };
+    let root = root.to_string_lossy().replace('\\', "/");
+    let root = root.trim_end_matches('/');
+    let normalized = path.replace('\\', "/");
+    normalized.len() > root.len()
+        && normalized.as_bytes()[root.len()] == b'/'
+        && normalized[..root.len()].eq_ignore_ascii_case(root)
 }
 
 /// A POSIX shell for `plugin_exec`'s command line, or `None` when none is

@@ -56,6 +56,7 @@ export const codexPlugin: SessionViewPlugin = {
   settingsKey: 'codex',
   // Opt-in: users must set `codex.enabled: true` in plugins.yaml.
   defaultEnabled: false,
+  detect: ['codex'],
   settings: [
     {
       key: 'restoreSession',
