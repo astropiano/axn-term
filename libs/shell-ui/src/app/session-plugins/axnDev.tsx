@@ -1,4 +1,5 @@
 import { t } from '@lingui/core/macro';
+import { Plural } from '@lingui/react/macro';
 import { useEffect, useSyncExternalStore } from 'react';
 import { PublishPanelStatus } from '../PanelStatusSection';
 import { ghostButtonClass } from '../chromeStyles';
@@ -6,6 +7,8 @@ import { PanelHeader } from '../PanelHeader';
 import {
 
   Boxes,
+  ChevronDown,
+  ChevronRight,
   FolderTree,
   GitFork,
   List,
@@ -497,6 +500,9 @@ function AxnDevRail({
 // Full plugin view — list or tag tree, start/stop per scenario, filter
 // ---------------------------------------------------------------------------
 
+const iconBtn =
+  'rounded p-0.5 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] disabled:opacity-40';
+
 function ScenarioOpButton({ scenario, op }: { scenario: AxnDevScenario; op?: ScenarioOp }) {
   const pending = op !== undefined && !op.error;
   const start = !scenario.running;
@@ -516,27 +522,14 @@ function ScenarioOpButton({ scenario, op }: { scenario: AxnDevScenario; op?: Sce
             : `axn-dev stop -s ${scenario.name}`
       }
       aria-label={start ? `Start ${scenario.name}` : `Stop ${scenario.name}`}
-      className={`group relative flex h-5 w-5 shrink-0 items-center justify-center rounded transition disabled:opacity-50 ${
-        start
-          ? 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--green)]'
-          : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--red)]'
-      }`}
+      className={`${iconBtn} ${start ? 'hover:text-[var(--green)]' : 'hover:text-[var(--red)]'}`}
     >
       {pending ? (
         <Loader2 className="h-3 w-3 animate-spin" />
+      ) : start ? (
+        <Play className="h-3 w-3" />
       ) : (
-        <>
-          <span
-            className={`text-[11px] leading-none transition group-hover:hidden ${
-              scenario.running ? 'text-[var(--green)]' : 'text-[var(--text-secondary)]'
-            }`}
-          >
-            {scenario.running ? '●' : '○'}
-          </span>
-          <span className="hidden items-center justify-center group-hover:flex">
-            {start ? <Play className="h-3 w-3" /> : <Square className="h-3 w-3" />}
-          </span>
-        </>
+        <Square className="h-3 w-3" />
       )}
     </button>
   );
@@ -553,9 +546,13 @@ function TagBadge({ tag }: { tag: string }) {
 
 function ScenarioRow({ scenario, op }: { scenario: AxnDevScenario; op?: ScenarioOp }) {
   return (
-    <div className="rounded px-2 py-1">
+    <div className="px-3 py-1 hover:bg-[var(--surface)]">
       <div className="flex items-start gap-2">
-        <ScenarioOpButton scenario={scenario} op={op} />
+        <span
+          className="mt-1 h-2 w-2 shrink-0 rounded-full"
+          style={{ background: scenario.running ? 'var(--green)' : 'var(--text-secondary)' }}
+          data-tip={scenario.running ? 'running' : 'stopped'}
+        />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
@@ -585,14 +582,17 @@ function ScenarioRow({ scenario, op }: { scenario: AxnDevScenario; op?: Scenario
             </div>
           )}
         </div>
+        <span className="mt-0.5 flex shrink-0 items-center gap-0.5">
+          <ScenarioOpButton scenario={scenario} op={op} />
+        </span>
       </div>
       {scenario.running && scenario.resources && (
-        <div className="ml-12 pt-0.5 text-[11px] text-[var(--text-secondary)]">
+        <div className="ml-4 pt-0.5 text-[11px] text-[var(--text-secondary)]">
           cpu {scenario.resources.cpuPercent}% · mem {scenario.resources.mem}
         </div>
       )}
       {scenario.endpoints.length > 0 && (
-        <div className="ml-12 flex flex-col gap-0.5 pt-0.5">
+        <div className="ml-4 flex flex-col gap-0.5 pt-0.5">
           {scenario.endpoints.map((ep) => (
             <a
               key={`${ep.label}:${ep.url}`}
@@ -613,6 +613,25 @@ function ScenarioRow({ scenario, op }: { scenario: AxnDevScenario; op?: Scenario
   );
 }
 
+// Collapsed groups — module-level so they survive view switches (same
+// pattern as the docker view's collapsedProjects).
+const collapsedGroups = new Set<string>();
+function toggleCollapsedGroup(key: string) {
+  if (collapsedGroups.has(key)) collapsedGroups.delete(key);
+  else collapsedGroups.add(key);
+  for (const listener of collapsedListeners) listener();
+}
+const collapsedListeners = new Set<() => void>();
+function useCollapsedGroup(key: string): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      collapsedListeners.add(listener);
+      return () => collapsedListeners.delete(listener);
+    },
+    () => collapsedGroups.has(key),
+  );
+}
+
 function ScenarioSectionView({
   section,
   scenarios,
@@ -624,62 +643,74 @@ function ScenarioSectionView({
   runningOnly: boolean;
   ops: Record<string, ScenarioOp>;
 }) {
+  const collapseKey = `${section.scope}:${section.label}`;
+  const isCollapsed = useCollapsedGroup(collapseKey);
   if (scenarios.length === 0) return null;
   const running = scenarios.filter((s) => s.running).length;
   return (
-    <div className="mb-4">
-      <div className="mb-1 flex items-baseline gap-2 px-2 text-[11px] text-[var(--text-secondary)]">
-        <span>{section.scope === 'global' ? 'Global scenarios' : section.label}</span>
-        <span className={running > 0 ? 'font-semibold text-[var(--green)]' : ''}>
+    <div>
+      <button
+        type="button"
+        onClick={() => toggleCollapsedGroup(collapseKey)}
+        className="flex w-full items-center gap-1 px-2 pb-0.5 pt-1 text-[11px] font-semibold text-[var(--text-secondary)]"
+      >
+        {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+        {section.scope === 'global' ? 'Global scenarios' : section.label}
+        <span className={`font-normal ${running > 0 ? 'text-[var(--green)]' : ''}`}>
           {runningOnly ? scenarios.length : `${running}/${scenarios.length}`}
         </span>
-      </div>
-      <div className="flex flex-col gap-0.5">
-        {scenarios.map((s) => (
-          <ScenarioRow key={s.key} scenario={s} op={ops[s.key]} />
-        ))}
-      </div>
+      </button>
+      {!isCollapsed && (
+        <div className="border-l border-[var(--border)]" style={{ marginLeft: '14px' }}>
+          {scenarios.map((s) => (
+            <ScenarioRow key={s.key} scenario={s} op={ops[s.key]} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
 function TagFolderView({
   node,
-  depth,
   runningOnly,
   ops,
 }: {
   node: TagTreeNode;
-  depth: number;
   runningOnly: boolean;
   ops: Record<string, ScenarioOp>;
 }) {
-  return (
-    <div className={depth === 0 ? '' : 'mb-2'}>
-      {node.path && (
-        <div
-          className="mb-1 flex items-baseline gap-2 px-2 text-[11px] text-[var(--text-secondary)]"
-          style={{ paddingLeft: `${8 + depth * 12}px` }}
-        >
-          <span>{node.segment}</span>
-          <span className={node.running > 0 ? 'font-semibold text-[var(--green)]' : ''}>
-            {runningOnly ? node.total : `${node.running}/${node.total}`}
-          </span>
-        </div>
-      )}
-      {node.scenarios.length > 0 && (
-        <div
-          className="flex flex-col gap-0.5"
-          style={{ paddingLeft: `${depth * 12}px` }}
-        >
-          {node.scenarios.map((s) => (
-            <ScenarioRow key={s.key} scenario={s} op={ops[s.key]} />
-          ))}
-        </div>
-      )}
-      {node.children.map((c) => (
-        <TagFolderView key={c.path} node={c} depth={depth + 1} runningOnly={runningOnly} ops={ops} />
+  const isCollapsed = useCollapsedGroup(`tag:${node.path}`);
+  const body = (
+    <>
+      {node.scenarios.map((s) => (
+        <ScenarioRow key={s.key} scenario={s} op={ops[s.key]} />
       ))}
+      {node.children.map((c) => (
+        <TagFolderView key={c.path} node={c} runningOnly={runningOnly} ops={ops} />
+      ))}
+    </>
+  );
+  if (!node.path) return body;
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => toggleCollapsedGroup(`tag:${node.path}`)}
+        className="flex w-full items-center gap-1 px-2 pb-0.5 pt-1 text-[11px] font-semibold text-[var(--text-secondary)]"
+      >
+        {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+        <Tag className="h-3 w-3" />
+        {node.segment}
+        <span className={`font-normal ${node.running > 0 ? 'text-[var(--green)]' : ''}`}>
+          {runningOnly ? node.total : `${node.running}/${node.total}`}
+        </span>
+      </button>
+      {!isCollapsed && (
+        <div className="border-l border-[var(--border)]" style={{ marginLeft: '14px' }}>
+          {body}
+        </div>
+      )}
     </div>
   );
 }
@@ -715,6 +746,9 @@ function AxnDevView({
   const matches = (s: AxnDevScenario) =>
     (!runningOnly || s.running) && (showWorktrees || !s.worktree) && scenarioMatches(s, query);
   const filtered = all.filter(matches);
+  const hiddenRunning = all.filter(
+    (s) => s.worktree && s.running && !showWorktrees && scenarioMatches(s, query),
+  );
   const tree = treeView ? buildTagTree(filtered) : null;
 
   const sectionRows = data.sections
@@ -818,9 +852,24 @@ function AxnDevView({
           <X className="h-3.5 w-3.5" />
         </button>
       </PanelHeader>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+      <div className="min-h-0 flex-1 overflow-y-auto py-1">
+        {hiddenRunning.length > 0 && (
+          <button
+            type="button"
+            onClick={() => updateAppState({ showWorktrees: true })}
+            data-tip={t`Show scenarios from linked worktrees`}
+            className="mx-3 mb-1 mt-1 flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--raised)] px-2.5 py-1.5 text-left text-[11px] text-[var(--text-secondary)] shadow-[0_0_0_1px_var(--hairline)] transition-colors duration-[var(--dur-1)] hover:text-[var(--text-primary)]"
+          >
+            <GitFork className="h-3 w-3 shrink-0 text-[var(--violet)]" />
+            <Plural
+              value={hiddenRunning.length}
+              one="# running scenario is hidden by the worktree filter — show worktrees"
+              other="# running scenarios are hidden by the worktree filter — show worktrees"
+            />
+          </button>
+        )}
         {data.status === 'error' ? (
-          <div className="rounded-[var(--radius-lg)] bg-[var(--raised)] p-3.5 text-xs leading-relaxed text-[var(--text-primary)] shadow-[0_0_0_1px_var(--hairline)]">
+          <div className="m-3 rounded-[var(--radius-lg)] bg-[var(--raised)] p-3.5 text-xs leading-relaxed text-[var(--text-primary)] shadow-[0_0_0_1px_var(--hairline)]">
             <div className="mb-1 font-semibold text-[var(--red)]">failed to load scenarios</div>
             <div className="mb-2 text-[var(--text-secondary)]">{data.error}</div>
             <div className="text-[var(--text-secondary)]">
@@ -828,7 +877,7 @@ function AxnDevView({
             </div>
           </div>
         ) : filtered.length === 0 ? (
-          <div className="px-2 py-1 text-xs italic text-[var(--text-secondary)]">
+          <div className="p-4 text-xs italic text-[var(--text-secondary)]">
             {data.status === 'loading' && total === 0
               ? 'loading…'
               : query
@@ -838,7 +887,7 @@ function AxnDevView({
                   : 'no scenarios found'}
           </div>
         ) : treeView && tree ? (
-          <TagFolderView node={tree} depth={0} runningOnly={runningOnly} ops={data.ops} />
+          <TagFolderView node={tree} runningOnly={runningOnly} ops={data.ops} />
         ) : (
           <>
             {sectionRows.map(({ section, scenarios }) => (
@@ -851,7 +900,7 @@ function AxnDevView({
               />
             ))}
             {data.status === 'loading' && (
-              <div className="px-2 text-[11px] italic text-[var(--text-secondary)]">
+              <div className="px-3 text-[11px] italic text-[var(--text-secondary)]">
                 refreshing…
               </div>
             )}
