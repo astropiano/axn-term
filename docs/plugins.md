@@ -41,7 +41,10 @@ sites pass snapshots — identical behaviour, so the two cannot drift.
 `PluginApi` provides: `writeToSession`, `pluginState`/`updatePluginState`
 (merged against latest state; per-session, persisted in `state.json` under
 `sessions[].pluginState.<plugin-id>`), `pluginSettings`,
-`exec(command, cwd?)` (`sh -c` via `plugin_exec`),
+`exec(command, cwd?)` (`sh -c` via `plugin_exec`; write POSIX sh — on
+Windows it is run by a resolved POSIX shell: a `sh`-family `defaultShell`
+or `SHELL`, `sh`/`bash` on PATH, or a Git-Bash/MSYS2/Cygwin install; `cmd
+/C` only when none is found),
 `readFile`/`writeFile`/`statPath` (via `backendFileService`, desktop and
 web; `statPath` resolves null when absent), `listDir`, `waitForSessionOutput`,
 `openBrowser(path)`, `openTab({ path, kind, base? })` (deduplicates by
@@ -197,7 +200,9 @@ the panel filter matches — only placed fields are searched. Built-in ids:
   marks the tab as hosting an agent conversation so re-spawns resume it.
 - `openSession(cwd?, name?, workspaceId?)` opens and selects a session;
   `getWorkspace()`/`getWorkspaces()` expose the workspace list. All three
-  are also in the sandboxed API.
+  are also in the sandboxed API. `opts.shell` (absolute program path)
+  picks the session's shell — persisted on the session, restored on
+  reload; `opts.mainView`/`acpCommand` open an agent chat instead.
 - `pickFromList()` (`app/pickerHost.tsx`, `PickerHost` mounted in ShellApp)
   is the shared searchable picker plugins await from a menu row.
 - `searchFilter?: PluginSearchFilter<T>` — a separate UI in the panel
@@ -229,8 +234,10 @@ the panel filter matches — only placed fields are searched. Built-in ids:
 
 - Enabled per-user in `~/.axn-term/plugins.yaml` via
   `<settingsKey>.enabled: true|false`; kebab-case keys normalize to
-  camelCase. Built-ins default on; `~/.axn-term/plugins/*.mjs` files are
-  always opt-in.
+  camelCase. Built-ins default on unless they declare `defaultEnabled:
+  false` (claude, codex, devin, axn-dev, gh-pr, glab-mr, jira, … are opt-in
+  via `<id>.enabled: true`); `~/.axn-term/plugins/*.mjs` files are always
+  opt-in.
 - `settings?: PluginSettingField[]` — pure data
   (`{ key, label, description?, type: 'boolean'|'number'|'string',
   options?, secret?, default? }`; `secret` masks) rendered generically, so
@@ -351,7 +358,7 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
 
 ## Built-in plugins
 
-- **devin** — task/progress detection scans the live screen
+- **devin** (opt-in, `devin.enabled: true`) — task/progress detection scans the live screen
   (`ctx.getScreenLines()`, ~1/s) for the `│ glyph N.` todo rows — Devin
   ≥3000.11 renders them in the TUI live region, never scrollback; the
   resolved buffer holds them (fallback `parseDevinTasks` scrollback parser
@@ -440,7 +447,7 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   prompt, agy sends seed via `-i`. Surfaces: `axn-agent <persona>`, "New
   session with agent…" menus, the rail bot view. `pluginState.agents.persona`
   stamps the session's badge.
-- **glab-mr** / **gh-pr** (on by default) — GitLab/GitLab MR + GitHub PR
+- **glab-mr** / **gh-pr** (opt-in) — GitLab/GitLab MR + GitHub PR
   tracking via `glab`/`gh`. Per session: branch-scoped list + per-item
   detail calls (glab: `head_pipeline.status` + discussions → `openThreads`;
   gh: one batched GraphQL `reviewThreads.isResolved`) when the signature
@@ -574,7 +581,8 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   5), slow `DOCKER_DISK_CMD` every `DISK_POLL_EVERY` (4) polls. Hides when
   docker/exec unavailable. ≥80/≥90 % disk or memory → warning/critical app
   attention.
-- **axn-dev** — read-only `axn-dev list` mirror (`parseAxnDevList`; polls
+- **axn-dev** — read-only `axn-dev list` mirror, opt-in via
+  `axn-dev.enabled: true` (`defaultEnabled: false`; `parseAxnDevList`; polls
   via `appRuntime().exec` on `axn-dev.refresh-interval-seconds`, 30/min 10).
   Rail `running/found`; view lists sections with endpoint links and a
   persisted running-only filter. Also a `repoDirs` provider via

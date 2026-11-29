@@ -56,6 +56,10 @@ export interface SubshellSpawnOptions {
   parentId: string;
   /** One-shot `sh -c` command; undefined spawns an interactive shell. */
   command?: string;
+  /** Interactive sub-shell's program (e.g. the configured `defaultShell`);
+   *  absent resolves to the backend's default shell. Ignored for one-shot
+   *  `command` spawns, which keep their fixed `sh -c`/`cmd /C` interpreter. */
+  shell?: string;
   cwd?: string;
   cols: number;
   rows: number;
@@ -160,6 +164,9 @@ export interface SessionBackend {
   /** Live cwd of the session PTY. */
   getCwd?(sessionId: string): Promise<string | null>;
   getDefaultShell?(): Promise<string>;
+  /** Shell programs discovered on the host (absolute paths), for "start
+   *  session with…" pickers — merged with the user's configured `shells`. */
+  getShells?(): Promise<string[]>;
   /**
    * Resolve a path-like token against a cwd. `cwd` is advisory — remote
    * backends may ignore it and always resolve against the live PTY cwd.
@@ -169,7 +176,10 @@ export interface SessionBackend {
   writeFile?(sessionId: string, path: string, contents: string): Promise<FsResult>;
 
   /**
-   * Run a shell command (`sh -c`) in the session's environment and resolve
+   * Run a shell command (POSIX `sh -c`; on Windows the desktop resolves a
+   * POSIX shell — a `sh`-family `defaultShell`, `sh`/`bash` on PATH or a
+   * Git-Bash/MSYS2/Cygwin install — and only falls back to `cmd /C` when
+   * none exists) in the session's environment and resolve
    * with trimmed stdout. Absent when the environment cannot exec (UI that
    * depends on it should hide).
    */

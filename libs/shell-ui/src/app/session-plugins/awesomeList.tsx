@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro';
 import { useEffect, useState } from 'react';
 import { PublishPanelStatus } from '../PanelStatusSection';
 import { ghostButtonClass } from '../chromeStyles';
@@ -337,7 +338,7 @@ function AwesomeListView({
             type="text"
             value={editLabel}
             onChange={(e) => setEditLabel(e.target.value)}
-            placeholder="Label (optional)"
+            placeholder={t`Label (optional)`}
             className="w-36 rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
           />
           <input
@@ -354,8 +355,8 @@ function AwesomeListView({
           <button
             type="button"
             onClick={() => commitEdit(index)}
-            data-tip="Save"
-            aria-label="Save"
+            data-tip={t`Save`}
+            aria-label={t`Save`}
             className={actionButton}
           >
             <Check className="h-3.5 w-3.5" />
@@ -363,8 +364,8 @@ function AwesomeListView({
           <button
             type="button"
             onClick={() => setEditing(null)}
-            data-tip="Cancel"
-            aria-label="Cancel"
+            data-tip={t`Cancel`}
+            aria-label={t`Cancel`}
             className={actionButton}
           >
             <X className="h-3.5 w-3.5" />
@@ -427,7 +428,7 @@ function AwesomeListView({
                     ? `Type into ${currentSession.name} — no Enter`
                     : 'Type into a session — no Enter'
                 }
-                aria-label="Type into session"
+                aria-label={t`Type into session`}
                 className={actionButton}
               >
                 <TextCursorInput className="h-3.5 w-3.5" />
@@ -435,8 +436,8 @@ function AwesomeListView({
               <button
                 type="button"
                 onClick={() => copyCommand(item)}
-                data-tip="Copy command"
-                aria-label="Copy command"
+                data-tip={t`Copy command`}
+                aria-label={t`Copy command`}
                 className={actionButton}
               >
                 <Copy className="h-3.5 w-3.5" />
@@ -447,8 +448,8 @@ function AwesomeListView({
             <button
               type="button"
               onClick={() => openTab?.({ path: item.path, kind: 'preview' })}
-              data-tip="Preview"
-              aria-label="Preview"
+              data-tip={t`Preview`}
+              aria-label={t`Preview`}
               className={actionButton}
             >
               <Eye className="h-3.5 w-3.5" />
@@ -467,7 +468,7 @@ function AwesomeListView({
             type="button"
             onClick={() => save(items.filter((_, i) => i !== index))}
             data-tip={command ? 'Remove command' : 'Remove bookmark'}
-            aria-label="Remove"
+            aria-label={t`Remove`}
             className={`${actionButton} hover:text-[var(--red)]`}
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -479,7 +480,7 @@ function AwesomeListView({
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
-      <PanelHeader icon={<FolderHeart />} title="Awesome list">
+      <PanelHeader icon={<FolderHeart />} title={t`Awesome list`}>
         <span className="text-[11px] text-[var(--text-secondary)]">
           {bookmarkCount > 0 && `${bookmarkCount} bookmark${bookmarkCount === 1 ? '' : 's'}`}
           {bookmarkCount > 0 && commandCount > 0 && ' · '}
@@ -490,8 +491,8 @@ function AwesomeListView({
         <button
           type="button"
           onClick={close}
-          data-tip="Close"
-          aria-label="Close"
+          data-tip={t`Close`}
+          aria-label={t`Close`}
           className={ghostButtonClass}
         >
           <X className="h-3.5 w-3.5" />
@@ -506,14 +507,14 @@ function AwesomeListView({
           onKeyDown={(e) => {
             if (e.key === 'Enter') void addItem();
           }}
-          placeholder="Add a path or URL — or '> a command'  (> label = cmd)"
+          placeholder={t`Add a path or URL — or '> a command'  (> label = cmd)`}
           className="min-w-0 flex-1 rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
         />
         <button
           type="button"
           onClick={() => void addItem()}
-          data-tip="Add to awesome list"
-          aria-label="Add to awesome list"
+          data-tip={t`Add to awesome list`}
+          aria-label={t`Add to awesome list`}
           className={ghostButtonClass}
         >
           <Plus className="h-3.5 w-3.5" />
@@ -530,7 +531,7 @@ function AwesomeListView({
             if (e.key === 'Escape') setQuery('');
             if (e.key === 'Enter' && indexed[0]) open(indexed[0].item);
           }}
-          placeholder="Filter…"
+          placeholder={t`Filter…`}
           spellCheck={false}
           className="min-w-0 flex-1 bg-transparent py-0.5 text-xs text-[var(--text-primary)] outline-none"
         />
@@ -856,7 +857,7 @@ export const awesomeListPlugin: SessionViewPlugin = {
     return (
       <>
         <RailItem
-          title="Awesome list"
+          title={t`Awesome list`}
           onClick={toggleView}
           active={viewActive}
           badge={count > 0 ? count : undefined}

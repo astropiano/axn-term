@@ -126,11 +126,97 @@ pub(crate) fn process_cwd(pid: u32) -> Option<String> {
     {
         macos_cwd(pid)
     }
-    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    #[cfg(windows)]
+    {
+        windows_process_cwd(pid)
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
     {
         let _ = pid;
         None
     }
+}
+
+/// Current working directory of another process. Windows has no user-mode
+/// syscall for it: read the remote PEB — `NtQueryInformationProcess` locates
+/// it, then `RTL_USER_PROCESS_PARAMETERS.CurrentDirectory` holds the path.
+/// The same mechanism conpty-aware tools (Windows Terminal, wezterm) use.
+#[cfg(windows)]
+fn windows_process_cwd(pid: u32) -> Option<String> {
+    use std::ffi::c_void;
+    use windows_sys::Wdk::System::Threading::{
+        NtQueryInformationProcess, ProcessBasicInformation,
+    };
+    use windows_sys::Win32::Foundation::{CloseHandle, UNICODE_STRING};
+    use windows_sys::Win32::System::Diagnostics::Debug::ReadProcessMemory;
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, PROCESS_BASIC_INFORMATION, PROCESS_QUERY_LIMITED_INFORMATION,
+        PROCESS_VM_READ, PEB,
+    };
+
+    /// Byte offset of `RTL_USER_PROCESS_PARAMETERS.CurrentDirectory.DosPath`
+    /// on x64 — the windows-sys struct stops short of that field.
+    const CURRENT_DIRECTORY_DOS_PATH: usize = 0x38;
+
+    unsafe fn read<T: Copy>(process: *mut c_void, address: *const c_void) -> Option<T> {
+        let mut value: T = std::mem::zeroed();
+        (ReadProcessMemory(
+            process,
+            address,
+            (&mut value as *mut T).cast::<c_void>(),
+            std::mem::size_of::<T>(),
+            std::ptr::null_mut(),
+        ) != 0)
+            .then_some(value)
+    }
+
+    let process =
+        unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, 0, pid) };
+    if process.is_null() {
+        return None;
+    }
+    let cwd = unsafe {
+        (|| {
+            let mut pbi: PROCESS_BASIC_INFORMATION = std::mem::zeroed();
+            if NtQueryInformationProcess(
+                process,
+                ProcessBasicInformation,
+                (&mut pbi as *mut PROCESS_BASIC_INFORMATION).cast(),
+                std::mem::size_of::<PROCESS_BASIC_INFORMATION>() as u32,
+                std::ptr::null_mut(),
+            ) != 0
+            {
+                return None;
+            }
+            let peb: PEB = read(process, pbi.PebBaseAddress.cast())?;
+            let curdir: UNICODE_STRING = read(
+                process,
+                peb.ProcessParameters
+                    .cast::<u8>()
+                    .add(CURRENT_DIRECTORY_DOS_PATH)
+                    .cast(),
+            )?;
+            if curdir.Buffer.is_null() || curdir.Length == 0 || curdir.Length > 0x8000 {
+                return None;
+            }
+            let mut wide = vec![0u16; curdir.Length as usize / 2];
+            if ReadProcessMemory(
+                process,
+                curdir.Buffer.cast::<c_void>(),
+                wide.as_mut_ptr().cast(),
+                curdir.Length as usize,
+                std::ptr::null_mut(),
+            ) == 0
+            {
+                return None;
+            }
+            String::from_utf16(&wide).ok()
+        })()
+    };
+    unsafe {
+        CloseHandle(process);
+    }
+    cwd
 }
 
 /// argv out of a `KERN_PROCARGS2` buffer: a native-endian `int argc`, the

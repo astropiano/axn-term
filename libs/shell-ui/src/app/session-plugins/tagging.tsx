@@ -106,7 +106,7 @@ export const taggingPlugin: SessionViewPlugin = {
   renderSettings: (ctx) => <TagColorSettings {...ctx} />,
   sessionMenuItems: (_ctx, scope) => [
     {
-      label: i18n._(t`Tag…`),
+      label: t`Tag…`,
       onClick: () => {
         const ids = new Set(scope.targets.map((target) => target.session.id));
         openTagModal({
@@ -126,10 +126,10 @@ export const taggingPlugin: SessionViewPlugin = {
   ],
   workspaceActions: ({ workspace, sessions, workspaces, updateWorkspaceState }) => [
     {
-      label: i18n._(t`Tag…`),
+      label: t`Tag…`,
       onClick: () =>
         openTagModal({
-          title: i18n._(t`Tag workspace`),
+          title: t`Tag workspace`,
           targets: [workspaceTags(workspace)],
           others: [
             ...sessions.map(sessionTags),

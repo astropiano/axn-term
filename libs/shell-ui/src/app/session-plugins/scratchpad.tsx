@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Dropdown } from '../Dropdown';
 import { ContextMenu, menuItemClass } from '../../ContextMenu';
@@ -798,9 +799,9 @@ export function ScratchpadView({
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
-      <PanelHeader icon={<NotebookPen />} title="Scratchpad">
+      <PanelHeader icon={<NotebookPen />} title={t`Scratchpad`}>
         <div className="min-w-0 flex-1">
-          <PanelSearch value={localQuery} onChange={setQuery} placeholder="Filter drafts…" />
+          <PanelSearch value={localQuery} onChange={setQuery} placeholder={t`Filter drafts…`} />
         </div>
         {repos.length > 1 && (
           <Dropdown
@@ -819,10 +820,10 @@ export function ScratchpadView({
             updated {relativeAgo(lastFetchedAt, now)}
           </span>
         )}
-        <PanelHeaderButton title="Refresh" onClick={() => void load()}>
+        <PanelHeaderButton title={t`Refresh`} onClick={() => void load()}>
           <RefreshCw className={`h-3.5 w-3.5 ${store.loading ? 'animate-spin' : ''}`} />
         </PanelHeaderButton>
-        <PanelHeaderButton title="Clean up old drafts…" onClick={() => setCleanup(true)}>
+        <PanelHeaderButton title={t`Clean up old drafts…`} onClick={() => setCleanup(true)}>
           <Trash2 className="h-3.5 w-3.5" />
         </PanelHeaderButton>
       </PanelHeader>
@@ -1110,7 +1111,7 @@ export const scratchpadPlugin: SessionViewPlugin = {
     }
   },
   renderRail: ({ viewActive, toggleView }) => (
-    <RailItem title="Scratchpad" onClick={toggleView} active={viewActive}>
+    <RailItem title={t`Scratchpad`} onClick={toggleView} active={viewActive}>
       <NotebookPen />
     </RailItem>
   ),

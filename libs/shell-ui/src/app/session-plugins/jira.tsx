@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro';
 import { appRuntime } from '../appRuntime';
 import { axnLog } from '../log';
 import type { PluginSettings, PluginSettingsSection } from '../pluginSettings';
@@ -655,7 +656,7 @@ function JiraRail({
   const count = keys.filter((key) => enriched[key] !== null).length;
   return (
     <RailItem
-      title="Jira"
+      title={t`Jira`}
       status={count > 0 ? `${count} ticket${count === 1 ? '' : 's'} in active sessions` : undefined}
       onClick={toggleView}
       active={viewActive}
@@ -687,7 +688,7 @@ function JiraView({
   const visible = groups.filter((g) => enriched[g.key] !== null);
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
-      <PanelHeader icon={<TicketIcon />} title="Jira tickets" />
+      <PanelHeader icon={<TicketIcon />} title={t`Jira tickets`} />
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         {!result.ok ? (
           <p className="text-xs text-[var(--text-secondary)]">

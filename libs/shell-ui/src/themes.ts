@@ -85,6 +85,9 @@ export interface AppSettings {
   lightTheme?: string;
   darkTheme?: string;
   defaultShell?: string;
+  /** Extra shells offered by "Start session with…" (absolute paths) — merged
+   *  over the backend's discovered list; configure in config.yaml. */
+  shells?: string[];
   devinTaskParserEnabled?: boolean;
   sessionIcons?: Record<string, string>;
   pluginIcons?: Record<string, string>;
@@ -229,6 +232,7 @@ export const defaultSettings: AppSettings = {
   lightTheme: 'axn-light',
   darkTheme: 'axn-dark',
   defaultShell: '',
+  shells: [],
   devinTaskParserEnabled: true,
   sessionSummaries: true,
   sessionIcons: {

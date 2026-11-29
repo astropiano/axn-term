@@ -263,9 +263,156 @@ fn default_shell() -> String {
     std::env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".to_string())
 }
 
+/// Prepend an OSC 0 title report to cmd.exe's PROMPT so the terminal title —
+/// and with it the session name — tracks the working directory instead of
+/// staying the exe path ConPTY seeds it with. `$E` (ESC) is cmd's escape in
+/// PROMPT; a user-set PROMPT is preserved after the report.
+#[cfg(windows)]
+fn cmd_title_report(cmd: &mut CommandBuilder, shell: &str) {
+    let is_cmd = std::path::Path::new(shell)
+        .file_stem()
+        .is_some_and(|s| s.eq_ignore_ascii_case("cmd"));
+    if !is_cmd {
+        return;
+    }
+    let prompt = std::env::var("PROMPT").unwrap_or_else(|_| "$P$G".to_string());
+    cmd.env("PROMPT", format!("$E]0;$P$E\\{prompt}"));
+}
+
+/// PowerShell has no env-settable prompt like cmd's PROMPT — the prompt is a
+/// function. Spawn `-NoExit -Command` defining `global:prompt` so it emits an
+/// OSC 0 title report (cwd) ahead of the usual `PS <path>> ` text, making the
+/// session name track the folder instead of staying the exe path. -Command
+/// runs after the profile, so the definition wins over a user-set prompt; the
+/// script is the last arg, so PowerShell consumes it even unquoted. Only
+/// single-quoted literals are used — no quoting ambiguity on the command line.
+#[cfg(windows)]
+fn powershell_title_args(cmd: &mut CommandBuilder, shell: &str) {
+    let is_ps = std::path::Path::new(shell)
+        .file_stem()
+        .is_some_and(|s| {
+            matches!(
+                s.to_string_lossy().to_ascii_lowercase().as_str(),
+                "pwsh" | "powershell"
+            )
+        });
+    if !is_ps {
+        return;
+    }
+    cmd.args([
+        "-NoExit",
+        "-Command",
+        "function global:prompt { $loc = $executionContext.SessionState.Path.CurrentLocation; \
+         $p = $loc.ProviderPath; if (!$p) { $p = $loc.Path }; \
+         [string]::Concat([char]27, ']0;', $p, [char]7, 'PS ', $loc.Path, '>' * ($nestedPromptLevel + 1), ' ') }",
+    ]);
+}
+
+/// POSIX-family shells on Windows (Git Bash, MSYS2, Cygwin) only build a
+/// working environment as login shells — `/etc/profile` prepends `/usr/bin`
+/// & friends, so a bare `bash.exe` cannot even run `ls`. Spawn them the
+/// way Git Bash's own shortcut does (`bash --login -i`); the pty already
+/// makes them interactive, `-i` just pins it.
+#[cfg(windows)]
+fn posix_login_args(cmd: &mut CommandBuilder, shell: &str) {
+    let posix = std::path::Path::new(shell)
+        .file_stem()
+        .is_some_and(|s| {
+            matches!(
+                s.to_string_lossy().to_ascii_lowercase().as_str(),
+                "sh" | "bash" | "dash" | "zsh" | "ksh" | "mksh"
+            )
+        });
+    if posix {
+        cmd.arg("-l");
+        cmd.arg("-i");
+    }
+}
+
 #[tauri::command]
 pub(crate) fn get_default_shell() -> String {
     resolve_shell(None)
+}
+
+/// Shell programs offered by "Start session with…": the known standard
+/// locations per OS, filtered to what exists, deduped (case-insensitively —
+/// Windows paths are). The resolved default leads the list. config.yaml's
+/// `shells` merges over this on the frontend.
+#[tauri::command]
+pub(crate) fn list_shells() -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut push = |p: std::path::PathBuf| {
+        if p.exists() {
+            let s = p.to_string_lossy().into_owned();
+            if !out.iter().any(|e| e.eq_ignore_ascii_case(&s)) {
+                out.push(s);
+            }
+        }
+    };
+
+    #[cfg(windows)]
+    {
+        if let Some(pf) = std::env::var_os("ProgramFiles") {
+            push(std::path::PathBuf::from(&pf).join("PowerShell\\7\\pwsh.exe"));
+            push(std::path::PathBuf::from(&pf).join("Git\\bin\\bash.exe"));
+            push(std::path::PathBuf::from(pf).join("nu\\bin\\nu.exe"));
+        }
+        if let Some(pf86) = std::env::var_os("ProgramFiles(x86)") {
+            push(std::path::PathBuf::from(pf86).join("Git\\bin\\bash.exe"));
+        }
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            push(std::path::PathBuf::from(local).join("Programs\\Git\\bin\\bash.exe"));
+        }
+        if let Some(root) = std::env::var_os("SystemRoot") {
+            push(
+                std::path::PathBuf::from(&root)
+                    .join("System32\\WindowsPowerShell\\v1.0\\powershell.exe"),
+            );
+            push(std::path::PathBuf::from(root).join("System32\\wsl.exe"));
+        }
+        if let Some(home) = std::env::var_os("USERPROFILE") {
+            push(std::path::PathBuf::from(home).join(".cargo\\bin\\nu.exe"));
+        }
+        if let Ok(comspec) = std::env::var("COMSPEC") {
+            push(std::path::PathBuf::from(comspec));
+        }
+    }
+
+    #[cfg(unix)]
+    {
+        // /etc/shells is the admin's installed-shell list (brew/nix installs
+        // land there too); the fallbacks cover systems without it.
+        if let Ok(list) = std::fs::read_to_string("/etc/shells") {
+            for line in list.lines() {
+                let path = line.trim();
+                if path.starts_with('/') {
+                    push(std::path::PathBuf::from(path));
+                }
+            }
+        }
+        for path in [
+            "/bin/sh",
+            "/bin/bash",
+            "/bin/zsh",
+            "/bin/dash",
+            "/bin/fish",
+            "/usr/bin/fish",
+            "/usr/bin/nu",
+            "/usr/local/bin/fish",
+            "/usr/local/bin/nu",
+            "/opt/homebrew/bin/fish",
+            "/opt/homebrew/bin/nu",
+        ] {
+            push(std::path::PathBuf::from(path));
+        }
+    }
+
+    // The resolved default leads the list — the menu's top entry is the
+    // familiar one. resolve_shell only returns existing paths.
+    let default = resolve_shell(None);
+    out.retain(|e| !e.eq_ignore_ascii_case(&default));
+    out.insert(0, default);
+    out
 }
 
 /// How long an exited PTY's exit event waits for its reader to drain the
@@ -565,8 +712,23 @@ pub(crate) fn create_session(
 
     let shell = resolve_shell(shell);
 
+    // unix: the default-prog builder spawns the resolved $SHELL as a login
+    // shell (argv0 `-name`) and falls back to the passwd-db shell when the
+    // resolved path is not executable.
+    #[cfg(unix)]
     let mut cmd = CommandBuilder::new_default_prog();
+    // Windows has no $SHELL spawn convention: the default-prog builder always
+    // resolves to %COMSPEC% (cmd.exe), which would ignore the configured
+    // shell — spawn the resolved shell directly.
+    #[cfg(windows)]
+    let mut cmd = CommandBuilder::new(&shell);
     cmd.env("SHELL", &shell);
+    #[cfg(windows)]
+    {
+        posix_login_args(&mut cmd, &shell);
+        cmd_title_report(&mut cmd, &shell);
+        powershell_title_args(&mut cmd, &shell);
+    }
 
     spawn_pty(
         &app,
@@ -592,6 +754,7 @@ pub(crate) fn create_subshell(
     parent_session_id: String,
     subshell_id: String,
     command: Option<String>,
+    shell: Option<String>,
     cwd: Option<String>,
     cols: Option<u16>,
     rows: Option<u16>,
@@ -622,7 +785,7 @@ pub(crate) fn create_subshell(
     // Outside the session map lock: process_cwd spawns `lsof` on macOS.
     let cwd = cwd.or_else(|| process_cwd(parent_pid));
 
-    let shell = resolve_shell(None);
+    let shell = resolve_shell(shell);
     let mut cmd = match command.filter(|c| !c.trim().is_empty()) {
         Some(command) => {
             #[cfg(unix)]
@@ -644,7 +807,18 @@ pub(crate) fn create_subshell(
         }
         // Same spawn path as the main session PTY: the user's login shell
         // (argv0 `-shell`), so profile-sourced PATH/env apply to sub-shells.
+        // On Windows the default-prog builder would resolve to %COMSPEC%
+        // (cmd.exe) regardless of the configured shell — spawn it directly.
+        #[cfg(unix)]
         None => CommandBuilder::new_default_prog(),
+        #[cfg(windows)]
+        None => {
+            let mut c = CommandBuilder::new(&shell);
+            posix_login_args(&mut c, &shell);
+            cmd_title_report(&mut c, &shell);
+            powershell_title_args(&mut c, &shell);
+            c
+        }
     };
     cmd.env("SHELL", &shell);
     cmd.env("AXN_SESSION_ID", &parent_session_id);

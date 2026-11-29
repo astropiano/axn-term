@@ -75,7 +75,11 @@ The **axn-term-hmr** dev variant uses `~/.axn-term-hmr` and keeps window
 state in memory (`AppState.mem_shell_state`) — no `state.json` is ever
 written, but a page reload still finds its state.
 
-Notable settings: `terminalRenderer`, `sessionIcons`/`customIcons`,
+Notable settings: `terminalRenderer`, `defaultShell` (sessions' shell
+program; per-session `session.shell` from the session menu's "Start
+session with…" overrides and persists), `shells` (extra shell paths the
+menu offers beyond the backend's discovered list),
+`sessionIcons`/`customIcons`,
 `sessionCard`, `sessionSummaries`, `shellFontFamily`/`shellFontSize` /
 `panelFontFamily`/`panelFontSize` (`resolveShellFont` in `themes.ts`;
 panel scales via CSS `zoom` against the 12 px base), `uiFontFamily`,

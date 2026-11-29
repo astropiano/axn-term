@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro';
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { PublishPanelStatus } from '../PanelStatusSection';
 import { ghostButtonClass } from '../chromeStyles';
@@ -1422,7 +1423,7 @@ function GlabMrRail({
   return (
     <>
       <RailItem
-        title="Merge requests"
+        title={t`Merge requests`}
         // One short line only where it matters; the numbers are in the
         // tool's accordion in the session panel.
         status={
@@ -1649,7 +1650,7 @@ function GlabMrView({
     <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
       <PanelHeader
         icon={<GitMerge />}
-        title="Merge requests"
+        title={t`Merge requests`}
         meta={
           <PanelHeaderChip title={data.host ? 'Host the glab CLI asks' : 'Host the glab CLI asks — its default'}>
             <Globe className="h-3 w-3 shrink-0" />
@@ -1676,8 +1677,8 @@ function GlabMrView({
         <button
           type="button"
           onClick={() => void refreshMrOverview(settings)}
-          data-tip="Refresh"
-          aria-label="Refresh"
+          data-tip={t`Refresh`}
+          aria-label={t`Refresh`}
           className={ghostButtonClass}
         >
           <RefreshCw className={`h-3.5 w-3.5 ${data.status === 'loading' ? 'animate-spin' : ''}`} />
@@ -1685,8 +1686,8 @@ function GlabMrView({
         <button
           type="button"
           onClick={close}
-          data-tip="Close"
-          aria-label="Close"
+          data-tip={t`Close`}
+          aria-label={t`Close`}
           className={ghostButtonClass}
         >
           <X className="h-3.5 w-3.5" />
@@ -1734,7 +1735,7 @@ function GlabMrView({
         ) : (
           <>
             <MrSection
-              title="Assigned to me / authored without assignee"
+              title={t`Assigned to me / authored without assignee`}
               mrs={mine}
               count={mineAction}
               total={mine.length}
@@ -1743,7 +1744,7 @@ function GlabMrView({
               showDescriptions={showDescriptions}
             />
             <MrSection
-              title="Review requested"
+              title={t`Review requested`}
               mrs={review}
               count={reviewWaiting}
               total={review.length}
@@ -1770,6 +1771,8 @@ export const glabMrPlugin: SessionViewPlugin = {
   title: 'GitLab merge requests',
   logo: 'GitMerge',
   version: '0.1.0',
+  // Opt-in: needs the glab CLI; `glab-mr.enabled: true` in plugins.yaml turns it on.
+  defaultEnabled: false,
   sessionIdentifiers: glabMrIdentifiers,
   settings: [
     {

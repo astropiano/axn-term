@@ -633,7 +633,7 @@ pub(crate) fn open_dev_settings(app: &AppHandle) {
         let _ = w.set_focus();
         return;
     }
-    if let Ok(w) = tauri::WebviewWindowBuilder::new(
+    if let Ok(_w) = tauri::WebviewWindowBuilder::new(
         app,
         "dev-settings",
         WebviewUrl::CustomProtocol("axn://localhost/dev-settings".parse().unwrap()),
@@ -643,7 +643,7 @@ pub(crate) fn open_dev_settings(app: &AppHandle) {
     .build()
     {
         #[cfg(target_os = "linux")]
-        crate::window::configure_linux_titlebar(&w);
+        crate::window::configure_linux_titlebar(&_w);
     }
 }
 
@@ -717,12 +717,12 @@ pub(crate) fn dev_hmr_free_port(app: AppHandle) -> Result<(), String> {
     if state.child.lock().unwrap().is_some() {
         return Err("stop vite first".to_string());
     }
-    let Some(holder) = hmr_port_holder() else { return Ok(()) };
+    let Some(_holder) = hmr_port_holder() else { return Ok(()) };
     #[cfg(unix)]
     {
         use nix::sys::signal::{kill, Signal};
         use nix::unistd::Pid;
-        for pid in &holder.pids {
+        for pid in &_holder.pids {
             let _ = kill(Pid::from_raw(*pid), Signal::SIGKILL);
         }
         // Give the OS a moment to release the listener before the caller
@@ -736,7 +736,7 @@ pub(crate) fn dev_hmr_free_port(app: AppHandle) -> Result<(), String> {
     return Err("freeing the port is only supported on unix".to_string());
     #[cfg(unix)]
     {
-        push_log(&state, format!("killed port {AXN_HMR_PORT} holder {}", holder.describe()));
+        push_log(&state, format!("killed port {AXN_HMR_PORT} holder {}", _holder.describe()));
         emit_status(&app, &state);
         Ok(())
     }

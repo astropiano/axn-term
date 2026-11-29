@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { ghostButtonClass } from '../chromeStyles';
 import { PanelHeader } from '../PanelHeader';
@@ -336,18 +337,18 @@ export function DockerView({
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
-      <PanelHeader icon={<PluginIcon plugin={dockerPlugin} />} title="Docker">
+      <PanelHeader icon={<PluginIcon plugin={dockerPlugin} />} title={t`Docker`}>
         <div className="min-w-0 flex-1">
           <PanelSearch
             value={query}
             onChange={(v) => updateAppState({ query: v })}
-            placeholder="Filter containers…"
+            placeholder={t`Filter containers…`}
           />
         </div>
         <button
           type="button"
           onClick={() => updateAppState({ runningOnly: !runningOnly })}
-          data-tip="Only list running containers"
+          data-tip={t`Only list running containers`}
           className={`flex h-7 shrink-0 items-center rounded-[var(--radius-md)] px-2.5 text-xs transition-colors duration-[var(--dur-1)] ${
             runningOnly
               ? 'bg-[var(--fill-accent)] text-[var(--accent)]'
@@ -367,12 +368,12 @@ export function DockerView({
             updated {Math.max(0, Math.round((Date.now() - data.fetchedAt) / 1000))}s ago
           </span>
         )}
-        <button type="button" onClick={() => void refreshContainers(exec)} data-tip="Refresh"
-          aria-label="Refresh"
+        <button type="button" onClick={() => void refreshContainers(exec)} data-tip={t`Refresh`}
+          aria-label={t`Refresh`}
           className={ghostButtonClass}>
           <RefreshCw className={`h-3.5 w-3.5 ${data.status === 'loading' ? 'animate-spin' : ''}`} />
         </button>
-        <button type="button" onClick={close} aria-label="Close" data-tip="Close"
+        <button type="button" onClick={close} aria-label={t`Close`} data-tip={t`Close`}
           className={ghostButtonClass}>
           <X className="h-3.5 w-3.5" />
         </button>

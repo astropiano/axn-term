@@ -311,6 +311,13 @@ export interface ShellSession {
   output: string;
   cwd?: string;
   /**
+   * The shell program this session's main PTY spawns (absolute path, e.g.
+   * `C:\Program Files\PowerShell\7\pwsh.exe`) — set by "Start session
+   * with…"; absent falls back to the `defaultShell` setting. Persisted so a
+   * restored session reopens with the same shell.
+   */
+  shell?: string;
+  /**
    * Id of the plugin whose `agentInput` agent is running in the session —
    * set from the foreground process or the terminal title. Runtime only.
    */

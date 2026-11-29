@@ -47,8 +47,9 @@ function invalidPluginsAttention(error: string) {
 const defaultYaml = `# axn-term plugin configuration
 # Place this file at ~/.axn-term/plugins.yaml
 #
-# Every plugin can be toggled with '<id>.enabled'. Built-in plugins default to
-# enabled; external plugins (~/.axn-term/plugins/*.mjs) are always opt-in.
+# Every plugin can be toggled with '<id>.enabled'. Most built-in plugins are on
+# by default — agent/tool integrations (claude, codex, axn-dev, jira, …) are
+# opt-in; external plugins (~/.axn-term/plugins/*.mjs) are always opt-in.
 #
 # File-preview plugins (preview tabs via 'axn-preview <path>', the Preview
 # action on file hover cards, and clickable image thumbnails):
@@ -56,6 +57,7 @@ const defaultYaml = `# axn-term plugin configuration
 #   e.g. 'markdown.enabled: false' disables markdown rendering.
 
 devin:
+  # enabled: true           # enable the devin plugin (task tracking, resume)
   # Automatically run 'devin -r <session>' when a session that previously ran
   # devin is reopened. The devin session name is always remembered; when this
   # is disabled, 'axn-devin-resume' can be typed in the shell to resume it.
@@ -68,18 +70,23 @@ devin:
 #   enabled: true           # enable the Claude Code plugin
 #   restore-session: true   # run 'claude -c' when a session that ran claude is reopened
 
+# axn-dev:
+#   enabled: true           # axn-dev scenario rail + view (needs the axn-dev CLI)
+
 # git-status:
 #   show-in-header: true    # branch + status indicators in the session header
 
 # Merge/pull requests: glab-mr (GitLab, needs 'glab auth login') and gh-pr
-# (GitHub, needs 'gh auth login'). Both are on by default and stay hidden
-# while their CLI is not installed; a repo only queries its own forge.
+# (GitHub, needs 'gh auth login'). Both are opt-in; a repo only queries its
+# own forge.
 # glab-mr:
+#   enabled: true           # enable GitLab merge request info
 #   show-in-panel: true     # MR info under the session
 #   # refresh-interval-seconds: 120
 #   # hostname: gitlab.example.com
 
 # gh-pr:
+#   enabled: true           # enable GitHub pull request info
 #   show-in-panel: true     # PR info under the session
 #   # refresh-interval-seconds: 120
 #   # hostname: github.enterprise.example.com  (GHES)

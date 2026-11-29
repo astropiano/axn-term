@@ -59,7 +59,13 @@ interface SessionPanelProps {
   onDeleteWorkspace: (id: string) => void;
   onToggleWorkspace: (id: string) => void;
   updateWorkspace: (workspaceId: string, patch: Partial<Workspace>) => void;
-  onAddSession: (workspaceId?: string, cwd?: string, name?: string) => void;
+  onAddSession: (
+    workspaceId?: string,
+    cwd?: string,
+    name?: string,
+    background?: boolean,
+    opts?: { mainView?: 'shell' | 'agent'; acpCommand?: string[]; shell?: string },
+  ) => void;
   /** Starts an agent (`mainView:'agent'`) session with argv from the agent picker; absent where no process backend exists. */
   onNewAgentSession?: (workspaceId: string, cwd: string | undefined, acpCommand: string[]) => void;
   onMoveSession: (sessionId: string, workspaceId: string, beforeSessionId?: string | null) => void;
@@ -271,7 +277,7 @@ export function PanelSearch({
         <button
           type="button"
           onClick={() => onChange('')}
-          aria-label="Clear filter"
+          aria-label={t`Clear filter`}
           className="absolute right-1.5 flex h-4 w-4 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)]"
         >
           <X className="h-3 w-3" />
@@ -305,6 +311,8 @@ function WorkspaceContextMenu({
   onClearDefaultFolder,
   hasSession,
   onNewAgentSession,
+  onSessionWithShell,
+  shellChoices,
   pluginItems,
 }: {
   workspace: Workspace;
@@ -325,10 +333,16 @@ function WorkspaceContextMenu({
   hasSession: boolean;
   /** Opens the agent picker and starts a `mainView:'agent'` session; absent where no process backend exists. */
   onNewAgentSession?: () => void;
+  /** Starts a session in this workspace with the picked shell program; `shellChoices` lists the menu's entries. */
+  onSessionWithShell?: (shell: string) => void;
+  shellChoices?: string[];
   /** Rows contributed by enabled plugins via `workspaceMenuItems`. */
   pluginItems?: RepoMenuItem[];
 }) {
-
+  // "Start session with…" expands its shell rows in place — the menu
+  // re-places itself via ResizeObserver when it grows.
+  const [shellPick, setShellPick] = useState(false);
+  const { t } = useLingui();
 
   const itemClass =
     'flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs text-[var(--text-primary)] transition-colors duration-[var(--dur-1)] hover:bg-[var(--fill-2)]';
@@ -350,7 +364,7 @@ function WorkspaceContextMenu({
       {workspace.defaultFolder && (
         <div
           className="flex items-center gap-2 truncate px-2 py-1 text-[11px] text-[var(--text-secondary)]"
-          data-tip={`default folder: ${workspace.defaultFolder}`}
+          data-tip={t`default folder: ${workspace.defaultFolder}`}
         >
           <FolderOpen className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">{workspace.defaultFolder.split('/').filter(Boolean).pop()}</span>
@@ -366,7 +380,7 @@ function WorkspaceContextMenu({
         className={itemClass}
       >
         <Pencil className="h-3.5 w-3.5 shrink-0" />
-        Rename workspace…
+        <Trans>Rename workspace…</Trans>
       </button>
       <button
         type="button"
@@ -377,7 +391,7 @@ function WorkspaceContextMenu({
         className={itemClass}
       >
         <FolderCog className="h-3.5 w-3.5 shrink-0" />
-        Set default folder…
+        <Trans>Set default folder…</Trans>
       </button>
       {hasSession && (
         <button
@@ -389,7 +403,7 @@ function WorkspaceContextMenu({
           className={itemClass}
         >
           <FolderOpen className="h-3.5 w-3.5 shrink-0" />
-          Set default folder to session dir
+          <Trans>Set default folder to session dir</Trans>
         </button>
       )}
       {workspace.defaultFolder && (
@@ -402,31 +416,9 @@ function WorkspaceContextMenu({
           className={itemClass}
         >
           <BrushCleaning className="h-3.5 w-3.5 shrink-0" />
-          Clear default folder
+          <Trans>Clear default folder</Trans>
         </button>
       )}
-      <button
-        type="button"
-        onClick={() => {
-          onMove(-1);
-          onClose();
-        }}
-        className={`${itemClass}${canMoveUp ? '' : disabled}`}
-      >
-        <ChevronUp className="h-3.5 w-3.5 shrink-0" />
-        Move up
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          onMove(1);
-          onClose();
-        }}
-        className={`${itemClass}${canMoveDown ? '' : disabled}`}
-      >
-        <ChevronDown className="h-3.5 w-3.5 shrink-0" />
-        Move down
-      </button>
       {onNewAgentSession && (
         <button
           type="button"
@@ -437,9 +429,67 @@ function WorkspaceContextMenu({
           className={itemClass}
         >
           <Bot className="h-3.5 w-3.5 shrink-0" />
-          New agent session…
+          <Trans>New agent session…</Trans>
         </button>
       )}
+      {onSessionWithShell && (
+        <>
+          <button
+            type="button"
+            onClick={() => setShellPick((v) => !v)}
+            className={itemClass}
+          >
+            <SquareTerminal className="h-3.5 w-3.5 shrink-0" />
+            <span className="flex-1 text-left"><Trans>Start session with…</Trans></span>
+            <ChevronDown
+              className={`h-3 w-3 shrink-0 transition-transform ${shellPick ? 'rotate-180' : ''}`}
+            />
+          </button>
+          {shellPick &&
+            ((shellChoices?.length ?? 0) === 0 ? (
+              <div className="py-1 pl-8 pr-2 text-[11px] text-[var(--text-secondary)]">
+                <Trans>No shells found</Trans>
+              </div>
+            ) : (
+              shellChoices!.map((sh) => (
+                <button
+                  key={sh}
+                  type="button"
+                  data-tip={sh}
+                  onClick={() => {
+                    onSessionWithShell(sh);
+                    onClose();
+                  }}
+                  className={`${itemClass} pl-8`}
+                >
+                  <span className="truncate">{shellLabel(sh)}</span>
+                </button>
+              ))
+            ))}
+        </>
+      )}
+      <button
+        type="button"
+        onClick={() => {
+          onMove(-1);
+          onClose();
+        }}
+        className={`${itemClass}${canMoveUp ? '' : disabled}`}
+      >
+        <ChevronUp className="h-3.5 w-3.5 shrink-0" />
+        <Trans>Move up</Trans>
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          onMove(1);
+          onClose();
+        }}
+        className={`${itemClass}${canMoveDown ? '' : disabled}`}
+      >
+        <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+        <Trans>Move down</Trans>
+      </button>
       {pluginItems && pluginItems.length > 0 && (
         <>
           <div className="my-1 h-px bg-[var(--hairline)]" />
@@ -507,7 +557,7 @@ function WorkspaceHeader({
   canMoveDown: boolean;
   isDragging: boolean;
   onToggle: () => void;
-  onAddSession: () => void;
+  onAddSession: (shell?: string) => void;
   onRename: (name: string) => void;
   onMove: (delta: -1 | 1) => void;
   onDelete: () => void;
@@ -529,6 +579,7 @@ function WorkspaceHeader({
   const { editing, input, startEdit } = useEditableName(workspace.name, onRename);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPos, setMenuPos] = useState<MenuPosition>({ x: 0, y: 0 });
+  const { choices: shellChoices, canPick: canPickShell } = useShellChoices(menuOpen);
   const {
     onContextMenu,
     onMouseDown,
@@ -649,11 +700,52 @@ function WorkspaceHeader({
                   )
               : undefined
           }
+          onSessionWithShell={
+            canPickShell ? (sh) => onAddSession(sh) : undefined
+          }
+          shellChoices={shellChoices}
           pluginItems={pluginItems}
         />
       )}
     </>
   );
+}
+
+/** Display label for a shell path in "Start session with…" —
+ *  `pwsh.exe` → `pwsh`, `/bin/zsh` → `zsh`. */
+function shellLabel(path: string): string {
+  const base = path.split(/[\\/]/).pop() ?? path;
+  return base.replace(/\.exe$/i, '');
+}
+
+/**
+ * "Start session with…" choices: config.yaml's `shells` first, then the
+ * backend's discovered programs, deduped — refetched per menu `open` so a
+ * config.yaml edit or a new install shows up immediately. `canPick` is
+ * false where neither a process backend nor configured shells exist —
+ * callers hide the row.
+ */
+function useShellChoices(open: boolean): { choices: string[]; canPick: boolean } {
+  const backend = useSessionBackend();
+  const { settings } = useSettings();
+  const [choices, setChoices] = useState<string[]>([]);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    const custom = (settings.shells ?? []).map((s) => s.trim()).filter(Boolean);
+    void (backend.getShells?.() ?? Promise.resolve([] as string[])).then((found) => {
+      if (!live) return;
+      const seen = new Set(custom.map((s) => s.toLowerCase()));
+      setChoices([...custom, ...found.filter((f) => !seen.has(f.toLowerCase()))]);
+    });
+    return () => {
+      live = false;
+    };
+  }, [open, backend, settings.shells]);
+  return {
+    choices,
+    canPick: Boolean(backend.getShells) || Boolean(settings.shells?.length),
+  };
 }
 
 interface SessionContextMenuProps {
@@ -745,11 +837,13 @@ function SessionContextMenu({
       {confirmClose ? (
         <div className="px-2 py-2">
           <div className="mb-1 text-xs font-semibold text-[var(--text-primary)]">
-            Close session?
+            <Trans>Close session?</Trans>
           </div>
           <div className="mb-2 text-[11px] text-[var(--text-secondary)]">
-            <span className="font-medium text-[var(--orange)]">{session.process}</span> is still
-            running — it will be terminated.
+            <Trans>
+              <span className="font-medium text-[var(--orange)]">{session.process}</span> is still
+              running — it will be terminated.
+            </Trans>
           </div>
           <div className="flex justify-end gap-2">
             <button
@@ -757,7 +851,7 @@ function SessionContextMenu({
               onClick={() => setConfirmClose(false)}
               className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-[11px] text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
             >
-              Cancel
+              <Trans>Cancel</Trans>
             </button>
             <button
               type="button"
@@ -767,7 +861,7 @@ function SessionContextMenu({
               }}
               className="rounded bg-[var(--red)] px-2 py-1 text-[11px] text-[var(--text-inverted)] hover:opacity-90"
             >
-              Close
+              <Trans>Close</Trans>
             </button>
           </div>
         </div>
@@ -795,14 +889,14 @@ function SessionContextMenu({
             className="min-w-0 flex-1 truncate px-2 py-1 text-[11px] text-[var(--text-secondary)]"
             data-tip={sessionDisplayName(session)}
           >
-            {(bulkIds?.length ?? 0) > 1 ? `${bulkIds!.length} sessions selected` : sessionDisplayName(session)}
+            {(bulkIds?.length ?? 0) > 1 ? <Trans>{bulkIds!.length} sessions selected</Trans> : sessionDisplayName(session)}
           </div>
         )}
         {session.customName && (
           <button
             type="button"
             data-tip={t`Reset to process name`}
-            aria-label="Reset to process name"
+            aria-label={t`Reset to process name`}
             onClick={resetName}
             className="shrink-0 rounded p-1 text-[var(--text-secondary)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
           >
@@ -823,7 +917,7 @@ function SessionContextMenu({
               className={itemClass}
             >
               <Trash2 className="h-3.5 w-3.5 shrink-0" />
-              {`Close ${bulkIds!.length} sessions`}
+              <Trans>Close {bulkIds!.length} sessions</Trans>
             </button>
           )}
           <div className="my-1 h-px bg-[var(--hairline)]" />
@@ -833,7 +927,7 @@ function SessionContextMenu({
         <>
           <button type="button" onClick={() => setRenaming(true)} className={itemClass}>
             <Pencil className="h-3.5 w-3.5 shrink-0" />
-            <span className="flex-1">Rename…</span>
+            <span className="flex-1"><Trans>Rename…</Trans></span>
             <span
               className="shrink-0 pl-4 text-[11px] text-[var(--text-secondary)]"
               data-tip={t`Faster: F2 on the selected session, or double-click its name`}
@@ -865,7 +959,7 @@ function SessionContextMenu({
         className={itemClass}
       >
         <Copy className="h-3.5 w-3.5 shrink-0" />
-        Duplicate session
+        <Trans>Duplicate session</Trans>
       </button>
       <button
         type="button"
@@ -876,7 +970,7 @@ function SessionContextMenu({
         className={itemClass}
       >
         <SquareTerminal className="h-3.5 w-3.5 shrink-0" />
-        New sub-shell
+        <Trans>New sub-shell</Trans>
       </button>
       {onTurnIntoWorkspace && (
         <button
@@ -888,7 +982,7 @@ function SessionContextMenu({
           className={itemClass}
         >
           <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
-          Turn into workspace
+          <Trans>Turn into workspace</Trans>
         </button>
       )}
       <button
@@ -900,7 +994,7 @@ function SessionContextMenu({
         className={itemClass}
       >
         <FolderOpen className="h-3.5 w-3.5 shrink-0" />
-        Browse folder
+        <Trans>Browse folder</Trans>
       </button>
       <button
         type="button"
@@ -911,7 +1005,7 @@ function SessionContextMenu({
         className={itemClass}
       >
         <PanelLeft className="h-3.5 w-3.5 shrink-0" />
-        IDE view
+        <Trans>IDE view</Trans>
       </button>
 
       {onCopyPath && (
@@ -924,7 +1018,7 @@ function SessionContextMenu({
           className={itemClass}
         >
           <Copy className="h-3.5 w-3.5 shrink-0" />
-          Copy path
+          <Trans>Copy path</Trans>
         </button>
       )}
       {(pluginItems?.length ?? 0) > 0 && (
@@ -993,7 +1087,7 @@ function SessionContextMenu({
         className="flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs text-[var(--red)] transition-colors duration-[var(--dur-1)] hover:bg-[var(--fill-2)]"
       >
         <X className="h-3.5 w-3.5 shrink-0" />
-        Close session
+        <Trans>Close session</Trans>
       </button>
         </>
       )}
@@ -1093,7 +1187,13 @@ export function SessionItem({
     label?: string,
     agent?: AgentCli,
   ) => string | undefined;
-  onAddSession: (workspaceId?: string, cwd?: string, name?: string) => void;
+  onAddSession: (
+    workspaceId?: string,
+    cwd?: string,
+    name?: string,
+    background?: boolean,
+    opts?: { mainView?: 'shell' | 'agent'; acpCommand?: string[]; shell?: string },
+  ) => void;
   onTurnIntoWorkspace: (sessionId: string) => void;
   updateSession: (sessionId: string, patch: Partial<ShellSession>) => void;
   mergePluginState: (sessionId: string, stateKey: string, patch: Record<string, unknown>) => void;
@@ -1923,10 +2023,11 @@ export function SessionPanel({
   // when it is set — a path that doesn't resolve to a directory raises the
   // invalid-folder modal (fix it, or open in the home folder) instead of a
   // dead terminal.
-  const handleAddSession = (workspace: Workspace) => {
+  const handleAddSession = (workspace: Workspace, shell?: string) => {
+    const opts = shell ? { shell } : undefined;
     const folder = workspace.defaultFolder?.trim();
     if (!folder) {
-      onAddSession(workspace.id);
+      onAddSession(workspace.id, undefined, undefined, undefined, opts);
       return;
     }
     const rep = representativeSession(workspace) ?? sessions[0];
@@ -1934,16 +2035,16 @@ export function SessionPanel({
     if (!pty || !backend.statPath) {
       // No way to verify (no live session / backend can't stat) — attempt the
       // spawn; the terminal surfaces the failure as before.
-      onAddSession(workspace.id, folder);
+      onAddSession(workspace.id, folder, undefined, undefined, opts);
       return;
     }
     void backend
       .statPath(pty, '/', folder)
       .then((stat) => {
-        if (stat?.isDir) onAddSession(workspace.id, stat.path);
+        if (stat?.isDir) onAddSession(workspace.id, stat.path, undefined, undefined, opts);
         else setFolderError(workspace);
       })
-      .catch(() => onAddSession(workspace.id, folder));
+      .catch(() => onAddSession(workspace.id, folder, undefined, undefined, opts));
   };
 
   // Whether a session drag left the window — a drag that ends outside every
@@ -2341,7 +2442,7 @@ export function SessionPanel({
                   canMoveDown={index < visibleWorkspaces.length - 1}
                   isDragging={dragWorkspaceId === workspace.id}
                   onToggle={() => onToggleWorkspace(workspace.id)}
-                  onAddSession={() => handleAddSession(workspace)}
+                  onAddSession={(shell) => handleAddSession(workspace, shell)}
                   onRename={(name) => onRenameWorkspace(workspace.id, name)}
                   onMove={(delta) => onMoveWorkspace(workspace.id, delta)}
                   onDelete={() => setDeleteConfirm(workspace)}

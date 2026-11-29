@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { PublishPanelStatus } from '../PanelStatusSection';
 import { ghostButtonClass } from '../chromeStyles';
@@ -1085,7 +1086,7 @@ function GhPrRail({
   return (
     <>
       <RailItem
-        title="Pull requests"
+        title={t`Pull requests`}
         // One short line only where it matters; the numbers are in the
         // tool's accordion in the session panel.
         status={
@@ -1318,7 +1319,7 @@ function GhPrView({
     <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
       <PanelHeader
         icon={<GitPullRequest />}
-        title="Pull requests"
+        title={t`Pull requests`}
         meta={
           <PanelHeaderChip title={data.host ? 'Host the gh CLI asks' : 'Host the gh CLI asks — its default'}>
             <Globe className="h-3 w-3 shrink-0" />
@@ -1345,8 +1346,8 @@ function GhPrView({
         <button
           type="button"
           onClick={() => void refreshPrOverview(settings)}
-          data-tip="Refresh"
-          aria-label="Refresh"
+          data-tip={t`Refresh`}
+          aria-label={t`Refresh`}
           className={ghostButtonClass}
         >
           <RefreshCw className={`h-3.5 w-3.5 ${data.status === 'loading' ? 'animate-spin' : ''}`} />
@@ -1354,8 +1355,8 @@ function GhPrView({
         <button
           type="button"
           onClick={close}
-          data-tip="Close"
-          aria-label="Close"
+          data-tip={t`Close`}
+          aria-label={t`Close`}
           className={ghostButtonClass}
         >
           <X className="h-3.5 w-3.5" />
@@ -1412,7 +1413,7 @@ function GhPrView({
               </div>
             )}
             <PrSection
-              title="Assigned to me / authored without assignee"
+              title={t`Assigned to me / authored without assignee`}
               prs={mine}
               count={mineAction}
               total={mine.length}
@@ -1421,7 +1422,7 @@ function GhPrView({
               showDescriptions={showDescriptions}
             />
             <PrSection
-              title="Review requested"
+              title={t`Review requested`}
               prs={review}
               count={reviewWaiting}
               total={review.length}
@@ -1471,6 +1472,8 @@ export const ghPrPlugin: SessionViewPlugin = {
   title: 'GitHub pull requests',
   logo: 'GitPullRequest',
   version: '0.1.0',
+  // Opt-in: needs the gh CLI; `gh-pr.enabled: true` in plugins.yaml turns it on.
+  defaultEnabled: false,
   sessionIdentifiers: ghPrIdentifiers,
   settings: [
     {

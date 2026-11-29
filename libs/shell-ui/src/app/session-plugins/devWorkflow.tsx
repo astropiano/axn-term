@@ -1,6 +1,5 @@
 import { t } from '@lingui/core/macro';
 import { PublishPanelStatus } from '../PanelStatusSection';
-import { i18n } from '../../i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { load as loadYaml, dump as dumpYaml } from 'js-yaml';
@@ -2831,7 +2830,7 @@ function DevWorkflowRail({
   return (
     <>
       <RailItem
-        title="Dev workflows"
+        title={t`Dev workflows`}
         onClick={toggleView}
         active={viewActive}
         badge={count > 0 ? count : undefined}
@@ -3550,7 +3549,7 @@ export const devWorkflowPlugin: SessionViewPlugin = {
       // One row opening a searchable workflow picker, not a row per workflow.
       return [
         {
-          label: i18n._(t`Start workflow…`),
+          label: t`Start workflow…`,
           onClick: () =>
             void pickFromList({
               title: 'Start workflow',

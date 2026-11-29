@@ -661,7 +661,7 @@ export function useShellSessions(
       cwd?: string,
       name?: string,
       background?: boolean,
-      opts?: { mainView?: 'shell' | 'agent'; acpCommand?: string[] },
+      opts?: { mainView?: 'shell' | 'agent'; acpCommand?: string[]; shell?: string },
     ) => {
       // Only ids that exist right now — a stale/unknown id would create a
       // session no workspace lists (invisible, yet selected), which surfaces
@@ -684,6 +684,7 @@ export function useShellSessions(
       if (cwd) session.cwd = cwd;
       if (opts?.mainView) session.mainView = opts.mainView;
       if (opts?.acpCommand) session.acpCommand = opts.acpCommand;
+      if (opts?.shell?.trim()) session.shell = opts.shell.trim();
       setSessionsWithRef((prev) => [...prev, session]);
       // `background` (agent-driven `axn-session --background`) leaves the
       // user's selection alone — the session spawns silently in its workspace.
