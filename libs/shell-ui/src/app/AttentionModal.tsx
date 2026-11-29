@@ -26,6 +26,11 @@ export function AttentionModal({ flags, onClose, onNavigate, onAction }: Attenti
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
+  // `keepOpen` actions clear flags without closing — once the last one is
+  // gone the list is empty and the modal closes itself.
+  useEffect(() => {
+    if (flags.length === 0) onClose();
+  }, [flags, onClose]);
 
   return (
     <div
@@ -69,7 +74,7 @@ export function AttentionModal({ flags, onClose, onNavigate, onAction }: Attenti
             );
             // Buttons only — a flag with no declared action and no
             // session/app binding is inert (no implicit navigation).
-            const buttons: { key: string; label: string; run: () => void }[] = [];
+            const buttons: { key: string; label: string; run: () => void; keepOpen?: boolean }[] = [];
             if (flag.sessionId && onNavigate) {
               buttons.push({
                 key: 'goto',
@@ -82,6 +87,7 @@ export function AttentionModal({ flags, onClose, onNavigate, onAction }: Attenti
                 key: `a:${a.id}`,
                 label: a.label,
                 run: () => onAction?.(flag, a.id),
+                keepOpen: a.keepOpen,
               });
             }
             if (flag.onClick) {
@@ -100,7 +106,7 @@ export function AttentionModal({ flags, onClose, onNavigate, onAction }: Attenti
                         type="button"
                         onClick={() => {
                           b.run();
-                          onClose();
+                          if (!b.keepOpen) onClose();
                         }}
                         className="flex items-center gap-1 rounded border border-[var(--border)] px-2 py-0.5 text-xs text-[var(--accent)] transition hover:bg-[var(--surface-hover)]"
                       >

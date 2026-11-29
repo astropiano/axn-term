@@ -348,8 +348,8 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
           message: t`${found.join(', ')} found — enable this plugin?`,
           level: 'warning',
           actions: [
-            { id: `${PLUGIN_DETECT_ACTION}enable:${plugin.id}`, label: t`Enable` },
-            { id: `${PLUGIN_DETECT_ACTION}dismiss:${plugin.id}`, label: t`Dismiss` },
+            { id: `${PLUGIN_DETECT_ACTION}enable:${plugin.id}`, label: t`Enable`, keepOpen: true },
+            { id: `${PLUGIN_DETECT_ACTION}dismiss:${plugin.id}`, label: t`Dismiss`, keepOpen: true },
           ],
         });
       }
