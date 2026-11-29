@@ -2,6 +2,11 @@ msgid ""
 msgstr ""
 "Language: en\n"
 
+#. placeholder {0}: hiddenRunning.length
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:864
+msgid "{0, plural, one {# running scenario is hidden by the worktree filter — show worktrees} other {# running scenarios are hidden by the worktree filter — show worktrees}}"
+msgstr "{0, plural, one {# running scenario is hidden by the worktree filter — show worktrees} other {# running scenarios are hidden by the worktree filter — show worktrees}}"
+
 #. placeholder {0}: server.name
 #. placeholder {1}: endpoint.label
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:416
@@ -264,8 +269,8 @@ msgstr "Clipboard writes from programs"
 
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:494
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:495
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:814
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:815
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:848
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:849
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1358
@@ -626,7 +631,7 @@ msgstr "Filter drafts…"
 msgid "Filter plugins…"
 msgstr "Filter plugins…"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:737
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:771
 msgid "Filter scenarios…"
 msgstr "Filter scenarios…"
 
@@ -775,8 +780,8 @@ msgstr "Light theme"
 msgid "Line height"
 msgstr "Line height"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:743
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:744
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:777
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:778
 msgid "List view"
 msgstr "List view"
 
@@ -1008,7 +1013,7 @@ msgstr "Only from the focused terminal"
 msgid "Only list running containers"
 msgstr "Only list running containers"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:769
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:803
 msgid "Only list running scenarios"
 msgstr "Only list running scenarios"
 
@@ -1175,8 +1180,8 @@ msgstr "Rail item"
 msgid "RAM usage"
 msgstr "RAM usage"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:805
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:806
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:839
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:840
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:371
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:372
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1349
@@ -1495,7 +1500,8 @@ msgstr "Show all sessions"
 msgid "Show only sessions that need you"
 msgstr "Show only sessions that need you"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:781
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:815
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:860
 msgid "Show scenarios from linked worktrees"
 msgstr "Show scenarios from linked worktrees"
 
@@ -1507,7 +1513,7 @@ msgstr "Show sessions"
 msgid "Show this plugin's status as an accordion in the session panel, or keep only its rail icon."
 msgstr "Show this plugin's status as an accordion in the session panel, or keep only its rail icon."
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:782
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:816
 msgid "Show worktree scenarios"
 msgstr "Show worktree scenarios"
 
@@ -1609,8 +1615,8 @@ msgstr "Tag no longer in use — click to clear"
 msgid "Tag session"
 msgstr "Tag session"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:756
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:757
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:790
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:791
 msgid "Tag tree view"
 msgstr "Tag tree view"
 

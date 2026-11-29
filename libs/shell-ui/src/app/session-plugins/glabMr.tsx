@@ -1488,7 +1488,7 @@ function MrActions({ mr, env }: { mr: MrRef; env: MrRowEnv }) {
   const providers = mrActionProviders();
   if (providers.length === 0) return null;
   return (
-    <span className="flex shrink-0 items-center gap-0.5 pr-1 pt-1.5">
+    <span className="flex shrink-0 items-center gap-0.5 pt-1">
       {providers.map((Provider, i) => (
         <Provider key={i} mr={mr} env={env} />
       ))}
@@ -1499,8 +1499,8 @@ function MrActions({ mr, env }: { mr: MrRef; env: MrRowEnv }) {
 function MrRow({ mr, badge, env, showDescription = true }: { showDescription?: boolean; mr: GlabMrItem; badge?: string; env: MrRowEnv }) {
   const threads = openThreads(mr);
   return (
-    <div className="flex items-start gap-1">
-      <div className="min-w-0 flex-1 rounded px-2 py-1.5 text-xs text-[var(--text-primary)] transition hover:bg-[var(--surface)]">
+    <div className="flex items-start gap-1 rounded px-2 py-0.5 transition hover:bg-[var(--surface)]">
+      <div className="min-w-0 flex-1 py-1 text-xs text-[var(--text-primary)]">
         <a
           href={mr.url}
           target="_blank"

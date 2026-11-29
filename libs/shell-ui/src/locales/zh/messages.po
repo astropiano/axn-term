@@ -2,6 +2,11 @@ msgid ""
 msgstr ""
 "Language: zh\n"
 
+#. placeholder {0}: hiddenRunning.length
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:864
+msgid "{0, plural, one {# running scenario is hidden by the worktree filter — show worktrees} other {# running scenarios are hidden by the worktree filter — show worktrees}}"
+msgstr "{0, plural, other {# 个正在运行的场景被工作树过滤器隐藏 — 显示工作树}}"
+
 #. placeholder {0}: server.name
 #. placeholder {1}: endpoint.label
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:416
@@ -264,8 +269,8 @@ msgstr "程序写入剪贴板"
 
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:494
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:495
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:814
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:815
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:848
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:849
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1358
@@ -626,7 +631,7 @@ msgstr "筛选草稿…"
 msgid "Filter plugins…"
 msgstr "筛选插件…"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:737
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:771
 msgid "Filter scenarios…"
 msgstr "筛选场景…"
 
@@ -775,8 +780,8 @@ msgstr "浅色主题"
 msgid "Line height"
 msgstr "行高"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:743
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:744
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:777
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:778
 msgid "List view"
 msgstr "列表视图"
 
@@ -1006,7 +1011,7 @@ msgstr "仅限获得焦点的终端"
 msgid "Only list running containers"
 msgstr "仅显示运行中的容器"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:769
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:803
 msgid "Only list running scenarios"
 msgstr "仅显示运行中的场景"
 
@@ -1173,8 +1178,8 @@ msgstr "边栏项"
 msgid "RAM usage"
 msgstr "内存使用"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:805
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:806
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:839
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:840
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:371
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:372
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1349
@@ -1492,7 +1497,8 @@ msgstr "显示所有会话"
 msgid "Show only sessions that need you"
 msgstr "仅显示需要处理的会话"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:781
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:815
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:860
 msgid "Show scenarios from linked worktrees"
 msgstr "显示链接工作树的场景"
 
@@ -1504,7 +1510,7 @@ msgstr "显示会话"
 msgid "Show this plugin's status as an accordion in the session panel, or keep only its rail icon."
 msgstr "将此插件的状态以折叠面板显示在会话面板中，或仅保留其侧栏图标。"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:782
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:816
 msgid "Show worktree scenarios"
 msgstr "显示工作树场景"
 
@@ -1606,8 +1612,8 @@ msgstr "标签已不再使用 — 点击清除"
 msgid "Tag session"
 msgstr "为会话添加标签"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:756
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:757
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:790
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:791
 msgid "Tag tree view"
 msgstr "标签树视图"
 

@@ -1151,7 +1151,7 @@ function PrActions({ pr, env }: { pr: MrRef; env: MrRowEnv }) {
   const providers = mrActionProviders();
   if (providers.length === 0) return null;
   return (
-    <span className="flex shrink-0 items-center gap-0.5 pr-1 pt-1.5">
+    <span className="flex shrink-0 items-center gap-0.5 pt-1">
       {providers.map((Provider, i) => (
         <Provider key={i} mr={pr} env={env} />
       ))}
@@ -1162,8 +1162,8 @@ function PrActions({ pr, env }: { pr: MrRef; env: MrRowEnv }) {
 function PrRow({ pr, badge, env, showDescription = true }: { showDescription?: boolean; pr: GhPrItem; badge?: string; env: MrRowEnv }) {
   const threads = openThreads(pr);
   return (
-    <div className="flex items-start gap-1">
-      <div className="min-w-0 flex-1 rounded px-2 py-1.5 text-xs text-[var(--text-primary)] transition hover:bg-[var(--surface)]">
+    <div className="flex items-start gap-1 rounded px-2 py-0.5 transition hover:bg-[var(--surface)]">
+      <div className="min-w-0 flex-1 py-1 text-xs text-[var(--text-primary)]">
         <a
           href={pr.url}
           target="_blank"
