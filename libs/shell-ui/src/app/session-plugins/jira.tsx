@@ -13,7 +13,8 @@ import {
   type CardEnrichment,
   type CardSubject,
 } from './cardEnrichers';
-import { Ticket as TicketIcon } from 'lucide-react';
+import { Ticket as TicketIcon, X } from 'lucide-react';
+import { ghostButtonClass } from '../chromeStyles';
 import { PanelHeader } from '../PanelHeader';
 import { RailItem } from '../RailItem';
 import { PluginIcon } from '../SessionPanel';
@@ -29,10 +30,12 @@ import { registerTicketSource, type Ticket } from './ticketSources';
 import type { TextTargetReader, TicketTarget } from '../textTargets';
 
 /**
- * Jira plugin — first slice: a card enricher only. Cards whose MR title,
- * branch, workflow vars or session name carry an issue key of a configured
- * project get a status chip (summary/assignee in the tooltip, click opens
- * the issue) and `jira.*` fields.
+ * Jira plugin — links sessions, cards and terminal text to Jira Cloud
+ * issues: a card enricher (issue key in an MR title, branch, workflow var,
+ * session name or cwd → status chip + `jira.*` fields), a ticket source
+ * (JQL search for dev-workflow's backlog), hoverable keys and browse URLs,
+ * session card fields, and a rail/view grouping sessions under their
+ * ticket.
  *
  * Requests run through the app runtime's `exec` (`sh -c` on the desktop or
  * the session host), so the plugin works on remote backends too and dodges
@@ -40,6 +43,9 @@ import type { TextTargetReader, TicketTarget } from '../textTargets';
  * in a shell variable — from the literal `token` setting or the OS keychain
  * (`security` on macOS, `secret-tool` on Linux) — and hands curl its config
  * on stdin (`curl -K -`).
+ *
+ * Jira Cloud only: the REST paths used here (`issue/bulkfetch`,
+ * `search/jql`) do not exist on Jira Server/Data Center.
  */
 
 export const DEFAULT_KEYCHAIN_SERVICE = 'axn-term-jira';
@@ -384,6 +390,12 @@ async function jiraPost(config: JiraConfig, path: string, body: unknown): Promis
     report(`authentication failed (HTTP ${res.status}) — check email and token`);
     throw new Error(`jira: HTTP ${res.status}`);
   }
+  if (res.status === 404) {
+    report(
+      'endpoint not found (HTTP 404) — this plugin targets Jira Cloud; Jira Server/Data Center uses different REST paths',
+    );
+    throw new Error('jira: HTTP 404');
+  }
   if (res.status !== 200) {
     report(`HTTP ${res.status}: ${res.body.slice(0, 200)}`);
     throw new Error(`jira: HTTP ${res.status}: ${res.body.slice(0, 200)}`);
@@ -447,8 +459,10 @@ export const jiraTextTargets: TextTargetReader = {
   },
 };
 
-/** Most tickets a backlog query returns (one page). */
+/** Page size of a `/search/jql` call. */
 export const SEARCH_LIMIT = 50;
+/** Hard cap across pages — a runaway backlog shouldn't stream forever. */
+export const SEARCH_MAX = 200;
 
 /** One issue → a ticket-source `Ticket`. */
 export function issueToTicket(
@@ -462,8 +476,8 @@ export function issueToTicket(
   return {
     key: issue.key.toUpperCase(),
     summary: f.summary ?? '',
-    status: f.status?.name ?? '',
-    statusCategory: f.status?.statusCategory?.key ?? '',
+    status,
+    statusCategory: category,
     url: `${baseUrl}/browse/${issue.key}`,
     assignee: f.assignee?.displayName ?? undefined,
     type: f.issuetype?.name ?? undefined,
@@ -481,13 +495,29 @@ export function parseSearch(
   return issues.filter((i) => i?.key).map((i) => issueToTicket(i, baseUrl, colors));
 }
 
-async function searchIssues(config: JiraConfig, jql: string): Promise<Ticket[]> {
-  const data = await jiraPost(config, '/rest/api/3/search/jql', {
-    jql,
-    fields: FIELDS,
-    maxResults: SEARCH_LIMIT,
-  });
-  return parseSearch(data, config.baseUrl, config.statusColors);
+/**
+ * `/search/jql` pages by `nextPageToken` (`isLast` marks the end) — follow
+ * it until the backlog runs out or `SEARCH_MAX` caps the total. `post` is
+ * injectable for tests.
+ */
+export async function searchIssues(
+  config: JiraConfig,
+  jql: string,
+  post: (config: JiraConfig, path: string, body: unknown) => Promise<unknown> = jiraPost,
+): Promise<Ticket[]> {
+  const tickets: Ticket[] = [];
+  let nextPageToken: string | undefined;
+  do {
+    const data = (await post(config, '/rest/api/3/search/jql', {
+      jql,
+      fields: FIELDS,
+      maxResults: SEARCH_LIMIT,
+      ...(nextPageToken ? { nextPageToken } : {}),
+    })) as { isLast?: boolean; nextPageToken?: string } | undefined;
+    tickets.push(...parseSearch(data, config.baseUrl, config.statusColors));
+    nextPageToken = data?.isLast === true ? undefined : data?.nextPageToken;
+  } while (nextPageToken && tickets.length < SEARCH_MAX);
+  return tickets;
 }
 
 /** What cached Jira results depend on — a change re-fetches them. */
@@ -673,11 +703,13 @@ function JiraView({
   pluginSettings,
   selectedSessionId,
   selectSession,
+  close,
 }: {
   sessions: ShellSession[];
   pluginSettings: unknown;
   selectedSessionId?: string;
   selectSession: (sessionId: string) => void;
+  close: () => void;
 }) {
   const result = jiraConfig(pluginSettings as PluginSettingsSection | undefined);
   const groups = result.ok ? sessionTicketGroups(sessions, result.config.projectKeys) : [];
@@ -688,7 +720,17 @@ function JiraView({
   const visible = groups.filter((g) => enriched[g.key] !== null);
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
-      <PanelHeader icon={<TicketIcon />} title={t`Jira tickets`} />
+      <PanelHeader icon={<TicketIcon />} title={t`Jira tickets`}>
+        <button
+          type="button"
+          onClick={close}
+          data-tip={t`Close`}
+          aria-label={t`Close`}
+          className={ghostButtonClass}
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </PanelHeader>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         {!result.ok ? (
           <p className="text-xs text-[var(--text-secondary)]">
@@ -758,12 +800,13 @@ export const jiraPlugin: SessionViewPlugin = {
       toggleView={toggleView}
     />
   ),
-  renderView: ({ sessions, pluginSettings, selectedSessionId, selectSession }) => (
+  renderView: ({ sessions, pluginSettings, selectedSessionId, selectSession, close }) => (
     <JiraView
       sessions={sessions}
       pluginSettings={pluginSettings}
       selectedSessionId={selectedSessionId}
       selectSession={selectSession}
+      close={close}
     />
   ),
   sessionFields: [
