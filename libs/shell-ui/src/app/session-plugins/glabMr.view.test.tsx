@@ -79,7 +79,7 @@ it('aligns row actions with the title line', async () => {
   const actions = btn.parentElement!;
   const row = actions.parentElement!;
   expect(row.className).toContain('items-start');
-  expect(actions.className).toContain('pt-1.5');
+  expect(actions.className).toContain('pt-1');
   expect(row.textContent).toContain('title 3');
 });
 
