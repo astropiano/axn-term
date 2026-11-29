@@ -1,6 +1,8 @@
 name: tests
 
 on:
+  # Called by release.yml as the gate before any release build.
+  workflow_call:
   pull_request:
     branches: [main, develop]
   push:

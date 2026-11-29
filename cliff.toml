@@ -1,0 +1,50 @@
+# git-cliff config: release notes from Conventional Commits.
+# Used by .github/workflows/release.yml; preview locally with
+#   git cliff --unreleased --tag v<next-version>
+# See docs/releasing.md.
+
+[changelog]
+header = ""
+body = """
+{% if version %}\
+## {{ version }} — {{ timestamp | date(format="%Y-%m-%d") }}
+{% else %}\
+## Unreleased
+{% endif %}\
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim | upper_first }}
+{% for commit in commits %}
+- {% if commit.scope %}**{{ commit.scope }}:** {% endif %}\
+{% if commit.breaking %}[**breaking**] {% endif %}\
+{{ commit.message | upper_first }}\
+{% endfor %}
+{% endfor %}
+"""
+footer = ""
+trim = true
+
+[git]
+conventional_commits = true
+filter_unconventional = false
+split_commits = false
+protect_breaking_commits = true
+filter_commits = false
+tag_pattern = "^v[0-9]+\\.[0-9]+\\.[0-9]+"
+sort_commits = "newest"
+commit_preprocessors = [
+  # "(#79)" → a link to the pull request.
+  { pattern = '\(#(\d+)\)', replace = "([#${1}](https://github.com/astropiano/axn-term/pull/${1}))" },
+]
+# The HTML comments keep the groups in this order; striptags removes them.
+commit_parsers = [
+  { message = "^feat", group = "<!-- 0 -->Features" },
+  { message = "^fix", group = "<!-- 1 -->Bug fixes" },
+  { message = "^perf", group = "<!-- 2 -->Performance" },
+  { message = "^refactor", group = "<!-- 3 -->Refactoring" },
+  { message = "^docs?", group = "<!-- 4 -->Documentation" },
+  { message = "^(ci|build)", group = "<!-- 5 -->Build and CI" },
+  { message = "^chore\\(release\\)", skip = true },
+  { message = "^Merge ", skip = true },
+  { message = "^(test|style|chore)", group = "<!-- 6 -->Maintenance" },
+  { message = ".*", group = "<!-- 7 -->Other changes" },
+]
