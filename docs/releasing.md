@@ -46,7 +46,7 @@ installer only.
 
 | Platform              | Runner             | Assets                                    |
 | --------------------- | ------------------ | ----------------------------------------- |
-| macOS Apple Silicon   | `macos-14`         | `.dmg`, `.app.tar.gz`                     |
+| macOS Apple Silicon   | `macos-15`         | `.dmg`, `.app.tar.gz`                     |
 | macOS Intel           | `macos-15-intel`   | `.dmg`, `.app.tar.gz`                     |
 | Linux x64             | `ubuntu-22.04`     | `.deb`, `.rpm`, `.AppImage`               |
 | Linux arm64           | `ubuntu-22.04-arm` | `.deb`, `.rpm`, `.AppImage`               |
