@@ -269,17 +269,23 @@ pub(crate) fn resolve_processes(names: Vec<String>) -> Vec<String> {
         .collect()
 }
 
+/// File name of `path`, accepting both `\` and `/` separators — Windows
+/// paths must parse on unix too (tests run there, and WSL-side strings may
+/// carry them).
+#[cfg(any(windows, test))]
+fn exe_file_name(path: &str) -> &str {
+    path.rsplit(['\\', '/']).next().unwrap_or(path)
+}
+
 /// `path` names a Bourne-family shell (it takes `-c <line>` and parses
 /// `command -v`, `{ …; }`, `$(…)` and single quotes). PowerShell and
 /// nushell also take `-c` but cannot parse that syntax.
 #[cfg(any(windows, test))]
 fn is_posix_shell(path: &str) -> bool {
-    let stem = Path::new(path)
-        .file_stem()
-        .map(|s| s.to_string_lossy().to_ascii_lowercase())
-        .unwrap_or_default();
+    let name = exe_file_name(path).to_ascii_lowercase();
+    let stem = name.strip_suffix(".exe").unwrap_or(&name);
     matches!(
-        stem.as_str(),
+        stem,
         "sh" | "bash" | "dash" | "zsh" | "ksh" | "mksh" | "busybox"
     )
 }
@@ -290,8 +296,15 @@ fn is_posix_shell(path: &str) -> bool {
 /// there.
 #[cfg(any(windows, test))]
 fn is_wsl_shell(path: &str) -> bool {
-    std::env::var_os("SystemRoot")
-        .is_some_and(|root| Path::new(path).starts_with(Path::new(&root)))
+    let Some(root) = std::env::var_os("SystemRoot") else {
+        return false;
+    };
+    let root = root.to_string_lossy().replace('\\', "/");
+    let root = root.trim_end_matches('/');
+    let normalized = path.replace('\\', "/");
+    normalized.len() > root.len()
+        && normalized.as_bytes()[root.len()] == b'/'
+        && normalized[..root.len()].eq_ignore_ascii_case(root)
 }
 
 /// A POSIX shell for `plugin_exec`'s command line, or `None` when none is
