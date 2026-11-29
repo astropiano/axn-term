@@ -3,6 +3,8 @@ import { gitInspectPlugin } from './gitInspect';
 import { awesomeListPlugin } from './awesomeList';
 import { glabMrPlugin } from './glabMr';
 import { ghPrPlugin } from './ghPr';
+import { glabIssuesPlugin } from './glabIssues';
+import { ghIssuesPlugin } from './ghIssues';
 import { jiraPlugin } from './jira';
 import { devinPlugin } from './devinTasks';
 import { claudePlugin } from './claude';
@@ -38,6 +40,8 @@ export { gitInspectPlugin } from './gitInspect';
 export { awesomeListPlugin } from './awesomeList';
 export { glabMrPlugin } from './glabMr';
 export { ghPrPlugin } from './ghPr';
+export { glabIssuesPlugin } from './glabIssues';
+export { ghIssuesPlugin } from './ghIssues';
 export { jiraPlugin } from './jira';
 export { registerCardEnricher, CardChips } from './cardEnrichers';
 export type { CardEnricher, CardSubject, CardEnrichment, CardChip } from './cardEnrichers';
@@ -67,6 +71,8 @@ const defaultPlugins: SessionViewPlugin[] = [
   awesomeListPlugin,
   glabMrPlugin,
   ghPrPlugin,
+  glabIssuesPlugin,
+  ghIssuesPlugin,
   jiraPlugin,
   devinPlugin,
   claudePlugin,

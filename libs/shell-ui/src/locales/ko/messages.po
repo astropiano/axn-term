@@ -18,6 +18,12 @@ msgstr "{0} · {1} 경유"
 msgid "{0} found — enable this plugin?"
 msgstr "{0} 발견 — 이 플러그인을 활성화할까요?"
 
+#. placeholder {0}: adapter.forgeName
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:549
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:587
+msgid "{0} issues"
+msgstr "{0} 이슈"
+
 #. placeholder {0}: running.length
 #. placeholder {1}: running.length === 1 ? 'process' : 'processes'
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:59
@@ -273,10 +279,14 @@ msgstr "프로그램의 클립보드 쓰기"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:849
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:591
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:592
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1358
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1359
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1689
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1690
+#: libs/shell-ui/src/app/session-plugins/jira.tsx:727
+#: libs/shell-ui/src/app/session-plugins/jira.tsx:728
 #: libs/shell-ui/src/app/SessionPanel.tsx:864
 #: libs/shell-ui/src/app/SettingsModal.tsx:170
 msgid "Close"
@@ -744,11 +754,11 @@ msgstr "인터페이스 글꼴"
 msgid "Invalid default folder"
 msgstr "유효하지 않은 기본 폴더"
 
-#: libs/shell-ui/src/app/session-plugins/jira.tsx:659
+#: libs/shell-ui/src/app/session-plugins/jira.tsx:689
 msgid "Jira"
 msgstr "Jira"
 
-#: libs/shell-ui/src/app/session-plugins/jira.tsx:691
+#: libs/shell-ui/src/app/session-plugins/jira.tsx:723
 msgid "Jira tickets"
 msgstr "Jira 티켓"
 
@@ -923,6 +933,11 @@ msgstr "일치하는 항목이 없습니다."
 #: libs/shell-ui/src/app/FontPicker.tsx:233
 msgid "No matching font"
 msgstr "일치하는 글꼴 없음"
+
+#. placeholder {0}: adapter.forgeName
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:601
+msgid "No session carries a {0} issue."
+msgstr "{0} 이슈를 가진 세션이 없습니다."
 
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:49
 msgid "No sessions inside."
