@@ -420,6 +420,7 @@ export const claudePlugin: SessionViewPlugin = {
   settingsKey: 'claude',
   // Opt-in: users must set `claude.enabled: true` in plugins.yaml.
   defaultEnabled: false,
+  detect: ['claude'],
   settings: [
     {
       key: 'restoreSession',

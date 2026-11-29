@@ -8,6 +8,11 @@ msgstr ""
 msgid "{0} · via {1}"
 msgstr "{0} · {1} 경유"
 
+#. placeholder {0}: found.join(', ')
+#: libs/shell-ui/src/app/ShellApp.tsx:348
+msgid "{0} found — enable this plugin?"
+msgstr "{0} 발견 — 이 플러그인을 활성화할까요?"
+
 #. placeholder {0}: running.length
 #. placeholder {1}: running.length === 1 ? 'process' : 'processes'
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:59
@@ -285,9 +290,9 @@ msgstr "세션 닫기"
 msgid "Close session?"
 msgstr "세션을 닫을까요?"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3372
-#: libs/shell-ui/src/app/ShellApp.tsx:3490
-#: libs/shell-ui/src/app/ShellApp.tsx:3491
+#: libs/shell-ui/src/app/ShellApp.tsx:3404
+#: libs/shell-ui/src/app/ShellApp.tsx:3522
+#: libs/shell-ui/src/app/ShellApp.tsx:3523
 msgid "Close tab"
 msgstr "탭 닫기"
 
@@ -487,6 +492,10 @@ msgstr "디렉터리"
 msgid "disabled"
 msgstr "비활성화됨"
 
+#: libs/shell-ui/src/app/ShellApp.tsx:352
+msgid "Dismiss"
+msgstr "무시"
+
 #: libs/shell-ui/src/app/session-plugins/docker.tsx:571
 #: libs/shell-ui/src/app/session-plugins/docker.tsx:586
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:340
@@ -529,6 +538,14 @@ msgstr "요약 편집…"
 #: libs/shell-ui/src/app/FilePickerModal.tsx:178
 msgid "empty"
 msgstr "비어 있음"
+
+#: libs/shell-ui/src/app/ShellApp.tsx:351
+msgid "Enable"
+msgstr "활성화"
+
+#: libs/shell-ui/src/app/PluginDetectModal.tsx:50
+#~ msgid "Enable detected plugins?"
+#~ msgstr ""
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:571
 msgid "Enable devin task parser"
@@ -665,7 +682,7 @@ msgstr "열려 있는 세션의 원격 저장소에서 찾음"
 msgid "General"
 msgstr "일반"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2816
+#: libs/shell-ui/src/app/ShellApp.tsx:2848
 msgid "Hide sessions"
 msgstr "세션 숨기기"
 
@@ -941,6 +958,10 @@ msgstr "유효한 config.yaml이 아닙니다 — YAML 매핑이어야 합니다
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:548
 msgid "not connected — enter the server address above"
 msgstr "연결되지 않음 — 위에 서버 주소를 입력하세요"
+
+#: libs/shell-ui/src/app/PluginDetectModal.tsx:99
+#~ msgid "Not now"
+#~ msgstr ""
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:1248
 #~ msgid "Not publishing"
@@ -1448,7 +1469,7 @@ msgid "Set default folder…"
 msgstr "기본 폴더 설정…"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3104
+#: libs/shell-ui/src/app/ShellApp.tsx:3136
 msgid "Settings"
 msgstr "설정"
 
@@ -1477,7 +1498,7 @@ msgstr "확인이 필요한 세션만 표시"
 msgid "Show scenarios from linked worktrees"
 msgstr "연결된 워크트리의 시나리오 표시"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2816
+#: libs/shell-ui/src/app/ShellApp.tsx:2848
 msgid "Show sessions"
 msgstr "세션 보기"
 
@@ -1654,6 +1675,10 @@ msgstr "서버가 이 데스크톱을 거부했습니다: {lastDenied}"
 msgid "Theme"
 msgstr "테마"
 
+#: libs/shell-ui/src/app/PluginDetectModal.tsx:53
+#~ msgid "These tools were found where your sessions run."
+#~ msgstr ""
+
 #. placeholder {0}: sessions.length
 #. placeholder {1}: sessions.length === 1 ? 'session' : 'sessions'
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:51
@@ -1762,3 +1787,7 @@ msgstr "워크트리 삭제 실패 (변경 사항 있음?): {0}"
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx:789
 msgid "worktree removed — branch {0} kept"
 msgstr "워크트리 삭제됨 — 브랜치 {0} 유지"
+
+#: libs/shell-ui/src/app/PluginDetectModal.tsx:91
+#~ msgid "You can enable plugins any time in Settings → Plugins."
+#~ msgstr ""

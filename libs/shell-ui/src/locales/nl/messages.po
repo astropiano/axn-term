@@ -8,6 +8,11 @@ msgstr ""
 msgid "{0} · via {1}"
 msgstr "{0} · via {1}"
 
+#. placeholder {0}: found.join(', ')
+#: libs/shell-ui/src/app/ShellApp.tsx:348
+msgid "{0} found — enable this plugin?"
+msgstr "{0} gevonden — deze plugin inschakelen?"
+
 #. placeholder {0}: running.length
 #. placeholder {1}: running.length === 1 ? 'process' : 'processes'
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:59
@@ -285,9 +290,9 @@ msgstr "Sessie sluiten"
 msgid "Close session?"
 msgstr "Sessie sluiten?"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3372
-#: libs/shell-ui/src/app/ShellApp.tsx:3490
-#: libs/shell-ui/src/app/ShellApp.tsx:3491
+#: libs/shell-ui/src/app/ShellApp.tsx:3404
+#: libs/shell-ui/src/app/ShellApp.tsx:3522
+#: libs/shell-ui/src/app/ShellApp.tsx:3523
 msgid "Close tab"
 msgstr "Tabblad sluiten"
 
@@ -487,6 +492,10 @@ msgstr "Map"
 msgid "disabled"
 msgstr "uitgeschakeld"
 
+#: libs/shell-ui/src/app/ShellApp.tsx:352
+msgid "Dismiss"
+msgstr "Negeren"
+
 #: libs/shell-ui/src/app/session-plugins/docker.tsx:571
 #: libs/shell-ui/src/app/session-plugins/docker.tsx:586
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:340
@@ -529,6 +538,14 @@ msgstr "Samenvatting bewerken…"
 #: libs/shell-ui/src/app/FilePickerModal.tsx:178
 msgid "empty"
 msgstr "leeg"
+
+#: libs/shell-ui/src/app/ShellApp.tsx:351
+msgid "Enable"
+msgstr "Inschakelen"
+
+#: libs/shell-ui/src/app/PluginDetectModal.tsx:50
+#~ msgid "Enable detected plugins?"
+#~ msgstr ""
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:571
 msgid "Enable devin task parser"
@@ -665,7 +682,7 @@ msgstr "Gevonden in de remote van een open sessie"
 msgid "General"
 msgstr "Algemeen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2816
+#: libs/shell-ui/src/app/ShellApp.tsx:2848
 msgid "Hide sessions"
 msgstr "Sessies verbergen"
 
@@ -939,6 +956,10 @@ msgstr "Geen geldige config.yaml — YAML-mapping verwacht."
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:548
 msgid "not connected — enter the server address above"
 msgstr "niet verbonden — vul hierboven het serveradres in"
+
+#: libs/shell-ui/src/app/PluginDetectModal.tsx:99
+#~ msgid "Not now"
+#~ msgstr ""
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:1248
 #~ msgid "Not publishing"
@@ -1446,7 +1467,7 @@ msgid "Set default folder…"
 msgstr "Standaardmap instellen…"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3104
+#: libs/shell-ui/src/app/ShellApp.tsx:3136
 msgid "Settings"
 msgstr "Instellingen"
 
@@ -1475,7 +1496,7 @@ msgstr "Alleen sessies tonen die op jou wachten"
 msgid "Show scenarios from linked worktrees"
 msgstr "Scenario's uit gekoppelde worktrees tonen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2816
+#: libs/shell-ui/src/app/ShellApp.tsx:2848
 msgid "Show sessions"
 msgstr "Sessies tonen"
 
@@ -1652,6 +1673,10 @@ msgstr "De server heeft deze desktop geweigerd: {lastDenied}"
 msgid "Theme"
 msgstr "Thema"
 
+#: libs/shell-ui/src/app/PluginDetectModal.tsx:53
+#~ msgid "These tools were found where your sessions run."
+#~ msgstr ""
+
 #. placeholder {0}: sessions.length
 #. placeholder {1}: sessions.length === 1 ? 'session' : 'sessions'
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:51
@@ -1760,3 +1785,7 @@ msgstr "Worktree verwijderen mislukt (dirty?): {0}"
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx:789
 msgid "worktree removed — branch {0} kept"
 msgstr "worktree verwijderd — branch {0} behouden"
+
+#: libs/shell-ui/src/app/PluginDetectModal.tsx:91
+#~ msgid "You can enable plugins any time in Settings → Plugins."
+#~ msgstr ""

@@ -186,6 +186,13 @@ export interface SessionBackend {
   exec?(sessionId: string, command: string, cwd?: string): Promise<string>;
   /** Run `git` with an explicit argv (no shell quoting) in `cwd`. */
   execGit?(sessionId: string, cwd: string, args: string[]): Promise<string>;
+  /**
+   * Whether each name resolves as an executable on the PATH where sessions
+   * run — used to suggest enabling plugins whose tool exists in the
+   * session environment. Absent when the backend cannot probe (no
+   * exec/process support); callers skip detection entirely then.
+   */
+  resolveProcess?(sessionId: string, names: string[]): Promise<Record<string, boolean>>;
   /** List a directory in the session's filesystem. */
   listDir?(sessionId: string, path: string): Promise<DirEntry[]>;
   mkdir?(sessionId: string, path: string): Promise<void>;

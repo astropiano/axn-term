@@ -218,6 +218,57 @@ pub(crate) fn login_shell_path() -> Option<String> {
     .clone()
 }
 
+/// `name` (an executable basename, no separators) resolves on `path` —
+/// unix checks the exec bit, Windows the PATHEXT suffixes.
+fn executable_on_path(name: &str, path: Option<&str>) -> bool {
+    if name.is_empty() || name.contains('/') || name.contains('\\') {
+        return false;
+    }
+    let Some(path) = path else { return false };
+    for dir in std::env::split_paths(path) {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if dir
+                .join(name)
+                .metadata()
+                .map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+                .unwrap_or(false)
+            {
+                return true;
+            }
+        }
+        #[cfg(windows)]
+        {
+            let pathext = std::env::var("PATHEXT")
+                .unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_string());
+            if pathext
+                .split(';')
+                .any(|ext| dir.join(format!("{name}{ext}")).is_file())
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Which of `names` resolve as executables on the PATH sessions see —
+/// the captured login-shell PATH on unix (GUI apps inherit launchd's
+/// minimal PATH, see `login_shell_path`), the process PATH on Windows.
+/// Used by the plugin-enable suggestion to spot tools that exist.
+#[tauri::command]
+pub(crate) fn resolve_processes(names: Vec<String>) -> Vec<String> {
+    #[cfg(unix)]
+    let path = login_shell_path().or_else(|| std::env::var("PATH").ok());
+    #[cfg(windows)]
+    let path = std::env::var("PATH").ok();
+    names
+        .into_iter()
+        .filter(|n| executable_on_path(n, path.as_deref()))
+        .collect()
+}
+
 /// `path` names a Bourne-family shell (it takes `-c <line>` and parses
 /// `command -v`, `{ …; }`, `$(…)` and single quotes). PowerShell and
 /// nushell also take `-c` but cannot parse that syntax.

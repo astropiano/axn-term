@@ -319,6 +319,26 @@ export class WsBackend implements SessionBackend {
     return ((msg.stdout as string) ?? '').trimEnd();
   }
 
+  /** Which of `names` resolve on the session host's PATH (`command -v`). */
+  async resolveProcess(clientId: string, names: string[]): Promise<Record<string, boolean>> {
+    const probe = names.filter((n) => /^[A-Za-z0-9._-]+$/.test(n));
+    const result = Object.fromEntries(names.map((n) => [n, false]));
+    if (probe.length === 0) return result;
+    try {
+      const out = await this.exec(
+        clientId,
+        `for c in ${probe.join(' ')}; do command -v "$c" >/dev/null 2>&1 && echo "$c"; done`,
+      );
+      for (const line of out.split('\n')) {
+        const name = line.trim();
+        if (name in result) result[name] = true;
+      }
+    } catch {
+      // A host that cannot exec reports nothing — detection skips it.
+    }
+    return result;
+  }
+
   /** `git` argv (no shell) in `cwd`. */
   async execGit(clientId: string, cwd: string, args: string[]): Promise<string> {
     const msg = await this.request(
