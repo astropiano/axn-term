@@ -23,6 +23,33 @@ user. Env knobs (passed through `scenarios/axn-term-online/compose.yaml`):
 - `AXN_EXEC_TIMEOUT_SECONDS` — session-host `exec` timeout (default 120;
   the process tree is killed on timeout or cancel).
 
+## Browser origins and `/remote` limits
+
+- `Cors__AllowedOrigins` — comma-separated browser origins allowed for
+  CORS and for WebSocket upgrades on `/remote`, `/ws`, `/cloud`,
+  `/ramphastos` and `/tasks` (other origins get `403`). Patterns are
+  `scheme://host[:port]`; `*.` host prefix and `:*` port are wildcards;
+  `*` alone allows every origin (the old behaviour). Requests with no
+  `Origin` header (desktop/native clients, CLI) and same-origin requests
+  (`Origin` host:port = `Host`) always pass. Unset, the default is the
+  desktop webview (`tauri://localhost`, `http://tauri.localhost`,
+  `https://tauri.localhost`), the mobile app (`https://localhost`,
+  `capacitor://localhost`) and local dev (`http(s)://localhost:*`,
+  `http(s)://127.0.0.1:*`, `http(s)://*.localhost:*`). A deployment whose
+  web app runs on another origin than the gateway (public domain, LAN
+  name/IP, tailnet) must list it; an explicit list replaces the defaults,
+  so keep the Tauri/Capacitor entries in it.
+- `RemoteAuthority__RateLimit__PermitsPerMinute` — per-client-IP limit on
+  `/remote` (hub upgrades and `/remote/*` lookups), default `120`, `0`
+  disables; over the limit answers `429`. Behind a reverse proxy the IP is
+  the proxy's unless forwarded headers are honoured.
+- `RemoteAuthority__Diagnostics__MaxAccounts` (default `1000`) /
+  `RemoteAuthority__Diagnostics__TtlMinutes` (default `1440`) — bounds of
+  the in-memory hello history behind `/remote/status` (20 attempts per
+  account; least recently written account evicted first). Failed hellos
+  are recorded only when the token's signature verifies, so forged tokens
+  cannot add entries.
+
 ## Container identity and secrets
 
 Hosts only accept requests carrying the per-container secret the gateway

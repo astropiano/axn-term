@@ -153,6 +153,36 @@ public static class GatewayAuth
         }
     }
 
+    /// <summary>
+    /// The subject of a token whose SIGNATURE verifies against
+    /// <paramref name="parameters"/>' keys, ignoring lifetime, issuer and
+    /// audience — so an expired or wrong-issuer token from a real sign-in
+    /// can still be explained to its owner, while forged tokens (any
+    /// subject an attacker likes) yield null and are never recorded.
+    /// </summary>
+    public static string? SignedSubject(JwtSecurityTokenHandler handler, string? token, TokenValidationParameters parameters)
+    {
+        if (string.IsNullOrEmpty(token))
+        {
+            return null;
+        }
+        try
+        {
+            var relaxed = parameters.Clone();
+            relaxed.ValidateLifetime = false;
+            relaxed.ValidateIssuer = false;
+            relaxed.ValidateAudience = false;
+            var principal = handler.ValidateToken(token, relaxed, out _);
+            return principal.FindFirst("sub")?.Value
+                ?? principal.FindFirst("preferred_username")?.Value
+                ?? principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     /// <summary>A claim read WITHOUT validation — for diagnostics only.</summary>
     public static string? UnverifiedClaim(JwtSecurityTokenHandler handler, string? token, string claim)
     {
