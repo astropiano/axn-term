@@ -103,22 +103,15 @@ function SectionTitle({ icon, title, badge }: { icon: ReactNode; title: ReactNod
   );
 }
 
-function SourceBadge({ curated }: { curated: boolean }) {
+/** Marks data read off the file tree by `axn-dev c4model scan`. */
+function InferredBadge() {
   const { t } = useLingui();
   return (
     <span
-      data-tip={
-        curated
-          ? t`Written by people or agents and committed to the repository`
-          : t`Read off the file tree by axn-dev — facts, not design`
-      }
-      className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-        curated
-          ? 'bg-[var(--fill-accent)] text-[var(--accent)]'
-          : 'bg-[var(--fill-1)] text-[var(--text-secondary)]'
-      }`}
+      data-tip={t`Read off the file tree by axn-dev — facts, not design`}
+      className="rounded-full bg-[var(--fill-1)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]"
     >
-      {curated ? <Trans>Curated</Trans> : <Trans>Inferred</Trans>}
+      <Trans>Inferred</Trans>
     </span>
   );
 }
@@ -218,7 +211,7 @@ function CuratedSection({
   if (snap.curatedError) {
     return (
       <section className={cardClass}>
-        <SectionTitle icon={<Workflow />} title={<Trans>Components</Trans>} badge={<SourceBadge curated />} />
+        <SectionTitle icon={<Workflow />} title={<Trans>Components</Trans>} />
         <p role="alert" className="text-xs text-[var(--orange)]">{snap.curatedError}</p>
       </section>
     );
@@ -226,7 +219,7 @@ function CuratedSection({
   if (!snap.curated) {
     return (
       <section className={cardClass}>
-        <SectionTitle icon={<Workflow />} title={<Trans>Components</Trans>} badge={<SourceBadge curated />} />
+        <SectionTitle icon={<Workflow />} title={<Trans>Components</Trans>} />
         <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
           <Trans>
             This repository has no <code className="font-mono">{CURATED_FILE}</code> yet. Ask an agent to write it — it
@@ -263,7 +256,7 @@ function CuratedSection({
   const missingCount = missing.size;
   return (
     <section className={cardClass}>
-      <SectionTitle icon={<Workflow />} title={<Trans>Components</Trans>} badge={<SourceBadge curated />} />
+      <SectionTitle icon={<Workflow />} title={<Trans>Components</Trans>} />
       {(model.system?.name || model.system?.description) && (
         <div className="mb-2 text-xs leading-relaxed">
           {model.system?.name && (
@@ -389,7 +382,7 @@ function C4Section({
   );
   return (
     <section className={cardClass}>
-      <SectionTitle icon={<Layers />} title={<Trans>C4 decompositions</Trans>} badge={<SourceBadge curated />} />
+      <SectionTitle icon={<Layers />} title={<Trans>C4 decompositions</Trans>} />
       {snap.c4Error && (
         <p role="alert" className="mb-2 break-words text-xs text-[var(--orange)]">{snap.c4Error}</p>
       )}
@@ -491,7 +484,7 @@ function InferredSections({
   if (snap.scanError || !snap.scan) {
     return (
       <section className={`${cardClass} lg:col-span-2`}>
-        <SectionTitle icon={<Box />} title={<Trans>Repository scan</Trans>} badge={<SourceBadge curated={false} />} />
+        <SectionTitle icon={<Box />} title={<Trans>Repository scan</Trans>} badge={<InferredBadge />} />
         {snap.scanError ? (
           <>
             <p role="alert" className="break-words text-xs text-[var(--orange)]">{snap.scanError}</p>
@@ -525,7 +518,7 @@ function InferredSections({
           title={<Trans>Repository</Trans>}
           badge={
             <>
-              <SourceBadge curated={false} />
+              <InferredBadge />
               {ago && <span className="ml-auto text-[11px] font-normal text-[var(--text-tertiary)]"><Trans>scanned {ago}</Trans></span>}
               <button
                 type="button"
@@ -555,7 +548,7 @@ function InferredSections({
         )}
       </section>
       <section className={cardClass}>
-        <SectionTitle icon={<FileCode2 />} title={<Trans>Projects and source files</Trans>} badge={<SourceBadge curated={false} />} />
+        <SectionTitle icon={<FileCode2 />} title={<Trans>Projects and source files</Trans>} badge={<InferredBadge />} />
         {scan.manifests.length ? (
           <div className="-mx-1 divide-y divide-[var(--hairline)]">
             {scan.manifests.map((m) => (
@@ -582,7 +575,7 @@ function InferredSections({
         )}
       </section>
       <section className={`${cardClass} lg:col-span-2`}>
-        <SectionTitle icon={<FolderTree />} title={<Trans>Repository map</Trans>} badge={<SourceBadge curated={false} />} />
+        <SectionTitle icon={<FolderTree />} title={<Trans>Repository map</Trans>} badge={<InferredBadge />} />
         <pre className="max-h-72 overflow-auto whitespace-pre font-mono text-[11px] leading-relaxed text-[var(--text-secondary)]">
           {scan.tree.join('\n')}
         </pre>
