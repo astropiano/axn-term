@@ -24,7 +24,7 @@ export function tabTaskPatch(
     // The agent is gone: a finished list stays as the "done" signal, an
     // unfinished one would only go stale.
     const tasks = tab.tasks ?? [];
-    if (tasks.length === 0 || tasks.every((t) => t.done)) return undefined;
+    if (tasks.every((t) => t.done)) return undefined;
     return { tasks: undefined, progress: undefined };
   }
   // No block on screen (folded, scrolled away) keeps the last list.

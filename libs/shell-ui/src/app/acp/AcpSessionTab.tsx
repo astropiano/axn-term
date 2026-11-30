@@ -5,6 +5,8 @@ import type { PlanEntry } from './types';
 import type { AcpPipe } from './acpClient';
 import { acpHandlers } from './acpHandlers';
 import { AcpChatView } from './AcpChatView';
+import { useLingui } from '@lingui/react/macro';
+import { classifySpawnError } from './spawnError';
 
 /** ACP plan entries → the tab's `Task[]` + done-share badge. */
 export function planToTasks(entries: PlanEntry[]): { tasks: Task[]; progress: number } {
@@ -46,7 +48,9 @@ export function AcpSessionTab({
   onAxnCommand?: (line: string) => Promise<string | false | undefined>;
 }) {
   const [pipe, setPipe] = useState<AcpPipe | null>(null);
+  const { t } = useLingui();
   const [error, setError] = useState<string | null>(null);
+  const [spawnError, setSpawnError] = useState<{ command: string; raw: string } | null>(null);
   const tabRef = useRef(tab);
   tabRef.current = tab;
   const visibleRef = useRef(isVisible);
@@ -59,6 +63,7 @@ export function AcpSessionTab({
   useEffect(() => {
     setPipe(null);
     setError(null);
+    setSpawnError(null);
     const argv = tab.acpCommand ?? [];
     if (!backend.spawnProcess) {
       setError('agent chat needs a process backend — not supported in this environment yet');
@@ -81,7 +86,7 @@ export function AcpSessionTab({
         setPipe(p);
       })
       .catch((e) => {
-        if (alive) setError(String(e));
+        if (alive) setSpawnError({ command: argv[0], raw: String(e) });
       });
     return () => {
       alive = false;
@@ -93,6 +98,17 @@ export function AcpSessionTab({
   // Agent→client services (fs port + invisible terminal PTYs) — stable per
   // session/backend so the pipe lifetime isn't churned.
   const handlers = useMemo(() => acpHandlers(session, backend), [session.id, backend]);
+
+  const spawnMessage = (command: string, raw: string) => {
+    switch (classifySpawnError(raw)) {
+      case 'not-found':
+        return t`Agent command "${command}" was not found. Install it, or fix the acpAgents command in Settings → plugins.`;
+      case 'permission-denied':
+        return t`Permission denied running agent command "${command}". Make it executable, or fix the acpAgents command in Settings → plugins.`;
+      default:
+        return t`Could not start agent command "${command}".`;
+    }
+  };
 
   return pipe ? (
     <AcpChatView
@@ -124,7 +140,18 @@ export function AcpSessionTab({
     />
   ) : (
     <div className="flex h-full items-center justify-center p-4 text-sm text-[var(--text-secondary)]">
-      {error ?? 'starting agent…'}
+      {spawnError ? (
+        <div className="flex max-w-lg flex-col gap-1.5 text-center">
+          <div className="text-[var(--text-primary)]">
+            {spawnMessage(spawnError.command, spawnError.raw)}
+          </div>
+          <div className="font-mono text-[11px] break-all text-[var(--text-secondary)] opacity-80">
+            {spawnError.raw}
+          </div>
+        </div>
+      ) : (
+        (error ?? 'starting agent…')
+      )}
     </div>
   );
 }
