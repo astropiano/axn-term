@@ -19,8 +19,8 @@ msgid "{0} found — enable this plugin?"
 msgstr "{0} trovato — attivare questo plugin?"
 
 #. placeholder {0}: adapter.forgeName
-#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:549
-#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:587
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:565
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:603
 msgid "{0} issues"
 msgstr "Issue {0}"
 
@@ -279,8 +279,8 @@ msgstr "Scritture negli appunti dai programmi"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:849
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
-#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:591
-#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:592
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:607
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:608
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1358
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1359
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1689
@@ -934,7 +934,7 @@ msgid "No matching font"
 msgstr "Nessun font corrispondente"
 
 #. placeholder {0}: adapter.forgeName
-#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:601
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:617
 msgid "No session carries a {0} issue."
 msgstr "Nessuna sessione ha un issue {0}."
 
