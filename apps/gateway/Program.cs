@@ -6,6 +6,7 @@ using AxnTerm.Gateway;
 using Ramphastos.Core;
 using Ramphastos.Server;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols;
@@ -47,6 +48,8 @@ var tokenValidationParameters = new TokenValidationParameters
     ValidateIssuer = hasIssuers,
     ValidateAudience = hasAudience,
     ValidateLifetime = true,
+    ClockSkew = GatewayHardening.ClockSkew(builder.Configuration),
+    ValidAlgorithms = GatewayHardening.ValidAlgorithms(builder.Configuration),
     NameClaimType = "preferred_username",
     RoleClaimType = "roles",
 };
@@ -60,10 +63,16 @@ if (hasIssuers)
 // the discovery document's jwks_uri because Keycloak advertises the public
 // hostname (keycloak.localhost), which is not resolvable inside the gateway
 // container, while keycloak:8082 is.
+// HTTPS is required for the JWKS/metadata unless the dev-only
+// Authentication:RequireHttpsMetadata=false is set (in-network Keycloak).
+var requireHttpsMetadata = GatewayHardening.RequireHttpsMetadata(builder.Configuration);
 var jwksConfig = new ConfigurationManager<OpenIdConnectConfiguration>(
     jwksUri,
     new JwkConfigurationRetriever(),
-    new HttpDocumentRetriever { RequireHttps = false });
+    new HttpDocumentRetriever { RequireHttps = requireHttpsMetadata });
+var publicBaseUrl = GatewayHardening.PublicBaseUrl(builder.Configuration);
+builder.Services.Configure<ForwardedHeadersOptions>(
+    o => GatewayHardening.ConfigureForwardedHeaders(o, builder.Configuration));
 
 builder.Services.AddAuthentication(options =>
 {
@@ -74,7 +83,7 @@ builder.Services.AddAuthentication(options =>
 {
     options.Authority = authAuthority;
     options.Audience = hasAudience ? audience : null;
-    options.RequireHttpsMetadata = false;
+    options.RequireHttpsMetadata = requireHttpsMetadata;
     options.TokenValidationParameters = tokenValidationParameters;
     options.ConfigurationManager = jwksConfig;
 
@@ -217,6 +226,9 @@ remoteLog = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("AxnT
 app.Services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>().Get(JwtBearerDefaults.AuthenticationScheme);
 app.Services.GetRequiredService<SessionHostContainerService>();
 
+// X-Forwarded-* only from ForwardedHeaders:KnownProxies/KnownNetworks.
+app.UseForwardedHeaders();
+
 // CORS: the shell may be served from a different origin than the gateway
 // (localhost subdomains, mDNS names, LAN IPs), so /remote/sessions et al.
 // must answer preflight — for Cors:AllowedOrigins only ("*" = any).
@@ -347,7 +359,7 @@ var serverId = ServerDiscovery.ResolveServerId(
     app.Configuration["Discovery:StateDir"] ?? app.Configuration["AXN_STATE_DIR"] ?? "/tmp/axn-term");
 app.MapGet(ServerDiscovery.Path, (HttpRequest request) =>
     Results.Json(
-        ServerDiscovery.Build(app.Configuration, serverId, ServerDiscovery.RequestOrigin(request)),
+        ServerDiscovery.Build(app.Configuration, serverId, ServerDiscovery.RequestOrigin(request, publicBaseUrl)),
         new JsonSerializerOptions(JsonSerializerDefaults.Web)));
 
 app.MapGet("/", () => "axn-term session gateway");

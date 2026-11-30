@@ -66,19 +66,107 @@ public class ServerDiscoveryTests
     }
 
     [Fact]
-    public void RequestOriginHonoursForwardedHeaders()
+    public void SpoofedForwardedHeadersFromUntrustedPeersAreIgnored()
+    {
+        // Default config: nobody is trusted, not even loopback.
+        var context = SpoofedRequest("127.0.0.1");
+        Assert.Equal("http://gateway:8080", OriginThroughMiddleware(context, Config(new())));
+
+        // A trusted network that does not contain the peer changes nothing.
+        context = SpoofedRequest("203.0.113.9");
+        Assert.Equal("http://gateway:8080", OriginThroughMiddleware(context, Config(new()
+        {
+            ["ForwardedHeaders:KnownNetworks"] = "10.0.0.0/8",
+        })));
+    }
+
+    [Fact]
+    public void ForwardedHeadersFromTrustedProxyAreHonoured()
+    {
+        var byNetwork = SpoofedRequest("10.89.0.5");
+        Assert.Equal("https://fedora.local:18094/gw", OriginThroughMiddleware(byNetwork, Config(new()
+        {
+            ["ForwardedHeaders:KnownNetworks"] = "10.0.0.0/8, 172.16.0.0/12",
+        })));
+
+        var byAddress = SpoofedRequest("192.0.2.7");
+        Assert.Equal("https://fedora.local:18094/gw", OriginThroughMiddleware(byAddress, Config(new()
+        {
+            ["ForwardedHeaders:KnownProxies"] = "192.0.2.7",
+        })));
+    }
+
+    [Fact]
+    public void ConfiguredPublicBaseUrlWins()
+    {
+        var config = Config(new()
+        {
+            ["Gateway:PublicBaseUrl"] = "https://term.example.com/gw/",
+            ["ForwardedHeaders:KnownNetworks"] = "10.0.0.0/8",
+        });
+        var publicBaseUrl = GatewayHardening.PublicBaseUrl(config);
+        Assert.Equal("https://term.example.com/gw", publicBaseUrl);
+
+        var context = SpoofedRequest("10.89.0.5");
+        Assert.Equal("https://term.example.com/gw", OriginThroughMiddleware(context, config, publicBaseUrl));
+
+        Assert.Throws<InvalidOperationException>(() => GatewayHardening.PublicBaseUrl(Config(new()
+        {
+            ["Gateway:PublicBaseUrl"] = "term.example.com",
+        })));
+    }
+
+    private static DefaultHttpContext SpoofedRequest(string remoteIp)
     {
         var context = new DefaultHttpContext();
+        context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse(remoteIp);
         context.Request.Scheme = "http";
         context.Request.Host = new HostString("gateway:8080");
-        Assert.Equal("http://gateway:8080", ServerDiscovery.RequestOrigin(context.Request));
-
-        context.Request.Headers["X-Forwarded-Proto"] = "https, http";
+        context.Request.Headers["X-Forwarded-For"] = "198.51.100.1";
+        context.Request.Headers["X-Forwarded-Proto"] = "https";
         context.Request.Headers["X-Forwarded-Host"] = "fedora.local:18094";
-        Assert.Equal("https://fedora.local:18094", ServerDiscovery.RequestOrigin(context.Request));
+        context.Request.Headers["X-Forwarded-Prefix"] = "/gw";
+        return context;
+    }
 
-        context.Request.Headers["X-Forwarded-Prefix"] = "/gw/";
-        Assert.Equal("https://fedora.local:18094/gw", ServerDiscovery.RequestOrigin(context.Request));
+    private static string OriginThroughMiddleware(HttpContext context, IConfiguration config, string? publicBaseUrl = null)
+    {
+        var options = new Microsoft.AspNetCore.Builder.ForwardedHeadersOptions();
+        GatewayHardening.ConfigureForwardedHeaders(options, config);
+        string? origin = null;
+        var middleware = new Microsoft.AspNetCore.HttpOverrides.ForwardedHeadersMiddleware(
+            ctx =>
+            {
+                origin = ServerDiscovery.RequestOrigin(ctx.Request, publicBaseUrl);
+                return Task.CompletedTask;
+            },
+            Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance,
+            Microsoft.Extensions.Options.Options.Create(options));
+        middleware.Invoke(context).GetAwaiter().GetResult();
+        return origin!;
+    }
+
+    [Fact]
+    public void JwtHardeningDefaults()
+    {
+        var empty = Config(new());
+        Assert.True(GatewayHardening.RequireHttpsMetadata(empty));
+        Assert.Equal(["RS256"], GatewayHardening.ValidAlgorithms(empty));
+        Assert.Equal(TimeSpan.FromSeconds(30), GatewayHardening.ClockSkew(empty));
+
+        var dev = Config(new()
+        {
+            ["Authentication:RequireHttpsMetadata"] = "false",
+            ["Authentication:ValidAlgorithms"] = "RS256, ES256",
+            ["Authentication:ClockSkewSeconds"] = "10",
+        });
+        Assert.False(GatewayHardening.RequireHttpsMetadata(dev));
+        Assert.Equal(["RS256", "ES256"], GatewayHardening.ValidAlgorithms(dev));
+        Assert.Equal(TimeSpan.FromSeconds(10), GatewayHardening.ClockSkew(dev));
+        Assert.Throws<InvalidOperationException>(() => GatewayHardening.ClockSkew(Config(new()
+        {
+            ["Authentication:ClockSkewSeconds"] = "3600",
+        })));
     }
 
     [Fact]

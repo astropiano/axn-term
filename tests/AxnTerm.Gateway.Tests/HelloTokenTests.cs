@@ -66,9 +66,21 @@ public class HelloTokenTests
         Assert.Empty(GatewayAuth.RemoteClientIds(" ", null));
     }
 
-    private static string Token(string? azp, SecurityKey? key = null)
+    [Fact]
+    public void TokenWithoutSubIsRejectedEvenWithPreferredUsername()
     {
-        var claims = new List<Claim> { new("sub", "user-1"), new("preferred_username", "alice") };
+        var check = GatewayAuth.CheckHelloToken(Handler, Token("axn-term", withSub: false), Parameters, ["axn-term"]);
+        Assert.False(check.Ok);
+        Assert.Equal("token has no subject", check.Reason);
+    }
+
+    private static string Token(string? azp, SecurityKey? key = null, bool withSub = true)
+    {
+        var claims = new List<Claim> { new("preferred_username", "alice") };
+        if (withSub)
+        {
+            claims.Add(new Claim("sub", "user-1"));
+        }
         if (azp is not null)
         {
             claims.Add(new Claim("azp", azp));

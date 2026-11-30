@@ -165,6 +165,14 @@ services:
       # address is configured, same as the discovery endpoints.
       - Authentication__ValidIssuers=http://localhost:${AXN_PLAIN_PORT:-18097}/auth/realms/${KEYCLOAK_REALM:-axn-term}${AXN_LAN_NAME:+,https://${AXN_LAN_NAME}:${SCENARIO_PORT:-8092}/auth/realms/${KEYCLOAK_REALM:-axn-term}}${AXN_LAN_IP:+,https://${AXN_LAN_IP}:${SCENARIO_PORT:-8092}/auth/realms/${KEYCLOAK_REALM:-axn-term}}${AXN_TAILNET_URL:+,${AXN_TAILNET_URL}/auth/realms/${KEYCLOAK_REALM:-axn-term}}
       - Authentication__JwksUri=http://keycloak:8082/auth/realms/${KEYCLOAK_REALM:-axn-term}/protocol/openid-connect/certs
+      # Dev only: Keycloak is reached over plain http inside the compose
+      # network. Production keeps the default (HTTPS required).
+      - Authentication__RequireHttpsMetadata=false
+      # Caddy terminates TLS and sets X-Forwarded-Proto/Prefix; honour those
+      # only from the compose network (private ranges — podman/docker pick
+      # the subnet). The gateway has no published port, so nothing outside
+      # the network reaches it directly.
+      - ForwardedHeaders__KnownNetworks=${GATEWAY_TRUSTED_NETWORKS:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
       # Only tokens issued to the web client (azp) open shells.
       - Authentication__ClientId=${KEYCLOAK_CLIENT_ID:-axn-term}
       - SESSION_HOST_IMAGE=axn-term-host

@@ -113,24 +113,21 @@ public static class ServerDiscovery
     }
 
     /// <summary>
-    /// The base URL the caller used. Behind a TLS-terminating proxy the
-    /// request arrives as plain http, so X-Forwarded-Proto/Host/Prefix win.
+    /// The base URL clients reach this gateway at: Gateway:PublicBaseUrl when
+    /// configured, otherwise the request's scheme/host/path base. Raw
+    /// X-Forwarded-* headers are never read here — the ForwardedHeaders
+    /// middleware applies them (incl. X-Forwarded-Prefix → PathBase) only
+    /// for configured trusted proxies, so a direct client cannot spoof it.
     /// </summary>
-    public static string RequestOrigin(HttpRequest request)
+    public static string RequestOrigin(HttpRequest request, string? publicBaseUrl = null)
     {
-        var proto = FirstValue(request.Headers["X-Forwarded-Proto"]) ?? request.Scheme;
-        var host = FirstValue(request.Headers["X-Forwarded-Host"]) ?? request.Host.Value;
-        // Served under a path (single-origin proxies route /gw/* here).
-        var prefix = (FirstValue(request.Headers["X-Forwarded-Prefix"]) ?? "").TrimEnd('/');
-        if (prefix.Length > 0 && !prefix.StartsWith('/'))
+        if (!string.IsNullOrWhiteSpace(publicBaseUrl))
         {
-            prefix = "/" + prefix;
+            return publicBaseUrl.Trim().TrimEnd('/');
         }
-        return $"{proto}://{host}{prefix}";
+        var prefix = (request.PathBase.Value ?? "").TrimEnd('/');
+        return $"{request.Scheme}://{request.Host.Value}{prefix}";
     }
-
-    private static string? FirstValue(string? header) =>
-        NonEmpty(header?.Split(',')[0].Trim());
 
     private static string? NonEmpty(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
