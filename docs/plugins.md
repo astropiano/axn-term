@@ -496,6 +496,25 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   keys from MR/PR titles → branch → name → cwd basename
   (`sessionTicketKeys`); also a `ticketSources.ts` source for dev-workflow
   backlog queries.
+- **tracker** (opt-in) — one rail view over the trackers a developer works
+  in, through a generic `TrackerProvider` (`tracker/model.ts`: boards,
+  to-dos, item detail, move/transition/comment/assign — absent methods hide
+  their UI). Providers: **GitHub** (`gh`: Projects v2 as boards, the
+  `github-status-field` single-select options as columns, notifications as
+  the inbox, issues/PRs with close/reopen), **GitLab** (`glab api`: issue
+  boards of the `gitlab-boards` projects/groups — Open, one column per list
+  label, Closed; a move swaps list labels or changes state; to-dos as the
+  inbox) and **Jira** (the jira section's login: agile boards with their
+  column→status mapping, a drop runs the workflow transition into the target
+  column; "assigned to me, not done" as the inbox). Views: Inbox (reason
+  filters, mark done), Board (drag between columns, optimistic with revert),
+  and an issue drawer (markdown body, comments, comment composer, state
+  changes, assign me, Start worktree via the worktrees plugin, sessions
+  working on the item from branch/name refs). Rail badge = unread to-dos.
+  Settings: `github`, `github-host`, `github-status-field`, `gitlab`,
+  `gitlab-host`, `gitlab-boards`, `jira`. Stories: `plugins/Tracker` (real
+  providers against canned CLI output, `tracker/storyFixtures.ts`); live
+  read-only check: `TRACKER_LIVE=1 pnpm exec vitest run tracker.live`.
 - **git-status** / **git-inspect** — git-status (titled `git`) reports
   repo/branch fields; git-inspect (`dependsOn git-status`) owns entry points
   only: `repoMenuItems` rows + `axn-git [ref]` → `ctx.openTab({ path, kind:
