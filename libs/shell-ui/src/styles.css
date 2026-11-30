@@ -409,17 +409,6 @@ svg.lucide {
   margin: 0.8em 0;
 }
 
-/* "Show code" on a rendered diagram swaps the picture for its source. */
-.axn-mermaid > .axn-mermaid-source {
-  display: none;
-}
-.axn-mermaid.axn-mermaid-show-code > .axn-mermaid-source {
-  display: block;
-}
-.axn-mermaid.axn-mermaid-show-code > .axn-mermaid-diagram {
-  display: none;
-}
-
 /* Compact variant: MR/PR description previews inside plugin list rows. */
 .axn-prose-compact {
   padding: 0;

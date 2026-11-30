@@ -1454,8 +1454,8 @@ msgstr "{title} openen"
 msgid "Open a saved workspace set file"
 msgstr "Opgeslagen workspace-setbestand openen"
 
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:268
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:269
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:281
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:282
 msgid "Open diagram in its own tab"
 msgstr "Diagram in een eigen tab openen"
 
@@ -1463,8 +1463,8 @@ msgstr "Diagram in een eigen tab openen"
 msgid "Open file"
 msgstr "Bestand openen"
 
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:268
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:269
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:281
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:282
 msgid "Open image in its own tab"
 msgstr "Afbeelding in een eigen tab openen"
 
@@ -2013,13 +2013,13 @@ msgstr "Shell-lettertype"
 msgid "Show all sessions"
 msgstr "Alle sessies tonen"
 
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:255
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:256
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:268
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:269
 msgid "Show code"
 msgstr "Code tonen"
 
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:255
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:256
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:268
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:269
 msgid "Show diagram"
 msgstr "Diagram tonen"
 

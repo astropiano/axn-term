@@ -1454,8 +1454,8 @@ msgstr "{title} öffnen"
 msgid "Open a saved workspace set file"
 msgstr "Gespeicherte Workspace-Set-Datei öffnen"
 
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:268
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:269
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:281
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:282
 msgid "Open diagram in its own tab"
 msgstr "Diagramm in eigenem Tab öffnen"
 
@@ -1463,8 +1463,8 @@ msgstr "Diagramm in eigenem Tab öffnen"
 msgid "Open file"
 msgstr "Datei öffnen"
 
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:268
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:269
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:281
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:282
 msgid "Open image in its own tab"
 msgstr "Bild in eigenem Tab öffnen"
 
@@ -2013,13 +2013,13 @@ msgstr "Shell-Schrift"
 msgid "Show all sessions"
 msgstr "Alle Sessions anzeigen"
 
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:255
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:256
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:268
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:269
 msgid "Show code"
 msgstr "Code anzeigen"
 
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:255
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:256
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:268
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:269
 msgid "Show diagram"
 msgstr "Diagramm anzeigen"
 

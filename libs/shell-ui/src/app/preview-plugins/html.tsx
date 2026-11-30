@@ -94,6 +94,8 @@ async function enhanceDom(
     diagram.className = 'axn-mermaid-diagram';
     host.replaceWith(holder);
     host.classList.add('axn-mermaid-source');
+    // Inline, not a stylesheet rule: `.axn-prose pre` would win otherwise.
+    (host as HTMLElement).style.display = 'none';
     holder.append(diagram, host);
     // Intentionally not awaited one-by-one is fine, but sequential keeps
     // mermaid's internal id allocation deterministic.
@@ -158,9 +160,20 @@ interface HoverTarget {
   right: number;
 }
 
-/** Toggle a rendered diagram between picture and mermaid source. */
+/**
+ * Toggle a rendered diagram between picture and mermaid source; returns
+ * whether the source now shows. Inline `display` so no stylesheet rule
+ * (`.axn-prose pre`) can override it.
+ */
 export function toggleDiagramCode(holder: HTMLElement): boolean {
-  return holder.classList.toggle('axn-mermaid-show-code');
+  const diagram = holder.querySelector<HTMLElement>(':scope > .axn-mermaid-diagram');
+  const source = holder.querySelector<HTMLElement>(':scope > .axn-mermaid-source');
+  if (!diagram || !source) return false;
+  const showCode = source.style.display === 'none';
+  source.style.display = showCode ? '' : 'none';
+  diagram.style.display = showCode ? 'none' : '';
+  holder.classList.toggle('axn-mermaid-show-code', showCode);
+  return showCode;
 }
 
 /** The picture under `el` that can open on its own, as a preview tab path. */

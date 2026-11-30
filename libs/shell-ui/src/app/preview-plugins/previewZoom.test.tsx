@@ -183,11 +183,26 @@ describe('open a picture in its own tab', () => {
     });
     const toggle = () => host.querySelector<HTMLButtonElement>('[data-axn-picture-tools] button[aria-pressed]')!;
     expect(toggle().getAttribute('aria-label')).toBe('Show code');
+    const source = holder.querySelector<HTMLElement>('.axn-mermaid-source')!;
+    const diagram = holder.querySelector<HTMLElement>('.axn-mermaid-diagram')!;
+    expect(source.style.display).toBe('none');
     act(() => toggle().click());
-    expect(holder.classList.contains('axn-mermaid-show-code')).toBe(true);
+    expect(source.style.display).toBe('');
+    expect(diagram.style.display).toBe('none');
+    expect(toggle().getAttribute('aria-label')).toBe('Show diagram');
+
+    // in code view, hovering the source brings the toolbar back to switch back
+    act(() => {
+      host.dispatchEvent(new MouseEvent('mouseleave'));
+      host.querySelector('[data-axn-picture-tools]')?.parentElement?.dispatchEvent(new MouseEvent('mouseout'));
+    });
+    act(() => {
+      source.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+    });
     expect(toggle().getAttribute('aria-label')).toBe('Show diagram');
     act(() => toggle().click());
-    expect(holder.classList.contains('axn-mermaid-show-code')).toBe(false);
+    expect(source.style.display).toBe('none');
+    expect(diagram.style.display).toBe('');
   });
 
   it('opens a hovered local image by its resolved path', async () => {
