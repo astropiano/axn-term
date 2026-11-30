@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '@lingui/core/macro';
-import { ExternalLink, FolderGit2, Inbox, KanbanSquare, List, RefreshCw, Search, Shapes, Tag, User, UserCheck, X } from 'lucide-react';
-import { fieldClass, ghostButtonClass, quietButtonClass } from '../../chromeStyles';
+import { CheckCheck, ExternalLink, FolderGit2, Inbox, KanbanSquare, List, RefreshCw, Search, Shapes, Tag, User, UserCheck, X } from 'lucide-react';
+import { fieldClass, ghostButtonClass, quietButtonClass, secondaryButtonClass } from '../../chromeStyles';
 import { Dropdown } from '../../Dropdown';
 import { PanelHeader, PanelHeaderButton, PanelHeaderSpacer } from '../../PanelHeader';
 import { usePluginSettings } from '../../PluginSettingsProvider';
@@ -13,10 +13,13 @@ import { BoardSkeleton, BoardView, NO_STATUS_ID } from './BoardView';
 import { FacetMenu, ToggleChip } from './FilterBar';
 import { ListSkeleton, ListView } from './ListView';
 import { DetailDrawer } from './DetailDrawer';
-import { InboxSkeleton, InboxView, inboxGroup, type InboxFilter } from './InboxView';
+import { InboxSkeleton, InboxView, inboxGroup, inboxShown, type InboxFilter } from './InboxView';
 import {
+  boardColumns,
   boardFacets,
   filterTerm,
+  matchesFilter,
+  sortItems,
   parseFilter,
   setFilterTerm,
   trackerProviders,
@@ -107,20 +110,24 @@ export function TrackerView({
   const boards = useResource<BoardRef[]>(
     provider && supportsBoard ? `boards:${provider.id}` : undefined,
     () => provider!.listBoards!(settings),
-    { ttl: BOARDS_TTL, sk },
+    { ttl: BOARDS_TTL, sk, persist: true },
   );
   const boardId = appState.boards?.[provider?.id ?? ''];
   const boardRef = boards.data?.find((b) => b.id === boardId) ?? boards.data?.[0];
   const boardKey = provider && boardRef && mode === 'board' ? `board:${provider.id}:${boardRef.id}` : undefined;
+  // A big board is a page per 100 items: refetch it less often (rate limits, CPU).
+  const boardSize = peek<Board>(boardKey ?? '').data?.items.length ?? 0;
+  const boardPoll = boardSize > 2000 ? 10 * BOARD_TTL : boardSize > 500 ? 3 * BOARD_TTL : BOARD_TTL;
   const board = useResource<Board>(boardKey, (progress) => provider!.loadBoard!(boardRef!, settings, progress), {
-    ttl: BOARD_TTL,
-    poll: BOARD_TTL,
+    ttl: boardPoll,
+    poll: boardPoll,
     sk,
+    persist: true,
   });
   const todos = useResource<TodoEntry[]>(
     provider && supportsInbox && mode === 'inbox' ? todosKey(provider) : undefined,
     todosLoader(provider!, settings),
-    { ttl: TODOS_TTL, poll: TODOS_TTL, sk },
+    { ttl: TODOS_TTL, poll: TODOS_TTL, sk, persist: true },
   );
   const detailKey = provider && selected?.key && provider.loadDetail ? `detail:${provider.id}:${selected.key}` : undefined;
   const detail = useResource<ItemDetail>(detailKey, () => provider!.loadDetail!(selected!.key, settings), {
@@ -142,6 +149,14 @@ export function TrackerView({
   const openItemRef = useRef<(item: TrackerItem) => void>(() => {});
   const openItem = useCallback((item: TrackerItem) => openItemRef.current(item), []);
   const refreshRef = useRef<() => void>(() => {});
+  const stepRef = useRef<(dir: 1 | -1) => void>(() => {});
+  // Rest the pointer on a card for a moment and its detail is fetched, so the drawer opens filled.
+  const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const prefetchRef = useRef<(item: TrackerItem) => void>(() => {});
+  const onHover = useCallback((item: TrackerItem) => {
+    clearTimeout(hoverTimer.current);
+    hoverTimer.current = setTimeout(() => prefetchRef.current(item), 180);
+  }, []);
 
   // `/` focuses the filter, `r` refreshes, Esc closes the drawer — outside text fields.
   useEffect(() => {
@@ -152,6 +167,8 @@ export function TrackerView({
         e.preventDefault();
         filterInput.current?.focus();
       } else if (e.key === 'r') refreshRef.current();
+      else if (e.key === 'j') stepRef.current(1);
+      else if (e.key === 'k') stepRef.current(-1);
       else if (e.key === 'Escape') setSelected(undefined);
     };
     window.addEventListener('keydown', onKey);
@@ -193,6 +210,29 @@ export function TrackerView({
     item.kind === 'draft' || !provider.loadDetail
       ? item.url && openExternal(item.url)
       : setSelected((cur) => (cur?.key === item.key ? undefined : { key: item.key, item }));
+  prefetchRef.current = (item) => {
+    if (!provider.loadDetail || item.kind === 'draft') return;
+    void load(`detail:${provider.id}:${item.key}`, () => provider.loadDetail!(item.key, settings), { ttl: DETAIL_TTL, sk });
+  };
+  // j / k walk the cards in the order shown (lane by lane, or the inbox list).
+  stepRef.current = (dir) => {
+    if (mode === 'board' && board.data) {
+      const order = boardColumns(board.data).flatMap((l) =>
+        collapsed.has(l.column.id) ? [] : sortItems(l.items.filter((i) => matchesFilter(i, terms, board.data!.viewer)), sort),
+      );
+      const at = order.findIndex((i) => i.key === selected?.key);
+      const next = order[at < 0 ? 0 : Math.min(order.length - 1, Math.max(0, at + dir))];
+      if (next && next.kind !== 'draft') {
+        setSelected({ key: next.key, item: next });
+        document.querySelector(`[data-item-key="${CSS.escape(next.key)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+    } else if (mode === 'inbox' && todos.data) {
+      const order = inboxShown(todos.data, inboxFilter, filter).filter((td) => td.itemKey);
+      const at = order.findIndex((td) => td.id === selected?.todoId);
+      const next = order[at < 0 ? 0 : Math.min(order.length - 1, Math.max(0, at + dir))];
+      if (next) setSelected({ key: next.itemKey!, todoId: next.id });
+    }
+  };
   const toggleLane = (columnId: string) => {
     if (!boardKey) return;
     const next = new Set(collapsed);
@@ -242,6 +282,20 @@ export function TrackerView({
         return n;
       });
     }
+  };
+
+  const [confirmAll, setConfirmAll] = useState(false);
+  useEffect(() => {
+    if (!confirmAll) return;
+    const t = setTimeout(() => setConfirmAll(false), 4000);
+    return () => clearTimeout(t);
+  }, [confirmAll]);
+  const markAllDone = async () => {
+    if (!confirmAll) return setConfirmAll(true);
+    setConfirmAll(false);
+    const list = inboxShown(todos.data ?? [], inboxFilter, filter);
+    // A few at a time: fast, without a burst the tracker would throttle.
+    for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map((td) => markDone(td)));
   };
 
   const refreshDetailAndLists = () => {
@@ -401,7 +455,12 @@ export function TrackerView({
             <span className="flex-1" />
             {board.data && (
               <span className="flex items-center gap-1.5 text-[11px] tabular-nums text-[var(--text-tertiary)]" aria-live="polite">
-                {boardFilling ? (
+                {board.stale && board.loading ? (
+                  <>
+                    <RefreshCw className="h-3 w-3 animate-spin" />
+                    {t`Saved copy · refreshing`}
+                  </>
+                ) : boardFilling ? (
                   <>
                     <RefreshCw className="h-3 w-3 animate-spin" />
                     {board.data.total
@@ -440,6 +499,7 @@ export function TrackerView({
             )}
           </>
         ) : (
+          <>
           <Segmented
             ariaLabel={t`Inbox filter`}
             value={inboxFilter}
@@ -452,6 +512,16 @@ export function TrackerView({
               { value: 'other', label: t`Other`, count: counts('other') },
             ]}
           />
+          <span className="flex-1" />
+          {provider.markTodoDone && inboxShown(todos.data ?? [], inboxFilter, filter).length > 0 && (
+            <button type="button" className={confirmAll ? secondaryButtonClass : quietButtonClass} onClick={() => void markAllDone()}>
+              <CheckCheck className="h-3.5 w-3.5" />
+              {confirmAll
+                ? t`Mark ${inboxShown(todos.data ?? [], inboxFilter, filter).length} done?`
+                : t`Mark all done`}
+            </button>
+          )}
+          </>
         )}
       </div>
 
@@ -482,6 +552,7 @@ export function TrackerView({
                   linkedKeys={linkedKeys}
                   onToggleGroup={toggleLane}
                   onOpen={openItem}
+                  onHover={onHover}
                 />
               ) : (
                 <BoardView
@@ -498,6 +569,7 @@ export function TrackerView({
                   canMove={!!provider.moveItem}
                   onToggleLane={toggleLane}
                   onOpen={openItem}
+                  onHover={onHover}
                   onMove={(item, column) => void move(item, column)}
                 />
               )

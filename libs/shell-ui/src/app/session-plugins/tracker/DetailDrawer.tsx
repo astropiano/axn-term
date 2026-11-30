@@ -3,7 +3,7 @@ import { t } from '@lingui/core/macro';
 import { ArrowRight, Copy, ExternalLink, GitFork, UserMinus, UserPlus, X } from 'lucide-react';
 import { ghostButtonClass, primaryButtonClass, quietButtonClass, secondaryButtonClass } from '../../chromeStyles';
 import { Dropdown } from '../../Dropdown';
-import type { ItemDetail, TrackerItem } from './model';
+import type { DetailFact, FactKind, ItemDetail, TrackerItem } from './model';
 import { shortAge } from './model';
 import { Avatar, AvatarStack, CATEGORY_COLOR, LabelPill, Markdown, Skeleton, itemIcon } from './parts';
 
@@ -14,6 +14,105 @@ function Meta({ label, children }: { label: string; children: ReactNode }) {
       <dd className="flex min-w-0 flex-wrap items-center gap-1 text-xs text-[var(--text-primary)]">{children}</dd>
     </>
   );
+}
+
+function factLabel(kind: FactKind): string {
+  switch (kind) {
+    case 'branch':
+      return t`Branch`;
+    case 'review':
+      return t`Review`;
+    case 'checks':
+      return t`Checks`;
+    case 'changes':
+      return t`Changes`;
+    case 'mergeable':
+      return t`Merge`;
+    case 'milestone':
+      return t`Milestone`;
+    case 'priority':
+      return t`Priority`;
+    case 'due':
+      return t`Due`;
+    case 'weight':
+      return t`Weight`;
+    case 'estimate':
+      return t`Estimate`;
+    default:
+      return t`Linked`;
+  }
+}
+
+type Tone = 'success' | 'danger' | 'attention' | 'neutral';
+const TONE: Record<Tone, string> = {
+  success: 'bg-[color-mix(in_srgb,var(--green)_16%,transparent)] text-[var(--green)]',
+  danger: 'bg-[color-mix(in_srgb,var(--red)_16%,transparent)] text-[var(--red)]',
+  attention: 'bg-[color-mix(in_srgb,var(--yellow)_16%,transparent)] text-[var(--yellow)]',
+  neutral: 'bg-[var(--fill-1)] text-[var(--text-secondary)]',
+};
+
+/** Status-like facts read as a coloured pill with a translated word. */
+function factStatus(f: DetailFact): { text: string; tone: Tone } | undefined {
+  if (f.kind === 'review') {
+    if (f.value === 'approved') return { text: t`Approved`, tone: 'success' };
+    if (f.value === 'changes_requested') return { text: t`Changes requested`, tone: 'danger' };
+    return { text: t`Review required`, tone: 'attention' };
+  }
+  if (f.kind === 'checks') {
+    if (f.value === 'success') return { text: t`Passing`, tone: 'success' };
+    if (f.value === 'failure' || f.value === 'error') return { text: t`Failing`, tone: 'danger' };
+    return { text: t`Running`, tone: 'attention' };
+  }
+  if (f.kind === 'mergeable') {
+    if (f.value === 'conflicting') return { text: t`Conflicts`, tone: 'danger' };
+    if (f.value === 'blocked') return { text: t`Blocked`, tone: 'attention' };
+    return { text: t`Ready to merge`, tone: 'success' };
+  }
+  return undefined;
+}
+
+/** GitHub sends `+182 −47 · 6`, GitLab a bare file count. */
+function changesText(value: string): string {
+  const m = /^(?:(.*) · )?(\d+)$/.exec(value);
+  if (!m) return value;
+  const files = Number(m[2]);
+  const n = files.toLocaleString();
+  const filesText = files === 1 ? t`1 file` : t`${n} files`;
+  return m[1] ? `${m[1]} · ${filesText}` : filesText;
+}
+
+function FactValue({ fact, onBrowser, onCopy }: { fact: DetailFact; onBrowser?: (url: string) => void; onCopy?: (text: string) => void }) {
+  const status = factStatus(fact);
+  const body = status ? (
+    <span className={`inline-flex h-[18px] items-center rounded-full px-1.5 text-[11px] font-medium ${TONE[status.tone]}`}>{status.text}</span>
+  ) : fact.kind === 'branch' ? (
+    <span className="min-w-0 truncate font-mono text-[11px]">{fact.value}</span>
+  ) : fact.kind === 'changes' ? (
+    <span className="tabular-nums">{changesText(fact.value)}</span>
+  ) : fact.kind === 'due' ? (
+    <span>{new Date(`${fact.value}T00:00:00`).toLocaleDateString(undefined, { dateStyle: 'medium' })}</span>
+  ) : (
+    <span className="min-w-0 truncate">{fact.value}</span>
+  );
+  if (fact.url && onBrowser) {
+    return (
+      <button type="button" onClick={() => onBrowser(fact.url!)} className="inline-flex min-w-0 max-w-full items-center gap-1 hover:underline" data-tip={fact.url}>
+        {body}
+      </button>
+    );
+  }
+  if (fact.kind === 'branch' && onCopy) {
+    const head = fact.value.split(' → ')[0]!;
+    return (
+      <span className="flex min-w-0 items-center gap-1">
+        {body}
+        <button type="button" className={ghostButtonClass} onClick={() => onCopy(head)} data-tip={t`Copy branch name`} aria-label={t`Copy branch name`}>
+          <Copy className="h-3 w-3" />
+        </button>
+      </span>
+    );
+  }
+  return body;
 }
 
 export interface DetailActions {
@@ -198,6 +297,18 @@ export function DetailDrawer({
                   ))}
                 </Meta>
               )}
+              {(() => {
+                // Several facts of one kind (linked PRs, fix versions) share a row.
+                const byKind = new Map<FactKind, DetailFact[]>();
+                for (const f of detail?.facts ?? []) byKind.set(f.kind, [...(byKind.get(f.kind) ?? []), f]);
+                return [...byKind].map(([kind, facts]) => (
+                  <Meta key={kind} label={factLabel(kind)}>
+                    {facts.map((f, i) => (
+                      <FactValue key={i} fact={f} onBrowser={actions.onBrowser} onCopy={actions.onCopy} />
+                    ))}
+                  </Meta>
+                ));
+              })()}
               {shown.updatedAt && (
                 <Meta label={t`Updated`}>
                   {new Date(shown.updatedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
@@ -279,8 +390,14 @@ export function DetailDrawer({
           {detail && detail.comments.length > 0 && (
             <section className="flex flex-col gap-3">
               <h3 className="text-xs font-semibold text-[var(--text-primary)]">
-                {t`Comments`} <span className="font-normal tabular-nums text-[var(--text-tertiary)]">{detail.comments.length}</span>
+                {t`Comments`}{' '}
+                <span className="font-normal tabular-nums text-[var(--text-tertiary)]">{Math.max(detail.commentCount ?? 0, detail.comments.length)}</span>
               </h3>
+              {(detail.commentCount ?? 0) > detail.comments.length && shown?.url && actions.onBrowser && (
+                <button type="button" className={`${quietButtonClass} self-start`} onClick={() => actions.onBrowser!(shown.url!)}>
+                  {t`${detail.commentCount! - detail.comments.length} earlier comments — open in browser`}
+                </button>
+              )}
               <ol className="flex flex-col gap-3">
                 {detail.comments.map((c) => (
                   <li key={c.id} className="flex gap-2.5">

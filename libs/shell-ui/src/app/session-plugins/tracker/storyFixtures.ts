@@ -98,6 +98,30 @@ function bigBoardPage(after: number) {
   };
 }
 
+const GH_PR_DETAIL = {
+  data: {
+    viewer: { login: 'jonas' },
+    repository: {
+      issueOrPullRequest: {
+        ...ghIssue(227, 'fix(restore): pace headless buffers on slow disks', { pr: true, who: ['ana'], labels: [['perf', '0e8a16']] }),
+        id: 'PR_227',
+        createdAt: ago(30),
+        author: ghUser('ana'),
+        headRefName: 'fix/restore-pacing',
+        baseRefName: 'main',
+        reviewDecision: 'CHANGES_REQUESTED',
+        mergeable: 'MERGEABLE',
+        additions: 182,
+        deletions: 47,
+        changedFiles: 6,
+        commits: { nodes: [{ commit: { statusCheckRollup: { state: 'FAILURE' } } }] },
+        body: 'Restores on slow disks starve the PTY reader. This paces the replay in 64 KiB slices.',
+        comments: { totalCount: 1, nodes: [{ id: 'c1', body: 'Could we make the slice size adaptive?', createdAt: ago(4), author: ghUser('jonas') }] },
+      },
+    },
+  },
+};
+
 const GH_PROJECTS = {
   data: {
     viewer: {
@@ -136,9 +160,12 @@ const GH_DETAIL = {
         id: 'I_212',
         createdAt: ago(80),
         author: ghUser('ana'),
+        milestone: { title: 'v0.2 — tracker', url: 'https://github.com/acme/terminal/milestone/2' },
+        closedByPullRequestsReferences: { nodes: [{ number: 231, url: 'https://github.com/acme/terminal/pull/231', repository: { nameWithOwner: 'acme/terminal' } }] },
         body:
           'Typing in the session search shows sessions that the **tag filter** already hides.\n\n### Steps\n1. Add a tag filter chip for `backend`\n2. Search for `api`\n3. Sessions without the tag come back\n\nExpected: search narrows *within* the filtered set.',
         comments: {
+          totalCount: 14,
           nodes: [
             { id: 'c1', createdAt: ago(20), author: ghUser('mira'), body: 'Reproduced. `sessionSearch.ts` runs before the tag filter — swapping the order should do it.' },
             { id: 'c2', createdAt: ago(2), author: ghUser('jonas'), body: 'Picking this up next, the fix is small. Will add a test for the combined case.' },
@@ -259,7 +286,7 @@ export function trackerStoryExec(command: string): Promise<string> {
       if (command.includes('PVT_2')) return json(bigBoardPage(Number(/after='?(\d+)/.exec(command)?.[1] ?? 0)));
       return json({ data: { viewer: { login: 'jonas' }, ...GH_BOARD.data } });
     }
-    if (command.includes('issueOrPullRequest(number: $number) {\n')) return json(GH_DETAIL);
+    if (command.includes('issueOrPullRequest(number: $number) {\n')) return json(/number=227\b/.test(command) ? GH_PR_DETAIL : GH_DETAIL);
     if (command.includes('viewer { id }')) return json({ data: { viewer: { id: 'U1' }, repository: { issueOrPullRequest: { __typename: 'Issue', id: 'I_212' } } } });
     return json({ data: {} });
   }

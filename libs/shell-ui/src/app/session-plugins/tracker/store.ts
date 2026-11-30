@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { readSnapshot, writeSnapshot } from './persist';
 
 /**
  * A tiny keyed resource cache for the tracker view: one entry per
@@ -16,6 +17,8 @@ export interface Resource<T> {
   error?: string;
   /** Fingerprint the data was fetched under. */
   sk?: string;
+  /** Data is a snapshot from an earlier session, shown until the fetch lands. */
+  stale?: boolean;
 }
 
 const EMPTY: Resource<never> = { at: 0, loading: false };
@@ -48,7 +51,11 @@ const wanted = new Map<string, string | undefined>();
  * flight under it. A request under a new fingerprint (settings changed while
  * one was running) starts its own fetch; the outdated answer is dropped.
  */
-export function load<T>(key: string, loader: (progress: (partial: T) => void) => Promise<T>, opts: { ttl: number; sk?: string; force?: boolean }): Promise<void> {
+export function load<T>(
+  key: string,
+  loader: (progress: (partial: T) => void) => Promise<T>,
+  opts: { ttl: number; sk?: string; force?: boolean; persist?: boolean },
+): Promise<void> {
   const prev = peek<T>(key);
   const fresh = prev.at > 0 && Date.now() - prev.at < opts.ttl && prev.sk === opts.sk && !prev.error;
   const flightKey = `${key}\u0000${opts.sk ?? ''}`;
@@ -62,18 +69,26 @@ export function load<T>(key: string, loader: (progress: (partial: T) => void) =>
   notify();
   const current = () => wanted.get(key) === opts.sk;
   // Pages that arrive before the last one show right away when nothing is on
-  // screen yet; a refresh of shown data swaps in only the complete answer.
-  const progress = (partial: T) => {
-    if (keep !== undefined || !current()) return;
-    entries.set(key, { ...peek<T>(key), data: partial, loading: true, sk: opts.sk });
+  // screen yet; a refresh of shown data (or of a snapshot) swaps in only the
+  // complete answer.
+  let partial = false;
+  const progress = (data: T) => {
+    const cur = peek<T>(key);
+    if (!current() || (cur.data !== undefined && !partial)) return;
+    partial = true;
+    entries.set(key, { ...cur, data, loading: true, sk: opts.sk });
     notify();
   };
   const p = loader(progress)
     .then((data) => {
-      if (current()) entries.set(key, { data, at: Date.now(), loading: false, sk: opts.sk });
+      if (!current()) return;
+      const at = Date.now();
+      entries.set(key, { data, at, loading: false, sk: opts.sk });
+      if (opts.persist) writeSnapshot(key, { data, at, sk: opts.sk });
     })
     .catch((e: unknown) => {
-      if (current()) entries.set(key, { data: keep, at: Date.now(), loading: false, sk: opts.sk, error: message(e) });
+      // A failed refresh keeps what is on screen (fetched data or a snapshot).
+      if (current()) entries.set(key, { data: peek<T>(key).data ?? keep, at: Date.now(), loading: false, sk: opts.sk, error: message(e) });
     })
     .finally(() => {
       inflight.delete(flightKey);
@@ -81,6 +96,23 @@ export function load<T>(key: string, loader: (progress: (partial: T) => void) =>
     });
   inflight.set(flightKey, p);
   return p;
+}
+
+const hydrated = new Set<string>();
+
+/**
+ * Paint the last snapshot of `key` while its first fetch runs — once per key
+ * per session, and only while nothing fresher is on screen.
+ */
+function hydrate(key: string, sk: string | undefined): void {
+  if (hydrated.has(key)) return;
+  hydrated.add(key);
+  void readSnapshot(key).then((snap) => {
+    const cur = entries.get(key);
+    if (!snap || snap.sk !== sk || cur?.data !== undefined || (cur && cur.at > 0 && !cur.error)) return;
+    entries.set(key, { ...(cur ?? EMPTY), data: snap.data, sk, stale: true } as Resource<unknown>);
+    notify();
+  });
 }
 
 /** Replace the cached data in place (optimistic update); no-op without data. */
@@ -104,15 +136,24 @@ export function invalidate(prefix: string): void {
 export function useResource<T>(
   key: string | undefined,
   loader: (progress: (partial: T) => void) => Promise<T>,
-  opts: { ttl: number; poll?: number; sk?: string },
+  opts: { ttl: number; poll?: number; sk?: string; persist?: boolean },
 ): Resource<T> & { reload: () => void } {
   useSyncExternalStore(subscribe, () => version);
   useEffect(() => {
     if (!key) return;
+    if (opts.persist) hydrate(key, opts.sk);
     void load(key, loader, opts);
     if (!opts.poll) return;
-    const timer = setInterval(() => void load(key, loader, opts), opts.poll);
-    return () => clearInterval(timer);
+    // No polling while the app is hidden; catch up as soon as it shows again.
+    const tick = () => {
+      if (typeof document === 'undefined' || !document.hidden) void load(key, loader, opts);
+    };
+    const timer = setInterval(tick, opts.poll);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
     // The loader is rebuilt every render; key + fingerprint identify it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, opts.sk, opts.poll, opts.ttl]);
@@ -130,6 +171,7 @@ export function useStoreVersion(): number {
 export function resetTrackerStore(): void {
   entries.clear();
   wanted.clear();
+  hydrated.clear();
   inflight.clear();
   notify();
 }

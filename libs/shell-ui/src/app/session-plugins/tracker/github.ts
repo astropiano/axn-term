@@ -4,6 +4,7 @@ import { forgeHost } from '../forge';
 import { parseJson, runCli } from './exec';
 import type {
   Board,
+  DetailFact,
   BoardColumn,
   BoardRef,
   ItemDetail,
@@ -362,10 +363,15 @@ const DETAIL_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
     __typename
     ... on Issue { id number title url state body createdAt updatedAt repository { nameWithOwner } author { login avatarUrl }
       assignees(first: 10) { nodes { login name avatarUrl } } labels(first: 20) { nodes { name color } }
-      comments(last: 50) { nodes { id body createdAt author { login avatarUrl } } } }
+      milestone { title url }
+      closedByPullRequestsReferences(first: 5, includeClosedPrs: true) { nodes { number url repository { nameWithOwner } } }
+      comments(last: 50) { totalCount nodes { id body createdAt author { login avatarUrl } } } }
     ... on PullRequest { id number title url state isDraft body createdAt updatedAt repository { nameWithOwner } author { login avatarUrl }
       assignees(first: 10) { nodes { login name avatarUrl } } labels(first: 20) { nodes { name color } }
-      comments(last: 50) { nodes { id body createdAt author { login avatarUrl } } } }
+      milestone { title url }
+      headRefName baseRefName reviewDecision mergeable additions deletions changedFiles
+      commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+      comments(last: 50) { totalCount nodes { id body createdAt author { login avatarUrl } } } }
   } }
 }`;
 
@@ -373,7 +379,35 @@ interface RawDetail extends RawContent {
   body?: string;
   createdAt?: string;
   author?: RawUser | null;
-  comments?: { nodes?: ({ id?: string; body?: string; createdAt?: string; author?: RawUser | null } | null)[] };
+  comments?: { totalCount?: number; nodes?: ({ id?: string; body?: string; createdAt?: string; author?: RawUser | null } | null)[] };
+  milestone?: { title?: string; url?: string } | null;
+  closedByPullRequestsReferences?: { nodes?: ({ number?: number; url?: string; repository?: { nameWithOwner?: string } } | null)[] };
+  headRefName?: string;
+  baseRefName?: string;
+  reviewDecision?: string | null;
+  mergeable?: string;
+  additions?: number;
+  deletions?: number;
+  changedFiles?: number;
+  commits?: { nodes?: ({ commit?: { statusCheckRollup?: { state?: string } | null } } | null)[] };
+}
+
+const lower = (v?: string | null) => (v ? v.toLowerCase() : undefined);
+
+export function githubFacts(raw: RawDetail): DetailFact[] {
+  const out: DetailFact[] = [];
+  if (raw.headRefName) out.push({ kind: 'branch', value: raw.baseRefName ? `${raw.headRefName} → ${raw.baseRefName}` : raw.headRefName });
+  const review = lower(raw.reviewDecision);
+  if (review) out.push({ kind: 'review', value: review });
+  const checks = lower(raw.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state);
+  if (checks) out.push({ kind: 'checks', value: checks === 'expected' ? 'pending' : checks });
+  if (raw.mergeable === 'CONFLICTING') out.push({ kind: 'mergeable', value: 'conflicting' });
+  if (raw.changedFiles !== undefined) out.push({ kind: 'changes', value: `+${raw.additions ?? 0} −${raw.deletions ?? 0} · ${raw.changedFiles}` });
+  if (raw.milestone?.title) out.push({ kind: 'milestone', value: raw.milestone.title, url: raw.milestone.url });
+  for (const pr of raw.closedByPullRequestsReferences?.nodes ?? []) {
+    if (pr?.number) out.push({ kind: 'linked', value: `${pr.repository?.nameWithOwner ?? ''}#${pr.number}`, url: pr.url });
+  }
+  return out;
 }
 
 export function detailOf(
@@ -411,6 +445,8 @@ export function detailOf(
         author: { login: c.author?.login ?? 'ghost', avatarUrl: c.author?.avatarUrl },
       })),
     assignedToMe: !!me && item.assignees.some((a) => a.login === me),
+    facts: githubFacts(raw),
+    commentCount: raw.comments?.totalCount,
     transitions,
   };
 }

@@ -3,6 +3,7 @@ import { jiraConfig, jiraRequest, type JiraConfig } from '../jira';
 import { runCommand } from './exec';
 import type {
   Board,
+  DetailFact,
   BoardColumn,
   BoardRef,
   ItemDetail,
@@ -60,8 +61,25 @@ interface RawIssue {
     created?: string;
     project?: { key?: string };
     description?: unknown;
-    comment?: { comments?: { id?: string; author?: RawUser; body?: unknown; created?: string }[] };
+    comment?: { total?: number; comments?: { id?: string; author?: RawUser; body?: unknown; created?: string }[] };
+    priority?: { name?: string } | null;
+    duedate?: string | null;
+    fixVersions?: { name?: string }[];
+    parent?: { key?: string; fields?: { summary?: string } } | null;
+    timetracking?: { originalEstimate?: string; remainingEstimate?: string } | null;
   };
+}
+
+export function jiraFacts(baseUrl: string, raw: RawIssue): DetailFact[] {
+  const f = raw.fields ?? {};
+  const out: DetailFact[] = [];
+  if (f.priority?.name) out.push({ kind: 'priority', value: f.priority.name });
+  if (f.parent?.key) out.push({ kind: 'linked', value: f.parent.fields?.summary ? `${f.parent.key} · ${f.parent.fields.summary}` : f.parent.key, url: `${baseUrl}/browse/${f.parent.key}` });
+  for (const v of f.fixVersions ?? []) if (v.name) out.push({ kind: 'milestone', value: v.name });
+  if (f.duedate) out.push({ kind: 'due', value: f.duedate });
+  const est = f.timetracking?.remainingEstimate ?? f.timetracking?.originalEstimate;
+  if (est) out.push({ kind: 'estimate', value: est });
+  return out;
 }
 
 const user = (u?: RawUser | null): TrackerUser | undefined =>
@@ -284,7 +302,7 @@ export const jiraProvider: TrackerProvider = {
     const c = config(settings);
     const k = encodeURIComponent(key);
     const [raw, tr, self] = await Promise.all([
-      call(c, 'GET', `/rest/api/3/issue/${k}?fields=${FIELDS},description,reporter,created,comment`) as Promise<RawIssue>,
+      call(c, 'GET', `/rest/api/3/issue/${k}?fields=${FIELDS},description,reporter,created,comment,priority,duedate,fixVersions,parent,timetracking`) as Promise<RawIssue>,
       call(c, 'GET', `/rest/api/3/issue/${k}/transitions`) as Promise<{
         transitions?: { id?: string; name?: string; to?: { statusCategory?: { key?: string } } }[];
       }>,
@@ -305,6 +323,8 @@ export const jiraProvider: TrackerProvider = {
         author: user(cm.author) ?? { login: 'unknown' },
       })),
       assignedToMe: !!self?.accountId && item.assignees.some((a) => a.login === self.accountId),
+      facts: jiraFacts(c.baseUrl, raw),
+      commentCount: f.comment?.total,
       transitions: (tr?.transitions ?? [])
         .filter((t) => t.id && t.name)
         .map((t) => ({ id: t.id!, name: t.name!, category: CATEGORIES[t.to?.statusCategory?.key ?? ''] })),

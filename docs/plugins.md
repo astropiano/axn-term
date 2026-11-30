@@ -521,8 +521,17 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   `repo:`, `type:`, `status:`, `is:open|closed|pr|issue|draft`, `-` negates;
   the Mine / Assignee / Label / Repository / Type chips write the same
   terms. Sort (board order, updated, number, title), Hide empty and
-  collapsed lanes persist per view. Keys: `/` filter, `r` refresh, Esc
-  closes the drawer.
+  collapsed lanes persist per view. Keys: `/` filter, `r` refresh, `j`/`k`
+  next/previous card, Esc closes the drawer. Dragging uses `@dnd-kit/core`
+  (pointer events and an overlay card — WebKitGTK's native drag image is
+  unusable). Caching: boards, board items and the inbox are snapshotted to
+  IndexedDB (`tracker/persist.ts`) and painted at once on the next open
+  while the fetch runs; polling pauses while the app is hidden and slows
+  to 3 / 10 min for boards over 500 / 2,000 items; resting the pointer on
+  a card prefetches its detail. The drawer shows provider facts (branch,
+  review decision, checks/pipeline, conflicts, diff size, milestone/fix
+  version, linked PRs or parent, priority, due date, weight, estimate) and
+  how many older comments live only in the browser.
   Settings: `github`, `github-host`, `github-status-field`, `gitlab`,
   `gitlab-host`, `gitlab-boards`, `jira`. Stories: `plugins/Tracker` (real
   providers against canned CLI output, `tracker/storyFixtures.ts`); live

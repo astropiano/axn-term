@@ -177,3 +177,59 @@ describe('store progress', () => {
 });
 
 export type { Board };
+
+describe('detail facts', () => {
+  it('github: branch, review, checks, conflicts, changes, milestone, linked PRs', async () => {
+    const { githubFacts } = await import('./github');
+    expect(
+      githubFacts({
+        headRefName: 'fix/x',
+        baseRefName: 'main',
+        reviewDecision: 'APPROVED',
+        mergeable: 'CONFLICTING',
+        additions: 3,
+        deletions: 1,
+        changedFiles: 2,
+        commits: { nodes: [{ commit: { statusCheckRollup: { state: 'EXPECTED' } } }] },
+        milestone: { title: 'v1' },
+        closedByPullRequestsReferences: { nodes: [{ number: 9, url: 'u', repository: { nameWithOwner: 'o/r' } }] },
+      } as never),
+    ).toEqual([
+      { kind: 'branch', value: 'fix/x → main' },
+      { kind: 'review', value: 'approved' },
+      { kind: 'checks', value: 'pending' },
+      { kind: 'mergeable', value: 'conflicting' },
+      { kind: 'changes', value: '+3 −1 · 2' },
+      { kind: 'milestone', value: 'v1', url: undefined },
+      { kind: 'linked', value: 'o/r#9', url: 'u' },
+    ]);
+  });
+
+  it('gitlab: pipeline, merge status, due date, weight', async () => {
+    const { gitlabFacts } = await import('./gitlab');
+    expect(
+      gitlabFacts({ source_branch: 'a', target_branch: 'main', head_pipeline: { status: 'failed', web_url: 'p' }, detailed_merge_status: 'not_approved', due_date: '2026-12-01', weight: 3 } as never),
+    ).toEqual([
+      { kind: 'branch', value: 'a → main' },
+      { kind: 'checks', value: 'failure', url: 'p' },
+      { kind: 'review', value: 'review_required' },
+      { kind: 'due', value: '2026-12-01' },
+      { kind: 'weight', value: '3' },
+    ]);
+  });
+
+  it('jira: priority, parent, fix versions, due, estimate', async () => {
+    const { jiraFacts } = await import('./jira');
+    expect(
+      jiraFacts('https://x', {
+        fields: { priority: { name: 'High' }, parent: { key: 'A-1', fields: { summary: 'Epic' } }, fixVersions: [{ name: '1.2' }], duedate: '2026-12-24', timetracking: { remainingEstimate: '2d' } },
+      } as never),
+    ).toEqual([
+      { kind: 'priority', value: 'High' },
+      { kind: 'linked', value: 'A-1 · Epic', url: 'https://x/browse/A-1' },
+      { kind: 'milestone', value: '1.2' },
+      { kind: 'due', value: '2026-12-24' },
+      { kind: 'estimate', value: '2d' },
+    ]);
+  });
+});

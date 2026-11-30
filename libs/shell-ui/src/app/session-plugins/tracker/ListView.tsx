@@ -20,17 +20,20 @@ const ItemRow = memo(function ItemRow({
   linked,
   pending,
   onOpen,
+  onHover,
 }: {
   item: TrackerItem;
   selected: boolean;
   linked: boolean;
   pending: boolean;
   onOpen: (item: TrackerItem) => void;
+  onHover?: (item: TrackerItem) => void;
 }) {
   return (
     <button
       type="button"
       onClick={() => onOpen(item)}
+      onPointerEnter={onHover ? () => onHover(item) : undefined}
       aria-pressed={selected}
       data-item-key={item.key}
       className={`grid h-9 w-full shrink-0 grid-cols-[16px_160px_minmax(0,1fr)_auto_64px_40px] items-center gap-3 rounded-[var(--radius-md)] px-3 text-left [contain:strict] focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--accent)] ${
@@ -87,6 +90,7 @@ export function ListView({
   linkedKeys,
   onToggleGroup,
   onOpen,
+  onHover,
 }: {
   board: Board;
   terms: FilterTerm[];
@@ -100,6 +104,7 @@ export function ListView({
   linkedKeys: Set<string>;
   onToggleGroup: (columnId: string) => void;
   onOpen: (item: TrackerItem) => void;
+  onHover?: (item: TrackerItem) => void;
 }) {
   const rows = useMemo(() => {
     const out: Row[] = [];
@@ -153,6 +158,7 @@ export function ListView({
               linked={linkedKeys.has(r.item.key)}
               pending={pendingKeys.has(r.item.key)}
               onOpen={onOpen}
+              onHover={onHover}
             />
           ),
         )}

@@ -117,6 +117,15 @@ function Row({
   );
 }
 
+/** The to-dos the inbox shows, in order: unread first, then newest. */
+export function inboxShown(todos: TodoEntry[], filter: InboxFilter, text: string): TodoEntry[] {
+  const q = text.trim().toLowerCase();
+  return todos
+    .filter((td) => filter === 'all' || inboxGroup(td) === filter)
+    .filter((td) => !q || `${td.title}\n${td.project ?? ''}\n${td.actor ?? ''}`.toLowerCase().includes(q))
+    .sort((a, b) => Number(b.unread) - Number(a.unread) || b.updatedAt.localeCompare(a.updatedAt));
+}
+
 export function InboxSkeleton() {
   return (
     <ul className="flex flex-col gap-1 p-3" aria-busy="true">
@@ -154,11 +163,7 @@ export function InboxView({
   onDone: (todo: TodoEntry) => void;
   onBrowser: (url: string) => void;
 }) {
-  const q = text.trim().toLowerCase();
-  const shown = todos
-    .filter((td) => filter === 'all' || inboxGroup(td) === filter)
-    .filter((td) => !q || `${td.title}\n${td.project ?? ''}\n${td.actor ?? ''}`.toLowerCase().includes(q))
-    .sort((a, b) => Number(b.unread) - Number(a.unread) || b.updatedAt.localeCompare(a.updatedAt));
+  const shown = inboxShown(todos, filter, text);
   if (shown.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-1 p-8 text-center">

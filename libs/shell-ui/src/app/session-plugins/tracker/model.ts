@@ -126,8 +126,37 @@ export interface ItemDetail {
   comments: TrackerComment[];
   /** Whether the viewer is among the assignees. */
   assignedToMe: boolean;
+  /** Extra properties the tracker knows (branch, review, checks, priority…), shown in the meta grid. */
+  facts?: DetailFact[];
+  /** Comments on the item in all; `comments` may hold only the latest. */
+  commentCount?: number;
   /** Transitions the tracker offers right now (Jira workflow, open/close elsewhere). */
   transitions: { id: string; name: string; category?: StateCategory }[];
+}
+
+/** A known property kind: the view owns the (translated) label and how the value reads. */
+export type FactKind =
+  | 'branch'
+  | 'review'
+  | 'checks'
+  | 'changes'
+  | 'mergeable'
+  | 'milestone'
+  | 'priority'
+  | 'due'
+  | 'weight'
+  | 'linked'
+  | 'estimate';
+
+/**
+ * `review`: approved | changes_requested | review_required.
+ * `checks`: success | failure | pending | error (pipeline / status rollup).
+ * `mergeable`: mergeable | conflicting | blocked.
+ */
+export interface DetailFact {
+  kind: FactKind;
+  value: string;
+  url?: string;
 }
 
 /** What a provider can do; the view hides what is absent (the seam rule: absent, not stubbed). */

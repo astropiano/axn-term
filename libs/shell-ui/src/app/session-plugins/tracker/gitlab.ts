@@ -4,6 +4,7 @@ import { forgeHost } from '../forge';
 import { parseJson, runCli } from './exec';
 import type {
   Board,
+  DetailFact,
   BoardColumn,
   BoardRef,
   ItemDetail,
@@ -89,6 +90,35 @@ interface RawIssue {
   references?: { full?: string };
   draft?: boolean;
   issue_type?: string;
+  milestone?: { title?: string; web_url?: string } | null;
+  due_date?: string | null;
+  weight?: number | null;
+  user_notes_count?: number;
+  source_branch?: string;
+  target_branch?: string;
+  detailed_merge_status?: string;
+  has_conflicts?: boolean;
+  head_pipeline?: { status?: string; web_url?: string } | null;
+  changes_count?: string | null;
+  time_stats?: { human_time_estimate?: string | null } | null;
+}
+
+const PIPELINE: Record<string, string> = { success: 'success', failed: 'failure', canceled: 'error', running: 'pending', pending: 'pending', created: 'pending' };
+
+export function gitlabFacts(raw: RawIssue): DetailFact[] {
+  const out: DetailFact[] = [];
+  if (raw.source_branch) out.push({ kind: 'branch', value: raw.target_branch ? `${raw.source_branch} → ${raw.target_branch}` : raw.source_branch });
+  const pipe = raw.head_pipeline?.status;
+  if (pipe && PIPELINE[pipe]) out.push({ kind: 'checks', value: PIPELINE[pipe]!, url: raw.head_pipeline?.web_url });
+  if (raw.has_conflicts) out.push({ kind: 'mergeable', value: 'conflicting' });
+  else if (raw.detailed_merge_status === 'not_approved') out.push({ kind: 'review', value: 'review_required' });
+  else if (raw.detailed_merge_status === 'mergeable') out.push({ kind: 'mergeable', value: 'mergeable' });
+  if (raw.changes_count) out.push({ kind: 'changes', value: `${raw.changes_count}` });
+  if (raw.milestone?.title) out.push({ kind: 'milestone', value: raw.milestone.title, url: raw.milestone.web_url });
+  if (raw.due_date) out.push({ kind: 'due', value: raw.due_date });
+  if (raw.weight != null) out.push({ kind: 'weight', value: String(raw.weight) });
+  if (raw.time_stats?.human_time_estimate) out.push({ kind: 'estimate', value: raw.time_stats.human_time_estimate });
+  return out;
 }
 
 const users = (list?: RawUser[]): TrackerUser[] =>
@@ -280,6 +310,8 @@ export function detailOf(
         author: { login: n.author?.username ?? 'ghost', name: n.author?.name, avatarUrl: n.author?.avatar_url },
       })),
     assignedToMe: !!me && item.assignees.some((a) => a.login === me),
+    facts: gitlabFacts(raw),
+    commentCount: raw.user_notes_count,
     transitions,
   };
 }
@@ -394,7 +426,8 @@ export const gitlabProvider: TrackerProvider = {
     if (!k) throw new Error(`GitLab: not an issue key: ${key}`);
     const [raw, notes, user] = await Promise.all([
       api<RawIssue>(k.host, itemPath(k)),
-      api<RawNote[]>(k.host, `${itemPath(k)}/notes?sort=asc&order_by=created_at&per_page=100`),
+      // The newest 100, shown oldest first.
+      api<RawNote[]>(k.host, `${itemPath(k)}/notes?sort=desc&order_by=created_at&per_page=100`).then((n) => (n ?? []).reverse()),
       currentUser(k.host).catch(() => undefined),
     ]);
     return detailOf(k.host, raw, notes ?? [], user?.username, k.mr);
