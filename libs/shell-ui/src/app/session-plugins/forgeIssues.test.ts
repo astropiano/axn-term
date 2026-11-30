@@ -8,6 +8,7 @@ import {
   parseIssueUrl,
   scanFullIssueRefs,
   sessionIssueCandidates,
+  searchAllPages,
   stateCategory,
   type ForgeIssueAdapter,
 } from './forgeIssues';
@@ -179,6 +180,8 @@ describe('gh adapter', () => {
       project: 'astropiano/axn-term',
       title: 'ACP follow-ups',
       state: 'opened',
+      status: 'opened',
+      statusCategory: 'new',
       url: 'https://github.com/astropiano/axn-term/issues/74',
       assignees: ['me'],
       labels: ['bug'],
@@ -206,28 +209,108 @@ describe('gh adapter', () => {
         },
       },
     });
-    expect(ghIssueAdapter.parseSearch(out, { host: 'github.com' })).toEqual([
-      {
-        key: 'github.com/o/r#9',
-        iid: 9,
-        project: 'o/r',
-        title: 'T',
-        state: 'closed',
-        url: 'https://github.com/o/r/issues/9',
-        assignees: ['a'],
-        labels: ['x'],
-        updatedAt: undefined,
-      },
-    ]);
+    expect(ghIssueAdapter.parseSearch(out, { host: 'github.com' })).toEqual({
+      issues: [
+        {
+          key: 'github.com/o/r#9',
+          iid: 9,
+          project: 'o/r',
+          title: 'T',
+          state: 'closed',
+          status: 'closed',
+          statusCategory: 'done',
+          url: 'https://github.com/o/r/issues/9',
+          assignees: ['a'],
+          labels: ['x'],
+          updatedAt: undefined,
+        },
+      ],
+      next: undefined,
+    });
   });
 
-  it('builds commands: -R host for GHES, quoted search, url-escaping', () => {
-    expect(ghIssueAdapter.projectIssueCommand('o/r', 5, 'github.com')).toContain("-R 'o/r'");
-    expect(ghIssueAdapter.projectIssueCommand('o/r', 5, 'ghes.corp')).toContain("-R 'ghes.corp/o/r'");
-    const cmd = ghIssueAdapter.searchCommand('repo:o/r is:open "hi"', 'github.com');
-    expect(cmd).toContain('gh api graphql');
-    expect(cmd).not.toContain('"hi"');
+  it('builds commands: graphql variables, GHES hostname, scope fallback', () => {
+    const one = ghIssueAdapter.projectIssueCommand('o/r', 5, 'github.com', { statusField: 'Stage' });
+    expect(one).toContain("-f owner='o' -f name='r' -F number=5");
+    expect(one).toContain("-f field='Stage'");
+    expect(one).not.toContain('--hostname');
+    // Without read:project the second, project-less query answers.
+    expect(one).toMatch(/out=\$\(gh api graphql .*projectItems.*\) && printf .* \|\| gh api graphql /);
+    expect(one.split('||').pop()).not.toContain('projectItems');
+    expect(ghIssueAdapter.projectIssueCommand('o/r', 5, 'ghes.corp')).toContain("--hostname 'ghes.corp'");
+    const cmd = ghIssueAdapter.searchCommand('repo:o/r is:open "hi" $(touch /tmp/x)', 'github.com', 'Y3Vy');
+    expect(cmd).toContain(`-f q='repo:o/r is:open "hi" $(touch /tmp/x)'`);
+    expect(cmd).toContain("-f after='Y3Vy'");
+    expect(cmd).toContain('first: 100');
     expect(ghIssueAdapter.isNotFound('Could not resolve to an Issue')).toBe(true);
+  });
+
+  it('takes the project status field as status, falls back to open/closed', () => {
+    const item = (title: string, owner: string, number: number, name?: string) => ({
+      project: { title, number, owner: { login: owner } },
+      fieldValueByName: name
+        ? { name, field: { options: [{ name: 'Todo' }, { name: 'In progress' }, { name: 'In review' }, { name: 'Done' }] } }
+        : null,
+    });
+    const issue = (state: string, items: unknown[]) =>
+      JSON.stringify({
+        data: {
+          repository: {
+            issue: {
+              number: 3,
+              title: 'T',
+              state,
+              url: 'https://github.com/o/r/issues/3',
+              assignees: { nodes: [] },
+              labels: { nodes: [] },
+              projectItems: { nodes: items },
+            },
+          },
+        },
+      });
+    const ctx = { host: 'github.com', project: 'o/r' };
+    const open = issue('OPEN', [item('Other', 'o', 1), item('Roadmap', 'o', 2, 'In review')]);
+    expect(ghIssueAdapter.parseIssue(open, ctx)).toMatchObject({ status: 'In review', statusCategory: 'indeterminate' });
+    expect(ghIssueAdapter.parseIssue(issue('OPEN', [item('R', 'o', 2, 'Todo')]), ctx)).toMatchObject({
+      status: 'Todo',
+      statusCategory: 'new',
+    });
+    // `projects` narrows which project counts.
+    expect(ghIssueAdapter.parseIssue(open, { ...ctx, section: { projects: 'o/1' } })).toMatchObject({ status: 'opened' });
+    expect(ghIssueAdapter.parseIssue(open, { ...ctx, section: { projects: 'roadmap' } })).toMatchObject({ status: 'In review' });
+    // Closed beats a stale column.
+    expect(ghIssueAdapter.parseIssue(issue('CLOSED', [item('R', 'o', 2, 'In review')]), ctx)).toMatchObject({
+      status: 'closed',
+      statusCategory: 'done',
+    });
+    expect(ghIssueAdapter.parseIssue(JSON.stringify({ data: { repository: { issue: null } } }), ctx)).toBeUndefined();
+  });
+
+  it('pages the search to the end (cursor), at most 10 pages', async () => {
+    const page = (n: number, more: boolean) =>
+      JSON.stringify({
+        data: {
+          search: {
+            pageInfo: { hasNextPage: more, endCursor: `c${n}` },
+            nodes: [{ number: n, title: 't', state: 'OPEN', url: `https://github.com/o/r/issues/${n}`, repository: { nameWithOwner: 'o/r' } }],
+          },
+        },
+      });
+    const cmds: string[] = [];
+    const issues = await searchAllPages(ghIssueAdapter, 'is:open', 'github.com', undefined, async (cmd) => {
+      cmds.push(cmd);
+      const n = cmds.length;
+      return page(n, n < 3);
+    });
+    expect(issues.map((i) => i.iid)).toEqual([1, 2, 3]);
+    expect(cmds[0]).not.toContain('-f after=');
+    expect(cmds[2]).toContain("-f after='c2'");
+    const endless: string[] = [];
+    await searchAllPages(ghIssueAdapter, 'is:open', 'github.com', undefined, async (cmd) => {
+      endless.push(cmd);
+      return page(endless.length, true);
+    });
+    expect(endless).toHaveLength(10);
   });
 });
 
@@ -252,6 +335,8 @@ describe('glab adapter', () => {
       project: 'g/p',
       title: 'More usage',
       state: 'opened',
+      status: 'opened',
+      statusCategory: 'new',
       url: 'https://gitlab.com/g/p/-/work_items/2',
       assignees: ['me'],
       labels: ['docs'],
@@ -260,18 +345,65 @@ describe('glab adapter', () => {
   });
 
   it('parses the issues search array', () => {
-    expect(glabIssueAdapter.parseSearch(JSON.stringify([raw, { iid: 0 }]), { host: 'gitlab.com' })).toHaveLength(1);
-    expect(glabIssueAdapter.parseSearch('nope', { host: 'gitlab.com' })).toEqual([]);
+    expect(glabIssueAdapter.parseSearch(JSON.stringify([raw, { iid: 0 }]), { host: 'gitlab.com' }).issues).toHaveLength(1);
+    expect(glabIssueAdapter.parseSearch('nope', { host: 'gitlab.com' })).toEqual({ issues: [] });
   });
 
   it('builds commands: :fullpath in repo, encoded project path, filter query', () => {
-    expect(glabIssueAdapter.sessionIssueCommand(4)).toContain('projects/:fullpath/issues/4');
+    expect(glabIssueAdapter.sessionIssueCommand(4)).toContain("'projects/:fullpath/issues/4'");
     expect(glabIssueAdapter.projectIssueCommand('g/sub/p', 4, 'gl.internal')).toContain(
-      "projects/g%2Fsub%2Fp/issues/4\" --hostname 'gl.internal'",
+      "'projects/g%2Fsub%2Fp/issues/4' --hostname 'gl.internal'",
     );
-    const cmd = glabIssueAdapter.searchCommand('scope=assigned_to_me&state=opened', 'gitlab.com');
-    expect(cmd).toContain('issues?scope=assigned_to_me&state=opened&per_page=100');
+    const cmd = glabIssueAdapter.searchCommand('scope=assigned_to_me&state=opened&per_page=20', 'gitlab.com');
+    expect(cmd).toContain("'issues?scope=assigned_to_me&state=opened&per_page=100&page=1'");
+    expect(glabIssueAdapter.searchCommand('state=opened', 'gitlab.com', '3')).toContain('&page=3');
     expect(cmd).not.toContain('--hostname');
+  });
+
+  it('keeps the search query out of the shell (regression: command injection)', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const { existsSync, mkdtempSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const dir = mkdtempSync(join(tmpdir(), 'glab-inject-'));
+    const marker = join(dir, 'x');
+    const query = `scope=all$(touch ${marker})\`touch ${marker}\`";touch ${marker};"`;
+    const cmd = glabIssueAdapter.searchCommand(query, 'gitlab.com');
+    expect(cmd).toContain(`'issues?scope=all$(touch ${marker})`);
+    // Run it with a stub glab that prints its arguments: nothing may be executed.
+    execFileSync('sh', ['-c', `glab() { printf '%s\\n' "$@"; }; command() { return 0; }; ${cmd}`]);
+    expect(existsSync(marker)).toBe(false);
+    const args = execFileSync('sh', ['-c', `glab() { printf '%s\\n' "$@"; }; command() { return 0; }; ${cmd}`]).toString();
+    expect(args.split('\n')[1]).toBe(`issues?${query}&per_page=100&page=1`);
+  });
+
+  it('pages the search until a short page', async () => {
+    const rows = (n: number) => JSON.stringify(Array.from({ length: n }, (_, i) => ({ ...raw, iid: i + 1 + (n === 100 ? 0 : 1000) })));
+    const cmds: string[] = [];
+    const issues = await searchAllPages(glabIssueAdapter, 'state=opened', 'gitlab.com', undefined, async (cmd) => {
+      cmds.push(cmd);
+      return rows(cmds.length < 3 ? 100 : 7);
+    });
+    expect(cmds.map((c) => /page=(\d+)'/.exec(c)?.[1])).toEqual(['1', '2', '3']);
+    expect(issues).toHaveLength(107);
+  });
+
+  it('takes the status from status labels or a scoped label', () => {
+    const parse = (labels: string[], section?: Record<string, unknown>, state = 'opened') =>
+      glabIssueAdapter.parseIssue(JSON.stringify({ ...raw, state, labels }), { host: 'gitlab.com', project: 'g/p', section });
+    expect(parse(['docs', 'workflow::In review'])).toMatchObject({ status: 'In review', statusCategory: 'indeterminate' });
+    expect(parse(['workflow::done'])).toMatchObject({ status: 'done', statusCategory: 'done' });
+    expect(parse(['workflow::ready'])).toMatchObject({ statusCategory: 'new' });
+    expect(parse(['team::Doing'], { statusScope: 'team' })).toMatchObject({ status: 'Doing' });
+    expect(parse(['workflow::Doing'], { statusScope: '' })).toMatchObject({ status: 'opened', statusCategory: 'new' });
+    // Board-list labels win over the scope; category by position.
+    const lists = { statusLabels: 'Next, Doing, Review' };
+    expect(parse(['doing', 'workflow::x'], lists)).toMatchObject({ status: 'Doing', statusCategory: 'indeterminate' });
+    expect(parse(['Next'], lists)).toMatchObject({ status: 'Next', statusCategory: 'new' });
+    expect(parse(['Review'], lists)).toMatchObject({ status: 'Review', statusCategory: 'done' });
+    // Label objects (with_labels_details) work too.
+    expect(parse([{ name: 'workflow::Doing' } as unknown as string])).toMatchObject({ status: 'Doing' });
+    expect(parse(['workflow::Doing'], undefined, 'closed')).toMatchObject({ status: 'closed', statusCategory: 'done' });
   });
 });
 
