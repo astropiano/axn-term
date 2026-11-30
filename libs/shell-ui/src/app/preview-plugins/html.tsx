@@ -84,6 +84,10 @@ async function enhanceDom(
   const codeBlocks = [...root.querySelectorAll('code.language-mermaid')];
   for (const [index, code] of codeBlocks.entries()) {
     if (!live()) return;
+    // Already a diagram: its source stays inside the holder for "Show code",
+    // and the effect can run twice on one mount (StrictMode, an interrupted
+    // first pass) — a second pass must not wrap it again.
+    if (code.closest('.axn-mermaid')) continue;
     const host = code.closest('pre') ?? code;
     const holder = document.createElement('div');
     holder.className = 'axn-mermaid';

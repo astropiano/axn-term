@@ -174,6 +174,44 @@ describe('open a picture in its own tab', () => {
     expect(host.querySelector('.axn-prose > pre')).toBeNull();
   });
 
+  it('does not wrap a diagram twice when the render effect runs again', async () => {
+    const { StrictMode } = await import('react');
+    const { HtmlPreview } = await import('./html');
+    const { SettingsProvider } = await import('../../SettingsProvider');
+    const ctx: FilePreviewContext = {
+      path: '/d.md',
+      resolvedPath: '/d.md',
+      pluginSettings: {},
+      readFile: async () => '',
+      readBytes: async () => new Uint8Array(),
+      readSibling: async () => new Uint8Array(),
+    };
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(
+        <StrictMode>
+          <SettingsProvider>
+            <I18nProvider i18n={i18n}>
+              <HtmlPreview
+                html={'<pre><code class="language-mermaid">graph TD; A-->B</code></pre><pre><code class="language-mermaid">graph TD; C-->D</code></pre>'}
+                ctx={ctx}
+              />
+            </I18nProvider>
+          </SettingsProvider>
+        </StrictMode>,
+      );
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    const holders = [...host.querySelectorAll<HTMLElement>('.axn-mermaid')];
+    expect(holders.map((h) => h.dataset.axnDiagram)).toEqual(['0', '1']);
+    for (const h of holders) {
+      expect(h.querySelector(':scope > .axn-mermaid-diagram svg')).not.toBeNull();
+      expect(h.querySelector(':scope > .axn-mermaid-source')).not.toBeNull();
+    }
+  });
+
   it('switches a hovered diagram between picture and source', async () => {
     await renderHtml('<pre><code class="language-mermaid">graph TD; A-->B</code></pre>');
     const holder = host.querySelector<HTMLElement>('.axn-mermaid')!;
