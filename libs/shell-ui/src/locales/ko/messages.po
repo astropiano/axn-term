@@ -30,7 +30,7 @@ msgid "{0} issues"
 msgstr "{0} 이슈"
 
 #. placeholder {0}: board.data.items.length.toLocaleString()
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:471
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:473
 msgid "{0} items"
 msgstr "{0}개 항목"
 
@@ -150,7 +150,7 @@ msgid "Agents"
 msgstr "에이전트"
 
 #: libs/shell-ui/src/app/session-plugins/TagFilter.tsx:66
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:508
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:510
 msgid "All"
 msgstr "전체"
 
@@ -187,7 +187,7 @@ msgid "Assign me"
 msgstr "나에게 할당"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:28
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:510
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:512
 msgid "Assigned"
 msgstr "할당됨"
 
@@ -196,7 +196,7 @@ msgstr "할당됨"
 msgid "Assigned to me / authored without assignee"
 msgstr "나에게 할당됨 / 담당자 없이 작성됨"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:423
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:425
 msgid "Assignee"
 msgstr "담당자"
 
@@ -243,13 +243,13 @@ msgstr "바이너리 파일"
 msgid "Blocked"
 msgstr "차단됨"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:366
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:397
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:409
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:368
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:399
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:411
 msgid "Board"
 msgstr "보드"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:481
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:483
 msgid "Board order"
 msgstr "보드 순서"
 
@@ -334,7 +334,7 @@ msgstr "CI 활동"
 msgid "Clean up old drafts…"
 msgstr "오래된 초안 정리…"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:452
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:454
 msgid "Clear"
 msgstr "지우기"
 
@@ -392,8 +392,8 @@ msgstr "프로그램의 클립보드 쓰기"
 #: libs/shell-ui/src/app/session-plugins/jira.tsx:748
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:183
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:387
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:191
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:389
 #: libs/shell-ui/src/app/SessionPanel.tsx:864
 #: libs/shell-ui/src/app/SettingsModal.tsx:170
 msgid "Close"
@@ -572,7 +572,7 @@ msgstr "파일을 YAML로 파싱할 수 없습니다."
 msgid "Could not start agent command \"{command}\"."
 msgstr "에이전트 명령 \"{command}\"을(를) 시작할 수 없습니다."
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:655
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:657
 msgid "Create a project on GitHub — its Status field becomes the board's columns."
 msgstr "GitHub에서 프로젝트를 만드세요 — Status 필드가 보드의 열이 됩니다."
 
@@ -652,8 +652,8 @@ msgstr "디렉터리"
 msgid "disabled"
 msgstr "비활성화됨"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:531
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:531
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:533
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:533
 #: libs/shell-ui/src/app/ShellApp.tsx:352
 msgid "Dismiss"
 msgstr "무시"
@@ -725,7 +725,7 @@ msgstr "Devin 작업 파서 활성화"
 msgid "Enable remote — show the Remote console in the rail"
 msgstr "리모트 활성화 — 레일에 리모트 콘솔 표시"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:329
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:331
 msgid "Enable the worktrees plugin and open a session to start a worktree."
 msgstr "worktrees 플러그인을 켜고 세션을 열어 worktree를 시작하세요."
 
@@ -798,11 +798,11 @@ msgstr "파일 미리보기"
 msgid "File previews"
 msgstr "파일 미리보기"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:379
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:381
 msgid "Filter"
 msgstr "필터"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:378
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:380
 msgid "Filter — try label:bug is:pr"
 msgstr "필터 — 예: label:bug is:pr"
 
@@ -838,7 +838,7 @@ msgstr "세션 필터…"
 msgid "Filter settings…"
 msgstr "설정 필터…"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:378
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:380
 msgid "Filter to-dos"
 msgstr "할 일 필터"
 
@@ -890,7 +890,7 @@ msgstr "열려 있는 세션의 원격 저장소에서 찾음"
 msgid "General"
 msgstr "일반"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:488
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:490
 msgid "Hide empty"
 msgstr "빈 항목 숨기기"
 
@@ -930,11 +930,11 @@ msgstr "가져왔습니다."
 msgid "in progress"
 msgstr "진행 중"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:365
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:367
 msgid "Inbox"
 msgstr "받은 편지함"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:504
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:506
 msgid "Inbox filter"
 msgstr "받은 편지함 필터"
 
@@ -979,7 +979,7 @@ msgstr "Jira"
 msgid "Jira tickets"
 msgstr "Jira 티켓"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:431
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:433
 msgid "Label"
 msgstr "레이블"
 
@@ -995,11 +995,11 @@ msgstr "라벨"
 msgid "Language"
 msgstr "언어"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:405
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:407
 msgid "Layout"
 msgstr "레이아웃"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:483
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:485
 msgid "Least recently updated"
 msgstr "오래전에 업데이트됨"
 
@@ -1031,11 +1031,11 @@ msgstr "줄 간격"
 msgid "Linked"
 msgstr "연결됨"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:410
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:412
 msgid "List"
 msgstr "목록"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:652
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:654
 msgid "List the projects or groups whose boards you want under gitlab-boards in the tracker settings."
 msgstr "트래커 설정의 gitlab-boards에 보드를 볼 프로젝트나 그룹을 적어 주세요."
 
@@ -1050,12 +1050,12 @@ msgstr "목록 보기"
 
 #. placeholder {0}: board.data.items.length.toLocaleString()
 #. placeholder {1}: boardTotal.toLocaleString()
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:467
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:469
 msgid "Loading {0} of {1}"
 msgstr "{1}개 중 {0}개 불러오는 중"
 
 #. placeholder {0}: board.data.items.length.toLocaleString()
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:468
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:470
 msgid "Loading {0}…"
 msgstr "{0}개 불러오는 중…"
 
@@ -1088,11 +1088,11 @@ msgstr "실행 파일 이름이나 플러그인 ID를 Lucide 아이콘(예: Bot,
 #~ msgstr "실행 파일 이름을 Lucide 아이콘(예: Bot, SquareTerminal) 또는 SVG 태그에 매핑합니다."
 
 #. placeholder {0}: inboxShown(todos.data ?? [], inboxFilter, filter).length
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:520
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:522
 msgid "Mark {0} done?"
 msgstr "{0}개를 완료로 표시할까요?"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:521
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:523
 msgid "Mark all done"
 msgstr "모두 완료로 표시"
 
@@ -1105,7 +1105,7 @@ msgstr "완료로 표시"
 msgid "Mentioned"
 msgstr "멘션됨"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:511
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:513
 msgid "Mentions"
 msgstr "멘션"
 
@@ -1122,7 +1122,7 @@ msgstr "머지 요청"
 msgid "Milestone"
 msgstr "마일스톤"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:416
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:418
 msgid "Mine"
 msgstr "내 항목"
 
@@ -1224,11 +1224,11 @@ msgstr "이 창에 새 워크스페이스 “{name}”"
 msgid "New worktree session"
 msgstr "새 워크트리 세션"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:654
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:656
 msgid "No board was found for the Jira project keys in your jira settings."
 msgstr "jira 설정의 Jira 프로젝트 키에 해당하는 보드가 없습니다."
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:659
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:661
 msgid "No boards yet"
 msgstr "아직 보드가 없습니다"
 
@@ -1244,7 +1244,7 @@ msgstr "설명이 없습니다."
 msgid "No icons configured — every session shows the default terminal icon."
 msgstr "설정된 아이콘이 없습니다 — 모든 세션에 기본 터미널 아이콘이 표시됩니다."
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:435
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:437
 msgid "No label"
 msgstr "레이블 없음"
 
@@ -1293,7 +1293,7 @@ msgstr "아직 태그가 없습니다 — 위에 입력하세요."
 msgid "No to-do matches this filter."
 msgstr "이 필터에 맞는 할 일이 없습니다."
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:189
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:197
 msgid "No tracker is connected"
 msgstr "연결된 트래커가 없습니다"
 
@@ -1351,7 +1351,7 @@ msgstr "필터에 맞는 항목이 없습니다"
 msgid "now"
 msgstr "방금"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:484
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:486
 msgid "Number"
 msgstr "번호"
 
@@ -1408,8 +1408,8 @@ msgid "Open file"
 msgstr "파일 열기"
 
 #. placeholder {0}: provider.name
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:494
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:495
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:496
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:497
 msgid "Open in {0}"
 msgstr "{0}에서 열기"
 
@@ -1461,7 +1461,7 @@ msgstr "열기…"
 msgid "or a command printing the URL, e.g. launchpad url mr"
 msgstr "또는 URL을 출력하는 명령(예: launchpad url mr)"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:512
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:514
 msgid "Other"
 msgstr "기타"
 
@@ -1514,7 +1514,7 @@ msgstr "폴더 선택 — 새 세션이 여기서 시작됩니다"
 msgid "Plugins"
 msgstr "플러그인"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:381
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:383
 msgid "Press / to focus. Qualifiers: assignee:@me, label:, repo:, type:, status:, is:open|closed|pr|issue — prefix - to exclude."
 msgstr "/ 로 포커스. 한정자: assignee:@me, label:, repo:, type:, status:, is:open|closed|pr|issue — 앞에 - 를 붙이면 제외."
 
@@ -1584,7 +1584,7 @@ msgstr "RAM 사용량"
 msgid "Ready to merge"
 msgstr "병합 가능"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:482
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:484
 msgid "Recently updated"
 msgstr "최근 업데이트됨"
 
@@ -1597,7 +1597,7 @@ msgstr "최근 업데이트됨"
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1680
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1681
 #: libs/shell-ui/src/app/session-plugins/scratchpad.tsx:823
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:384
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:386
 msgid "Refresh"
 msgstr "새로 고침"
 
@@ -1679,7 +1679,7 @@ msgstr "이름 바꾸기…"
 msgid "Render session summaries (set via axn-session-summary)"
 msgstr "세션 요약 표시 (axn-session-summary로 설정)"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:440
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:442
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx:411
 msgid "Repository"
 msgstr "저장소"
@@ -1734,8 +1734,8 @@ msgstr "뷰포트 재개"
 
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:198
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:372
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:531
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:531
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:533
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:533
 msgid "Retry"
 msgstr "다시 시도"
 
@@ -1769,7 +1769,7 @@ msgstr "리뷰 필요"
 msgid "Review worktree changes"
 msgstr "워크트리 변경 사항 검토"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:509
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:511
 msgid "Reviews"
 msgstr "리뷰"
 
@@ -1802,7 +1802,7 @@ msgstr "저장"
 msgid "Save workspace set"
 msgstr "워크스페이스 세트 저장"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:461
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:463
 msgid "Saved copy · refreshing"
 msgstr "저장된 사본 · 새로 고치는 중"
 
@@ -1986,7 +1986,7 @@ msgstr "로그인됨"
 msgid "Signed in as {0}"
 msgstr "{0}(으)로 로그인됨"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:476
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:478
 msgid "Sort"
 msgstr "정렬"
 
@@ -2180,7 +2180,7 @@ msgid "This window"
 msgstr "이 창"
 
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:246
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:485
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:487
 msgid "Title"
 msgstr "제목"
 
@@ -2189,9 +2189,9 @@ msgid "to do"
 msgstr "할 일"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/index.tsx:52
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:181
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:350
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:353
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:189
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:352
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:355
 msgid "Tracker"
 msgstr "트래커"
 
@@ -2199,12 +2199,12 @@ msgstr "트래커"
 msgid "Turn into workspace"
 msgstr "워크스페이스로 전환"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:191
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:199
 msgid "Turn on GitHub or GitLab in the tracker section of Settings → Plugins (they use your gh / glab login), or set up the Jira plugin."
 msgstr "설정 → 플러그인의 트래커 섹션에서 GitHub나 GitLab을 켜거나(gh / glab 로그인 사용) Jira 플러그인을 설정하세요."
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:276
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:448
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:450
 msgid "Type"
 msgstr "유형"
 
@@ -2229,7 +2229,7 @@ msgstr "파일을 읽을 수 없음"
 msgid "Unassign me"
 msgstr "할당 해제"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:427
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:429
 msgid "Unassigned"
 msgstr "미할당"
 
@@ -2267,7 +2267,7 @@ msgstr "\\uc0ac\\uc6a9\\uc790 \\ud1a0\\ud070"
 #~ msgid "User token (optional)"
 #~ msgstr "\\uc0ac\\uc6a9\\uc790 \\ud1a0\\ud070(\\uc120\\ud0dd \\uc0ac\\ud56d)"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:361
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:363
 msgid "View"
 msgstr "보기"
 
