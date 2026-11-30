@@ -27,7 +27,8 @@ import { trackerSection } from './settings';
 
 export const NO_STATUS = '__none';
 const ITEM_PAGE = 100;
-const ITEM_MAX = 500;
+/** Projects v2 hold at most 50k items; this is a guard against a runaway loop, not a page budget. */
+const ITEM_MAX = 50_000;
 
 export function githubHost(settings: PluginSettings): string {
   return forgeHost(trackerSection(settings).githubHost) ?? 'github.com';
@@ -232,9 +233,11 @@ export function projectRefs(data: {
 }
 
 const BOARD_QUERY = `query($id: ID!, $after: String, $first: Int!) {
+  viewer { login }
   node(id: $id) { ... on ProjectV2 {
     fields(first: 50) { nodes { ... on ProjectV2SingleSelectField { id name options { id name color } } } }
     items(first: $first, after: $after) {
+      totalCount
       pageInfo { hasNextPage endCursor }
       nodes {
         id isArchived
@@ -258,9 +261,10 @@ interface RawItem {
 }
 
 interface RawBoardPage {
+  viewer?: { login?: string };
   node?: {
     fields?: { nodes?: (RawField | null)[] };
-    items?: { pageInfo?: { hasNextPage?: boolean; endCursor?: string }; nodes?: (RawItem | null)[] };
+    items?: { totalCount?: number; pageInfo?: { hasNextPage?: boolean; endCursor?: string }; nodes?: (RawItem | null)[] };
   } | null;
 }
 
@@ -288,6 +292,8 @@ export function boardFromPages(host: string, ref: BoardRef, pages: RawBoardPage[
     placement,
     items,
     truncated: !!last?.hasNextPage,
+    total: pages[0]?.node?.items?.totalCount,
+    viewer: pages[0]?.viewer?.login,
     meta: { projectId: ref.id, fieldId: field?.id ?? '' },
   };
 }
@@ -448,7 +454,7 @@ export const githubProvider: TrackerProvider = {
     return projectRefs(data);
   },
 
-  async loadBoard(ref, settings) {
+  async loadBoard(ref, settings, onProgress) {
     const host = githubHost(settings);
     const field = String(trackerSection(settings).githubStatusField || 'Status');
     const pages: RawBoardPage[] = [];
@@ -458,6 +464,7 @@ export const githubProvider: TrackerProvider = {
       pages.push(page);
       const info = page.node?.items?.pageInfo;
       after = info?.hasNextPage ? info.endCursor : undefined;
+      if (after) onProgress?.(boardFromPages(host, ref, pages, field));
     } while (after && pages.length * ITEM_PAGE < ITEM_MAX);
     return boardFromPages(host, ref, pages, field);
   },
@@ -483,8 +490,10 @@ export const githubProvider: TrackerProvider = {
 
   async listTodos(settings) {
     const host = githubHost(settings);
-    const list = await rest<RawNotification[]>(host, `'notifications?all=false&per_page=50'`);
-    return (list ?? []).map((n) => notificationToTodo(host, n)).filter((t): t is TodoEntry => !!t);
+    // --slurp wraps the pages in one array: [[...page1], [...page2]].
+    const pages = await rest<RawNotification[][]>(host, `'notifications?all=false&per_page=100' --paginate --slurp`);
+    const list = (pages ?? []).flat();
+    return list.map((n) => notificationToTodo(host, n)).filter((t): t is TodoEntry => !!t);
   },
 
   async markTodoDone(todo, settings) {

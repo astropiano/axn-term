@@ -23,6 +23,8 @@ export interface DetailActions {
   onStartWorktree?: () => void;
   onBrowser?: (url: string) => void;
   onCopy?: (text: string) => void;
+  /** The board's columns, when the item sits on the board shown: picking one moves the card. */
+  board?: { columns: { id: string; name: string }[]; current?: string; onMove: (columnId: string) => void };
 }
 
 /**
@@ -144,6 +146,17 @@ export function DetailDrawer({
 
           {shown && (
             <dl className="grid grid-cols-[84px_1fr] gap-x-3 gap-y-2">
+              {actions.board && actions.board.current !== undefined && (
+                <Meta label={t`Status`}>
+                  <Dropdown
+                    ariaLabel={t`Status`}
+                    value={actions.board.current}
+                    widthClass="w-56"
+                    options={actions.board.columns.map((c) => ({ value: c.id, label: c.name }))}
+                    onChange={(id) => id !== actions.board!.current && actions.board!.onMove(id)}
+                  />
+                </Meta>
+              )}
               {shown.project && (
                 <Meta label={t`Project`}>
                   <span className="truncate font-mono text-[11px]">{shown.project}</span>

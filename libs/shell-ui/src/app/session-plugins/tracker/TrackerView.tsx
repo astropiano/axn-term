@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '@lingui/core/macro';
-import { ExternalLink, Inbox, KanbanSquare, RefreshCw, Search, X } from 'lucide-react';
+import { ExternalLink, FolderGit2, Inbox, KanbanSquare, List, RefreshCw, Search, Shapes, Tag, User, UserCheck, X } from 'lucide-react';
 import { fieldClass, ghostButtonClass, quietButtonClass } from '../../chromeStyles';
 import { Dropdown } from '../../Dropdown';
 import { PanelHeader, PanelHeaderButton, PanelHeaderSpacer } from '../../PanelHeader';
@@ -9,12 +9,19 @@ import { textTargetActions } from '../../textTargets';
 import { shellServices } from '../../../services';
 import { sessionDisplayName, type ShellSession } from '../../../types';
 import type { PluginSettings } from '../../pluginSettings';
-import { BoardSkeleton, BoardView } from './BoardView';
+import { BoardSkeleton, BoardView, NO_STATUS_ID } from './BoardView';
+import { FacetMenu, ToggleChip } from './FilterBar';
+import { ListSkeleton, ListView } from './ListView';
 import { DetailDrawer } from './DetailDrawer';
 import { InboxSkeleton, InboxView, inboxGroup, type InboxFilter } from './InboxView';
 import {
+  boardFacets,
+  filterTerm,
+  parseFilter,
+  setFilterTerm,
   trackerProviders,
   withPlacement,
+  type SortOrder,
   type Board,
   type BoardColumn,
   type BoardRef,
@@ -34,6 +41,12 @@ export interface TrackerAppState {
   mode?: TrackerMode;
   /** Last board per provider. */
   boards?: Record<string, string>;
+  /** Board shown as lanes or as a grouped list. */
+  layout?: 'board' | 'list';
+  sort?: SortOrder;
+  hideEmpty?: boolean;
+  /** Collapsed column ids per board key. */
+  collapsed?: Record<string, string[]>;
 }
 
 const BOARDS_TTL = 10 * 60_000;
@@ -99,7 +112,7 @@ export function TrackerView({
   const boardId = appState.boards?.[provider?.id ?? ''];
   const boardRef = boards.data?.find((b) => b.id === boardId) ?? boards.data?.[0];
   const boardKey = provider && boardRef && mode === 'board' ? `board:${provider.id}:${boardRef.id}` : undefined;
-  const board = useResource<Board>(boardKey, () => provider!.loadBoard!(boardRef!, settings), {
+  const board = useResource<Board>(boardKey, (progress) => provider!.loadBoard!(boardRef!, settings, progress), {
     ttl: BOARD_TTL,
     poll: BOARD_TTL,
     sk,
@@ -117,6 +130,33 @@ export function TrackerView({
 
   const linked = useMemo(() => sessionItemKeys(sessions, settings), [sessions, settings]);
   const linkedKeys = useMemo(() => new Set(linked.keys()), [linked]);
+
+  const terms = useMemo(() => parseFilter(filter), [filter]);
+  const facets = useMemo(() => boardFacets(board.data?.items ?? []), [board.data?.items]);
+  const layout = appState.layout ?? 'board';
+  const sort: SortOrder = appState.sort ?? 'board';
+  const collapsed = useMemo(() => new Set(boardKey ? (appState.collapsed?.[boardKey] ?? []) : []), [appState.collapsed, boardKey]);
+  const filterInput = useRef<HTMLInputElement>(null);
+
+  // A stable card handler, so memoised cards skip re-rendering.
+  const openItemRef = useRef<(item: TrackerItem) => void>(() => {});
+  const openItem = useCallback((item: TrackerItem) => openItemRef.current(item), []);
+  const refreshRef = useRef<() => void>(() => {});
+
+  // `/` focuses the filter, `r` refreshes, Esc closes the drawer — outside text fields.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey || el?.closest('input, textarea, [contenteditable="true"], .xterm')) return;
+      if (e.key === '/') {
+        e.preventDefault();
+        filterInput.current?.focus();
+      } else if (e.key === 'r') refreshRef.current();
+      else if (e.key === 'Escape') setSelected(undefined);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   if (!provider) {
     return (
@@ -149,6 +189,19 @@ export function TrackerView({
     updateAppState({ boards: { ...(appState.boards ?? {}), [provider.id]: id } });
   };
 
+  openItemRef.current = (item) =>
+    item.kind === 'draft' || !provider.loadDetail
+      ? item.url && openExternal(item.url)
+      : setSelected((cur) => (cur?.key === item.key ? undefined : { key: item.key, item }));
+  const toggleLane = (columnId: string) => {
+    if (!boardKey) return;
+    const next = new Set(collapsed);
+    if (next.has(columnId)) next.delete(columnId);
+    else next.add(columnId);
+    updateAppState({ collapsed: { ...(appState.collapsed ?? {}), [boardKey]: [...next] } });
+  };
+  const setTerm = (key: string, value: string | undefined) => setFilter((f) => setFilterTerm(f, key, value));
+
   const fail = (e: unknown) => setBanner(String(e instanceof Error ? e.message : e).slice(0, 300));
 
   const move = async (item: TrackerItem, column: BoardColumn) => {
@@ -161,7 +214,7 @@ export function TrackerView({
       await provider.moveItem(before, item, column, settings);
       invalidate(`detail:${provider.id}:${item.key}`);
       // Confirm with the tracker's view of the board (labels, automations).
-      void load(boardKey, () => provider.loadBoard!(before.ref, settings), { ttl: BOARD_TTL, sk, force: true });
+      void load(boardKey, (progress) => provider.loadBoard!(before.ref, settings, progress), { ttl: BOARD_TTL, sk, force: true });
     } catch (e) {
       patch<Board>(boardKey, () => before);
       fail(e);
@@ -195,7 +248,10 @@ export function TrackerView({
     if (detailKey) void load(detailKey, () => provider.loadDetail!(selected!.key, settings), { ttl: DETAIL_TTL, sk, force: true });
     invalidate(`board:${provider.id}:`);
     invalidate(todosKey(provider));
+    if (mode === 'board') board.reload();
+    else todos.reload();
   };
+  refreshRef.current = refreshDetailAndLists;
 
   const run = (name: string, fn: () => Promise<void>) => async () => {
     setBusy(name);
@@ -226,6 +282,13 @@ export function TrackerView({
   const unreadCount = (todos.data ?? []).filter((x) => x.unread).length;
   const counts = (f: InboxFilter) => (todos.data ?? []).filter((x) => f === 'all' || inboxGroup(x) === f).length;
   const reloading = mode === 'board' ? board.loading || boards.loading : todos.loading;
+  // Pages still arriving for a board on screen (first load of a big board).
+  const boardFilling = board.loading && !!board.data?.truncated;
+  const boardTotal = board.data ? Math.max(board.data.total ?? 0, board.data.items.length) : 0;
+  const filterKey = `${boardKey}|${filter}|${sort}`;
+  const assigneeValue = filterTerm(filter, 'assignee');
+  const anyFilter = terms.length > 0;
+  const placementOf = selected && board.data ? board.data.placement[selected.key] : undefined;
   const listError = mode === 'board' ? (boards.error ?? board.error) : todos.error;
 
   return (
@@ -257,9 +320,11 @@ export function TrackerView({
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && setFilter('')}
-            placeholder={mode === 'board' ? t`Filter cards` : t`Filter to-dos`}
+            ref={filterInput}
+            placeholder={mode === 'board' ? t`Filter — try label:bug is:pr` : t`Filter to-dos`}
             aria-label={t`Filter`}
-            className={`${fieldClass} w-52 !pl-7`}
+            className={`${fieldClass} w-64 !pl-7`}
+            title={t`Press / to focus. Qualifiers: assignee:@me, label:, repo:, type:, status:, is:open|closed|pr|issue — prefix - to exclude.`}
           />
         </label>
         <PanelHeaderButton title={t`Refresh`} onClick={refreshDetailAndLists}>
@@ -270,7 +335,7 @@ export function TrackerView({
         </PanelHeaderButton>
       </PanelHeader>
 
-      <div className="flex h-10 shrink-0 items-center gap-2 px-3">
+      <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-1.5 px-3 py-1.5">
         {mode === 'board' ? (
           <>
             {boards.data && boards.data.length > 0 && boardRef && (
@@ -282,17 +347,95 @@ export function TrackerView({
                 options={boards.data.map((b) => ({ value: b.id, label: b.scope ? `${b.title} · ${b.scope}` : b.title }))}
               />
             )}
-            {board.data && (
-              <span className="text-[11px] tabular-nums text-[var(--text-tertiary)]">
-                {board.data.items.length} {t`items`}
-                {board.data.truncated ? ` · ${t`first ones shown`}` : ''}
-              </span>
+            <Segmented
+              ariaLabel={t`Layout`}
+              value={layout}
+              onChange={(v) => updateAppState({ layout: v })}
+              options={[
+                { value: 'board', label: t`Board`, icon: <KanbanSquare /> },
+                { value: 'list', label: t`List`, icon: <List /> },
+              ]}
+            />
+            <span className="mx-0.5 h-4 w-px bg-[var(--hairline)]" aria-hidden />
+            {board.data?.viewer && (
+              <ToggleChip
+                label={t`Mine`}
+                icon={<UserCheck />}
+                on={assigneeValue === '@me'}
+                onChange={(on) => setTerm('assignee', on ? '@me' : undefined)}
+              />
+            )}
+            <FacetMenu
+              label={t`Assignee`}
+              icon={<User />}
+              value={assigneeValue === '@me' && board.data?.viewer ? undefined : assigneeValue}
+              facets={facets.assignees}
+              extra={[{ value: 'none', label: t`Unassigned` }]}
+              onPick={(v) => setTerm('assignee', v)}
+            />
+            <FacetMenu
+              label={t`Label`}
+              icon={<Tag />}
+              value={filterTerm(filter, 'label')}
+              facets={facets.labels}
+              extra={[{ value: 'none', label: t`No label` }]}
+              onPick={(v) => setTerm('label', v)}
+            />
+            {facets.projects.length > 1 && (
+              <FacetMenu
+                label={t`Repository`}
+                icon={<FolderGit2 />}
+                value={filterTerm(filter, 'repo')}
+                facets={facets.projects}
+                onPick={(v) => setTerm('repo', v)}
+              />
+            )}
+            {facets.types.length > 1 && (
+              <FacetMenu label={t`Type`} icon={<Shapes />} value={filterTerm(filter, 'type')} facets={facets.types} onPick={(v) => setTerm('type', v)} />
+            )}
+            {anyFilter && (
+              <button type="button" className={quietButtonClass} onClick={() => setFilter('')}>
+                {t`Clear`}
+              </button>
             )}
             <span className="flex-1" />
+            {board.data && (
+              <span className="flex items-center gap-1.5 text-[11px] tabular-nums text-[var(--text-tertiary)]" aria-live="polite">
+                {boardFilling ? (
+                  <>
+                    <RefreshCw className="h-3 w-3 animate-spin" />
+                    {board.data.total
+                      ? t`Loading ${board.data.items.length.toLocaleString()} of ${boardTotal.toLocaleString()}`
+                      : t`Loading ${board.data.items.length.toLocaleString()}…`}
+                  </>
+                ) : (
+                  t`${board.data.items.length.toLocaleString()} items`
+                )}
+              </span>
+            )}
+            <Dropdown<SortOrder>
+              ariaLabel={t`Sort`}
+              value={sort}
+              onChange={(v) => updateAppState({ sort: v })}
+              widthClass="w-48"
+              options={[
+                { value: 'board', label: t`Board order` },
+                { value: 'updated', label: t`Recently updated` },
+                { value: 'oldest', label: t`Least recently updated` },
+                { value: 'ref', label: t`Number` },
+                { value: 'title', label: t`Title` },
+              ]}
+            />
+            <ToggleChip label={t`Hide empty`} on={!!appState.hideEmpty} onChange={(on) => updateAppState({ hideEmpty: on })} />
             {boardRef?.url && (
-              <button type="button" className={quietButtonClass} onClick={() => openExternal(boardRef.url!)}>
+              <button
+                type="button"
+                className={ghostButtonClass}
+                onClick={() => openExternal(boardRef.url!)}
+                data-tip={t`Open in ${provider.name}`}
+                aria-label={t`Open in ${provider.name}`}
+              >
                 <ExternalLink className="h-3.5 w-3.5" />
-                {t`Open in ${provider.name}`}
               </button>
             )}
           </>
@@ -325,23 +468,44 @@ export function TrackerView({
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {mode === 'board' ? (
             board.data ? (
-              <BoardView
-                board={board.data}
-                filter={filter}
-                selectedKey={selected?.key}
-                pendingKeys={pending}
-                linkedKeys={linkedKeys}
-                canMove={!!provider.moveItem}
-                onOpen={(item) =>
-                  item.kind === 'draft' || !provider.loadDetail
-                    ? item.url && openExternal(item.url)
-                    : setSelected(selected?.key === item.key ? undefined : { key: item.key, item })
-                }
-                onMove={(item, column) => void move(item, column)}
-              />
+              layout === 'list' ? (
+                <ListView
+                  board={board.data}
+                  terms={terms}
+                  filterKey={filterKey}
+                  sort={sort}
+                  loading={boardFilling}
+                  collapsed={collapsed}
+                  hideEmpty={!!appState.hideEmpty}
+                  selectedKey={selected?.key}
+                  pendingKeys={pending}
+                  linkedKeys={linkedKeys}
+                  onToggleGroup={toggleLane}
+                  onOpen={openItem}
+                />
+              ) : (
+                <BoardView
+                  board={board.data}
+                  terms={terms}
+                  filterKey={filterKey}
+                  sort={sort}
+                  loading={boardFilling}
+                  collapsed={collapsed}
+                  hideEmpty={!!appState.hideEmpty}
+                  selectedKey={selected?.key}
+                  pendingKeys={pending}
+                  linkedKeys={linkedKeys}
+                  canMove={!!provider.moveItem}
+                  onToggleLane={toggleLane}
+                  onOpen={openItem}
+                  onMove={(item, column) => void move(item, column)}
+                />
+              )
             ) : boards.data && boards.data.length === 0 ? (
               <EmptyBoards provider={provider} />
-            ) : listError ? null : (
+            ) : listError ? null : layout === 'list' ? (
+              <ListSkeleton />
+            ) : (
               <BoardSkeleton />
             )
           ) : todos.data ? (
@@ -383,6 +547,18 @@ export function TrackerView({
               onStartWorktree: sessions.length > 0 ? startWorktree : undefined,
               onAssign: provider.assignMe ? (assign) => run('assign', () => provider.assignMe!(selected.key, assign, settings))() : undefined,
               onTransition: provider.transition ? (id) => run('transition', () => provider.transition!(selected.key, id, settings))() : undefined,
+              board:
+                mode === 'board' && board.data && placementOf !== undefined && provider.moveItem
+                  ? {
+                      columns: board.data.columns.filter((c) => c.droppable || c.id === placementOf).filter((c) => c.id !== NO_STATUS_ID || placementOf === NO_STATUS_ID),
+                      current: placementOf,
+                      onMove: (id) => {
+                        const col = board.data!.columns.find((c) => c.id === id);
+                        const it = board.data!.items.find((i) => i.key === selected.key);
+                        if (col && it) void move(it, col);
+                      },
+                    }
+                  : undefined,
               onComment: provider.addComment ? (body) => run('comment', () => provider.addComment!(selected.key, body, settings))() : undefined,
             }}
             sessions={sessionsOf.map((s) => ({

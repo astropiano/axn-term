@@ -24,6 +24,11 @@ msgstr "{0} trouvé — activer ce plugin ?"
 msgid "{0} issues"
 msgstr "Tickets {0}"
 
+#. placeholder {0}: board.data.items.length.toLocaleString()
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:412
+msgid "{0} items"
+msgstr "{0} éléments"
+
 #. placeholder {0}: running.length
 #. placeholder {1}: running.length === 1 ? 'process' : 'processes'
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:59
@@ -80,7 +85,8 @@ msgstr "<0>{0}</0> est encore en cours d'exécution — il sera terminé."
 msgid "A Lucide icon name (e.g. <0>GitFork</0>) or an inline SVG tag, e.g. <1>{SVG_HINT_EXAMPLE}</1>"
 msgstr "Un nom d'icône Lucide (p. ex. <0>GitFork</0>) ou une balise SVG en ligne, p. ex. <1>{SVG_HINT_EXAMPLE}</1>"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:49
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:62
+#: libs/shell-ui/src/app/session-plugins/tracker/ListView.tsx:44
 msgid "A session works on this"
 msgstr "Une session y travaille"
 
@@ -127,7 +133,7 @@ msgid "Agents"
 msgstr "Agents"
 
 #: libs/shell-ui/src/app/session-plugins/TagFilter.tsx:66
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:305
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:448
 msgid "All"
 msgstr "Tous"
 
@@ -155,12 +161,12 @@ msgstr "Hôte interrogé : <0>{asked}</0>, la valeur par défaut. Saisissez un a
 msgid "Asking <0>{asked}</0>."
 msgstr "Hôte interrogé : <0>{asked}</0>."
 
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:212
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:225
 msgid "Assign me"
 msgstr "M'assigner"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:28
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:307
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:450
 msgid "Assigned"
 msgstr "Assigné"
 
@@ -169,7 +175,11 @@ msgstr "Assigné"
 msgid "Assigned to me / authored without assignee"
 msgstr "Assignées à moi / créées sans assigné"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:152
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:369
+msgid "Assignee"
+msgstr "Responsable"
+
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:165
 msgid "Assignees"
 msgstr "Assignés"
 
@@ -208,10 +218,15 @@ msgstr "Retour à la session"
 msgid "Binary file"
 msgstr "Fichier binaire"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:249
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:278
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:312
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:343
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:355
 msgid "Board"
 msgstr "Tableau"
+
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:422
+msgid "Board order"
+msgstr "Ordre du tableau"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:622
 msgid "Both"
@@ -256,7 +271,7 @@ msgstr "Changer la couleur"
 msgid "Change colour of {name}"
 msgstr "Changer la couleur de {name}"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:222
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:235
 msgid "Change state…"
 msgstr "Changer l’état…"
 
@@ -277,6 +292,18 @@ msgstr "Activité CI"
 #: libs/shell-ui/src/app/session-plugins/scratchpad.tsx:826
 msgid "Clean up old drafts…"
 msgstr "Nettoyer les anciens brouillons…"
+
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:398
+msgid "Clear"
+msgstr "Effacer"
+
+#: libs/shell-ui/src/app/session-plugins/tracker/FilterBar.tsx:85
+msgid "Clear {label}"
+msgstr "Effacer {label}"
+
+#: libs/shell-ui/src/app/session-plugins/tracker/ListView.tsx:123
+msgid "Clear a filter chip or the search to see more."
+msgstr "Retirez un filtre ou la recherche pour en voir plus."
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:419
 msgid "Clear default folder"
@@ -322,10 +349,10 @@ msgstr "Écritures du presse-papiers par les programmes"
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1690
 #: libs/shell-ui/src/app/session-plugins/jira.tsx:747
 #: libs/shell-ui/src/app/session-plugins/jira.tsx:748
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:112
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:112
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:126
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:268
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:114
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:114
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:166
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:333
 #: libs/shell-ui/src/app/SessionPanel.tsx:864
 #: libs/shell-ui/src/app/SettingsModal.tsx:170
 msgid "Close"
@@ -355,9 +382,15 @@ msgstr "Fermer l'onglet"
 msgid "Close this view"
 msgstr "Fermer cette vue"
 
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:195
 #: libs/shell-ui/src/app/SessionPanel.tsx:628
 msgid "Collapse"
 msgstr "Replier"
+
+#. placeholder {0}: p.column.name
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:196
+msgid "Collapse {0}"
+msgstr "Replier {0}"
 
 #: libs/shell-ui/src/app/TagModal.tsx:128
 msgid "Colour of {name}"
@@ -367,12 +400,12 @@ msgstr "Couleur de {name}"
 msgid "Colour of {tag}"
 msgstr "Couleur de {tag}"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:304
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:310
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:317
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:323
 msgid "Comment"
 msgstr "Commenter"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:269
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:282
 msgid "Comments"
 msgstr "Commentaires"
 
@@ -451,8 +484,8 @@ msgid "Copy key"
 msgstr "Copier la clé"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:640
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:103
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:103
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:105
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:105
 msgid "Copy link"
 msgstr "Copier le lien"
 
@@ -485,7 +518,7 @@ msgstr "Impossible d’ouvrir {0}"
 msgid "Could not parse the file as YAML."
 msgstr "Impossible de lire le fichier en YAML."
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:407
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:583
 msgid "Create a project on GitHub — its Status field becomes the board's columns."
 msgstr "Créez un projet sur GitHub — son champ Status devient les colonnes du tableau."
 
@@ -493,7 +526,7 @@ msgstr "Créez un projet sur GitHub — son champ Status devient les colonnes du
 msgid "Create or reuse this ticket's worktree and open a session in it"
 msgstr "Créer ou réutiliser le worktree de ce ticket et y ouvrir une session"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:308
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:321
 msgid "Ctrl+Enter to send"
 msgstr "Ctrl+Entrée pour envoyer"
 
@@ -565,8 +598,8 @@ msgstr "Répertoire"
 msgid "disabled"
 msgstr "désactivé"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:318
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:318
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:461
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:461
 #: libs/shell-ui/src/app/ShellApp.tsx:352
 msgid "Dismiss"
 msgstr "Ignorer"
@@ -614,7 +647,7 @@ msgstr "Modifier le résumé…"
 msgid "empty"
 msgstr "vide"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:202
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:234
 msgid "Empty"
 msgstr "Vide"
 
@@ -634,7 +667,7 @@ msgstr "Activer l'analyseur de tâches devin"
 msgid "Enable remote — show the Remote console in the rail"
 msgstr "Activer le remote — afficher la console Remote dans la barre"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:219
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:275
 msgid "Enable the worktrees plugin and open a session to start a worktree."
 msgstr "Activez le plugin worktrees et ouvrez une session pour démarrer un worktree."
 
@@ -652,9 +685,15 @@ msgstr "Fin de la liste des sessions"
 #~ msgid "Enter code {0} in the browser to finish sign-in."
 #~ msgstr "Saisissez le code {0} dans le navigateur pour terminer la connexion."
 
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:163
 #: libs/shell-ui/src/app/SessionPanel.tsx:628
 msgid "Expand"
 msgstr "Déplier"
+
+#. placeholder {0}: p.column.name
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:163
+msgid "Expand {0}"
+msgstr "Déplier {0}"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:354
 msgid "Export failed."
@@ -693,17 +732,21 @@ msgstr "aperçu du fichier"
 msgid "File previews"
 msgstr "Aperçus de fichiers"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:261
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:325
 msgid "Filter"
 msgstr "Filtrer"
+
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:324
+msgid "Filter — try label:bug is:pr"
+msgstr "Filtrer — ex. label:bug is:pr"
 
 #: libs/shell-ui/src/app/session-plugins/TagFilter.tsx:80
 msgid "Filter by tag: {tag}"
 msgstr "Filtrer par tag : {tag}"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:260
-msgid "Filter cards"
-msgstr "Filtrer les cartes"
+#~ msgid "Filter cards"
+#~ msgstr "Filtrer les cartes"
 
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:345
 msgid "Filter containers…"
@@ -729,7 +772,7 @@ msgstr "Filtrer les sessions…"
 msgid "Filter settings…"
 msgstr "Filtrer les réglages…"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:260
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:324
 msgid "Filter to-dos"
 msgstr "Filtrer les tâches"
 
@@ -738,8 +781,8 @@ msgid "Filter…"
 msgstr "Filtrer…"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:288
-msgid "first ones shown"
-msgstr "premiers affichés"
+#~ msgid "first ones shown"
+#~ msgstr "premiers affichés"
 
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:44
 msgid "Fix the path or open the session in your home folder."
@@ -781,6 +824,10 @@ msgstr "Trouvé dans le dépôt distant d'une session ouverte"
 msgid "General"
 msgstr "Général"
 
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:429
+msgid "Hide empty"
+msgstr "Masquer les vides"
+
 #: libs/shell-ui/src/app/ShellApp.tsx:2848
 msgid "Hide sessions"
 msgstr "Masquer les sessions"
@@ -817,11 +864,11 @@ msgstr "Importé."
 msgid "in progress"
 msgstr "en cours"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:248
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:311
 msgid "Inbox"
 msgstr "Boîte de réception"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:301
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:444
 msgid "Inbox filter"
 msgstr "Filtre de la boîte de réception"
 
@@ -850,13 +897,13 @@ msgstr "Police de l'interface"
 msgid "Invalid default folder"
 msgstr "Dossier par défaut invalide"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:95
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:97
 msgid "Issue details"
 msgstr "Détails du ticket"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:287
-msgid "items"
-msgstr "éléments"
+#~ msgid "items"
+#~ msgstr "éléments"
 
 #: libs/shell-ui/src/app/session-plugins/jira.tsx:709
 msgid "Jira"
@@ -866,11 +913,15 @@ msgstr "Jira"
 msgid "Jira tickets"
 msgstr "Tickets Jira"
 
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:377
+msgid "Label"
+msgstr "Libellé"
+
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:341
 msgid "Label (optional)"
 msgstr "Libellé (facultatif)"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:166
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:179
 msgid "Labels"
 msgstr "Libellés"
 
@@ -878,7 +929,15 @@ msgstr "Libellés"
 msgid "Language"
 msgstr "Langue"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:303
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:351
+msgid "Layout"
+msgstr "Affichage"
+
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:424
+msgid "Least recently updated"
+msgstr "Mis à jour il y a le plus longtemps"
+
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:316
 msgid "Leave a comment"
 msgstr "Laisser un commentaire"
 
@@ -902,7 +961,11 @@ msgstr "Thème clair"
 msgid "Line height"
 msgstr "Hauteur de ligne"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:404
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:356
+msgid "List"
+msgstr "Liste"
+
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:580
 msgid "List the projects or groups whose boards you want under gitlab-boards in the tracker settings."
 msgstr "Indiquez sous gitlab-boards, dans les réglages du tracker, les projets ou groupes dont vous voulez les tableaux."
 
@@ -914,6 +977,17 @@ msgstr "Vue liste"
 #: libs/shell-ui/src/app/SessionPanel.tsx:1584
 #~ msgid "Load workspace set"
 #~ msgstr "Charger le jeu de workspaces"
+
+#. placeholder {0}: board.data.items.length.toLocaleString()
+#. placeholder {1}: boardTotal.toLocaleString()
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:408
+msgid "Loading {0} of {1}"
+msgstr "Chargement de {0} sur {1}"
+
+#. placeholder {0}: board.data.items.length.toLocaleString()
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:409
+msgid "Loading {0}…"
+msgstr "Chargement de {0}…"
 
 #: libs/shell-ui/src/app/FilePickerModal.tsx:173
 msgid "loading…"
@@ -952,7 +1026,7 @@ msgstr "Marquer comme fait"
 msgid "Mentioned"
 msgstr "Mentionné"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:308
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:451
 msgid "Mentions"
 msgstr "Mentions"
 
@@ -960,6 +1034,10 @@ msgstr "Mentions"
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1653
 msgid "Merge requests"
 msgstr "Merge requests"
+
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:362
+msgid "Mine"
+msgstr "Les miens"
 
 #: libs/shell-ui/src/app/MoveToWorkspaceModal.tsx:58
 msgid "Move “{sessionName}” to workspace"
@@ -969,11 +1047,11 @@ msgstr "Déplacer « {sessionName} » vers le workspace"
 msgid "Move down"
 msgstr "Descendre"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:197
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:229
 msgid "Move here"
 msgstr "Déplacer ici"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:220
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:233
 msgid "Move to"
 msgstr "Déplacer vers"
 
@@ -1058,11 +1136,11 @@ msgstr "Nouveau workspace « {name} » dans cette fenêtre"
 msgid "New worktree session"
 msgstr "Nouvelle session worktree"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:406
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:582
 msgid "No board was found for the Jira project keys in your jira settings."
 msgstr "Aucun tableau trouvé pour les clés de projet Jira de vos réglages jira."
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:411
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:587
 msgid "No boards yet"
 msgstr "Aucun tableau"
 
@@ -1070,13 +1148,21 @@ msgstr "Aucun tableau"
 msgid "no clients"
 msgstr "aucun client"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:256
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:269
 msgid "No description."
 msgstr "Aucune description."
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:1232
 msgid "No icons configured — every session shows the default terminal icon."
 msgstr "Aucune icône configurée — chaque session affiche l'icône de terminal par défaut."
+
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:381
+msgid "No label"
+msgstr "Sans libellé"
+
+#: libs/shell-ui/src/app/session-plugins/tracker/FilterBar.tsx:124
+msgid "No matches"
+msgstr "Aucun résultat"
 
 #: libs/shell-ui/src/app/SearchPickerModal.tsx:120
 msgid "No matches."
@@ -1119,7 +1205,7 @@ msgstr "Aucun tag pour le moment — saisissez-en un ci-dessus."
 msgid "No to-do matches this filter."
 msgstr "Aucune tâche ne correspond à ce filtre."
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:132
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:172
 msgid "No tracker is connected"
 msgstr "Aucun tracker connecté"
 
@@ -1130,7 +1216,7 @@ msgstr "aucun workspace"
 #~ msgid "No workspaces match."
 #~ msgstr "Aucun workspace ne correspond."
 
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:161
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:174
 msgid "Nobody"
 msgstr "Personne"
 
@@ -1167,13 +1253,18 @@ msgstr "pas encore"
 msgid "Nothing here"
 msgstr "Rien ici"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:200
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:232
+#: libs/shell-ui/src/app/session-plugins/tracker/ListView.tsx:122
 msgid "Nothing matches the filter"
 msgstr "Rien ne correspond au filtre"
 
 #: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:19
 msgid "now"
 msgstr "à l’instant"
+
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:425
+msgid "Number"
+msgstr "Numéro"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:674
 msgid "Off"
@@ -1228,15 +1319,16 @@ msgid "Open file"
 msgstr "Ouvrir un fichier"
 
 #. placeholder {0}: provider.name
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:295
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:435
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:436
 msgid "Open in {0}"
 msgstr "Ouvrir dans {0}"
 
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:171
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:172
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:202
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:108
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:108
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:110
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:110
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:106
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:106
 msgid "Open in browser"
@@ -1280,7 +1372,7 @@ msgstr "Ouvrir…"
 msgid "or a command printing the URL, e.g. launchpad url mr"
 msgstr "ou une commande qui affiche l’URL, p. ex. launchpad url mr"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:309
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:452
 msgid "Other"
 msgstr "Autre"
 
@@ -1325,6 +1417,10 @@ msgstr "Choisir un dossier — la nouvelle session y démarre"
 msgid "Plugins"
 msgstr "Plugins"
 
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:327
+msgid "Press / to focus. Qualifiers: assignee:@me, label:, repo:, type:, status:, is:open|closed|pr|issue — prefix - to exclude."
+msgstr "/ pour activer. Qualificatifs : assignee:@me, label:, repo:, type:, status:, is:open|closed|pr|issue — préfixe - pour exclure."
+
 #: libs/shell-ui/src/app/FontPicker.tsx:246
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:451
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:452
@@ -1344,7 +1440,7 @@ msgstr "Processus"
 msgid "Programs such as Claude Code copy text with OSC 52. Writes from a terminal you are not in are ignored, so output you only view cannot replace your clipboard."
 msgstr "Des programmes comme Claude Code copient du texte via OSC 52. Les écritures venant d'un terminal où vous n'êtes pas sont ignorées, pour qu'une sortie que vous ne faites que regarder ne puisse pas remplacer votre presse-papiers."
 
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:148
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:161
 msgid "Project"
 msgstr "Projet"
 
@@ -1383,6 +1479,10 @@ msgstr "Élément de la barre"
 msgid "RAM usage"
 msgstr "Utilisation RAM"
 
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:423
+msgid "Recently updated"
+msgstr "Mis à jour récemment"
+
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:839
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:840
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:371
@@ -1392,7 +1492,7 @@ msgstr "Utilisation RAM"
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1680
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1681
 #: libs/shell-ui/src/app/session-plugins/scratchpad.tsx:823
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:265
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:330
 msgid "Refresh"
 msgstr "Actualiser"
 
@@ -1474,6 +1574,7 @@ msgstr "Renommer…"
 msgid "Render session summaries (set via axn-session-summary)"
 msgstr "Afficher les résumés de session (via axn-session-summary)"
 
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:386
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx:411
 msgid "Repository"
 msgstr "Dépôt"
@@ -1527,9 +1628,9 @@ msgid "Resume viewport"
 msgstr "Reprendre la vue"
 
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:198
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:248
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:318
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:318
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:261
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:461
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:461
 msgid "Retry"
 msgstr "Réessayer"
 
@@ -1555,7 +1656,7 @@ msgstr "Les demandes de revue, assignations et mentions arrivent ici."
 msgid "Review worktree changes"
 msgstr "Vérifier les changements du worktree"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:306
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:449
 msgid "Reviews"
 msgstr "Revues"
 
@@ -1600,6 +1701,12 @@ msgstr "Faire défiler les onglets vers la gauche"
 msgid "Scroll tabs right"
 msgstr "Faire défiler les onglets vers la droite"
 
+#. placeholder {0}: label.toLowerCase()
+#: libs/shell-ui/src/app/session-plugins/tracker/FilterBar.tsx:103
+#: libs/shell-ui/src/app/session-plugins/tracker/FilterBar.tsx:104
+msgid "Search {0}"
+msgstr "Rechercher {0}"
+
 #: libs/shell-ui/src/app/MoveToWorkspaceModal.tsx:59
 msgid "Search workspaces or windows…"
 msgstr "Rechercher des workspaces ou fenêtres…"
@@ -1621,7 +1728,7 @@ msgstr "Sélectionner un dossier"
 msgid "Select this folder"
 msgstr "Sélectionner ce dossier"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:310
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:323
 msgid "Sending…"
 msgstr "Envoi…"
 
@@ -1671,7 +1778,7 @@ msgstr "Résumé de la session"
 msgid "Session: {0}"
 msgstr "Session : {0}"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:173
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:186
 #: libs/shell-ui/src/app/SessionPanel.tsx:2602
 msgid "Sessions"
 msgstr "Sessions"
@@ -1761,6 +1868,10 @@ msgstr "Connecté"
 msgid "Signed in as {0}"
 msgstr "Connecté en tant que {0}"
 
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:417
+msgid "Sort"
+msgstr "Tri"
+
 #. placeholder {0}: target.key
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx:410
 msgid "Start {0} in…"
@@ -1774,7 +1885,7 @@ msgstr "Démarrer une session avec…"
 msgid "Start workflow…"
 msgstr "Démarrer le workflow…"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:201
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:214
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx:541
 msgid "Start worktree"
 msgstr "Démarrer un worktree"
@@ -1782,6 +1893,11 @@ msgstr "Démarrer un worktree"
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:34
 msgid "State changed"
 msgstr "État modifié"
+
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:150
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:152
+msgid "Status"
+msgstr "Statut"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:991
 msgid "Status display"
@@ -1946,6 +2062,7 @@ msgid "This window"
 msgstr "Cette fenêtre"
 
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:246
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:426
 msgid "Title"
 msgstr "Titre"
 
@@ -1954,9 +2071,9 @@ msgid "to do"
 msgstr "à faire"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/index.tsx:52
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:124
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:233
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:236
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:164
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:296
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:299
 msgid "Tracker"
 msgstr "Tracker"
 
@@ -1964,11 +2081,12 @@ msgstr "Tracker"
 msgid "Turn into workspace"
 msgstr "Convertir en espace de travail"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:134
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:174
 msgid "Turn on GitHub or GitLab in the tracker section of Settings → Plugins (they use your gh / glab login), or set up the Jira plugin."
 msgstr "Activez GitHub ou GitLab dans la section tracker de Réglages → Plugins (ils utilisent votre connexion gh / glab), ou configurez le plugin Jira."
 
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:164
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:177
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:394
 msgid "Type"
 msgstr "Type"
 
@@ -1989,17 +2107,22 @@ msgstr "Zoom de l'UI"
 msgid "Unable to read file"
 msgstr "Impossible de lire le fichier"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:212
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:225
 msgid "Unassign me"
 msgstr "Me désassigner"
+
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:373
+msgid "Unassigned"
+msgstr "Non assigné"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:938
 msgid "unmet, plugin disabled"
 msgstr "non satisfait, plugin désactivé"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:55
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:121
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:66
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:123
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:82
+#: libs/shell-ui/src/app/session-plugins/tracker/ListView.tsx:43
 msgid "Untitled"
 msgstr "Sans titre"
 
@@ -2007,7 +2130,7 @@ msgstr "Sans titre"
 msgid "Update"
 msgstr "Mise à jour"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:189
+#: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:202
 msgid "Updated"
 msgstr "Mis à jour"
 
@@ -2026,7 +2149,7 @@ msgstr "Jeton utilisateur"
 #~ msgid "User token (optional)"
 #~ msgstr "Jeton utilisateur (facultatif)"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:244
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:307
 msgid "View"
 msgstr "Vue"
 

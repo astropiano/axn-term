@@ -2,6 +2,7 @@ import type { PluginSettings, PluginSettingsSection } from '../../pluginSettings
 import { jiraConfig, jiraRequest, type JiraConfig } from '../jira';
 import { runCommand } from './exec';
 import type {
+  Board,
   BoardColumn,
   BoardRef,
   ItemDetail,
@@ -21,7 +22,11 @@ import { trackerSection } from './settings';
  * column's statuses.
  */
 
-const ISSUE_MAX = 300;
+/** Guard against a runaway loop, not a page budget. */
+const ISSUE_MAX = 50_000;
+const PAGE = 100;
+/** Done work older than this is history, not board state (the board's last column is no archive). */
+const DONE_DAYS = 30;
 const FIELDS = 'summary,status,assignee,issuetype,labels,updated,project';
 
 function config(settings: PluginSettings): JiraConfig {
@@ -204,34 +209,41 @@ export const jiraProvider: TrackerProvider = {
     return out;
   },
 
-  async loadBoard(ref, settings) {
+  async loadBoard(ref, settings, onProgress) {
     const c = config(settings);
-    const cfg = (await call(c, 'GET', `/rest/agile/1.0/board/${ref.id}/configuration`)) as RawBoardConfig;
+    const [cfg, self] = await Promise.all([
+      call(c, 'GET', `/rest/agile/1.0/board/${ref.id}/configuration`) as Promise<RawBoardConfig>,
+      me(c).catch(() => undefined),
+    ]);
     const { columns, statusToColumn, meta } = columnsOf(cfg);
-    // Done work only from the last two weeks: a board's last column is not an archive.
-    const jql = encodeURIComponent('statusCategory != Done OR updated >= -14d ORDER BY Rank ASC');
-    const raws: RawIssue[] = [];
+    const jql = encodeURIComponent(`statusCategory != Done OR updated >= -${DONE_DAYS}d ORDER BY Rank ASC`);
+    const items: TrackerItem[] = [];
+    const placement: Record<string, string> = {};
     let total = 0;
-    for (let startAt = 0; startAt < ISSUE_MAX; startAt += 100) {
+    let seen = 0;
+    const snapshot = (): Board => ({ ref, columns, items: [...items], placement: { ...placement }, total, viewer: self?.accountId, truncated: seen < total, meta });
+    for (let startAt = 0; startAt < ISSUE_MAX; startAt += PAGE) {
       const page = (await call(
         c,
         'GET',
-        `/rest/agile/1.0/board/${ref.id}/issue?maxResults=100&startAt=${startAt}&fields=${FIELDS}&jql=${jql}`,
+        `/rest/agile/1.0/board/${ref.id}/issue?maxResults=${PAGE}&startAt=${startAt}&fields=${FIELDS}&jql=${jql}`,
       )) as { issues?: RawIssue[]; total?: number };
-      raws.push(...(page?.issues ?? []));
-      total = page?.total ?? raws.length;
-      if ((page?.issues ?? []).length < 100) break;
+      const batch = page?.issues ?? [];
+      seen += batch.length;
+      total = page?.total ?? seen;
+      for (const r of batch) {
+        const item = issueToItem(c.baseUrl, r);
+        const col = item?.handle ? statusToColumn.get(item.handle) : undefined;
+        if (!item || !col) continue; // statuses the board does not map are not on it
+        items.push(item);
+        placement[item.key] = col;
+      }
+      // Jira may cap maxResults below what was asked: page by what came back.
+      if (batch.length === 0 || seen >= total) break;
+      startAt = seen - PAGE;
+      onProgress?.(snapshot());
     }
-    const items: TrackerItem[] = [];
-    const placement: Record<string, string> = {};
-    for (const r of raws) {
-      const item = issueToItem(c.baseUrl, r);
-      const col = item?.handle ? statusToColumn.get(item.handle) : undefined;
-      if (!item || !col) continue; // statuses the board does not map are not on it
-      items.push(item);
-      placement[item.key] = col;
-    }
-    return { ref, columns, items, placement, truncated: total > raws.length, meta };
+    return snapshot();
   },
 
   async moveItem(board, item, column, settings) {

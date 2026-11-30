@@ -3,6 +3,7 @@ import { shellQuote } from '../../../shellQuote';
 import { forgeHost } from '../forge';
 import { parseJson, runCli } from './exec';
 import type {
+  Board,
   BoardColumn,
   BoardRef,
   ItemDetail,
@@ -26,7 +27,10 @@ import { splitList, trackerSection } from './settings';
 
 export const OPEN_COL = '__open';
 export const CLOSED_COL = '__closed';
-const ISSUE_MAX = 300;
+/** Guard against a runaway loop, not a page budget. */
+const ISSUE_MAX = 50_000;
+/** Closed issues older than this are history, not board state. */
+const CLOSED_DAYS = 30;
 
 export function gitlabHost(settings: PluginSettings): string {
   return forgeHost(trackerSection(settings).gitlabHost) ?? 'gitlab.com';
@@ -320,30 +324,43 @@ export const gitlabProvider: TrackerProvider = {
     return out;
   },
 
-  async loadBoard(ref, settings) {
+  async loadBoard(ref, settings, onProgress) {
     const host = gitlabHost(settings);
     const b = parseBoardId(ref.id);
     if (!b) throw new Error(`GitLab: bad board id ${ref.id}`);
     const base = `${b.scope === 'project' ? 'projects' : 'groups'}/${enc(b.path)}`;
-    const board = await api<RawBoard>(host, `${base}/boards/${b.board}`);
+    const [board, viewer] = await Promise.all([api<RawBoard>(host, `${base}/boards/${b.board}`), currentUser(host).catch(() => undefined)]);
     const columns = columnsOfBoard(board);
     const colors = new Map(columns.filter((c) => c.color).map((c) => [c.name, c.color!]));
-    const raws: RawIssue[] = [];
-    for (const state of ['opened', 'closed'] as const) {
-      // Closed: only the recent ones — a board's Closed list is not a full archive.
-      const max = state === 'opened' ? ISSUE_MAX : 50;
-      for (let page = 1; raws.length < ISSUE_MAX && (page - 1) * 100 < max; page++) {
-        const per = Math.min(100, max);
-        const list = await api<RawIssue[]>(
-          host,
-          `${base}/issues?state=${state}&per_page=${per}&page=${page}&order_by=updated_at&with_labels_details=true`,
-        );
-        raws.push(...list);
-        if (list.length < per) break;
+    const items: TrackerItem[] = [];
+    const meta = { base, board: String(b.board) };
+    const snapshot = (more: boolean): Board => ({
+      ref,
+      columns,
+      items: [...items],
+      placement: placeIssues(columns, items),
+      viewer: viewer?.username,
+      truncated: more,
+      meta,
+    });
+    const since = new Date(Date.now() - CLOSED_DAYS * 86_400_000).toISOString();
+    const queries = [
+      `${base}/issues?state=opened&order_by=updated_at&with_labels_details=true`,
+      `${base}/issues?state=closed&updated_after=${since}&order_by=updated_at&with_labels_details=true`,
+    ];
+    for (const [qi, q] of queries.entries()) {
+      for (let page = 1; items.length < ISSUE_MAX; page++) {
+        const list = await api<RawIssue[]>(host, `${q}&per_page=100&page=${page}`);
+        for (const r of list) {
+          const item = issueToItem(host, r, colors);
+          if (item) items.push(item);
+        }
+        const more = list.length === 100;
+        if (more || qi < queries.length - 1) onProgress?.(snapshot(true));
+        if (!more) break;
       }
     }
-    const items = raws.map((r) => issueToItem(host, r, colors)).filter((i): i is TrackerItem => !!i);
-    return { ref, columns, items, placement: placeIssues(columns, items), meta: { base, board: String(b.board) } };
+    return snapshot(false);
   },
 
   async moveItem(board, item, column, settings) {

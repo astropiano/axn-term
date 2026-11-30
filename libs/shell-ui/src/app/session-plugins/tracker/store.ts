@@ -48,7 +48,7 @@ const wanted = new Map<string, string | undefined>();
  * flight under it. A request under a new fingerprint (settings changed while
  * one was running) starts its own fetch; the outdated answer is dropped.
  */
-export function load<T>(key: string, loader: () => Promise<T>, opts: { ttl: number; sk?: string; force?: boolean }): Promise<void> {
+export function load<T>(key: string, loader: (progress: (partial: T) => void) => Promise<T>, opts: { ttl: number; sk?: string; force?: boolean }): Promise<void> {
   const prev = peek<T>(key);
   const fresh = prev.at > 0 && Date.now() - prev.at < opts.ttl && prev.sk === opts.sk && !prev.error;
   const flightKey = `${key}\u0000${opts.sk ?? ''}`;
@@ -61,7 +61,14 @@ export function load<T>(key: string, loader: () => Promise<T>, opts: { ttl: numb
   entries.set(key, { ...prev, data: keep, loading: true });
   notify();
   const current = () => wanted.get(key) === opts.sk;
-  const p = loader()
+  // Pages that arrive before the last one show right away when nothing is on
+  // screen yet; a refresh of shown data swaps in only the complete answer.
+  const progress = (partial: T) => {
+    if (keep !== undefined || !current()) return;
+    entries.set(key, { ...peek<T>(key), data: partial, loading: true, sk: opts.sk });
+    notify();
+  };
+  const p = loader(progress)
     .then((data) => {
       if (current()) entries.set(key, { data, at: Date.now(), loading: false, sk: opts.sk });
     })
@@ -96,7 +103,7 @@ export function invalidate(prefix: string): void {
  */
 export function useResource<T>(
   key: string | undefined,
-  loader: () => Promise<T>,
+  loader: (progress: (partial: T) => void) => Promise<T>,
   opts: { ttl: number; poll?: number; sk?: string },
 ): Resource<T> & { reload: () => void } {
   useSyncExternalStore(subscribe, () => version);

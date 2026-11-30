@@ -70,6 +70,9 @@ type Story = StoryObj<typeof meta>;
 
 export const GitHubBoard: Story = { args: { initial: { provider: 'github', mode: 'board' } } };
 export const GitHubInbox: Story = { args: { initial: { provider: 'github', mode: 'inbox' } } };
+/** 2,400 items in 24 pages: lanes fill as pages land, then render more on scroll. */
+export const GitHubLargeBoard: Story = { args: { initial: { provider: 'github', mode: 'board', boards: { github: 'PVT_2' } } } };
+export const GitHubLargeList: Story = { args: { initial: { provider: 'github', mode: 'board', layout: 'list', boards: { github: 'PVT_2' } } } };
 export const GitLabBoard: Story = { args: { initial: { provider: 'gitlab', mode: 'board' } } };
 export const GitLabInbox: Story = { args: { initial: { provider: 'gitlab', mode: 'inbox' } } };
 export const JiraBoard: Story = { args: { initial: { provider: 'jira', mode: 'board' } } };

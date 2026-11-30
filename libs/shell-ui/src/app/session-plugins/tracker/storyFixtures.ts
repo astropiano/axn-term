@@ -61,6 +61,43 @@ const GH_BOARD = {
   },
 };
 
+/** "Bug triage": a large board (2,400 items) served 100 per page like the real API, to exercise progressive loading and scrolling. */
+const BIG_TOTAL = 2400;
+const BIG_WORDS = ['Crash', 'Flaky test', 'Slow render', 'Wrong cwd', 'Leak', 'Typo', 'Timeout', 'Bad scroll', 'Lost focus', 'Broken link'];
+const BIG_AREAS = ['restore', 'rail', 'agent chat', 'themes', 'worktrees', 'remote', 'windows build', 'settings', 'search', 'tracker'];
+const BIG_LABELS: [string, string][] = [['bug', 'd73a4a'], ['perf', '0e8a16'], ['windows', 'fbca04'], ['accessibility', 'bfdadc'], ['regression', 'b60205'], ['good first issue', '7057ff']];
+const BIG_PEOPLE = ['mira', 'jonas', 'ana', 'tom', 'lena'];
+const BIG_COLS = ['todo', 'todo', 'todo', 'prog', 'rev', 'done', 'done', ''];
+function bigBoardPage(after: number) {
+  const nodes = [];
+  for (let i = after; i < Math.min(after + 100, BIG_TOTAL); i++) {
+    const n = 1000 + i;
+    const col = BIG_COLS[(i * 7) % BIG_COLS.length]!;
+    nodes.push({
+      id: `PVTI_B${i}`,
+      fieldValues: { nodes: col ? [{ optionId: col, field: { id: 'F1' } }] : [] },
+      content: ghIssue(n, `${BIG_WORDS[i % 10]} in ${BIG_AREAS[(i * 3) % 10]} (#${n})`, {
+        repo: ['acme/terminal', 'acme/website', 'acme/mobile'][i % 3],
+        pr: i % 9 === 0,
+        state: col === 'done' ? 'CLOSED' : 'OPEN',
+        labels: [BIG_LABELS[i % 6]!, ...(i % 4 === 0 ? [BIG_LABELS[(i + 2) % 6]!] : [])],
+        who: i % 5 === 4 ? [] : [BIG_PEOPLE[i % 5]!],
+        h: (i * 13) % 900,
+      }),
+    });
+  }
+  const next = after + 100;
+  return {
+    data: {
+      viewer: { login: 'jonas' },
+      node: {
+        fields: { nodes: [{}, STATUS] },
+        items: { totalCount: BIG_TOTAL, pageInfo: { hasNextPage: next < BIG_TOTAL, endCursor: String(next) }, nodes },
+      },
+    },
+  };
+}
+
 const GH_PROJECTS = {
   data: {
     viewer: {
@@ -216,9 +253,12 @@ export function trackerStoryExec(command: string): Promise<string> {
     return json({});
   }
   if (command.includes('gh api')) {
-    if (command.includes('notifications')) return command.includes('DELETE') ? Promise.resolve('') : json(GH_NOTIFICATIONS);
+    if (command.includes('notifications')) return command.includes('DELETE') ? Promise.resolve('') : json([GH_NOTIFICATIONS]);
     if (command.includes('projectsV2(first: 30')) return json(GH_PROJECTS);
-    if (command.includes('items(first: $first')) return json(GH_BOARD);
+    if (command.includes('items(first: $first')) {
+      if (command.includes('PVT_2')) return json(bigBoardPage(Number(/after='?(\d+)/.exec(command)?.[1] ?? 0)));
+      return json({ data: { viewer: { login: 'jonas' }, ...GH_BOARD.data } });
+    }
     if (command.includes('issueOrPullRequest(number: $number) {\n')) return json(GH_DETAIL);
     if (command.includes('viewer { id }')) return json({ data: { viewer: { id: 'U1' }, repository: { issueOrPullRequest: { __typename: 'Issue', id: 'I_212' } } } });
     return json({ data: {} });

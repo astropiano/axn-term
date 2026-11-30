@@ -510,7 +510,19 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   filters, mark done), Board (drag between columns, optimistic with revert),
   and an issue drawer (markdown body, comments, comment composer, state
   changes, assign me, Start worktree via the worktrees plugin, sessions
-  working on the item from branch/name refs). Rail badge = unread to-dos.
+  working on the item from branch/name refs, a Status picker that moves the
+  card). Rail badge = unread to-dos. Boards load every item: providers page
+  to the end and report each page (`loadBoard(…, onProgress)`), so a large
+  board paints after its first page and fills in; refreshes swap in only
+  the complete answer. Done/closed work older than 30 days is left out
+  (Jira, GitLab) — it is history, not board state. Lanes and the grouped
+  List layout render cards in slices as they scroll (`incremental.ts`).
+  Filter field syntax: `assignee:@me|none|name`, `label:"good first issue"`,
+  `repo:`, `type:`, `status:`, `is:open|closed|pr|issue|draft`, `-` negates;
+  the Mine / Assignee / Label / Repository / Type chips write the same
+  terms. Sort (board order, updated, number, title), Hide empty and
+  collapsed lanes persist per view. Keys: `/` filter, `r` refresh, Esc
+  closes the drawer.
   Settings: `github`, `github-host`, `github-status-field`, `gitlab`,
   `gitlab-host`, `gitlab-boards`, `jira`. Stories: `plugins/Tracker` (real
   providers against canned CLI output, `tracker/storyFixtures.ts`); live
