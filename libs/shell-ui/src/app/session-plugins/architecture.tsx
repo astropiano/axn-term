@@ -4,6 +4,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   Bot,
   Box,
   ClipboardCopy,
@@ -79,6 +80,11 @@ const chipClass =
   'inline-flex items-center gap-1 rounded-full bg-[var(--fill-1)] px-2 py-0.5 text-[11px] text-[var(--text-secondary)]';
 const linkClass =
   'rounded-[var(--radius-sm)] text-left text-[var(--text-primary)] hover:text-[var(--accent)] hover:underline';
+
+const docRowClass =
+  'flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-1.5 py-1 text-left text-xs hover:bg-[var(--fill-1)] disabled:cursor-default disabled:hover:bg-transparent';
+const docIconClass = 'h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]';
+const docFileClass = 'ml-auto truncate font-mono text-[11px] text-[var(--text-tertiary)]';
 
 const joinPath = (root: string, rel: string) =>
   rel.startsWith('/') ? rel : `${root.replace(/\/$/, '')}/${rel.replace(/^\.\//, '')}`;
@@ -366,11 +372,6 @@ function C4Section({
                 <span className="text-[13px] font-medium text-[var(--text-primary)]">{w.title}</span>
                 {w.date && <span className="text-[11px] text-[var(--text-tertiary)]">{w.date}</span>}
                 <span className="ml-auto flex items-center gap-2">
-                  {w.rendered && openTab && (
-                    <button type="button" className={`${linkClass} text-xs`} onClick={() => open(w.rendered!)}>
-                      <Trans>Open document</Trans>
-                    </button>
-                  )}
                   <button
                     type="button"
                     className={quietButtonClass}
@@ -383,21 +384,52 @@ function C4Section({
                   </button>
                 </span>
               </div>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {w.levels.map((l) => (
-                  <button
-                    key={l.file}
-                    type="button"
-                    disabled={!openTab}
-                    onClick={() => open(l.path)}
-                    data-tip={l.written ? (l.hasDiagram ? t`Written, with a diagram` : t`Written`) : t`Still the stub from init`}
-                    className={`${chipClass} ${l.written ? 'text-[var(--text-primary)]' : 'opacity-60'} hover:bg-[var(--fill-2)]`}
-                  >
-                    {l.hasDiagram ? <Workflow className="h-3 w-3" /> : <FileText className="h-3 w-3" />}
-                    {l.label}
-                  </button>
-                ))}
-              </div>
+              <ul className="mt-1.5 flex flex-col" data-testid="c4-documents">
+                {w.rendered && (
+                  <li>
+                    <button
+                      type="button"
+                      disabled={!openTab}
+                      onClick={() => open(w.rendered!)}
+                      data-tip={t`All levels in one document, as assembled by Render`}
+                      className={docRowClass}
+                    >
+                      <BookOpen className={docIconClass} />
+                      <span className="text-[var(--text-primary)]">
+                        <Trans>Full document</Trans>
+                      </span>
+                      <span className={docFileClass}>c4-decomposition.md</span>
+                    </button>
+                  </li>
+                )}
+                {w.levels.map((l, i) => {
+                  const n = Number(/^\d+/.exec(l.file)?.[0] ?? i + 1);
+                  return (
+                    <li key={l.file}>
+                      <button
+                        type="button"
+                        disabled={!openTab}
+                        onClick={() => open(l.path)}
+                        data-tip={l.written ? (l.hasDiagram ? t`Written, with a diagram` : t`Written`) : t`Still the stub from init`}
+                        className={`${docRowClass} ${l.written ? '' : 'opacity-60'}`}
+                      >
+                        {l.hasDiagram ? <Workflow className={docIconClass} /> : <FileText className={docIconClass} />}
+                        <span className="text-[var(--text-primary)]">
+                          <Trans>
+                            Level {n} · {l.label}
+                          </Trans>
+                        </span>
+                        {!l.written && (
+                          <span className="text-[11px] text-[var(--text-tertiary)]">
+                            <Trans>stub</Trans>
+                          </span>
+                        )}
+                        <span className={docFileClass}>{l.file}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           ))}
           {actions}
