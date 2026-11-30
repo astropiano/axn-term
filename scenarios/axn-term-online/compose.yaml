@@ -185,6 +185,10 @@ services:
       # same sub on another device can attach). AllowAnonymous lets anyone
       # claim any session — set REMOTE_AUTHORITY_ANON=true only for local dev.
       - RemoteAuthority__AllowAnonymous=${REMOTE_AUTHORITY_ANON:-false}
+      # Browser origins for CORS + WebSocket upgrades (docs/session-hosts.md):
+      # this deployment's web origins plus the desktop (Tauri) and mobile
+      # (Capacitor) webviews. Same-origin and Origin-less clients always pass.
+      - Cors__AllowedOrigins=${AXN_PUBLIC_URL:-${AXN_SCHEME:-http}://axn-term.${AXN_DOMAIN:-localhost}:${SCENARIO_PORT:-8092}},https://${AXN_LAN_NAME:-localhost}:${SCENARIO_PORT:-8092},https://${AXN_LAN_IP:-localhost}:${SCENARIO_PORT:-8092},${AXN_TAILNET_URL:-},http://localhost:*,http://*.localhost:*,https://*.localhost:*,tauri://localhost,http://tauri.localhost,https://tauri.localhost,https://localhost,capacitor://localhost,${AXN_EXTRA_ORIGINS:-}
       # Clients whose tokens may say hello (azp): the web viewer, the mobile app and the
       # desktop's device-flow client.
       - RemoteAuthority__ClientIds=${KEYCLOAK_CLIENT_ID:-axn-term},${REMOTE_AUTH_CLIENT_ID:-axn-term-desktop},${MOBILE_AUTH_CLIENT_ID:-axn-term-mobile}

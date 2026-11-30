@@ -155,7 +155,18 @@ var remoteAllowAnonymous =
 // Authorized parties (azp) for hello tokens — see GatewayAuth.RemoteClientIds.
 var remoteClientIds = GatewayAuth.RemoteClientIds(builder.Configuration["RemoteAuthority:ClientIds"], clientId);
 var jwtHandler = new JwtSecurityTokenHandler();
-var diagnostics = new RemoteDiagnostics();
+var diagnostics = new RemoteDiagnostics(
+    maxAccounts: builder.Configuration.GetValue("RemoteAuthority:Diagnostics:MaxAccounts", RemoteDiagnostics.DefaultMaxAccounts),
+    ttl: TimeSpan.FromMinutes(builder.Configuration.GetValue("RemoteAuthority:Diagnostics:TtlMinutes", RemoteDiagnostics.DefaultTtl.TotalMinutes)));
+// Browser origins allowed for CORS and WebSocket upgrades (issue #102).
+var originPolicy = OriginPolicy.FromConfig(builder.Configuration["Cors:AllowedOrigins"]);
+var remotePermitsPerMinute = builder.Configuration.GetValue(
+    "RemoteAuthority:RateLimit:PermitsPerMinute", RemoteRateLimit.DefaultPermitsPerMinute);
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.GlobalLimiter = RemoteRateLimit.Create(remotePermitsPerMinute, TimeSpan.FromMinutes(1));
+});
 builder.Services.AddSingleton(diagnostics);
 // Set after Build() — the hello callback runs long after startup.
 ILogger? remoteLog = null;
@@ -172,20 +183,22 @@ builder.Services.AddRamphastos(
     {
         opts.AuthorizeHello = hello =>
         {
+            var role = hello.Role?.ToString() ?? "unknown";
             remoteLog?.LogInformation("[remote] hello role={Role} session={Session} anon={Anon}",
-                hello.Role, hello.Session, remoteAllowAnonymous);
+                role, hello.Session, remoteAllowAnonymous);
             if (remoteAllowAnonymous)
             {
                 return true;
             }
             var check = CheckRemoteToken(hello.Auth);
-            // Failed checks are filed under the subject the token CLAIMS —
-            // only that account can read them back (/remote/status).
-            var account = check.Sub ?? GatewayAuth.UnverifiedClaim(jwtHandler, hello.Auth, "sub");
+            // Failed checks are filed only under a subject whose token
+            // signature verifies (expired / wrong issuer / wrong app) —
+            // forged tokens are logged but never stored (issue #102).
+            var account = check.Sub ?? SignedRemoteSubject(hello.Auth);
             if (!check.Ok)
             {
-                remoteLog?.LogWarning("[remote] hello denied role={Role}: {Reason}", hello.Role, check.Reason);
-                diagnostics.Record(account, hello.Role.ToString(), hello.Session, false, check.Reason);
+                remoteLog?.LogWarning("[remote] hello denied role={Role}: {Reason}", role, check.Reason);
+                diagnostics.Record(account, role, hello.Session, false, check.Reason);
                 return false;
             }
             // Tenant isolation is structural: every session id lives in the
@@ -197,9 +210,9 @@ builder.Services.AddRamphastos(
             var reason = owned ? null : "session does not belong to this account";
             if (!owned)
             {
-                remoteLog?.LogWarning("[remote] hello denied role={Role}: {Reason}", hello.Role, reason);
+                remoteLog?.LogWarning("[remote] hello denied role={Role}: {Reason}", role, reason);
             }
-            diagnostics.Record(account, hello.Role.ToString(), hello.Session, owned, reason);
+            diagnostics.Record(account, role, hello.Session, owned, reason);
             return owned;
         };
     });
@@ -216,11 +229,41 @@ app.Services.GetRequiredService<SessionHostContainerService>();
 // X-Forwarded-* only from ForwardedHeaders:KnownProxies/KnownNetworks.
 app.UseForwardedHeaders();
 
-// CORS: the shell is served from a different origin than the gateway
-// (localhost subdomains, mDNS names, LAN IPs — all on distinct ports), so
-// /remote/sessions et al. must answer preflight. Token-bound endpoints are
-// the auth boundary; the origin set legitimately varies in dev/LAN use.
-app.UseCors(p => p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod());
+// CORS: the shell may be served from a different origin than the gateway
+// (localhost subdomains, mDNS names, LAN IPs), so /remote/sessions et al.
+// must answer preflight — for Cors:AllowedOrigins only ("*" = any).
+app.UseCors(p =>
+{
+    if (originPolicy.AllowAny)
+    {
+        p.AllowAnyOrigin();
+    }
+    else
+    {
+        p.SetIsOriginAllowed(originPolicy.IsAllowed);
+    }
+    p.AllowAnyHeader().AllowAnyMethod();
+});
+
+// Cross-site WebSocket hijacking guard: browsers send Origin on every
+// upgrade; native clients send none and pass. Same origin always passes.
+app.Use(async (context, next) =>
+{
+    if (OriginPolicy.IsWebSocketPath(context.Request.Path)
+        && OriginPolicy.IsWebSocketUpgrade(context.Request)
+        && !originPolicy.IsAllowedRequest(context.Request))
+    {
+        remoteLog?.LogWarning("[origin] rejected WebSocket upgrade to {Path} from {Origin}",
+            context.Request.Path.Value, context.Request.Headers.Origin.ToString());
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return;
+    }
+    await next();
+});
+
+// Per-IP limit on the unauthenticated /remote surface (hub upgrades and
+// /remote/* lookups); RemoteAuthority:RateLimit:PermitsPerMinute, 0 = off.
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -477,6 +520,31 @@ GatewayAuth.TokenCheck CheckRemoteToken(string? token)
     {
         remoteLog?.LogWarning(e, "[remote] cannot load signing keys");
         return new(null, "server cannot reach its login server (signing keys)");
+    }
+}
+
+/// <summary>
+/// Subject of a token that failed <see cref="CheckRemoteToken"/> but whose
+/// signature verifies against our keys — see GatewayAuth.SignedSubject.
+/// </summary>
+string? SignedRemoteSubject(string? token)
+{
+    if (string.IsNullOrEmpty(token))
+    {
+        return null;
+    }
+    try
+    {
+        // Already loaded by CheckRemoteToken just before — served from cache.
+        var oidc = jwksConfig.GetConfigurationAsync(CancellationToken.None)
+            .GetAwaiter().GetResult();
+        var parms = tokenValidationParameters.Clone();
+        parms.IssuerSigningKeys = oidc.SigningKeys;
+        return GatewayAuth.SignedSubject(jwtHandler, token, parms);
+    }
+    catch
+    {
+        return null;
     }
 }
 

@@ -33,6 +33,16 @@ import {
  */
 
 /** What a built-in command may touch — the command-facing slice of SessionCommandDeps. */
+/**
+ * Replace every C0 control, DEL and C1 control with a space and collapse
+ * runs — an axn-tell message must never carry keys (Enter, Ctrl-A/K, ESC
+ * sequences) into the target's input. Exported for tests.
+ */
+export function stripTellControls(text: string): string {
+  // eslint-disable-next-line no-control-regex
+  return text.replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').replace(/ {2,}/g, ' ').trim();
+}
+
 export interface BuiltinDeps {
   backend: SessionBackend;
   platform: ShellPlatform;
@@ -489,12 +499,13 @@ export const BUILTIN_COMMANDS: BuiltinCommand[] = [
      * `axn-tell <session> <message>` — agent↔agent messaging over the PTY
      * input path. The delivered line names the sending session
      * (`[axn-tell from "<name>"] …`) so the receiving agent knows who sent
-     * it and can reply with `axn-tell <name>`. When the target's foreground
-     * is a shell (or no program at all — the web backend reports null while
-     * the shell is foreground) the envelope is sent as a `#` comment: it
-     * lands in scrollback/history without executing instead of surfacing
-     * as `command not found`. Any other foreground gets the raw envelope —
-     * typed text is the only universal way to reach a running agent TUI.
+     * it and can reply with `axn-tell <name>`. Typed text is the only
+     * universal way to reach a running agent TUI, so delivery happens only
+     * when a non-shell program is in the target's foreground, and every
+     * C0/C1 control and DEL is stripped first. A shell (or an unknown
+     * foreground — the web backend reports null while the shell is
+     * foreground) is refused: a shell's line editor would act on control
+     * keys or expand `;`/`$(…)` even in a `#` comment (issue #100).
      */
     name: 'axn-tell',
     takesArg: true,
@@ -503,9 +514,8 @@ export const BUILTIN_COMMANDS: BuiltinCommand[] = [
       const needle = m?.[1]?.replace(/^["']|["']$/g, '');
       const message = (arg ?? '')
         .slice(m?.[0].length ?? 0)
-        .replace(/[\r\n]+/g, ' ')
         .trim();
-      if (!needle || !message) {
+      if (!needle || !stripTellControls(message)) {
         return echoReply('usage: axn-tell <session> <message>');
       }
       const target = findSessionByName(deps.sessionsRef.current, needle);
@@ -515,13 +525,18 @@ export const BUILTIN_COMMANDS: BuiltinCommand[] = [
       if (!activeTabAcceptsInput(target)) {
         return echoReply(`axn-tell: '${target.name}' is on a view that takes no input`);
       }
-      const envelope = `[axn-tell from "${session.name.replace(/"/g, "'")}"] ${message}`;
       const comm =
         (await deps.backend
           .getForegroundProcess?.(ptyIdOf(target))
           .catch(() => null)) ?? null;
-      const line = !comm || SHELL_FOREGROUND_RE.test(comm) ? `# ${envelope}` : envelope;
-      void deps.backend.write(ptyIdOf(target), `${line}\r`);
+      if (!comm || SHELL_FOREGROUND_RE.test(comm)) {
+        return echoReply(
+          `axn-tell: '${target.name}' is at a shell prompt, not an agent — message not delivered`,
+        );
+      }
+      const sender = stripTellControls(session.name).replace(/"/g, "'");
+      const envelope = `[axn-tell from "${sender}"] ${stripTellControls(message)}`;
+      void deps.backend.write(ptyIdOf(target), `${envelope}\r`);
       return echoReply(`axn-tell: sent to '${target.name}'`);
     },
     completeArg: ({ deps }, rest, lineHead) =>
