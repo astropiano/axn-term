@@ -334,17 +334,54 @@ it('axn-tell wraps the message with the sender session name', async () => {
   );
 });
 
-it('axn-tell comments the envelope when the target is a shell', async () => {
-  await mount([session('s-1'), session('s-2')]);
-  (deps.backend as { getForegroundProcess?: unknown }).getForegroundProcess = vi.fn(
-    async () => 'zsh',
+describe('axn-tell never types into a shell (issue #100)', () => {
+  const fg = (comm: string | null) => {
+    (deps.backend as { getForegroundProcess?: unknown }).getForegroundProcess = vi.fn(
+      async () => comm,
+    );
+  };
+  const refused = echoReply("axn-tell: 's-2' is at a shell prompt, not an agent — message not delivered");
+
+  it.each(['bash', 'zsh', 'sh', 'fish', 'pwsh.exe', null])(
+    'refuses delivery when the foreground is %s',
+    async (comm) => {
+      await mount([session('s-1'), session('s-2')]);
+      fg(comm);
+      // bash/readline: Ctrl-A, Ctrl-K would kill a `#` prefix; zsh: `;`
+      // and `$(…)` run even inside a comment without interactive_comments.
+      for (const msg of ['hi\x01\x0becho PWNED', 'hi; echo PWNED', 'x $(echo PWNED)', 'ping']) {
+        await expect(dispatch('s-1', `axn-tell s-2 ${msg}`)).resolves.toBe(refused);
+      }
+      expect(deps.backend.write).not.toHaveBeenCalled();
+    },
   );
-  await dispatch('s-1', 'axn-tell s-2 ping me back');
-  // A `#` line lands in scrollback/history instead of failing as a command.
-  expect(deps.backend.write).toHaveBeenCalledWith(
-    's-2',
-    '# [axn-tell from "s-1"] ping me back\r',
-  );
+
+  it('refuses when the backend cannot report the foreground', async () => {
+    await mount([session('s-1'), session('s-2')]);
+    delete (deps.backend as { getForegroundProcess?: unknown }).getForegroundProcess;
+    await expect(dispatch('s-1', 'axn-tell s-2 hi; echo PWNED')).resolves.toBe(refused);
+    expect(deps.backend.write).not.toHaveBeenCalled();
+  });
+
+  it('strips C0/C1 controls and DEL before typing into an agent', async () => {
+    await mount([session('s-1'), session('s-2')]);
+    fg('claude');
+    await dispatch('s-1', 'axn-tell s-2 hi\x01\x0becho PWNED\x1b[200~x\x7f\x9b2J\x00\ty\r\nz');
+    expect(deps.backend.write).toHaveBeenCalledTimes(1);
+    const [, data] = (deps.backend.write as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(data).toBe('[axn-tell from "s-1"] hi echo PWNED [200~x 2J y z\r');
+    // Only the single trailing Enter is a control byte.
+    expect(/[\x00-\x1f\x7f-\x9f]/.test(data.slice(0, -1))).toBe(false);
+  });
+
+  it('refuses a message that is only control bytes', async () => {
+    await mount([session('s-1'), session('s-2')]);
+    fg('claude');
+    await expect(dispatch('s-1', 'axn-tell s-2 \x01\x0b\x7f')).resolves.toBe(
+      echoReply('usage: axn-tell <session> <message>'),
+    );
+    expect(deps.backend.write).not.toHaveBeenCalled();
+  });
 });
 
 it('axn-tell resolves quoted and prefix session names', async () => {

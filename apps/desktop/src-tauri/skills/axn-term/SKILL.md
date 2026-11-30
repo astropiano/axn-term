@@ -69,8 +69,8 @@ completion with `axn-progress done`. Re-declare as you make progress; a bare
   `session command "axn-tell <name-or-id> <message>"` delivers
   `[axn-tell from "<your name>"] <message>` into that session's input — the
   receiving agent sees it as its next prompt and can reply the same way.
-  A target sitting at a plain shell gets the text as a `#` comment in its
-  scrollback instead of a `command not found`. `axn-broadcast --to <name>
+  Control characters are stripped. A target sitting at a plain shell is
+  refused (the message is not delivered) — only an agent can receive it. `axn-broadcast --to <name>
   <line>` is the raw variant — the exact line, no attribution.
 
 Exit status: `0` done (a message, if any, is printed), `1` refused or failed
