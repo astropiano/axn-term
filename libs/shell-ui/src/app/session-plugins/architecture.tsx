@@ -50,6 +50,10 @@ export function decomposePrompt(title: string): string {
 export const CURATE_PROMPT =
   'Use the axn-term-architecture skill to write .axn-dev/architecture/architecture.yaml for this repository from the source you inspect.';
 
+/** Pasted into an agent session to bring an existing curated file up to date. */
+export const UPDATE_CURATED_PROMPT =
+  'Use the axn-term-architecture skill to bring .axn-dev/architecture/architecture.yaml up to date with this repository: check every component, path and dependency against the source you inspect, fix what changed, add what is missing and drop what is gone.';
+
 const AGENT_CLIS: readonly AgentCli[] = ['claude', 'devin', 'codex', 'agy'];
 
 /**
@@ -200,7 +204,8 @@ function CuratedSection({
 }: {
   snap: ArchitectureSnapshot;
   openTab?: OpenTab;
-  onPrepare?: () => void;
+  /** Starts the agent with `prompt`; unset when no agent is configured. */
+  onPrepare?: (prompt: string) => void;
 }) {
   const { t } = useLingui();
   const [selected, setSelected] = useState<string>();
@@ -233,7 +238,7 @@ function CuratedSection({
             <button
               type="button"
               className={primaryButtonClass}
-              onClick={onPrepare}
+              onClick={() => onPrepare(CURATE_PROMPT)}
               data-tip={t`Opens a tab running the agent in the repository root`}
             >
               <Bot className="h-3.5 w-3.5" />
@@ -258,13 +263,14 @@ function CuratedSection({
   const missingCount = missing.size;
   return (
     <section className={cardClass}>
-      <SectionTitle
-        icon={<Workflow />}
-        title={model.system?.name ?? <Trans>Components</Trans>}
-        badge={<SourceBadge curated />}
-      />
-      {model.system?.description && (
-        <p className="mb-2 text-xs leading-relaxed text-[var(--text-secondary)]">{model.system.description}</p>
+      <SectionTitle icon={<Workflow />} title={<Trans>Components</Trans>} badge={<SourceBadge curated />} />
+      {(model.system?.name || model.system?.description) && (
+        <div className="mb-2 text-xs leading-relaxed">
+          {model.system?.name && (
+            <div className="text-[13px] font-medium text-[var(--text-primary)]">{model.system.name}</div>
+          )}
+          {model.system?.description && <p className="text-[var(--text-secondary)]">{model.system.description}</p>}
+        </div>
       )}
       {(issues.length > 0 || missing.size > 0) && (
         <ul className="mb-2 space-y-0.5 text-xs text-[var(--orange)]">
@@ -300,6 +306,39 @@ function CuratedSection({
           ))}
         </div>
       )}
+      <div className="mt-2.5 flex flex-wrap gap-2">
+        {onPrepare && (
+          <button
+            type="button"
+            className={secondaryButtonClass}
+            onClick={() => onPrepare(UPDATE_CURATED_PROMPT)}
+            data-tip={t`Opens a tab where the agent checks the file against the source and fixes what changed`}
+          >
+            <Bot className="h-3.5 w-3.5" />
+            <Trans>Update with agent</Trans>
+          </button>
+        )}
+        <button
+          type="button"
+          className={quietButtonClass}
+          onClick={() => void shellServices()?.copyText(UPDATE_CURATED_PROMPT)}
+          data-tip={t`Paste it into an agent session in this repository`}
+        >
+          <ClipboardCopy className="h-3.5 w-3.5" />
+          <Trans>Copy agent prompt</Trans>
+        </button>
+        {openTab && (
+          <button
+            type="button"
+            className={quietButtonClass}
+            onClick={() => openTab({ path: joinPath(root, CURATED_FILE), kind: 'editor' })}
+            data-tip={CURATED_FILE}
+          >
+            <FileCode2 className="h-3.5 w-3.5" />
+            <Trans>Edit file</Trans>
+          </button>
+        )}
+      </div>
     </section>
   );
 }
@@ -641,9 +680,9 @@ export function ArchitectureView({
       : undefined;
   const prepare =
     agent && snap
-      ? () =>
+      ? (prompt: string) =>
           apiRef.current.openSubShell(
-            agentLaunchLine(agent, CURATE_PROMPT),
+            agentLaunchLine(agent, prompt),
             snap.repo.root,
             i18n._(msg`Architecture agent`),
             (AGENT_CLIS as readonly string[]).includes(agent) ? (agent as AgentCli) : undefined,

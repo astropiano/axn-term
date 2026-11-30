@@ -7,6 +7,7 @@ import { i18n } from '../../i18n';
 import {
   ArchitectureView,
   CURATE_PROMPT,
+  UPDATE_CURATED_PROMPT,
   agentLaunchLine,
   architecturePlugin,
   decomposePrompt,
@@ -119,6 +120,25 @@ describe('architecture tab', () => {
       'Architecture agent',
       'claude',
     );
+  });
+
+  it('titles the curated card and re-runs the agent on an existing file', async () => {
+    const api = fakeApi({
+      '.axn-dev/architecture/architecture.yaml': 'system: { name: Demo }\ncomponents:\n  - id: ui\n    name: UI app\n',
+    });
+    await renderWith(api);
+    const card = [...host.querySelectorAll('section')].find((s) => s.textContent?.includes('UI app'))!;
+    expect(card.querySelector('h3')?.textContent).toContain('Components');
+    expect(card.querySelector('h3')?.textContent).not.toContain('Demo');
+    act(() => button('Update with agent')!.click());
+    expect(api.openSubShell).toHaveBeenCalledWith(
+      agentLaunchLine('claude', UPDATE_CURATED_PROMPT),
+      '/repo',
+      'Architecture agent',
+      'claude',
+    );
+    act(() => button('Edit file')!.click());
+    expect(api.openTab).toHaveBeenCalledWith({ path: '/repo/.axn-dev/architecture/architecture.yaml', kind: 'editor' });
   });
 
   it('runs axn-dev c4model init and render from the C4 card', async () => {
