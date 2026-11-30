@@ -20,6 +20,7 @@ import { ramPlugin } from './ram';
 import { dockerPlugin } from './docker';
 import { axnDevPlugin } from './axnDev';
 import { axnFlowsPlugin } from './axnFlows';
+import { architecturePlugin } from './architecture';
 import { worktreesPlugin } from './worktrees';
 import { scratchpadPlugin } from './scratchpad';
 import { remoteLinkPlugin } from './remoteLink';
@@ -60,6 +61,7 @@ export { ramPlugin } from './ram';
 export { dockerPlugin } from './docker';
 export { axnDevPlugin } from './axnDev';
 export { axnFlowsPlugin } from './axnFlows';
+export { architecturePlugin } from './architecture';
 export { worktreesPlugin } from './worktrees';
 export { scratchpadPlugin } from './scratchpad';
 export { agentsPlugin } from './agents';
@@ -91,6 +93,7 @@ const defaultPlugins: SessionViewPlugin[] = [
   dockerPlugin,
   axnDevPlugin,
   axnFlowsPlugin,
+  architecturePlugin,
   worktreesPlugin,
   scratchpadPlugin,
   agentsPlugin,
