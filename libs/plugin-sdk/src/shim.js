@@ -11,7 +11,6 @@
   var TAG = 'plugin-v1';
   var seq = 0;
   var pending = new Map(); // call id -> {resolve, reject}
-  var requestSeq = 0;
   var listeners = new Map(); // event -> Set<fn>
   var subscribed = new Set(); // host hook names
   var lastInit = null;

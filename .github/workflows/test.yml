@@ -25,6 +25,8 @@ jobs:
       - run: pnpm exec vitest run
       # Catalog drift check — catches un-extracted strings (lingui check sync).
       - run: pnpm i18n:check
+      # oxlint (.oxlintrc.json): fails on errors; exhaustive-deps findings are warnings only.
+      - run: pnpm lint
       # App sources plus the libs' tests and stories (apps/desktop/tsconfig.test.json).
       - name: typecheck
         run: pnpm typecheck

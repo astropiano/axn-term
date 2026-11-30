@@ -62,6 +62,7 @@ pnpm build:desktop        # release build → target/release/bundle/
 pnpm build:hmr            # axn-term-hmr dev variant
 npx nx run-many -t test   # unit tests
 pnpm exec tsc --noEmit    # typecheck (from apps/desktop)
+pnpm lint                 # oxlint (.oxlintrc.json); errors fail CI, warnings do not
 ```
 
 Verify with the flow tests that cover the area you changed —
