@@ -81,8 +81,8 @@ public static class GatewayAuth
     /// Validate a /remote hello token like the HTTP routes do — signature,
     /// lifetime, issuer/audience from <paramref name="parameters"/>, plus the
     /// azp check against <paramref name="clientIds"/> (empty = no client
-    /// binding) — and return its stable subject (sub, falling back to
-    /// preferred_username / nameidentifier), or null when it is invalid.
+    /// binding) — and return its stable subject (the sub claim, required),
+    /// or null when it is invalid.
     /// The handler must keep claim names verbatim (MapInboundClaims = false).
     /// </summary>
     public static string? ValidateHelloToken(
@@ -118,10 +118,10 @@ public static class GatewayAuth
             {
                 return new(null, $"signed in with app '{azp}', which this server does not accept");
             }
-            var sub = principal.FindFirst("sub")?.Value
-                ?? principal.FindFirst("preferred_username")?.Value
-                ?? principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            return sub is null ? new(null, "token has no subject") : new(sub, null);
+            // sub only: preferred_username is mutable and lives in another
+            // namespace, so a fallback could collide with someone's sub.
+            var sub = principal.FindFirst("sub")?.Value;
+            return string.IsNullOrWhiteSpace(sub) ? new(null, "token has no subject") : new(sub, null);
         }
         catch (SecurityTokenExpiredException)
         {

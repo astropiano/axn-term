@@ -23,6 +23,31 @@ user. Env knobs (passed through `scenarios/axn-term-online/compose.yaml`):
 - `AXN_EXEC_TIMEOUT_SECONDS` — session-host `exec` timeout (default 120;
   the process tree is killed on timeout or cancel).
 
+## Gateway origin and token validation
+
+Config keys (env form uses `__`, e.g. `Gateway__PublicBaseUrl`):
+
+- `Gateway:PublicBaseUrl` — absolute http(s) URL clients reach the gateway
+  at (e.g. `https://term.example.com/gw`). When set, `/.well-known/axn-term`
+  advertises it verbatim when `Discovery:Endpoints` are not configured.
+  Recommended for production.
+- `ForwardedHeaders:KnownProxies` (IPs) / `ForwardedHeaders:KnownNetworks`
+  (CIDRs), comma separated — the only peers whose `X-Forwarded-For/Proto/
+  Host/Prefix` are honoured. Default: none (not even loopback); headers
+  from anyone else are ignored, so the advertised origin cannot be
+  spoofed. The `axn-term-online` scenario trusts the private ranges
+  (override with `GATEWAY_TRUSTED_NETWORKS`) because Caddy fronts it.
+- `Authentication:RequireHttpsMetadata` — default `true`: the JWKS/metadata
+  must be fetched over HTTPS. Set `false` only for dev setups that reach
+  Keycloak over plain http inside a private network (the scenario does).
+- `Authentication:ValidAlgorithms` — comma-separated JWT `alg` allow list,
+  default `RS256` (Keycloak's default realm algorithm).
+- `Authentication:ClockSkewSeconds` — lifetime tolerance, default `30`
+  (0–300).
+
+`/remote` hello tokens must carry a `sub` claim; there is no fallback to
+`preferred_username`.
+
 ## Container identity and secrets
 
 Hosts only accept requests carrying the per-container secret the gateway
