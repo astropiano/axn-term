@@ -27,7 +27,7 @@ async function postForm(url: string, params: Record<string, string>) {
 async function main() {
 
 // The real client — same code path the desktop app runs (raw-WS hello with
-// auth in the envelope + access_token query param). Resolves from
+// auth in the envelope; the token never goes into the hub URL). Resolves from
 // node_modules (the published package); RAMPHASTOS_CLIENT_DIST points it
 // at a local build instead (sibling checkout's dist/index.js).
 const clientDist = process.env.RAMPHASTOS_CLIENT_DIST ?? 'ramphastos-client';
@@ -40,8 +40,7 @@ const { scopeSessionId } = await import(
 );
 
 async function hello(token: string | undefined): Promise<'accepted'> {
-  const url = token ? `${GW}?access_token=${encodeURIComponent(token)}` : GW;
-  const authority = await RamphastosAuthority.connect(url, {
+  const authority = await RamphastosAuthority.connect(GW, {
     auth: token,
     sessionId: scopeSessionId(SESSION, token) ?? SESSION,
     webSocketOnly: true,

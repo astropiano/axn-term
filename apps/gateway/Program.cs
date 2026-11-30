@@ -17,7 +17,7 @@ using System.Text.Json.Nodes;
 var builder = WebApplication.CreateBuilder(args);
 
 // Hosting logs every request line at Information — including WebSocket
-// URLs carrying `?access_token=`. Keep framework logs to warnings.
+// URLs carrying the deprecated `?access_token=`. Keep framework logs to warnings.
 builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 
 // JWT setup is hoisted into locals so the /remote hub's hello-level auth
@@ -78,22 +78,17 @@ builder.Services.AddAuthentication(options =>
     options.TokenValidationParameters = tokenValidationParameters;
     options.ConfigurationManager = jwksConfig;
 
-    // WebSocket clients cannot send custom headers from JavaScript, so we also
-    // accept the access token as an 'access_token' query string parameter.
+    // WebSocket clients cannot send custom headers from JavaScript, so the
+    // token also rides the upgrade as the subprotocol 'bearer.<jwt>' (see
+    // WebSocketAuth), with the old '?access_token=' query as a deprecated
+    // fallback for one release.
     options.Events = new JwtBearerEvents
     {
         OnMessageReceived = context =>
         {
-            var accessToken = context.Request.Query["access_token"].FirstOrDefault();
-            if (string.IsNullOrEmpty(accessToken))
-            {
-                var header = context.Request.Headers.Authorization.FirstOrDefault();
-                if (header?.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) == true)
-                {
-                    accessToken = header["Bearer ".Length..];
-                }
-            }
-
+            var accessToken = WebSocketAuth.ResolveAndWarn(
+                context.HttpContext,
+                context.HttpContext.RequestServices.GetService<ILoggerFactory>()?.CreateLogger("AxnTerm.Gateway.WebSocketAuth"));
             if (!string.IsNullOrEmpty(accessToken))
             {
                 context.Token = accessToken;
@@ -225,6 +220,9 @@ app.UseWebSockets(new WebSocketOptions
     KeepAliveInterval = WebSocketProxy.KeepAliveInterval,
     KeepAliveTimeout = WebSocketProxy.KeepAliveTimeout,
 });
+// Accept every socket with 'axn.v1' when offered — never the 'bearer.'
+// token entry. Covers the proxies below and the SignalR /remote hub.
+app.Use(WebSocketAuth.NegotiateSubprotocol);
 
 // Discovery for remote clients: the mirrored sessions this account owns.
 // A phone browser hits this after Keycloak login to list "your desktops"
@@ -468,15 +466,8 @@ GatewayAuth.TokenCheck CheckRemoteToken(string? token)
     }
 }
 
-static string? BearerToken(HttpRequest request)
-{
-    var header = request.Headers.Authorization.FirstOrDefault();
-    if (header?.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) == true)
-    {
-        return header["Bearer ".Length..].Trim();
-    }
-    return request.Query["access_token"].FirstOrDefault();
-}
+string? BearerToken(HttpRequest request) =>
+    WebSocketAuth.ResolveAndWarn(request.HttpContext, remoteLog);
 
 /// <summary>
 /// Placeholder application model for the /remote hub — sessions here are
