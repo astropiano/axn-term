@@ -1454,8 +1454,8 @@ msgstr "打开{title}"
 msgid "Open a saved workspace set file"
 msgstr "打开已保存的工作区集文件"
 
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:222
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:223
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:258
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:259
 msgid "Open diagram in its own tab"
 msgstr "在单独的标签页中打开图"
 
@@ -1463,8 +1463,8 @@ msgstr "在单独的标签页中打开图"
 msgid "Open file"
 msgstr "打开文件"
 
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:222
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:223
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:258
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:259
 msgid "Open image in its own tab"
 msgstr "在单独的标签页中打开图片"
 
@@ -2012,6 +2012,16 @@ msgstr "Shell 字体"
 #: libs/shell-ui/src/app/SessionPanel.tsx:2346
 msgid "Show all sessions"
 msgstr "显示所有会话"
+
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:245
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:246
+msgid "Show code"
+msgstr "显示代码"
+
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:245
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:246
+msgid "Show diagram"
+msgstr "显示图"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:2346
 msgid "Show only sessions that need you"

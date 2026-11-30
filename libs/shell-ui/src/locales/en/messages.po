@@ -1456,8 +1456,8 @@ msgstr "Open {title}"
 msgid "Open a saved workspace set file"
 msgstr "Open a saved workspace set file"
 
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:222
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:223
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:258
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:259
 msgid "Open diagram in its own tab"
 msgstr "Open diagram in its own tab"
 
@@ -1465,8 +1465,8 @@ msgstr "Open diagram in its own tab"
 msgid "Open file"
 msgstr "Open file"
 
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:222
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:223
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:258
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:259
 msgid "Open image in its own tab"
 msgstr "Open image in its own tab"
 
@@ -2015,6 +2015,16 @@ msgstr "Shell font"
 #: libs/shell-ui/src/app/SessionPanel.tsx:2346
 msgid "Show all sessions"
 msgstr "Show all sessions"
+
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:245
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:246
+msgid "Show code"
+msgstr "Show code"
+
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:245
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:246
+msgid "Show diagram"
+msgstr "Show diagram"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:2346
 msgid "Show only sessions that need you"

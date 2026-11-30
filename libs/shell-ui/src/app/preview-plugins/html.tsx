@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
 import { useLingui } from '@lingui/react/macro';
-import { SquareArrowOutUpRight } from 'lucide-react';
+import { Code, SquareArrowOutUpRight, Workflow } from 'lucide-react';
 import DOMPurify, { type DOMPurify as Purifier } from 'dompurify';
 import { shellServices } from '../../services';
 import { useSettings } from '../../SettingsProvider';
@@ -89,10 +89,15 @@ async function enhanceDom(
     holder.className = 'axn-mermaid';
     // Position among the document's mermaid blocks — the diagram tab's key.
     holder.dataset.axnDiagram = String(index);
+    // The diagram, plus its source kept (hidden) for "Show code".
+    const diagram = document.createElement('div');
+    diagram.className = 'axn-mermaid-diagram';
     host.replaceWith(holder);
+    host.classList.add('axn-mermaid-source');
+    holder.append(diagram, host);
     // Intentionally not awaited one-by-one is fine, but sequential keeps
     // mermaid's internal id allocation deterministic.
-    await renderMermaidInto(holder, code.textContent ?? '', theme);
+    await renderMermaidInto(diagram, code.textContent ?? '', theme);
   }
 
   const images = [...root.querySelectorAll<HTMLImageElement>('img[src]')];
@@ -142,12 +147,20 @@ export function previewLinkClick(e: ReactMouseEvent<HTMLElement>) {
  * markdown/asciidoc/svg plugins and by external `.mjs` plugins whose `render`
  * returns a string.
  */
-/** What a hovered picture in the preview opens as a tab, and where its button sits. */
+/** The hovered picture in the preview and where its toolbar sits. */
 interface HoverTarget {
   path: string;
   kind: 'image' | 'diagram';
+  el: HTMLElement;
+  /** Diagram currently shows its source instead of the picture. */
+  code: boolean;
   top: number;
   right: number;
+}
+
+/** Toggle a rendered diagram between picture and mermaid source. */
+export function toggleDiagramCode(holder: HTMLElement): boolean {
+  return holder.classList.toggle('axn-mermaid-show-code');
 }
 
 /** The picture under `el` that can open on its own, as a preview tab path. */
@@ -184,26 +197,30 @@ export function HtmlPreview({ html, ctx }: { html: string; ctx: FilePreviewConte
 
   const openPreview = ctx.openPreview;
   const track = (e: ReactMouseEvent<HTMLElement>) => {
-    if (!openPreview) return;
     const target = e.target as HTMLElement;
-    if (target.closest('[data-axn-open-picture]')) return; // on the button itself
+    if (target.closest('[data-axn-picture-tools]')) return; // on the toolbar itself
     const hit = pictureTarget(target, ctx);
     const box = frame.current?.getBoundingClientRect();
-    if (!hit || !box) {
+    // images only offer "open", which needs a host that opens tabs
+    if (!hit || !box || (hit.kind === 'image' && !openPreview)) {
       if (hover) setHover(null);
       return;
     }
     const r = hit.el.getBoundingClientRect();
-    const next = {
+    const next: HoverTarget = {
       path: hit.path,
       kind: hit.kind,
+      el: hit.el,
+      code: hit.el.classList.contains('axn-mermaid-show-code'),
       top: r.top - box.top + 6,
       right: box.right - Math.min(r.right, box.right) + 6,
     };
-    if (!hover || hover.path !== next.path || hover.top !== next.top || hover.right !== next.right) {
+    if (!hover || hover.el !== next.el || hover.top !== next.top || hover.right !== next.right) {
       setHover(next);
     }
   };
+  const toolButton =
+    'flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] hover:bg-[var(--fill-1)] hover:text-[var(--text-primary)]';
 
   return (
     <div ref={frame} className="relative" onMouseMove={track} onMouseLeave={() => setHover(null)}>
@@ -214,18 +231,37 @@ export function HtmlPreview({ html, ctx }: { html: string; ctx: FilePreviewConte
         onClick={previewLinkClick}
         dangerouslySetInnerHTML={{ __html: clean }}
       />
-      {hover && openPreview && (
-        <button
-          type="button"
-          data-axn-open-picture
-          onClick={() => openPreview(hover.path)}
-          data-tip={hover.kind === 'diagram' ? t`Open diagram in its own tab` : t`Open image in its own tab`}
-          aria-label={hover.kind === 'diagram' ? t`Open diagram in its own tab` : t`Open image in its own tab`}
-          className="absolute z-10 flex h-7 w-7 items-center justify-center rounded-[var(--radius-md)] bg-[var(--elevated)] text-[var(--text-secondary)] shadow-[0_0_0_1px_var(--hairline),0_2px_8px_rgba(0,0,0,0.2)] hover:text-[var(--text-primary)]"
+      {hover && (
+        <div
+          data-axn-picture-tools
+          className="absolute z-10 flex items-center gap-0.5 rounded-[var(--radius-md)] bg-[var(--elevated)] p-0.5 shadow-[0_0_0_1px_var(--hairline),0_2px_8px_rgba(0,0,0,0.2)]"
           style={{ top: hover.top, right: hover.right }}
         >
-          <SquareArrowOutUpRight className="h-3.5 w-3.5" />
-        </button>
+          {hover.kind === 'diagram' && (
+            <button
+              type="button"
+              className={toolButton}
+              onClick={() => setHover({ ...hover, code: toggleDiagramCode(hover.el) })}
+              data-tip={hover.code ? t`Show diagram` : t`Show code`}
+              aria-label={hover.code ? t`Show diagram` : t`Show code`}
+              aria-pressed={hover.code}
+            >
+              {hover.code ? <Workflow className="h-3.5 w-3.5" /> : <Code className="h-3.5 w-3.5" />}
+            </button>
+          )}
+          {openPreview && (
+            <button
+              type="button"
+              className={toolButton}
+              data-axn-open-picture
+              onClick={() => openPreview(hover.path)}
+              data-tip={hover.kind === 'diagram' ? t`Open diagram in its own tab` : t`Open image in its own tab`}
+              aria-label={hover.kind === 'diagram' ? t`Open diagram in its own tab` : t`Open image in its own tab`}
+            >
+              <SquareArrowOutUpRight className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

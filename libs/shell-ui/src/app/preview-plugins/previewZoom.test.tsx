@@ -163,6 +163,22 @@ describe('open a picture in its own tab', () => {
     expect(open).toHaveBeenCalledWith('/docs/guide.md#axn-diagram=0');
   });
 
+  it('switches a hovered diagram between picture and source', async () => {
+    await renderHtml('<pre><code class="language-mermaid">graph TD; A-->B</code></pre>');
+    const holder = host.querySelector<HTMLElement>('.axn-mermaid')!;
+    expect(holder.querySelector('.axn-mermaid-source')?.textContent).toContain('graph TD; A-->B');
+    act(() => {
+      holder.querySelector('svg')!.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+    });
+    const toggle = () => host.querySelector<HTMLButtonElement>('[data-axn-picture-tools] button[aria-pressed]')!;
+    expect(toggle().getAttribute('aria-label')).toBe('Show code');
+    act(() => toggle().click());
+    expect(holder.classList.contains('axn-mermaid-show-code')).toBe(true);
+    expect(toggle().getAttribute('aria-label')).toBe('Show diagram');
+    act(() => toggle().click());
+    expect(holder.classList.contains('axn-mermaid-show-code')).toBe(false);
+  });
+
   it('opens a hovered local image by its resolved path', async () => {
     URL.createObjectURL ??= () => 'blob:x';
     URL.revokeObjectURL ??= () => {};

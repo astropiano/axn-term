@@ -274,8 +274,12 @@ the preview header, stored as `previewWidth: readable | full` in config.yaml
 (one setting for every preview).
 
 Pictures on their own: hovering a rendered diagram or a local image in a
-document shows an "open in its own tab" button (`HtmlPreview`, only when
-`ctx.openPreview` exists). Images open as their file's preview tab;
+document shows a small toolbar (`HtmlPreview`): diagrams get "Show code"
+(swaps the picture for its mermaid source in place — the source `<pre>`
+stays hidden in the `.axn-mermaid` holder) and, like local images, "open in
+its own tab" (only when `ctx.openPreview` exists). Mermaid's root-`<svg>`
+`<title>` is moved to `aria-label` after rendering (`untitleSvg`), since
+WebKit showed it as a native tooltip over the whole diagram. Images open as their file's preview tab;
 diagrams as the `diagram` plugin's tab, path `<document>#axn-diagram=<n>`
 (`preview-plugins/diagramRef.ts` — n = position among the document's
 mermaid blocks, which `diagram.tsx` re-derives by re-rendering the document,
