@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import { Code, SquareArrowOutUpRight, Workflow } from 'lucide-react';
 import DOMPurify, { type DOMPurify as Purifier } from 'dompurify';
@@ -180,7 +180,23 @@ export function HtmlPreview({ html, ctx }: { html: string; ctx: FilePreviewConte
   const [hover, setHover] = useState<HoverTarget | null>(null);
   const { activeTheme } = useSettings();
   const theme = activeTheme.mode === 'light' ? 'default' : 'dark';
-  const clean = sanitizePreviewHtml(html);
+  const clean = useMemo(() => sanitizePreviewHtml(html), [html]);
+  // The markup is rewritten in place after mounting (diagrams, image blobs),
+  // so React must never touch it again: re-rendering for the hover toolbar
+  // re-applied `dangerouslySetInnerHTML` and threw the diagrams away. The
+  // element is memoized on the markup, so React skips it entirely.
+  const document_ = useMemo(
+    () => (
+      <div
+        ref={ref}
+        className="axn-prose"
+        style={previewContainStyle}
+        onClick={previewLinkClick}
+        dangerouslySetInnerHTML={{ __html: clean }}
+      />
+    ),
+    [clean],
+  );
 
   useEffect(() => {
     const root = ref.current;
@@ -224,13 +240,7 @@ export function HtmlPreview({ html, ctx }: { html: string; ctx: FilePreviewConte
 
   return (
     <div ref={frame} className="relative" onMouseMove={track} onMouseLeave={() => setHover(null)}>
-      <div
-        ref={ref}
-        className="axn-prose"
-        style={previewContainStyle}
-        onClick={previewLinkClick}
-        dangerouslySetInnerHTML={{ __html: clean }}
-      />
+      {document_}
       {hover && (
         <div
           data-axn-picture-tools

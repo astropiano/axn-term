@@ -1454,8 +1454,8 @@ msgstr "Ouvrir {title}"
 msgid "Open a saved workspace set file"
 msgstr "Ouvrir un fichier de jeu de workspaces enregistré"
 
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:258
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:259
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:268
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:269
 msgid "Open diagram in its own tab"
 msgstr "Ouvrir le diagramme dans son propre onglet"
 
@@ -1463,8 +1463,8 @@ msgstr "Ouvrir le diagramme dans son propre onglet"
 msgid "Open file"
 msgstr "Ouvrir un fichier"
 
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:258
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:259
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:268
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:269
 msgid "Open image in its own tab"
 msgstr "Ouvrir l'image dans son propre onglet"
 
@@ -2013,13 +2013,13 @@ msgstr "Police du shell"
 msgid "Show all sessions"
 msgstr "Afficher toutes les sessions"
 
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:245
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:246
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:255
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:256
 msgid "Show code"
 msgstr "Afficher le code"
 
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:245
-#: libs/shell-ui/src/app/preview-plugins/html.tsx:246
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:255
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:256
 msgid "Show diagram"
 msgstr "Afficher le diagramme"
 

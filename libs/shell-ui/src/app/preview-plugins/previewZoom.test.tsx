@@ -163,6 +163,17 @@ describe('open a picture in its own tab', () => {
     expect(open).toHaveBeenCalledWith('/docs/guide.md#axn-diagram=0');
   });
 
+  it('keeps the rendered diagram when the hover toolbar appears', async () => {
+    await renderHtml('<pre><code class="language-mermaid">graph TD; A-->B</code></pre>');
+    await act(async () => {
+      host.querySelector('.axn-mermaid svg')!.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+    });
+    expect(host.querySelector('[data-axn-picture-tools]')).not.toBeNull();
+    // a re-render must not re-apply the raw markup over the rendered diagram
+    expect(host.querySelector('.axn-mermaid .axn-mermaid-diagram svg')).not.toBeNull();
+    expect(host.querySelector('.axn-prose > pre')).toBeNull();
+  });
+
   it('switches a hovered diagram between picture and source', async () => {
     await renderHtml('<pre><code class="language-mermaid">graph TD; A-->B</code></pre>');
     const holder = host.querySelector<HTMLElement>('.axn-mermaid')!;
