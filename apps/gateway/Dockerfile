@@ -43,11 +43,22 @@ RUN dotnet publish ./apps/gateway/AxnTerm.Gateway.csproj \
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 
-# Install curl for healthchecks
-RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+# No curl/wget: the image stays minimal. Container healthchecks probe
+# GET /healthz with bash's /dev/tcp (bash ships in the Debian base) — see
+# deploy/compose.prod.yaml.
+
+# State dir for the discovery identity (Discovery__StateDir); created here
+# and owned by the runtime user so a named volume mounted on it inherits
+# that ownership.
+RUN install -d -o "$APP_UID" -g "$APP_UID" -m 0750 /var/lib/axn-term-gateway
 
 WORKDIR /app
 COPY --from=app /app/publish .
+
+# Run as the base image's unprivileged `app` user (UID 1654). The dev
+# scenario overrides this with `user: "0:0"` because it talks to the raw
+# Docker socket; production talks to a socket proxy over TCP instead.
+USER $APP_UID
 
 EXPOSE 8080
 

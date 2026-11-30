@@ -1,5 +1,11 @@
 name: axn-term-online
 
+# DEVELOPMENT ONLY — do not expose this stack. It runs Keycloak in
+# `start-dev` with admin/admin and demo users, the gateway as root with
+# ASPNETCORE_ENVIRONMENT=Development on the raw Docker socket (full host
+# control), and session hosts on the same network as Keycloak. For a
+# production deployment use deploy/compose.prod.yaml (docs/deployment.md).
+
 # axn-term online scenario — remote shell sessions through the server.
 #   - keycloak is a dedicated Keycloak for this stack.
 #   - shell serves the xterm.js web frontend (apps/web).
@@ -152,6 +158,8 @@ services:
         libraries: ${AXN_LIBS_ROOT:-../../..}
       dockerfile: apps/gateway/Dockerfile
     image: axn-term-gateway:latest
+    # DEV ONLY: the image runs as an unprivileged user; root here so it can
+    # open the raw (rootful or rootless podman) socket mounted below.
     user: "0:0"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development

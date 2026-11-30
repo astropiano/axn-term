@@ -1,7 +1,13 @@
 # axn-term-online scenario
 
 Web frontend (`apps/web`) + .NET gateway/session host + per-user session
-hosts behind Caddy on one port. Driven by `axn-dev`:
+hosts behind Caddy on one port. Driven by `axn-dev`.
+
+> **Development only.** Default credentials (`admin/admin`, demo users), a
+> root gateway on the raw Docker socket and Keycloak `start-dev` — never
+> expose it. Production: [`deploy/compose.prod.yaml`](../../deploy/compose.prod.yaml),
+> see [docs/deployment.md](../../docs/deployment.md).
+
 
 ```bash
 axn-dev start -s axn-term-online        # build + boot the stack

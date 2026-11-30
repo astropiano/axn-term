@@ -1,0 +1,52 @@
+# Production Caddyfile for deploy/compose.prod.yaml.
+#
+# One public origin (AXN_HOSTNAME) with automatic HTTPS (ACME): the static
+# web app at /, Keycloak at /auth, the gateway at /gw. Caddy runs
+# unprivileged and listens on 8080/8443 inside the container; compose maps
+# host 80/443 onto them.
+{
+	email {$ACME_EMAIL}
+	http_port 8080
+	https_port 8443
+	admin off
+}
+
+{$AXN_HOSTNAME} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+
+	# Keycloak admin console + master realm: only from AXN_ADMIN_CIDRS.
+	# The default (TEST-NET-1, never routable) blocks it for everyone —
+	# set your admin/VPN range, or use an SSH tunnel (docs/deployment.md).
+	@kcadmin {
+		path /auth/admin /auth/admin/* /auth/realms/master /auth/realms/master/*
+		not remote_ip {$AXN_ADMIN_CIDRS:192.0.2.1/32}
+	}
+	respond @kcadmin 403
+
+	# Discovery document (also under /gw/.well-known/…).
+	handle /.well-known/axn-term {
+		reverse_proxy {$AXN_GATEWAY_UPSTREAM} {
+			header_up X-Forwarded-Prefix /gw
+		}
+	}
+	handle_path /gw/* {
+		reverse_proxy {$AXN_GATEWAY_UPSTREAM} {
+			header_up X-Forwarded-Prefix /gw
+		}
+	}
+	handle /auth/* {
+		reverse_proxy keycloak:8080
+	}
+	handle {
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
+	}
+}
