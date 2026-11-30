@@ -287,10 +287,12 @@ lifecycle code. Example: `plugins/axn-dev-scenarios.mjs`.
 `index.html`) run in `sandbox="allow-scripts"` iframes — opaque origin, no
 app DOM/storage/Tauri. The frames are `srcdoc` documents and inherit the
 shipped webview's CSP (`tauri.conf.json` `app.security.csp`), so it must
-stay a superset of their own policy (`sandbox.tsx::frameDoc` — inline +
-`https:` scripts); `dangerousDisableAssetCspModification` keeps Tauri from
+stay a superset of their own policy (`sandbox.tsx::frameDoc` — inline and
+`blob:` scripts); `dangerousDisableAssetCspModification` keeps Tauri from
 appending per-script hashes, which would disable `'unsafe-inline'` for
-those frames. The only channel is the postMessage contract in
+those frames. Remote (`https:`) scripts are not allowed — bundle
+everything into `plugin.mjs` / `index.html` (styles, images, fonts and
+`fetch` may still use `https:`). The only channel is the postMessage contract in
 `libs/plugin-sdk`: `contract.ts` wire format (`{ axn: 'plugin-v1' }`,
 `AXN_PLUGIN_API_VERSION`), `api.ts` public types, `hooks.ts` the agent-hook
 contract, `shim.js` the client inlined as `window.axn` (injected — plugin
