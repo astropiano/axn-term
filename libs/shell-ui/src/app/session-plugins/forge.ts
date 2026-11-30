@@ -138,20 +138,54 @@ export function assertNotTruncated(cli: ForgeCli, out: string): void {
   }
 }
 
-/** The "check your auth" hint only fits errors the CLI itself raised, not output-size or timeout ones. */
-export const isAuthHintRelevant = (cli: ForgeCli, error?: string) =>
-  !(error ?? '').startsWith(`${cli} output too large`) && !(error ?? '').includes(GRAPHQL_TIMEOUT_SUMMARY);
-
 /** Stderr line the guard in `forgeCliCommand` prints when the CLI is absent. */
 export const cliMissingMarker = (cli: ForgeCli) => `axn-term: ${cli} is not installed`;
 
 /**
- * Prefix a `sh -c` command line with a presence check for the CLI, so a
- * missing tool fails with one known marker instead of a shell-specific
- * "command not found" text (bash, dash and the web session host differ).
+ * How long one forge CLI call may take. gh and glab set no deadline of their
+ * own: a connection that died mid-request (sleep/wake, VPN or network
+ * switch) leaves them waiting for an answer that never comes — and the
+ * overview refresh is single-flight, so one stalled call kept every later
+ * poll and the view's refresh on the same hung promise until plugin_exec's
+ * own 30-minute limit.
  */
-export function forgeCliCommand(cli: ForgeCli, args: string): string {
-  return `command -v ${cli} >/dev/null 2>&1 || { echo '${cliMissingMarker(cli)}' >&2; exit 127; }; ${cli} ${args}`;
+export const FORGE_CLI_TIMEOUT_SECONDS = 60;
+
+/** Stderr line `forgeCliCommand` prints when it stopped a CLI at its deadline. */
+export const cliTimeoutMarker = (cli: ForgeCli) => `axn-term: ${cli} gave no answer in time`;
+
+/** The "check your auth" hint only fits errors the CLI itself raised, not output-size or timeout ones. */
+export const isAuthHintRelevant = (cli: ForgeCli, error?: string) =>
+  !(error ?? '').startsWith(`${cli} output too large`) &&
+  !(error ?? '').includes(GRAPHQL_TIMEOUT_SUMMARY) &&
+  !(error ?? '').includes(cliTimeoutMarker(cli));
+
+/**
+ * A `sh -c` command line running the CLI behind two guards:
+ * - a presence check, so a missing tool fails with one known marker instead
+ *   of a shell-specific "command not found" text (bash, dash and the web
+ *   session host differ);
+ * - a deadline: a watchdog stops the CLI after `timeoutSeconds` (TERM, then
+ *   KILL) and the line fails with `cliTimeoutMarker`. Plain POSIX sh —
+ *   macOS ships no `timeout`. The watchdog writes to /dev/null so it never
+ *   holds the exec's pipes open, and is stopped (with its sleep) as soon as
+ *   the CLI exits, so a fast call is not delayed.
+ */
+export function forgeCliCommand(
+  cli: ForgeCli,
+  args: string,
+  timeoutSeconds = FORGE_CLI_TIMEOUT_SECONDS,
+): string {
+  const t = Math.max(1, Math.floor(timeoutSeconds));
+  return [
+    `command -v ${cli} >/dev/null 2>&1 || { echo '${cliMissingMarker(cli)}' >&2; exit 127; }`,
+    `${cli} ${args} & p=$!`,
+    `( trap 'kill $s 2>/dev/null; exit 0' TERM; sleep ${t} & s=$!; wait $s && { echo > "\${TMPDIR:-/tmp}/.axn-forge-timeout.$p"; kill -TERM $p; sleep 2; kill -KILL $p; } ) >/dev/null 2>&1 & w=$!`,
+    `wait $p; rc=$?`,
+    `kill $w 2>/dev/null`,
+    `f="\${TMPDIR:-/tmp}/.axn-forge-timeout.$p"; if [ -e "$f" ]; then rm -f "$f"; echo '${cliTimeoutMarker(cli)}' >&2; fi`,
+    `exit $rc`,
+  ].join('\n');
 }
 
 export type CliFailure = 'missing' | 'signed-out' | 'error';

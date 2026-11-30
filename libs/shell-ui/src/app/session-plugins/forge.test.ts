@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   splitByRole,
   authCommand,
@@ -7,10 +10,12 @@ import {
   classifyCliError,
   compactCliError,
   cliMissingMarker,
+  cliTimeoutMarker,
   forgeCliCommand,
   forgeHost,
   forgeOfRemote,
   forgeRailMode,
+  isAuthHintRelevant,
   parseRemote,
   remoteOwner,
 } from './forge';
@@ -106,6 +111,41 @@ describe('forgeCliCommand', () => {
     });
     expect(res.status).toBe(127);
     expect(classifyCliError('gh', res.stderr.trim())).toBe('missing');
+  });
+
+  it('stops a CLI that never answers at its deadline and says so', () => {
+    // A fake glab that, like glab on a dead connection, waits forever.
+    const dir = mkdtempSync(join(tmpdir(), 'axn-forge-'));
+    writeFileSync(join(dir, 'glab'), '#!/bin/sh\nexec sleep 30\n', { mode: 0o755 });
+    const started = Date.now();
+    const res = spawnSync('/bin/sh', ['-c', forgeCliCommand('glab', 'api user', 1)], {
+      env: { PATH: `${dir}:/usr/bin:/bin`, TMPDIR: dir },
+      encoding: 'utf8',
+      timeout: 20_000,
+    });
+    const elapsed = Date.now() - started;
+    expect(res.status).not.toBe(0);
+    expect(res.stderr).toContain(cliTimeoutMarker('glab'));
+    expect(elapsed).toBeLessThan(6_000);
+    expect(classifyCliError('glab', res.stderr)).toBe('error');
+    expect(isAuthHintRelevant('glab', res.stderr)).toBe(false);
+    // The marker file is gone again.
+    expect(readdirSync(dir)).toEqual(['glab']);
+  });
+
+  it('passes a fast CLI through without waiting for the deadline', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'axn-forge-'));
+    writeFileSync(join(dir, 'gh'), '#!/bin/sh\necho "out:$*"\necho err >&2\nexit 3\n', { mode: 0o755 });
+    const started = Date.now();
+    const res = spawnSync('/bin/sh', ['-c', forgeCliCommand('gh', "api 'a b'", 30)], {
+      env: { PATH: `${dir}:/usr/bin:/bin`, TMPDIR: dir },
+      encoding: 'utf8',
+      timeout: 20_000,
+    });
+    expect(Date.now() - started).toBeLessThan(3_000);
+    expect(res.status).toBe(3);
+    expect(res.stdout).toBe('out:api a b\n');
+    expect(res.stderr).toBe('err\n');
   });
 
   it('runs the CLI when present', () => {
