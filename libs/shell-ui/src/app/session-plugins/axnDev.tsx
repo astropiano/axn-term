@@ -537,7 +537,7 @@ function ScenarioOpButton({ scenario, op }: { scenario: AxnDevScenario; op?: Sce
 
 function TagBadge({ tag }: { tag: string }) {
   return (
-    <span className="flex shrink-0 items-center gap-0.5 rounded bg-[var(--surface)] px-1 text-[10px] text-[var(--text-secondary)]">
+    <span className="flex shrink-0 items-center gap-0.5 rounded bg-[var(--surface)] px-1 text-[11px] text-[var(--text-secondary)]">
       <Tag className="h-2 w-2" />
       {tag}
     </span>
@@ -560,7 +560,7 @@ function ScenarioRow({ scenario, op }: { scenario: AxnDevScenario; op?: Scenario
             </span>
             {scenario.worktree && (
               <span
-                className="flex items-center gap-0.5 rounded bg-[color-mix(in_srgb,var(--violet)_15%,transparent)] px-1 font-mono text-[10px] text-[var(--violet)]"
+                className="flex items-center gap-0.5 rounded bg-[color-mix(in_srgb,var(--violet)_15%,transparent)] px-1 font-mono text-[11px] text-[var(--violet)]"
                 data-tip={scenario.worktree.path}
               >
                 <GitFork className="h-2.5 w-2.5" />

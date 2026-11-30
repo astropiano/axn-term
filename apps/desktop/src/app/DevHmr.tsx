@@ -80,8 +80,8 @@ export function DevHmrWindow() {
   return (
     <div className="flex h-screen flex-col gap-3 bg-[var(--bg)] p-4 text-xs text-[var(--text-primary)]">
       <div>
-        <div className="mb-1 text-[10px] uppercase tracking-wide text-[var(--text-secondary)]">
-          checkout
+        <div className="mb-1 text-[11px] text-[var(--text-secondary)]">
+          Checkout
         </div>
         <div className="flex items-center gap-2">
           <input
@@ -100,8 +100,8 @@ export function DevHmrWindow() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[10px] uppercase tracking-wide text-[var(--text-secondary)]">
-          vite:
+        <span className="text-[11px] text-[var(--text-secondary)]">
+          Vite:
         </span>
         <span>{status ? VITE_LABEL[status.vite] : '…'}</span>
         {status?.port && (
@@ -199,7 +199,7 @@ export function DevHmrWindow() {
 
       <pre
         ref={logRef}
-        className="min-h-0 flex-1 overflow-auto rounded border border-[var(--border)] bg-[var(--surface)] p-2 font-mono text-[10px] leading-relaxed break-all whitespace-pre-wrap text-[var(--text-secondary)]"
+        className="min-h-0 flex-1 overflow-auto rounded border border-[var(--border)] bg-[var(--surface)] p-2 font-mono text-[11px] leading-relaxed break-all whitespace-pre-wrap text-[var(--text-secondary)]"
       >
         {status?.log.join('\n') || 'vite output appears here'}
       </pre>

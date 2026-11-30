@@ -1442,18 +1442,18 @@ export function GitInspectView({
         </span>
         {base && (
           <span
-            className="flex shrink-0 items-center gap-1 font-mono text-[10px] text-[var(--accent)]"
+            className="flex shrink-0 items-center gap-1 font-mono text-[11px] text-[var(--accent)]"
             data-tip="Compare base — the view diffs merge-base vs HEAD"
           >
             <GitCompareArrows className="h-3 w-3" />
             {base}
           </span>
         )}
-        <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-[var(--text-secondary)]">
+        <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-[var(--text-secondary)]">
           {root}
         </span>
         {hasChanges && (
-          <span className="shrink-0 font-mono text-[10px] text-[var(--yellow)]">
+          <span className="shrink-0 font-mono text-[11px] text-[var(--yellow)]">
             {status!.staged.length + status!.unstaged.length + status!.untracked.length + status!.conflicted.length}{' '}
             changed
           </span>
@@ -1626,7 +1626,7 @@ export function GitInspectView({
                     {sel.commit.refs.map((r) => (
                       <span
                         key={r}
-                        className="rounded bg-[var(--surface-hover)] px-1 py-px font-mono text-[10px] text-[var(--text-primary)]"
+                        className="rounded bg-[var(--surface-hover)] px-1 py-px font-mono text-[11px] text-[var(--text-primary)]"
                       >
                         {r}
                       </span>
@@ -1733,7 +1733,7 @@ export function GitInspectView({
                 onClick={() => setCommentsOpen((v) => !v)}
                 data-tip={`${openCount} open comment${openCount === 1 ? '' : 's'} — show review comments`}
                 aria-label="Show review comments"
-                className={`flex h-5 shrink-0 items-center gap-0.5 rounded px-1 text-[10px] transition hover:bg-[var(--surface)] ${
+                className={`flex h-5 shrink-0 items-center gap-0.5 rounded px-1 text-[11px] transition hover:bg-[var(--surface)] ${
                   comments.some((c) => c.resolution === 'deferred')
                     ? 'text-[var(--orange)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--accent)]'
@@ -1759,12 +1759,12 @@ export function GitInspectView({
           </div>
           {composer && selFile && (
             <div className="shrink-0 border-b border-[var(--border)] bg-[var(--bg-secondary)] px-2 py-1.5">
-              <div className="mb-1 truncate font-mono text-[10px] text-[var(--text-secondary)]">
+              <div className="mb-1 truncate font-mono text-[11px] text-[var(--text-secondary)]">
                 comment on {selFile.path}:{composer.startLine}
                 {composer.endLine !== composer.startLine ? `-${composer.endLine}` : ''} (
                 {composer.side} side)
               </div>
-              <div className="mb-1 max-h-20 overflow-y-auto whitespace-pre-wrap rounded bg-[var(--bg)] px-1.5 py-1 font-mono text-[10px] text-[var(--text-secondary)]">
+              <div className="mb-1 max-h-20 overflow-y-auto whitespace-pre-wrap rounded bg-[var(--bg)] px-1.5 py-1 font-mono text-[11px] text-[var(--text-secondary)]">
                 {composer.text.length > 400 ? `${composer.text.slice(0, 400)}…` : composer.text}
               </div>
               <div className="flex items-center gap-1.5">
@@ -1786,7 +1786,7 @@ export function GitInspectView({
                   type="button"
                   onClick={addComment}
                   disabled={!composerBody.trim()}
-                  className="shrink-0 rounded bg-[var(--accent)]/15 px-2 py-0.5 text-[10px] text-[var(--accent)] transition hover:bg-[var(--accent)]/25 disabled:opacity-40"
+                  className="shrink-0 rounded bg-[var(--accent)]/15 px-2 py-0.5 text-[11px] text-[var(--accent)] transition hover:bg-[var(--accent)]/25 disabled:opacity-40"
                 >
                   Add
                 </button>
@@ -1796,7 +1796,7 @@ export function GitInspectView({
                     setComposer(null);
                     setComposerBody('');
                   }}
-                  className="shrink-0 rounded px-1.5 py-0.5 text-[10px] text-[var(--text-secondary)] transition hover:bg-[var(--surface)]"
+                  className="shrink-0 rounded px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)] transition hover:bg-[var(--surface)]"
                 >
                   Cancel
                 </button>
@@ -1806,7 +1806,7 @@ export function GitInspectView({
           {commentsOpen && comments.length > 0 && (
             <div className="max-h-48 shrink-0 overflow-y-auto border-b border-[var(--border)] bg-[var(--bg-secondary)] px-2 py-1">
               <div className="mb-0.5 flex items-center gap-1.5">
-                <span className="flex-1 text-[9px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+                <span className="flex-1 text-[11px] font-semibold text-[var(--text-secondary)]">
                   Review comments ({comments.length})
                 </span>
                 <button
@@ -1818,7 +1818,7 @@ export function GitInspectView({
                       ? "Send open + deferred comments into the agent's input"
                       : 'Open an agent tab or configure a review agent in Git Inspect settings'
                   }
-                  className="flex shrink-0 items-center gap-1 rounded bg-[var(--accent)]/15 px-1.5 py-0.5 text-[10px] text-[var(--accent)] transition hover:bg-[var(--accent)]/25 disabled:opacity-40"
+                  className="flex shrink-0 items-center gap-1 rounded bg-[var(--accent)]/15 px-1.5 py-0.5 text-[11px] text-[var(--accent)] transition hover:bg-[var(--accent)]/25 disabled:opacity-40"
                 >
                   <Send className="h-3 w-3" />
                   Send {openCount} to agent
@@ -1827,7 +1827,7 @@ export function GitInspectView({
               {comments.map((c) => (
                 <div
                   key={c.id}
-                  className="mb-0.5 flex items-start gap-1.5 rounded px-1 py-0.5 text-[10px] hover:bg-[var(--surface)]"
+                  className="mb-0.5 flex items-start gap-1.5 rounded px-1 py-0.5 text-[11px] hover:bg-[var(--surface)]"
                 >
                   <button
                     type="button"
@@ -2004,7 +2004,7 @@ export function GitInspectView({
       {viewMenu && (
         <ContextMenu x={viewMenu.x} y={viewMenu.y} onClose={() => setViewMenu(null)}>
           {viewMenu.title && (
-            <div className="truncate px-2 pb-1 pt-1.5 font-mono text-[10px] text-[var(--text-secondary)]">
+            <div className="truncate px-2 pb-1 pt-1.5 font-mono text-[11px] text-[var(--text-secondary)]">
               {viewMenu.title}
             </div>
           )}
@@ -2039,7 +2039,7 @@ export function GitInspectView({
             {explanations[explainPop.key].text}
           </div>
           <div className="flex items-center gap-2 border-t border-[var(--border)] px-3 py-1.5">
-            <span className="flex-1 truncate font-mono text-[10px] text-[var(--text-secondary)]">
+            <span className="flex-1 truncate font-mono text-[11px] text-[var(--text-secondary)]">
               {explanations[explainPop.key].agent} ·{' '}
               {new Date(explanations[explainPop.key].at).toLocaleString()}
             </span>

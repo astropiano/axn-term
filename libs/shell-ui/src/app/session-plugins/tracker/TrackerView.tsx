@@ -378,7 +378,7 @@ export function TrackerView({
             placeholder={mode === 'board' ? t`Filter — try label:bug is:pr` : t`Filter to-dos`}
             aria-label={t`Filter`}
             className={`${fieldClass} w-64 !pl-7`}
-            title={t`Press / to focus. Qualifiers: assignee:@me, label:, repo:, type:, status:, is:open|closed|pr|issue — prefix - to exclude.`}
+            data-tip={t`Press / to focus. Qualifiers: assignee:@me, label:, repo:, type:, status:, is:open|closed|pr|issue — prefix - to exclude.`}
           />
         </label>
         <PanelHeaderButton title={t`Refresh`} onClick={refreshDetailAndLists}>
