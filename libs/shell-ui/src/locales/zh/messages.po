@@ -18,6 +18,12 @@ msgstr "{0} · 通过 {1}"
 msgid "{0} found — enable this plugin?"
 msgstr "检测到 {0} — 要启用此插件吗？"
 
+#. placeholder {0}: adapter.forgeName
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:565
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:603
+msgid "{0} issues"
+msgstr "{0} 议题"
+
 #. placeholder {0}: running.length
 #. placeholder {1}: running.length === 1 ? 'process' : 'processes'
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:59
@@ -273,6 +279,8 @@ msgstr "程序写入剪贴板"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:849
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:607
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:608
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1358
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1359
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1689
@@ -924,6 +932,11 @@ msgstr "无匹配项。"
 #: libs/shell-ui/src/app/FontPicker.tsx:233
 msgid "No matching font"
 msgstr "没有匹配的字体"
+
+#. placeholder {0}: adapter.forgeName
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:617
+msgid "No session carries a {0} issue."
+msgstr "没有会话关联 {0} 议题。"
 
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:49
 msgid "No sessions inside."

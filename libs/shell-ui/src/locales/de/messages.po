@@ -18,6 +18,12 @@ msgstr "{0} · über {1}"
 msgid "{0} found — enable this plugin?"
 msgstr "{0} gefunden — Plugin aktivieren?"
 
+#. placeholder {0}: adapter.forgeName
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:565
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:603
+msgid "{0} issues"
+msgstr "{0}-Issues"
+
 #. placeholder {0}: running.length
 #. placeholder {1}: running.length === 1 ? 'process' : 'processes'
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:59
@@ -273,6 +279,8 @@ msgstr "Zwischenablage-Schreibzugriffe von Programmen"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:849
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:607
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:608
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1358
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1359
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1689
@@ -924,6 +932,11 @@ msgstr "Keine Treffer."
 #: libs/shell-ui/src/app/FontPicker.tsx:233
 msgid "No matching font"
 msgstr "Keine passende Schrift"
+
+#. placeholder {0}: adapter.forgeName
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:617
+msgid "No session carries a {0} issue."
+msgstr "Keine Session hat ein {0}-Issue."
 
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:49
 msgid "No sessions inside."

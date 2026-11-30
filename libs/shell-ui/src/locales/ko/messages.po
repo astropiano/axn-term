@@ -18,6 +18,12 @@ msgstr "{0} · {1} 경유"
 msgid "{0} found — enable this plugin?"
 msgstr "{0} 발견 — 이 플러그인을 활성화할까요?"
 
+#. placeholder {0}: adapter.forgeName
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:565
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:603
+msgid "{0} issues"
+msgstr "{0} 이슈"
+
 #. placeholder {0}: running.length
 #. placeholder {1}: running.length === 1 ? 'process' : 'processes'
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:59
@@ -273,6 +279,8 @@ msgstr "프로그램의 클립보드 쓰기"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:849
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:607
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:608
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1358
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1359
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1689
@@ -925,6 +933,11 @@ msgstr "일치하는 항목이 없습니다."
 #: libs/shell-ui/src/app/FontPicker.tsx:233
 msgid "No matching font"
 msgstr "일치하는 글꼴 없음"
+
+#. placeholder {0}: adapter.forgeName
+#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:617
+msgid "No session carries a {0} issue."
+msgstr "{0} 이슈를 가진 세션이 없습니다."
 
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:49
 msgid "No sessions inside."
