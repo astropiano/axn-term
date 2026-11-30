@@ -141,6 +141,10 @@ msgstr "에이전트"
 msgid "Agent"
 msgstr "에이전트"
 
+#: libs/shell-ui/src/app/acp/AcpSessionTab.tsx:105
+msgid "Agent command \"{command}\" was not found. Install it, or fix the acpAgents command in Settings → plugins."
+msgstr "에이전트 명령 \"{command}\"을(를) 찾을 수 없습니다. 설치하거나 설정 → 플러그인에서 acpAgents 명령을 수정하세요."
+
 #: libs/shell-ui/src/app/session-plugins/agents.tsx:433
 msgid "Agents"
 msgstr "에이전트"
@@ -563,6 +567,10 @@ msgstr "{0}을(를) 열 수 없습니다"
 #: libs/shell-ui/src/app/SettingsModal.tsx:343
 msgid "Could not parse the file as YAML."
 msgstr "파일을 YAML로 파싱할 수 없습니다."
+
+#: libs/shell-ui/src/app/acp/AcpSessionTab.tsx:109
+msgid "Could not start agent command \"{command}\"."
+msgstr "에이전트 명령 \"{command}\"을(를) 시작할 수 없습니다."
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:657
 msgid "Create a project on GitHub — its Status field becomes the board's columns."
@@ -1485,6 +1493,10 @@ msgstr "붙여넣기"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:766
 msgid "Pause viewport"
 msgstr "뷰포트 일시 중지"
+
+#: libs/shell-ui/src/app/acp/AcpSessionTab.tsx:107
+msgid "Permission denied running agent command \"{command}\". Make it executable, or fix the acpAgents command in Settings → plugins."
+msgstr "에이전트 명령 \"{command}\"을(를) 실행할 권한이 없습니다. 실행 가능하게 만들거나 설정 → 플러그인에서 acpAgents 명령을 수정하세요."
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:945
 msgid "permissions:"

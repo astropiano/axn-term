@@ -141,6 +141,10 @@ msgstr "agent"
 msgid "Agent"
 msgstr "Agent"
 
+#: libs/shell-ui/src/app/acp/AcpSessionTab.tsx:105
+msgid "Agent command \"{command}\" was not found. Install it, or fix the acpAgents command in Settings → plugins."
+msgstr "Commande d’agent « {command} » introuvable. Installez-la ou corrigez la commande acpAgents dans Paramètres → plugins."
+
 #: libs/shell-ui/src/app/session-plugins/agents.tsx:433
 msgid "Agents"
 msgstr "Agents"
@@ -563,6 +567,10 @@ msgstr "Impossible d’ouvrir {0}"
 #: libs/shell-ui/src/app/SettingsModal.tsx:343
 msgid "Could not parse the file as YAML."
 msgstr "Impossible de lire le fichier en YAML."
+
+#: libs/shell-ui/src/app/acp/AcpSessionTab.tsx:109
+msgid "Could not start agent command \"{command}\"."
+msgstr "Impossible de démarrer la commande d’agent « {command} »."
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:657
 msgid "Create a project on GitHub — its Status field becomes the board's columns."
@@ -1483,6 +1491,10 @@ msgstr "Coller"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:766
 msgid "Pause viewport"
 msgstr "Mettre la vue en pause"
+
+#: libs/shell-ui/src/app/acp/AcpSessionTab.tsx:107
+msgid "Permission denied running agent command \"{command}\". Make it executable, or fix the acpAgents command in Settings → plugins."
+msgstr "Permission refusée pour exécuter la commande d’agent « {command} ». Rendez-la exécutable ou corrigez la commande acpAgents dans Paramètres → plugins."
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:945
 msgid "permissions:"
