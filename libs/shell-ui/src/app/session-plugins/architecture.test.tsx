@@ -147,6 +147,36 @@ describe('architecture tab', () => {
     );
   });
 
+  it('lists the rendered document and every level as one list', async () => {
+    const api = fakeApi({
+      '.axn-dev/c4model/sso/meta.yaml': 'title: SSO\n',
+      '.axn-dev/c4model/sso/c4-decomposition.md': '# SSO',
+      '.axn-dev/c4model/sso/levels/01-context.md': '# Context',
+      '.axn-dev/c4model/sso/levels/02-containers.md': '<!-- stub -->',
+    });
+    api.listDir = (async (p: string) => {
+      if (p === '.axn-dev/c4model') return [{ name: 'sso', isFile: false, isDirectory: true, isSymlink: false }];
+      if (p.endsWith('/levels'))
+        return ['01-context.md', '02-containers.md'].map((name) => ({
+          name,
+          isFile: true,
+          isDirectory: false,
+          isSymlink: false,
+        }));
+      return null;
+    }) as never;
+    await renderWith(api);
+    const rows = [...host.querySelectorAll('[data-testid="c4-documents"] li')].map((li) => li.textContent);
+    expect(rows).toEqual([
+      'Full documentc4-decomposition.md',
+      'Level 1 · Context01-context.md',
+      'Level 2 · Containersstub02-containers.md',
+    ]);
+    expect(button('Open document')).toBeUndefined();
+    act(() => host.querySelector<HTMLButtonElement>('[data-testid="c4-documents"] li button')!.click());
+    expect(api.openTab).toHaveBeenCalledWith({ path: '/repo/.axn-dev/c4model/sso/c4-decomposition.md', kind: 'preview' });
+  });
+
   it('shows a failed axn-dev call on the C4 card', async () => {
     const api = fakeApi({});
     api.exec.mockImplementation(async (cmd: string) => {
