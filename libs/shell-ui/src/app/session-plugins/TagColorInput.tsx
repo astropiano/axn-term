@@ -50,7 +50,7 @@ export function TagColorInput({
           type="button"
           aria-label={t`${label}: theme ${slot}`}
           aria-pressed={value === slot}
-          title={slot}
+          data-tip={slot}
           onClick={() => value !== slot && onChange(slot)}
           className={`h-4 w-4 shrink-0 rounded-full ring-offset-1 ring-offset-[var(--elevated)] ${
             value === slot ? 'ring-2 ring-[var(--text-primary)]' : 'hover:ring-1 hover:ring-[var(--text-secondary)]'

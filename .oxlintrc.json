@@ -1,0 +1,44 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "unicorn", "oxc"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "react-hooks/rules-of-hooks": "error",
+    "react-hooks/exhaustive-deps": "warn",
+
+    // React Compiler rules: the app does not use the compiler and relies on the latest-ref pattern on purpose.
+    "react/refs": "off",
+    "react/set-state-in-effect": "off",
+    "react/purity": "off",
+    "react/immutability": "off",
+    "react/globals": "off",
+    "react/preserve-manual-memoization": "off",
+    // Terminal code matches ANSI/OSC escape sequences, so control characters in regexes are intended.
+    "no-control-regex": "off",
+    // Style only (`...(x ?? {})`, `[...arr]` copies, redundant escapes, ^-anchored regexes); no behaviour change.
+    "unicorn/no-useless-fallback-in-spread": "off",
+    "unicorn/no-useless-spread": "off",
+    "no-useless-escape": "off",
+    "unicorn/prefer-string-starts-ends-with": "off",
+    // `new Array<T>(n)` preallocates a typed result array; intended.
+    "unicorn/no-new-array": "off",
+    // Ambient module declarations for monaco/asciidoctor are pulled in with triple-slash references.
+    "typescript/triple-slash-reference": "off",
+    // Tests render providers with createElement(..., { children }).
+    "react/no-children-prop": "off"
+  },
+  "overrides": [
+    {
+      // Storybook `render: () => { useState(...) }` is a component rendered by Storybook.
+      "files": ["**/*.stories.tsx"],
+      "rules": { "react-hooks/rules-of-hooks": "off" }
+    }
+  ],
+  "ignorePatterns": [
+    "libs/shell-ui/src/locales/**/messages.ts",
+    "**/dist/**",
+    "**/target/**",
+    "**/node_modules/**",
+    "**/storybook-static/**"
+  ]
+}

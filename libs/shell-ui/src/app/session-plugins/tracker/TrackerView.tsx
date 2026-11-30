@@ -167,6 +167,14 @@ export function TrackerView({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // Before the no-provider early return: hooks must run on every render.
+  const [confirmAll, setConfirmAll] = useState(false);
+  useEffect(() => {
+    if (!confirmAll) return;
+    const t = setTimeout(() => setConfirmAll(false), 4000);
+    return () => clearTimeout(t);
+  }, [confirmAll]);
+
   if (!provider) {
     return (
       <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
@@ -276,12 +284,6 @@ export function TrackerView({
     }
   };
 
-  const [confirmAll, setConfirmAll] = useState(false);
-  useEffect(() => {
-    if (!confirmAll) return;
-    const t = setTimeout(() => setConfirmAll(false), 4000);
-    return () => clearTimeout(t);
-  }, [confirmAll]);
   const markAllDone = async () => {
     if (!confirmAll) return setConfirmAll(true);
     setConfirmAll(false);
@@ -370,7 +372,7 @@ export function TrackerView({
             placeholder={mode === 'board' ? t`Filter — try label:bug is:pr` : t`Filter to-dos`}
             aria-label={t`Filter`}
             className={`${fieldClass} w-64 !pl-7`}
-            title={t`Press / to focus. Qualifiers: assignee:@me, label:, repo:, type:, status:, is:open|closed|pr|issue — prefix - to exclude.`}
+            data-tip={t`Press / to focus. Qualifiers: assignee:@me, label:, repo:, type:, status:, is:open|closed|pr|issue — prefix - to exclude.`}
           />
         </label>
         <PanelHeaderButton title={t`Refresh`} onClick={refreshDetailAndLists}>

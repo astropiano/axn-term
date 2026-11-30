@@ -253,7 +253,7 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
   return (
     <section className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <h2 className="text-xs font-medium uppercase tracking-wide text-[var(--text-secondary)]">{title}</h2>
+        <h2 className="text-xs font-medium text-[var(--text-secondary)]">{title}</h2>
         {action}
       </div>
       {children}

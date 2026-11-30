@@ -23,7 +23,7 @@ function TagChip({ tag, colour }: { tag: string; colour: string }) {
   const text = contrastText(hex);
   return (
     <span
-      className="inline-flex items-center gap-0.5 truncate rounded-full px-1.5 text-[10px] font-medium leading-[16px]"
+      className="inline-flex items-center gap-0.5 truncate rounded-full px-1.5 text-[11px] font-medium leading-[16px]"
       style={{
         color: text,
         backgroundColor: hex,

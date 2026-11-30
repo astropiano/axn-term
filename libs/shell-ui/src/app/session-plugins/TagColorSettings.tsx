@@ -64,7 +64,7 @@ export function TagColorSettings({ settings, update, sessions, workspaces }: Plu
               <button
                 type="button"
                 aria-label={t`Reset colour of ${tag}`}
-                title={t`Reset to derived colour (${tagColor(tag)})`}
+                data-tip={t`Reset to derived colour (${tagColor(tag)})`}
                 onClick={() => update({ colors: clearTagColor(colors, tag) })}
                 className="rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--fill-1)] hover:text-[var(--text-primary)]"
               >

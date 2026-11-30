@@ -411,7 +411,7 @@ function AwesomeListView({
             </span>
           )}
           {kind === 'missing' && (
-            <span className="shrink-0 rounded bg-[var(--orange)]/15 px-1 text-[10px] text-[var(--orange)]">
+            <span className="shrink-0 rounded bg-[var(--orange)]/15 px-1 text-[11px] text-[var(--orange)]">
               not found
             </span>
           )}

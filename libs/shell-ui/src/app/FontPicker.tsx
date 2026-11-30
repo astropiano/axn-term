@@ -293,7 +293,7 @@ function FontRow({
         {label}
       </span>
       {nerd && (
-        <span className="shrink-0 rounded-[var(--radius-sm)] bg-[color-mix(in_srgb,var(--green)_18%,transparent)] px-1.5 text-[10px] font-semibold leading-[17px] text-[var(--green)]">
+        <span className="shrink-0 rounded-[var(--radius-sm)] bg-[color-mix(in_srgb,var(--green)_18%,transparent)] px-1.5 text-[11px] font-semibold leading-[17px] text-[var(--green)]">
           Nerd Font
         </span>
       )}
