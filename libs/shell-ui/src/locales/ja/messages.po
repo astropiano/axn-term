@@ -82,7 +82,7 @@ msgstr "{label}: テーマの {slot}"
 msgid "{min}m ago"
 msgstr "{min}分前"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:286
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:279
 msgid "{missingCount} referenced paths do not exist in this checkout."
 msgstr "参照されている {missingCount} 個のパスがこのチェックアウトに存在しません。"
 
@@ -104,11 +104,11 @@ msgstr "未読のTo-do {unread} 件"
 msgid "<0>{0}</0> is still running — it will be terminated."
 msgstr "<0>{0}</0> はまだ実行中です — 終了します。"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:719
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:712
 msgid "<0>{cwd}</0> is not inside a Git repository."
 msgstr "<0>{cwd}</0> は Git リポジトリ内ではありません。"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:504
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:497
 msgid "<0>axn-dev c4model scan</0> reads the file tree, manifests and README of this commit. The result is kept until the commit changes."
 msgstr "<0>axn-dev c4model scan</0> はこのコミットのファイルツリー、マニフェスト、README を読み取ります。結果はコミットが変わるまで保持されます。"
 
@@ -180,7 +180,7 @@ msgstr "エージェント"
 msgid "All"
 msgstr "すべて"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:433
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:426
 msgid "All levels in one document, as assembled by Render"
 msgstr "レンダリングで組み立てた、全レベルを含む1つのドキュメント"
 
@@ -204,13 +204,13 @@ msgstr "承認済み"
 msgid "Approximate RSS of this session's process tree"
 msgstr "このセッションのプロセスツリーのおおよその RSS"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:696
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:751
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:779
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:689
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:744
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:772
 msgid "Architecture"
 msgstr "アーキテクチャ"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:687
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:680
 msgid "Architecture agent"
 msgstr "アーキテクチャエージェント"
 
@@ -309,11 +309,11 @@ msgstr "フォルダーを参照"
 msgid "Built-in font"
 msgstr "内蔵フォント"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:677
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:670
 msgid "C4 agent"
 msgstr "C4 エージェント"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:392
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:385
 msgid "C4 decompositions"
 msgstr "C4 分解"
 
@@ -494,9 +494,9 @@ msgstr "コメント"
 msgid "Comments"
 msgstr "コメント"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:221
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:229
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:266
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:214
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:222
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:259
 msgid "Components"
 msgstr "コンポーネント"
 
@@ -563,8 +563,8 @@ msgstr "コピーしました"
 msgid "Copy"
 msgstr "コピー"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:255
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:328
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:248
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:321
 msgid "Copy agent prompt"
 msgstr "エージェント用プロンプトをコピー"
 
@@ -644,8 +644,8 @@ msgid "Ctrl+Enter to send"
 msgstr "Ctrl+Enterで送信"
 
 #: libs/shell-ui/src/app/session-plugins/architecture.tsx:121
-msgid "Curated"
-msgstr "記述済み"
+#~ msgid "Curated"
+#~ msgstr "記述済み"
 
 #: libs/shell-ui/src/app/MoveToWorkspaceModal.tsx:52
 msgid "current"
@@ -663,7 +663,7 @@ msgstr "ダーク"
 msgid "Dark theme"
 msgstr "ダークテーマ"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:375
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:368
 msgid "Decompose with agent"
 msgstr "エージェントで分解"
 
@@ -707,7 +707,7 @@ msgstr "ワークスペースを削除"
 msgid "Delete workspace “{0}”?"
 msgstr "ワークスペース「{0}」を削除しますか？"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:183
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:176
 msgid "Depends on {id}"
 msgstr "{id} に依存"
 
@@ -768,7 +768,7 @@ msgstr "各ビューはレールに専用の項目を持ちます。URL、また
 msgid "Edit"
 msgstr "編集"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:338
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:331
 msgid "Edit file"
 msgstr "ファイルを編集"
 
@@ -973,7 +973,7 @@ msgstr "削除"
 msgid "Found in the remote of an open session"
 msgstr "開いているセッションのリモートから検出"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:438
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:431
 msgid "Full document"
 msgstr "ドキュメント全体"
 
@@ -1054,11 +1054,11 @@ msgstr "フォントサイズを大きく"
 msgid "Increase line height"
 msgstr "行の高さを上げる"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:121
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:114
 msgid "Inferred"
 msgstr "推定"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:550
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:543
 msgid "Infrastructure files found in the repository"
 msgstr "リポジトリで見つかったインフラファイル"
 
@@ -1129,7 +1129,7 @@ msgid "Let other programs start commands in new sessions"
 msgstr "他のプログラムが新しいセッションでコマンドを開始することを許可"
 
 #. placeholder {0}: l.label
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:457
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:450
 msgid "Level {n} · {0}"
 msgstr "レベル {n} · {0}"
 
@@ -1363,7 +1363,7 @@ msgstr "ボードはまだありません"
 msgid "no clients"
 msgstr "クライアントなし"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:292
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:285
 msgid "No components listed."
 msgstr "コンポーネントがありません。"
 
@@ -1412,7 +1412,7 @@ msgstr "シェルが見つかりません。"
 msgid "No such path: {path}"
 msgstr "パスが見つかりません: {path}"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:572
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:565
 msgid "No supported manifests found."
 msgstr "対応しているマニフェストが見つかりません。"
 
@@ -1447,7 +1447,7 @@ msgstr "ワークスペースなし"
 msgid "Nobody"
 msgstr "なし"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:399
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:392
 msgid "None yet. <0>axn-dev c4model init</0> creates one under <1>.axn-dev/c4model/</1>; the c4-decomposition skill fills its levels."
 msgstr "まだありません。<0>axn-dev c4model init</0> が <1>.axn-dev/c4model/</1> に作成し、c4-decomposition スキルが各レベルを埋めます。"
 
@@ -1459,11 +1459,11 @@ msgstr "有効な config.yaml ではありません — YAML マッピングが�
 msgid "not connected — enter the server address above"
 msgstr "未接続 — 上にサーバーアドレスを入力してください"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:161
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:154
 msgid "Not found in this checkout"
 msgstr "このチェックアウトに見つかりません"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:718
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:711
 msgid "Not inside a Git repository"
 msgstr "Git リポジトリ内ではありません"
 
@@ -1577,7 +1577,7 @@ msgstr "画像を別のタブで開く"
 msgid "Open in {0}"
 msgstr "{0}で開く"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:169
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:162
 msgid "Open in a tab"
 msgstr "タブで開く"
 
@@ -1620,15 +1620,15 @@ msgstr "ファイルからワークスペースセットを開く…"
 msgid "Open…"
 msgstr "開く…"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:242
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:235
 msgid "Opens a tab running the agent in the repository root"
 msgstr "リポジトリのルートでエージェントを実行するタブを開きます"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:315
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:308
 msgid "Opens a tab where the agent checks the file against the source and fixes what changed"
 msgstr "エージェントがファイルをソースと照合し、変更点を修正するタブを開きます"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:372
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:365
 msgid "Opens a tab where the agent runs axn-dev c4model init, fills the levels and renders them"
 msgstr "エージェントが axn-dev c4model init を実行し、各レベルを埋めてレンダリングするタブを開きます"
 
@@ -1670,8 +1670,8 @@ msgstr "成功"
 msgid "Paste"
 msgstr "貼り付け"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:252
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:325
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:245
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:318
 msgid "Paste it into an agent session in this repository"
 msgstr "このリポジトリのエージェントセッションに貼り付けてください"
 
@@ -1703,7 +1703,7 @@ msgstr "プラグインを利用できません"
 msgid "Plugins"
 msgstr "プラグイン"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:245
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:238
 msgid "Prepare with agent"
 msgstr "エージェントで準備"
 
@@ -1738,7 +1738,7 @@ msgstr "Claude Code などのプログラムは OSC 52 でテキストをコピ�
 msgid "Project"
 msgstr "プロジェクト"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:558
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:551
 msgid "Projects and source files"
 msgstr "プロジェクトとソースファイル"
 
@@ -1777,7 +1777,7 @@ msgstr "レール項目"
 msgid "RAM usage"
 msgstr "RAM 使用量"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:113
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:111
 msgid "Read off the file tree by axn-dev — facts, not design"
 msgstr "axn-dev がファイルツリーから読み取ったもの — 設計ではなく事実"
 
@@ -1786,7 +1786,7 @@ msgstr "axn-dev がファイルツリーから読み取ったもの — 設計�
 msgid "Readable width"
 msgstr "読みやすい幅"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:713
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:706
 msgid "Reading the repository…"
 msgstr "リポジトリを読み込んでいます…"
 
@@ -1818,7 +1818,7 @@ msgstr "更新"
 msgid "Reload"
 msgstr "再読み込み"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:706
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:699
 msgid "Reload the architecture files"
 msgstr "アーキテクチャファイルを再読み込み"
 
@@ -1891,11 +1891,11 @@ msgstr "ワークスペース名を変更…"
 msgid "Rename…"
 msgstr "名前を変更…"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:422
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:415
 msgid "Render"
 msgstr "レンダリング"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:422
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:415
 msgid "Render again"
 msgstr "再レンダリング"
 
@@ -1903,17 +1903,17 @@ msgstr "再レンダリング"
 msgid "Render session summaries (set via axn-session-summary)"
 msgstr "セッションサマリーを表示（axn-session-summary で設定）"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:525
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:518
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:436
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx:411
 msgid "Repository"
 msgstr "リポジトリ"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:585
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:578
 msgid "Repository map"
 msgstr "リポジトリマップ"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:494
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:487
 msgid "Repository scan"
 msgstr "リポジトリスキャン"
 
@@ -1923,7 +1923,7 @@ msgstr "リポジトリスキャン"
 msgid "requires {0}{1}"
 msgstr "要 {0}{1}"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:538
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:531
 msgid "Rescan"
 msgstr "再スキャン"
 
@@ -2010,7 +2010,7 @@ msgstr "worktree の変更を確認"
 msgid "Reviews"
 msgstr "レビュー"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:535
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:528
 msgid "Run axn-dev c4model scan again"
 msgstr "axn-dev c4model scan を再実行"
 
@@ -2027,11 +2027,11 @@ msgstr "シェルでログインを実行してから、再確認してくださ
 msgid "Running"
 msgstr "実行中"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:383
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:376
 msgid "Runs axn-dev c4model init — empty level stubs to fill yourself"
 msgstr "axn-dev c4model init を実行 — 自分で埋める空のレベルスタブ"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:419
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:412
 msgid "Runs axn-dev c4model render — assembles the levels into c4-decomposition.md"
 msgstr "axn-dev c4model render を実行 — レベルを c4-decomposition.md にまとめます"
 
@@ -2055,19 +2055,19 @@ msgstr "ワークスペースセットを保存"
 msgid "Saved copy · refreshing"
 msgstr "保存済みのコピー · 更新中"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:386
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:379
 msgid "Scaffold"
 msgstr "雛形を作成"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:512
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:505
 msgid "Scan repository"
 msgstr "リポジトリをスキャン"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:529
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:522
 msgid "scanned {ago}"
 msgstr "{ago} にスキャン"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:512
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:505
 msgid "Scanning…"
 msgstr "スキャン中…"
 
@@ -2300,7 +2300,7 @@ msgstr "ステータス"
 msgid "Status display"
 msgstr "ステータス表示"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:452
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:445
 msgid "Still the stub from init"
 msgstr "init のスタブのまま"
 
@@ -2316,7 +2316,7 @@ msgstr "~/.axn-term/plugins.yaml に保存"
 msgid "Stored in browser localStorage"
 msgstr "ブラウザの localStorage に保存"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:463
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:456
 msgid "stub"
 msgstr "スタブ"
 
@@ -2420,7 +2420,7 @@ msgstr "リモートホストにできません — していますか？"
 msgid "The saved server is not answering — connect again"
 msgstr "保存済みのサーバーが応答しません — 再接続してください"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:499
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:492
 msgid "The scan needs a current axn-dev on the PATH of the session's login shell."
 msgstr "スキャンにはセッションのログインシェルの PATH 上に最新の axn-dev が必要です。"
 
@@ -2454,7 +2454,7 @@ msgstr "このマシンがホストです"
 msgid "This plugin declares no settings."
 msgstr "このプラグインは設定を宣言していません。"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:231
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:224
 msgid "This repository has no <0>{CURATED_FILE}</0> yet. Ask an agent to write it — it names the components, what each is responsible for, the paths that implement it and what it depends on."
 msgstr "このリポジトリにはまだ <0>{CURATED_FILE}</0> がありません。エージェントに書かせてください — コンポーネント、それぞれの責務、実装しているパス、依存先を記述します。"
 
@@ -2551,7 +2551,7 @@ msgstr "無題"
 msgid "Update"
 msgstr "更新"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:318
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:311
 msgid "Update with agent"
 msgstr "エージェントで更新"
 
@@ -2567,7 +2567,7 @@ msgstr "システムデフォルトを使用"
 msgid "Use this host"
 msgstr "このホストを使用"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:189
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:182
 msgid "Used by {user}"
 msgstr "{user} が使用"
 
@@ -2617,15 +2617,15 @@ msgstr "worktree の削除に失敗（dirty?）: {0}"
 msgid "worktree removed — branch {0} kept"
 msgstr "worktree を削除 — ブランチ {0} は保持"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:452
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:445
 msgid "Written"
 msgstr "記述済み"
 
 #: libs/shell-ui/src/app/session-plugins/architecture.tsx:112
-msgid "Written by people or agents and committed to the repository"
-msgstr "人またはエージェントが書き、リポジトリにコミットしたもの"
+#~ msgid "Written by people or agents and committed to the repository"
+#~ msgstr "人またはエージェントが書き、リポジトリにコミットしたもの"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:452
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:445
 msgid "Written, with a diagram"
 msgstr "記述済み（図あり）"
 

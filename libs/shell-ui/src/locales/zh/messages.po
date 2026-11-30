@@ -82,7 +82,7 @@ msgstr "{label}：主题 {slot}"
 msgid "{min}m ago"
 msgstr "{min} 分钟前"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:286
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:279
 msgid "{missingCount} referenced paths do not exist in this checkout."
 msgstr "引用的 {missingCount} 个路径在此检出中不存在。"
 
@@ -104,11 +104,11 @@ msgstr "{unread} 条未读待办"
 msgid "<0>{0}</0> is still running — it will be terminated."
 msgstr "<0>{0}</0> 仍在运行 — 将被终止。"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:719
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:712
 msgid "<0>{cwd}</0> is not inside a Git repository."
 msgstr "<0>{cwd}</0> 不在 Git 仓库中。"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:504
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:497
 msgid "<0>axn-dev c4model scan</0> reads the file tree, manifests and README of this commit. The result is kept until the commit changes."
 msgstr "<0>axn-dev c4model scan</0> 读取此提交的文件树、清单文件和 README。结果会保留到提交变化为止。"
 
@@ -180,7 +180,7 @@ msgstr "代理"
 msgid "All"
 msgstr "全部"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:433
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:426
 msgid "All levels in one document, as assembled by Render"
 msgstr "由渲染汇总的、包含所有层级的单个文档"
 
@@ -204,13 +204,13 @@ msgstr "已批准"
 msgid "Approximate RSS of this session's process tree"
 msgstr "此会话进程树的近似 RSS"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:696
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:751
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:779
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:689
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:744
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:772
 msgid "Architecture"
 msgstr "架构"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:687
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:680
 msgid "Architecture agent"
 msgstr "架构代理"
 
@@ -309,11 +309,11 @@ msgstr "浏览文件夹"
 msgid "Built-in font"
 msgstr "内置字体"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:677
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:670
 msgid "C4 agent"
 msgstr "C4 代理"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:392
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:385
 msgid "C4 decompositions"
 msgstr "C4 分解"
 
@@ -494,9 +494,9 @@ msgstr "评论"
 msgid "Comments"
 msgstr "评论"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:221
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:229
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:266
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:214
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:222
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:259
 msgid "Components"
 msgstr "组件"
 
@@ -563,8 +563,8 @@ msgstr "已复制"
 msgid "Copy"
 msgstr "复制"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:255
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:328
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:248
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:321
 msgid "Copy agent prompt"
 msgstr "复制代理提示词"
 
@@ -644,8 +644,8 @@ msgid "Ctrl+Enter to send"
 msgstr "Ctrl+Enter 发送"
 
 #: libs/shell-ui/src/app/session-plugins/architecture.tsx:121
-msgid "Curated"
-msgstr "人工整理"
+#~ msgid "Curated"
+#~ msgstr "人工整理"
 
 #: libs/shell-ui/src/app/MoveToWorkspaceModal.tsx:52
 msgid "current"
@@ -663,7 +663,7 @@ msgstr "深色"
 msgid "Dark theme"
 msgstr "深色主题"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:375
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:368
 msgid "Decompose with agent"
 msgstr "用代理分解"
 
@@ -707,7 +707,7 @@ msgstr "删除工作区"
 msgid "Delete workspace “{0}”?"
 msgstr "删除工作区“{0}”？"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:183
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:176
 msgid "Depends on {id}"
 msgstr "依赖 {id}"
 
@@ -768,7 +768,7 @@ msgstr "每个视图在侧栏中都有自己的项目。请填写 URL，或填�
 msgid "Edit"
 msgstr "编辑"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:338
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:331
 msgid "Edit file"
 msgstr "编辑文件"
 
@@ -973,7 +973,7 @@ msgstr "忘记"
 msgid "Found in the remote of an open session"
 msgstr "来自某个已打开会话的远程仓库"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:438
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:431
 msgid "Full document"
 msgstr "完整文档"
 
@@ -1054,11 +1054,11 @@ msgstr "增大字号"
 msgid "Increase line height"
 msgstr "增大行高"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:121
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:114
 msgid "Inferred"
 msgstr "推断"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:550
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:543
 msgid "Infrastructure files found in the repository"
 msgstr "在仓库中找到的基础设施文件"
 
@@ -1129,7 +1129,7 @@ msgid "Let other programs start commands in new sessions"
 msgstr "允许其他程序在新会话中启动命令"
 
 #. placeholder {0}: l.label
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:457
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:450
 msgid "Level {n} · {0}"
 msgstr "层级 {n} · {0}"
 
@@ -1363,7 +1363,7 @@ msgstr "还没有看板"
 msgid "no clients"
 msgstr "无客户端"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:292
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:285
 msgid "No components listed."
 msgstr "未列出组件。"
 
@@ -1412,7 +1412,7 @@ msgstr "未找到 Shell。"
 msgid "No such path: {path}"
 msgstr "路径不存在：{path}"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:572
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:565
 msgid "No supported manifests found."
 msgstr "未找到受支持的清单文件。"
 
@@ -1447,7 +1447,7 @@ msgstr "无工作区"
 msgid "Nobody"
 msgstr "无人"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:399
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:392
 msgid "None yet. <0>axn-dev c4model init</0> creates one under <1>.axn-dev/c4model/</1>; the c4-decomposition skill fills its levels."
 msgstr "暂无。<0>axn-dev c4model init</0> 会在 <1>.axn-dev/c4model/</1> 下创建一个；c4-decomposition 技能负责填写各层级。"
 
@@ -1459,11 +1459,11 @@ msgstr "不是有效的 config.yaml — 应为 YAML 映射。"
 msgid "not connected — enter the server address above"
 msgstr "未连接——请在上方输入服务器地址"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:161
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:154
 msgid "Not found in this checkout"
 msgstr "在此检出中未找到"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:718
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:711
 msgid "Not inside a Git repository"
 msgstr "不在 Git 仓库中"
 
@@ -1577,7 +1577,7 @@ msgstr "在单独的标签页中打开图片"
 msgid "Open in {0}"
 msgstr "在 {0} 中打开"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:169
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:162
 msgid "Open in a tab"
 msgstr "在标签页中打开"
 
@@ -1620,15 +1620,15 @@ msgstr "从文件打开工作区集…"
 msgid "Open…"
 msgstr "打开…"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:242
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:235
 msgid "Opens a tab running the agent in the repository root"
 msgstr "打开一个在仓库根目录运行代理的标签页"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:315
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:308
 msgid "Opens a tab where the agent checks the file against the source and fixes what changed"
 msgstr "打开一个标签页，由代理将文件与源代码比对并修正变化之处"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:372
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:365
 msgid "Opens a tab where the agent runs axn-dev c4model init, fills the levels and renders them"
 msgstr "打开一个标签页，由代理运行 axn-dev c4model init、填写各层级并渲染"
 
@@ -1670,8 +1670,8 @@ msgstr "通过"
 msgid "Paste"
 msgstr "粘贴"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:252
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:325
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:245
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:318
 msgid "Paste it into an agent session in this repository"
 msgstr "粘贴到此仓库的代理会话中"
 
@@ -1703,7 +1703,7 @@ msgstr "插件不可用"
 msgid "Plugins"
 msgstr "插件"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:245
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:238
 msgid "Prepare with agent"
 msgstr "用代理准备"
 
@@ -1738,7 +1738,7 @@ msgstr "Claude Code 等程序通过 OSC 52 复制文本。来自你当前未使�
 msgid "Project"
 msgstr "项目"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:558
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:551
 msgid "Projects and source files"
 msgstr "项目与源文件"
 
@@ -1777,7 +1777,7 @@ msgstr "边栏项"
 msgid "RAM usage"
 msgstr "内存使用"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:113
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:111
 msgid "Read off the file tree by axn-dev — facts, not design"
 msgstr "由 axn-dev 从文件树读取 — 是事实，而非设计"
 
@@ -1786,7 +1786,7 @@ msgstr "由 axn-dev 从文件树读取 — 是事实，而非设计"
 msgid "Readable width"
 msgstr "阅读宽度"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:713
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:706
 msgid "Reading the repository…"
 msgstr "正在读取仓库…"
 
@@ -1818,7 +1818,7 @@ msgstr "刷新"
 msgid "Reload"
 msgstr "重新加载"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:706
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:699
 msgid "Reload the architecture files"
 msgstr "重新加载架构文件"
 
@@ -1891,11 +1891,11 @@ msgstr "重命名工作区…"
 msgid "Rename…"
 msgstr "重命名…"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:422
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:415
 msgid "Render"
 msgstr "渲染"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:422
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:415
 msgid "Render again"
 msgstr "重新渲染"
 
@@ -1903,17 +1903,17 @@ msgstr "重新渲染"
 msgid "Render session summaries (set via axn-session-summary)"
 msgstr "显示会话摘要（通过 axn-session-summary 设置）"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:525
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:518
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:436
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx:411
 msgid "Repository"
 msgstr "仓库"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:585
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:578
 msgid "Repository map"
 msgstr "仓库结构"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:494
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:487
 msgid "Repository scan"
 msgstr "仓库扫描"
 
@@ -1923,7 +1923,7 @@ msgstr "仓库扫描"
 msgid "requires {0}{1}"
 msgstr "需要 {0}{1}"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:538
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:531
 msgid "Rescan"
 msgstr "重新扫描"
 
@@ -2010,7 +2010,7 @@ msgstr "检查 worktree 更改"
 msgid "Reviews"
 msgstr "评审"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:535
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:528
 msgid "Run axn-dev c4model scan again"
 msgstr "再次运行 axn-dev c4model scan"
 
@@ -2027,11 +2027,11 @@ msgstr "在 Shell 中运行登录命令，然后重新检查。"
 msgid "Running"
 msgstr "运行中"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:383
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:376
 msgid "Runs axn-dev c4model init — empty level stubs to fill yourself"
 msgstr "运行 axn-dev c4model init — 生成待你自己填写的空层级模板"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:419
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:412
 msgid "Runs axn-dev c4model render — assembles the levels into c4-decomposition.md"
 msgstr "运行 axn-dev c4model render — 将各层级合并为 c4-decomposition.md"
 
@@ -2055,19 +2055,19 @@ msgstr "保存工作区集"
 msgid "Saved copy · refreshing"
 msgstr "已保存的副本 · 正在刷新"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:386
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:379
 msgid "Scaffold"
 msgstr "生成骨架"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:512
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:505
 msgid "Scan repository"
 msgstr "扫描仓库"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:529
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:522
 msgid "scanned {ago}"
 msgstr "{ago}扫描"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:512
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:505
 msgid "Scanning…"
 msgstr "扫描中…"
 
@@ -2300,7 +2300,7 @@ msgstr "状态"
 msgid "Status display"
 msgstr "状态显示"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:452
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:445
 msgid "Still the stub from init"
 msgstr "仍是 init 生成的占位内容"
 
@@ -2316,7 +2316,7 @@ msgstr "存储于 ~/.axn-term/plugins.yaml"
 msgid "Stored in browser localStorage"
 msgstr "存储于浏览器 localStorage"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:463
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:456
 msgid "stub"
 msgstr "存根"
 
@@ -2420,7 +2420,7 @@ msgstr " — ？"
 msgid "The saved server is not answering — connect again"
 msgstr "已保存的服务器无响应 — 请重新连接"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:499
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:492
 msgid "The scan needs a current axn-dev on the PATH of the session's login shell."
 msgstr "扫描需要会话登录 shell 的 PATH 中有最新的 axn-dev。"
 
@@ -2454,7 +2454,7 @@ msgstr "本机是主机"
 msgid "This plugin declares no settings."
 msgstr "此插件未声明任何设置。"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:231
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:224
 msgid "This repository has no <0>{CURATED_FILE}</0> yet. Ask an agent to write it — it names the components, what each is responsible for, the paths that implement it and what it depends on."
 msgstr "此仓库还没有 <0>{CURATED_FILE}</0>。让代理来编写它 — 它列出各组件、各自的职责、实现它们的路径以及依赖关系。"
 
@@ -2551,7 +2551,7 @@ msgstr "无标题"
 msgid "Update"
 msgstr "更新"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:318
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:311
 msgid "Update with agent"
 msgstr "用代理更新"
 
@@ -2567,7 +2567,7 @@ msgstr "使用系统默认"
 msgid "Use this host"
 msgstr "使用此主机"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:189
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:182
 msgid "Used by {user}"
 msgstr "被 {user} 使用"
 
@@ -2617,15 +2617,15 @@ msgstr "worktree 移除失败（有未提交更改？）：{0}"
 msgid "worktree removed — branch {0} kept"
 msgstr "worktree 已移除 — 分支 {0} 已保留"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:452
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:445
 msgid "Written"
 msgstr "已编写"
 
 #: libs/shell-ui/src/app/session-plugins/architecture.tsx:112
-msgid "Written by people or agents and committed to the repository"
-msgstr "由人或代理编写并提交到仓库"
+#~ msgid "Written by people or agents and committed to the repository"
+#~ msgstr "由人或代理编写并提交到仓库"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:452
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:445
 msgid "Written, with a diagram"
 msgstr "已编写，含图表"
 
