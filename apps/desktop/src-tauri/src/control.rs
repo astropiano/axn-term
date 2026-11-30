@@ -219,6 +219,10 @@ enum Incoming {
     Activate { activate: bool },
 }
 
+/// Opens an app-level action for a control request: (request id, action, optional argument).
+#[cfg(unix)]
+type AppCall = dyn Fn(u64, &str, Option<&str>) -> Result<(), String>;
+
 #[cfg(unix)]
 fn handle(
     stream: UnixStream,
@@ -226,7 +230,7 @@ fn handle(
     timeout: Duration,
     dispatch: &dyn Fn(u64, &str, &str),
     activate: &dyn Fn() -> bool,
-    app: &dyn Fn(u64, &str, Option<&str>) -> Result<(), String>,
+    app: &AppCall,
 ) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
     let mut line = String::new();

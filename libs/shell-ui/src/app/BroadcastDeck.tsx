@@ -51,13 +51,13 @@ function SessionTile({
           {sessionDisplayName(session)}
         </span>
         {session.process && (
-          <span className="truncate text-[10px] text-[var(--text-secondary)]">
+          <span className="truncate text-[11px] text-[var(--text-secondary)]">
             {session.process}
           </span>
         )}
-        <span className="ml-auto flex shrink-0 items-center gap-1 rounded bg-[var(--bg)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+        <span className="ml-auto flex shrink-0 items-center gap-1 rounded bg-[var(--bg)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
           <Eye className="h-2.5 w-2.5" />
-          view only
+          View only
         </span>
       </div>
       <div className="relative min-h-0 flex-1">
@@ -79,7 +79,7 @@ function SessionTile({
         </div>
       </div>
       {blocked && (
-        <div className="flex shrink-0 items-center gap-1 border-t border-[var(--border)] px-2 py-1 text-[10px] text-[var(--orange)]">
+        <div className="flex shrink-0 items-center gap-1 border-t border-[var(--border)] px-2 py-1 text-[11px] text-[var(--orange)]">
           <OctagonAlert className="h-3 w-3" />
           this view takes no input
         </div>
@@ -258,7 +258,7 @@ export function BroadcastDeck({
           }}
           className="min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-0.5 font-mono text-[var(--text-primary)] outline-none placeholder:italic placeholder:text-[var(--text-secondary)] disabled:opacity-50"
         />
-        <span className="axn-broadcast-hint shrink-0 select-none py-0.5 text-[10px] text-[var(--text-secondary)]">
+        <span className="axn-broadcast-hint shrink-0 select-none py-0.5 text-[11px] text-[var(--text-secondary)]">
           ↵ send · ⇧↵ newline · esc clear
         </span>
         <button
@@ -347,9 +347,9 @@ function DangerModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div className="w-96 max-w-[90vw] rounded border border-[var(--border)] bg-[var(--surface)] p-4 shadow-lg">
-        <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-[var(--orange)]">
+        <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-[var(--orange)]">
           <TriangleAlert className="h-4 w-4" />
-          dangerous command
+          Dangerous command
         </h2>
         <p className="mb-1 text-xs text-[var(--text-secondary)]">
           This looks like it {hit.rule} — and it will run on{' '}

@@ -217,7 +217,7 @@ pub fn run() {
     let control_listener = remote::claim_control_socket_or_exit();
 
     let builder = tauri::Builder::default()
-        .menu(|handle| app_menu(handle))
+        .menu(app_menu)
         .on_menu_event(|app, event| {
             match event.id().0.as_str() {
                 "axn-zoom-in" => {

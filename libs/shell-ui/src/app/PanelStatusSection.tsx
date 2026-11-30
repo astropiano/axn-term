@@ -96,7 +96,7 @@ function MeterRows({ meters }: { meters: readonly StatusMeter[] }) {
             {meter.value}
           </span>
           {meter.pct !== undefined && meter.detail && (
-            <span className="col-span-2 col-start-2 break-words text-[10px] leading-4 tabular-nums text-[var(--text-tertiary)]">
+            <span className="col-span-2 col-start-2 break-words text-[11px] leading-4 tabular-nums text-[var(--text-tertiary)]">
               {meter.detail}
             </span>
           )}

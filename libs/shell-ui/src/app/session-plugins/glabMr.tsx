@@ -1514,17 +1514,17 @@ function MrRow({ mr, badge, env, showDescription = true }: { showDescription?: b
           </span>
           <span className="min-w-0 flex-1 truncate">{mr.title}</span>
           {badge && (
-            <span className="shrink-0 rounded bg-[var(--accent)]/15 px-1 text-[10px] font-semibold text-[var(--accent)]">
+            <span className="shrink-0 rounded bg-[var(--accent)]/15 px-1 text-[11px] font-semibold text-[var(--accent)]">
               {badge}
             </span>
           )}
           {mr.draft && (
-            <span className="shrink-0 rounded bg-slate-500/20 px-1 text-[10px] text-slate-500">
+            <span className="shrink-0 rounded bg-slate-500/20 px-1 text-[11px] text-slate-500">
               draft
             </span>
           )}
           {mr.conflicts && (
-            <span className="flex shrink-0 items-center gap-0.5 text-[10px] text-[var(--red)]">
+            <span className="flex shrink-0 items-center gap-0.5 text-[11px] text-[var(--red)]">
               <AlertTriangle className="h-3 w-3" />
               conflicts
             </span>
@@ -1535,12 +1535,12 @@ function MrRow({ mr, badge, env, showDescription = true }: { showDescription?: b
             </ThreadIndicator>
           )}
           {mr.pipeline && (
-            <span className="shrink-0 text-[10px]">
+            <span className="shrink-0 text-[11px]">
               <PipelineChip status={mr.pipeline} />
             </span>
           )}
           {mr.approved && (
-            <span className="flex shrink-0 items-center gap-0.5 text-[10px] text-[var(--green)]">
+            <span className="flex shrink-0 items-center gap-0.5 text-[11px] text-[var(--green)]">
               <Check className="h-3 w-3" />
               approved
             </span>

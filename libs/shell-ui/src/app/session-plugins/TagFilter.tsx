@@ -57,7 +57,7 @@ export function TagFilter({
       <button
         type="button"
         onClick={() => onChange(null)}
-        className={`flex h-5 shrink-0 items-center rounded-full px-2 text-[10px] font-medium transition-colors duration-[var(--dur-1)] ${
+        className={`flex h-5 shrink-0 items-center rounded-full px-2 text-[11px] font-medium transition-colors duration-[var(--dur-1)] ${
           activeKey === null
             ? 'bg-[var(--fill-2)] text-[var(--text-primary)] shadow-[inset_0_0_0_1px_var(--hairline)]'
             : 'text-[var(--text-tertiary)] hover:bg-[var(--fill-1)] hover:text-[var(--text-secondary)]'
@@ -78,7 +78,7 @@ export function TagFilter({
             onClick={() => onChange(isSelected ? null : tag)}
             aria-pressed={isSelected}
             data-tip={t`Filter by tag: ${tag}`}
-            className="flex h-5 max-w-full min-w-0 items-center gap-1 rounded-full px-2 text-[10px] font-medium transition-all duration-[var(--dur-1)]"
+            className="flex h-5 max-w-full min-w-0 items-center gap-1 rounded-full px-2 text-[11px] font-medium transition-all duration-[var(--dur-1)]"
             style={
               isSelected && hex && text
                 ? {
@@ -110,7 +110,7 @@ export function TagFilter({
           onClick={() => onChange(null)}
           aria-pressed="true"
           data-tip={t`Tag no longer in use — click to clear`}
-          className="flex h-5 max-w-full min-w-0 items-center gap-1 rounded-full px-2 text-[10px] font-medium opacity-60 transition-all duration-[var(--dur-1)]"
+          className="flex h-5 max-w-full min-w-0 items-center gap-1 rounded-full px-2 text-[11px] font-medium opacity-60 transition-all duration-[var(--dur-1)]"
           style={
             staleHex && staleText
               ? {

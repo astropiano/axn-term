@@ -152,10 +152,10 @@ const statusColor: Record<string, string> = {
 };
 
 const statusLabel: Record<string, string> = {
-  idle: 'idle',
-  running: 'running',
-  blocked: 'blocked',
-  completed: 'completed',
+  idle: 'Idle',
+  running: 'Running',
+  blocked: 'Blocked',
+  completed: 'Completed',
 };
 
 /**
@@ -1372,7 +1372,7 @@ export function SessionItem({
               </span>
             ) : (
               <span
-                className="shrink-0 text-[11px] uppercase tracking-wide"
+                className="shrink-0 text-[11px]"
                 style={{ color: statusColor[session.status] }}
               >
                 {statusLabel[session.status]}
@@ -1627,7 +1627,7 @@ export function SessionItem({
           )}
           {badgeNodes}
           {attention?.level === 'critical' && (
-            <span className="shrink-0 rounded-full bg-[var(--fill-attention)] px-1.5 text-[10px] font-semibold leading-[17px] text-[color-mix(in_srgb,var(--attention)_82%,var(--text-primary))]">
+            <span className="shrink-0 rounded-full bg-[var(--fill-attention)] px-1.5 text-[11px] font-semibold leading-[17px] text-[color-mix(in_srgb,var(--attention)_82%,var(--text-primary))]">
               {t`Needs you`}
             </span>
           )}

@@ -1177,23 +1177,23 @@ function PrRow({ pr, badge, env, showDescription = true }: { showDescription?: b
           </span>
           <span className="min-w-0 flex-1 truncate">{pr.title}</span>
           {badge && (
-            <span className="shrink-0 rounded bg-[var(--accent)]/15 px-1 text-[10px] font-semibold text-[var(--accent)]">
+            <span className="shrink-0 rounded bg-[var(--accent)]/15 px-1 text-[11px] font-semibold text-[var(--accent)]">
               {badge}
             </span>
           )}
           {pr.draft && (
-            <span className="shrink-0 rounded bg-slate-500/20 px-1 text-[10px] text-slate-500">
+            <span className="shrink-0 rounded bg-slate-500/20 px-1 text-[11px] text-slate-500">
               draft
             </span>
           )}
           {pr.conflicts && (
-            <span className="flex shrink-0 items-center gap-0.5 text-[10px] text-[var(--red)]">
+            <span className="flex shrink-0 items-center gap-0.5 text-[11px] text-[var(--red)]">
               <AlertTriangle className="h-3 w-3" />
               conflicts
             </span>
           )}
           {pr.reviewDecision === 'changes_requested' && (
-            <span className="flex shrink-0 items-center gap-0.5 text-[10px] text-[var(--red)]">
+            <span className="flex shrink-0 items-center gap-0.5 text-[11px] text-[var(--red)]">
               <GitPullRequestClosed className="h-3 w-3" />
               changes
             </span>
@@ -1204,12 +1204,12 @@ function PrRow({ pr, badge, env, showDescription = true }: { showDescription?: b
             </ThreadIndicator>
           )}
           {pr.pipeline && (
-            <span className="shrink-0 text-[10px]">
+            <span className="shrink-0 text-[11px]">
               <ChecksChip status={pr.pipeline} />
             </span>
           )}
           {pr.approved && (
-            <span className="flex shrink-0 items-center gap-0.5 text-[10px] text-[var(--green)]">
+            <span className="flex shrink-0 items-center gap-0.5 text-[11px] text-[var(--green)]">
               <Check className="h-3 w-3" />
               approved
             </span>
