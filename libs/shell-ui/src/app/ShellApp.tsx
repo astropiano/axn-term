@@ -24,12 +24,18 @@ import {
   useRestoring,
 } from './restoring';
 import { PluginIcon, SessionPanel } from './SessionPanel';
-import { SettingsModal } from './SettingsModal';
-import { EditorView, GitInspectView, IdeView, preloadMonacoViews } from './lazyViews';
+import { BroadcastDeck } from './BroadcastDeck';
+import {
+  BrowserView,
+  EditorView,
+  GitInspectView,
+  IdeView,
+  PreviewView,
+  SettingsModal,
+  preloadMonacoViews,
+} from './lazyViews';
 import { useEditorClose } from './useEditorClose';
-import { BrowserView } from './BrowserView';
 import { SubShellView } from './SubShellView';
-import { PreviewView } from './PreviewView';
 import { perfMark } from '../perf';
 import { AcpSessionTab } from './acp/AcpSessionTab';
 import { backendFileService, resolvePath } from './fileService';
@@ -127,7 +133,6 @@ import { SessionTabStrip } from './SessionTabStrip';
 import { tabStripTabClasses } from './tabStyles';
 import { TabStrip } from './TabStrip';
 import { browserTabPatch, ideTabPatch, resolveSessionPath } from './shellCommandSupport';
-import { BroadcastDeck } from './BroadcastDeck';
 import { broadcastSet, useBroadcastSet } from './broadcastSet';
 import { installDropGuard } from './dropGuard';
 import type { AgentCli, EditorTab, SessionAttention, SessionMainView, ShellSession, WindowState } from '../types';

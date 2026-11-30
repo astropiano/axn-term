@@ -8,7 +8,6 @@ import { usePluginSettings } from '../../PluginSettingsProvider';
 import { textTargetActions } from '../../textTargets';
 import { shellServices } from '../../../services';
 import { sessionDisplayName, type ShellSession } from '../../../types';
-import type { PluginSettings } from '../../pluginSettings';
 import { BoardSkeleton, BoardView, NO_STATUS_ID } from './BoardView';
 import { FacetMenu, ToggleChip } from './FilterBar';
 import { ListSkeleton, ListView } from './ListView';
@@ -22,7 +21,6 @@ import {
   sortItems,
   parseFilter,
   setFilterTerm,
-  trackerProviders,
   withPlacement,
   type SortOrder,
   type Board,
@@ -36,6 +34,9 @@ import {
 import { Segmented } from './parts';
 import { invalidate, load, patch, peek, useResource } from './store';
 import { sessionItemKeys } from './sessions';
+import { enabledProviders, todosKey, todosLoader } from './todos';
+
+export { enabledProviders, todosKey, todosLoader, unreadTodos } from './todos';
 
 export type TrackerMode = 'inbox' | 'board';
 
@@ -59,15 +60,6 @@ const DETAIL_TTL = 30_000;
 
 const openExternal = (url: string) =>
   (shellServices()?.openExternal ?? ((u: string) => window.open(u, '_blank', 'noopener')))(url);
-
-export function enabledProviders(settings: PluginSettings): TrackerProvider[] {
-  return trackerProviders().filter((p) => p.enabled(settings));
-}
-
-export const todosKey = (p: TrackerProvider) => `todos:${p.id}`;
-
-/** The todos loader the rail badge and the inbox share. */
-export const todosLoader = (p: TrackerProvider, settings: PluginSettings) => () => p.listTodos!(settings);
 
 /** Branch-safe worktree key: `issue-12` for forge items (the gh-issues convention), the Jira key otherwise. */
 export function worktreeKey(item: TrackerItem): string {
@@ -662,14 +654,3 @@ function EmptyBoards({ provider }: { provider: TrackerProvider }) {
   );
 }
 
-/** Unread to-dos across providers — the rail badge. */
-export function unreadTodos(settings: PluginSettings): number {
-  let n = 0;
-  for (const p of enabledProviders(settings)) {
-    if (!p.listTodos) continue;
-    const res = peek<TodoEntry[]>(todosKey(p));
-    if (res.sk !== (p.settingsKey?.(settings) ?? '')) continue;
-    n += (res.data ?? []).filter((x) => x.unread).length;
-  }
-  return n;
-}

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, type ComponentType } from 'react';
 import { Bot, SquareTerminal } from 'lucide-react';
-import dynamicIconImports from 'lucide-react/dynamicIconImports';
 import { useIconBag, pluginIconOverride, type IconBag } from './iconModel';
 import { sanitizeSvgIcon, svgIconContainStyle } from './sanitizeSvg';
 
@@ -9,6 +8,17 @@ import { sanitizeSvgIcon, svgIconContainStyle } from './sanitizeSvg';
  * agents' Resume button) can show its logo without importing SessionPanel,
  * which imports the plugins.
  */
+
+type IconModule = { default: ComponentType<{ className?: string }> };
+type IconLoaders = Record<string, () => Promise<IconModule>>;
+
+// Lucide's name → loader map is ~270 kB of JS on its own; fetch it with the
+// first named icon instead of shipping it in the main bundle.
+let iconLoaders: Promise<IconLoaders> | null = null;
+function loadIconLoaders(): Promise<IconLoaders> {
+  iconLoaders ??= import('lucide-react/dynamicIconImports').then((m) => m.default as unknown as IconLoaders);
+  return iconLoaders;
+}
 
 function isSvgString(value: string): boolean {
   return value.trim().toLowerCase().startsWith('<svg');
@@ -48,14 +58,13 @@ export function SessionIconGlyph({
     }
 
     const key = toKebabCase(value);
-    const loader = (dynamicIconImports as unknown as Record<string, () => Promise<{ default: ComponentType<{ className?: string }> }>>)[key];
-    if (!loader) {
-      setDynamicIcon(() => SquareTerminal);
-      return;
-    }
-
     let cancelled = false;
-    loader()
+    loadIconLoaders()
+      .then((loaders) => {
+        const loader = loaders[key];
+        if (!loader) throw new Error(`unknown icon ${key}`);
+        return loader();
+      })
       .then((mod) => {
         if (!cancelled) setDynamicIcon(() => mod.default);
       })

@@ -2,6 +2,8 @@ import { lazy, Suspense, type ComponentProps } from 'react';
 import type { EditorView as EditorViewImpl } from './EditorView';
 import type { GitInspectView as GitInspectViewImpl } from './GitInspectView';
 import type { IdeView as IdeViewImpl } from './IdeView';
+import type { SettingsModal as SettingsModalImpl } from './SettingsModal';
+import { lazyView } from './lazyView';
 
 // Monaco is ~3.8 MB of JS — keep it out of the startup bundle. Both views
 // pull it in through ./monacoSetup, so they load on first use (or on idle,
@@ -46,3 +48,24 @@ export function preloadMonacoViews(): void {
   void loadGitInspect().catch(() => {});
   void loadIde().catch(() => {});
 }
+
+const loadSettings = () => import('./SettingsModal');
+const LazySettingsModal = lazy(() => loadSettings().then((m) => ({ default: m.SettingsModal })));
+
+/**
+ * Settings opens rarely; its body (theme and font pickers, plugin settings
+ * forms) loads on first open. Closed, it renders nothing and loads nothing.
+ */
+export function SettingsModal(props: ComponentProps<typeof SettingsModalImpl>) {
+  if (!props.open) return null;
+  return (
+    <Suspense fallback={null}>
+      <LazySettingsModal {...props} />
+    </Suspense>
+  );
+}
+
+// Tab bodies only some sessions ever open: the in-app browser, file preview
+// (markdown/html/image renderers).
+export const BrowserView = lazyView(() => import('./BrowserView').then((m) => m.BrowserView), null);
+export const PreviewView = lazyView(() => import('./PreviewView').then((m) => m.PreviewView), null);

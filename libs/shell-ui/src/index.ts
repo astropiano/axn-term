@@ -20,7 +20,7 @@ export * from './app/fileService';
 export * from './app/scrollResync';
 export * from './app/gitClient';
 export * from './app/PluginSettingsProvider';
-export { SettingsModal } from './app/SettingsModal';
+export { SettingsModal } from './app/lazyViews';
 export { ErrorBoundary } from './app/ErrorBoundary';
 export * from './app/useMemoryStats';
 export * from './app/attention';
