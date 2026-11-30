@@ -230,6 +230,13 @@ the panel filter matches — only placed fields are searched. Built-in ids:
   (`scanIssueKeys`/`findIssueKey(s)`, `issueKeyFromUrl`,
   `extractTicketFromTitle`).
 
+**Plugin tabs.** `editors[].kind === 'plugin'` + `plugin: <id>` (+ `label`),
+drawn by the plugin's `renderTab({ tab, isVisible, api })` through
+`PluginTabView` (a placeholder while the plugin is disabled), session-bound
+like git tabs (never moved into plugin views), deduplicated by plugin +
+path; the tab strip shows the plugin's logo. Open one with `ctx.openTab({
+kind: 'plugin', path, label? })` — the api fills in the plugin id.
+
 ## Settings and enablement
 
 - Enabled per-user in `~/.axn-term/plugins.yaml` via
@@ -694,6 +701,30 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   Rail `running/found`; view lists sections with endpoint links and a
   persisted running-only filter. Also a `repoDirs` provider via
   `axn-dev git repos --json`.
+- **architecture** (opt-in, `architecture.enabled: true`; House logo;
+  `architecture.tsx` + pure `architectureModel.ts`) — a read-only dashboard
+  of a session's repository, opened as a **session tab** from the session
+  context menu ("Architecture" → `ctx.openTab({ kind: 'plugin', path: <repo
+  root> })`, one tab per repo; no rail item). The dashboard keeps two halves
+  apart in model and UI: **curated** —
+  `.axn-dev/architecture/architecture.yaml` (`system`, `components[]` with
+  `id`/`name`/`kind`/`description`/`paths`/`depends-on`; `parseCurated`
+  drops invalid entries and reports duplicate ids and unknown dependencies,
+  missing paths are struck through) and the `axn-dev c4model` working
+  directories under `.axn-dev/c4model/<slug>/` (levels count as written once
+  they hold more than init's stub comment) — re-read whenever the tab comes
+  to the front; and **inferred** — `axn-dev c4model scan` JSON, run only on
+  "Scan repository"/"Rescan" and cached per repo root + commit in a
+  module-level map shared by every session on that checkout. Actions:
+  "Prepare with agent" (components) and "Decompose with agent" (C4) open a
+  sub-shell tab running the `architecture.agent` CLI (default claude; empty
+  hides them) seeded with a prompt; "Scaffold" runs `axn-dev c4model init`,
+  "Render" `axn-dev c4model render` on a workdir. Component paths open as
+  editor/browser tabs, C4 levels and the rendered `c4-decomposition.md` as
+  preview tabs (Mermaid renders there). The bundled `axn-term-architecture`
+  skill (`axn-term install --skill axn-term-architecture`) documents the
+  schema and authoring workflow. Plan:
+  `docs/superpowers/plans/2026-11-26-architecture-dashboard-plugin.md`.
 - **progress** — scans the live screen for indicators (`45%`, `[###---]`,
   `3/10`): bottom-most wins, must persist ~500 ms, withdrawn when gone.
   Allowlist via `progress.include-processes` (default
