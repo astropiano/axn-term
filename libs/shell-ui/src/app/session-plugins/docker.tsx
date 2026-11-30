@@ -8,7 +8,10 @@ import { BarStrip, pressureColor, pressureLevel } from './ram';
 import { PluginIcon } from '../SessionPanel';
 import { RailItem } from '../RailItem';
 import { publishPanelStatus, type StatusGroup } from '../panelStatus';
-import { DockerView } from './dockerView';
+import { lazyView } from '../lazyView';
+
+// The container list view loads on first open.
+const DockerView = lazyView(() => import('./dockerView').then((m) => m.DockerView));
 
 
 

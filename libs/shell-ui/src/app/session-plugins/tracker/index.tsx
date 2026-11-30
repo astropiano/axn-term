@@ -9,7 +9,12 @@ import { gitlabProvider } from './gitlab';
 import { jiraProvider } from './jira';
 import { registerTrackerProvider, type TodoEntry, type TrackerProvider } from './model';
 import { useResource, useStoreVersion } from './store';
-import { TrackerView, enabledProviders, todosKey, todosLoader, unreadTodos, type TrackerAppState } from './TrackerView';
+import { lazyView } from '../../lazyView';
+import { enabledProviders, todosKey, todosLoader, unreadTodos } from './todos';
+import type { TrackerAppState } from './TrackerView';
+
+// The view body (boards, drawer, dnd-kit) loads on first open.
+const TrackerView = lazyView(() => import('./TrackerView').then((m) => m.TrackerView));
 
 /**
  * tracker — one view over the issue trackers a developer works in: an
