@@ -93,9 +93,9 @@ Gatekeeper still flags the app as unidentified. To publish properly:
    stapling must happen between `.app` signing and `hdiutil create`
    (or staple the DMG itself afterwards — `stapler` also works on DMGs).
 5. **CI signing secrets** — export the Developer ID cert as `.p12`, store
-   in the GitLab CI secrets along with the notarytool credentials, create
-   a temporary keychain in the pipeline (`security create-keychain` /
-   `set-key-partition-list`), sign, notarize, staple, package.
+   as GitHub Actions secrets with the notarytool API key — the release
+   workflow then signs, notarizes and staples automatically; see
+   [releasing.md](releasing.md#signing).
 6. **Optional: Tauri updater** — if auto-update is ever wanted, it needs
    its own signing keypair (`tauri signer generate`) plus the updater
    pubkey in `tauri.conf.json` and a release artifact feed; orthogonal to

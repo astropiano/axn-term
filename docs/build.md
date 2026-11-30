@@ -146,6 +146,8 @@ Notes on bundler toolchains:
 
 ## Related docs
 
+- [docs/releasing.md](releasing.md) — CI release flow: push to `release`
+  → GitHub Release with installers for every platform.
 - [docs/macos-packaging.md](macos-packaging.md) — code-signing identity and
   the Local Network permission trap.
 - [docs/development.md](development.md) — `axn-term-hmr`, axn-dev flows,

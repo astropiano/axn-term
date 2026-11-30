@@ -1,0 +1,297 @@
+# Release: a push to `release` publishes GitHub Release v<version> with the
+# changelog, installers for every desktop platform, SHA256SUMS.txt and build
+# provenance attestations. See docs/releasing.md.
+#
+#   prepare  → version checks (SemVer, manifests agree, tag is new)
+#   tests    → the full test suite (tests.yml)
+#   build    → one job per platform; uploads renamed installers
+#   publish  → draft release → upload all assets → publish (creates the tag)
+#
+# pull_request (release machinery changes) and workflow_dispatch build
+# everything as a dry run: artifacts are kept on the
+# run, but no tag or release is created unless `publish` is ticked (only
+# allowed from the release branch).
+name: release
+
+on:
+  push:
+    branches: [release]
+  # Changes to the release machinery get a full dry-run build on their PR.
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - build/scripts/release-version.mjs
+      - build/scripts/collect-release-assets.mjs
+      - build/scripts/make-dmg.sh
+      - cliff.toml
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the release (only from the release branch). Unticked = dry run.
+        type: boolean
+        default: false
+
+# One release at a time; never cancel one that is already publishing.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 22
+
+jobs:
+  prepare:
+    name: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      msi: ${{ steps.version.outputs.msi }}
+      publish: ${{ steps.mode.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - id: mode
+        name: Decide publish vs. dry run
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+        run: |
+          publish=false
+          if [ "$EVENT" = push ]; then
+            publish=true
+          elif [ "$INPUT_PUBLISH" = true ]; then
+            if [ "$REF" != refs/heads/release ]; then
+              echo "::error::Publishing is only allowed from the release branch (got $REF)."
+              exit 1
+            fi
+            publish=true
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "Mode: $([ $publish = true ] && echo publish || echo dry run)" >> "$GITHUB_STEP_SUMMARY"
+
+      - id: version
+        name: Read and validate version
+        run: node build/scripts/release-version.mjs --github
+
+      - name: Refuse to overwrite an existing release
+        if: steps.mode.outputs.publish == 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "::error::Tag $TAG already exists. Bump the version in apps/desktop/src-tauri/tauri.conf.json (and the other manifests) before releasing."
+            exit 1
+          fi
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::A release named $TAG already exists (possibly a leftover draft). Delete it or bump the version."
+            exit 1
+          fi
+
+  tests:
+    name: tests
+    needs: prepare
+    uses: ./.github/workflows/test.yml
+
+  build:
+    name: build (${{ matrix.os }}-${{ matrix.arch }})
+    needs: [prepare, tests]
+    timeout-minutes: 90
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { os: macos, arch: aarch64, runner: macos-15 }
+          - { os: macos, arch: x86_64, runner: macos-15-intel }
+          # 22.04 = older glibc, so the binaries run on more distributions.
+          - { os: linux, arch: x86_64, runner: ubuntu-22.04 }
+          - { os: linux, arch: aarch64, runner: ubuntu-22.04-arm }
+          - { os: windows, arch: x86_64, runner: windows-latest }
+    runs-on: ${{ matrix.runner }}
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          run_install: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: release-${{ matrix.os }}-${{ matrix.arch }}
+
+      - name: Tauri system deps (Linux)
+        if: matrix.os == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev \
+            libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev \
+            file xdg-utils libfuse2
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build installers
+        shell: bash
+        env:
+          # macOS signing. All optional: without them the app is signed ad hoc
+          # (runs, but Gatekeeper warns and Local Network grants don't persist).
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY_SECRET: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY_CONTENT }}
+          # linuxdeploy is itself an AppImage; runners have no FUSE mount.
+          APPIMAGE_EXTRACT_AND_RUN: 1
+          MSI: ${{ needs.prepare.outputs.msi }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "${{ matrix.os }}" = macos ]; then
+            if [ -n "$APPLE_CERTIFICATE" ] && [ -n "$APPLE_SIGNING_IDENTITY_SECRET" ]; then
+              export APPLE_SIGNING_IDENTITY="$APPLE_SIGNING_IDENTITY_SECRET"
+              if [ -n "$APPLE_API_KEY" ] && [ -n "$APPLE_API_ISSUER" ] && [ -n "$APPLE_API_KEY_CONTENT" ]; then
+                export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY.p8"
+                printf '%s' "$APPLE_API_KEY_CONTENT" > "$APPLE_API_KEY_PATH"
+                echo "macOS: Developer ID signed + notarized" >> "$GITHUB_STEP_SUMMARY"
+              else
+                unset APPLE_API_KEY APPLE_API_ISSUER
+                echo "::warning::macOS build is signed but NOT notarized (APPLE_API_* secrets missing)."
+              fi
+            else
+              unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_API_KEY APPLE_API_ISSUER
+              export APPLE_SIGNING_IDENTITY="-"
+              echo "::warning::macOS build is ad-hoc signed — Gatekeeper will warn. Set the APPLE_* secrets (docs/releasing.md)."
+            fi
+          fi
+          if [ "${{ matrix.os }}" = windows ] && [ "$MSI" != true ]; then
+            # WiX rejects non-numeric prerelease identifiers (e.g. -beta.1).
+            args+=(--bundles nsis)
+            echo "::notice::Prerelease $VERSION is not MSI-compatible — shipping the NSIS installer only."
+          fi
+          pnpm tauri build ${args[@]+"${args[@]}"}  # macOS bash 3.2 + set -u: empty-array safe
+          if [ "${{ matrix.os }}" = macos ]; then
+            pnpm dmg
+            if [ -n "${APPLE_API_KEY_PATH:-}" ]; then
+              dmg=$(ls target/release/bundle/dmg/*.dmg)
+              codesign --force --sign "$APPLE_SIGNING_IDENTITY" "$dmg"
+              xcrun notarytool submit "$dmg" --key "$APPLE_API_KEY_PATH" \
+                --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" --wait
+              xcrun stapler staple "$dmg"
+            fi
+          fi
+
+      - name: Collect installers
+        shell: bash
+        run: node build/scripts/collect-release-assets.mjs "$VERSION" "${{ matrix.os }}" "${{ matrix.arch }}" dist-release
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installers-${{ matrix.os }}-${{ matrix.arch }}
+          path: dist-release/*
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: publish
+    needs: [prepare, build]
+    if: needs.prepare.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: release
+      url: ${{ steps.release.outputs.url }}
+    permissions:
+      contents: write # create the release + tag
+      id-token: write # attestations (Sigstore)
+      attestations: write
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: installers-*
+          path: assets
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: assets
+        run: |
+          sha256sum -- * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: assets/*
+
+      - name: Changelog
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
+        with:
+          config: cliff.toml
+          args: --unreleased --tag ${{ needs.prepare.outputs.tag }} --strip header
+        env:
+          OUTPUT: CHANGELOG.md
+
+      - name: Release notes
+        run: |
+          {
+            cat CHANGELOG.md
+            echo
+            echo "## Downloads"
+            echo
+            echo "| Platform | Installer |"
+            echo "| --- | --- |"
+            echo "| macOS (Apple Silicon) | \`axn-term_${VERSION}_macos_aarch64.dmg\` |"
+            echo "| macOS (Intel) | \`axn-term_${VERSION}_macos_x86_64.dmg\` |"
+            echo "| Windows (x64) | \`axn-term_${VERSION}_windows_x86_64.setup.exe\` or \`.msi\` |"
+            echo "| Linux (x64) | \`.deb\`, \`.rpm\` or \`.AppImage\` ending in \`linux_x86_64\` |"
+            echo "| Linux (arm64) | \`.deb\`, \`.rpm\` or \`.AppImage\` ending in \`linux_aarch64\` |"
+            echo
+            echo "Verify a download: \`sha256sum -c SHA256SUMS.txt --ignore-missing\` or"
+            echo "\`gh attestation verify <file> -R ${GITHUB_REPOSITORY}\`."
+          } > NOTES.md
+
+      - id: release
+        name: Draft, upload, publish
+        run: |
+          set -euo pipefail
+          flags=(--draft --target "$GITHUB_SHA" --title "axn-term $VERSION" --notes-file NOTES.md)
+          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease --latest=false); fi
+          gh release create "$TAG" "${flags[@]}" -R "$GITHUB_REPOSITORY"
+          if ! gh release upload "$TAG" assets/* -R "$GITHUB_REPOSITORY"; then
+            echo "::error::Upload failed — deleting the draft so nothing half-published remains."
+            gh release delete "$TAG" --yes -R "$GITHUB_REPOSITORY"
+            exit 1
+          fi
+          # Publishing the draft creates the tag on $GITHUB_SHA.
+          gh release edit "$TAG" --draft=false -R "$GITHUB_REPOSITORY"
+          url=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url --jq .url)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Published [$TAG]($url)" >> "$GITHUB_STEP_SUMMARY"
