@@ -496,17 +496,48 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   keys from MR/PR titles → branch → name → cwd basename
   (`sessionTicketKeys`); also a `ticketSources.ts` source for dev-workflow
   backlog queries.
-- **tracker** (opt-in) — one rail view over the trackers a developer works
-  in, through a generic `TrackerProvider` (`tracker/model.ts`: boards,
-  to-dos, item detail, move/transition/comment/assign — absent methods hide
-  their UI). Providers: **GitHub** (`gh`: Projects v2 as boards, the
-  `github-status-field` single-select options as columns, notifications as
-  the inbox, issues/PRs with close/reopen), **GitLab** (`glab api`: issue
-  boards of the `gitlab-boards` projects/groups — Open, one column per list
-  label, Closed; a move swaps list labels or changes state; to-dos as the
-  inbox) and **Jira** (the jira section's login: agile boards with their
-  column→status mapping, a drop runs the workflow transition into the target
-  column; "assigned to me, not done" as the inbox). Views: Inbox (reason
+- **gh-issues** / **glab-issues** (opt-in) — GitHub / GitLab issues
+  through `gh` / `glab` (`forgeIssues.tsx` factory, one adapter per CLI):
+  repo-scoped issue numbers a session works on (branch `123-slug`,
+  `issue-123`, `#123` in MR/PR titles, name), a card enricher and a
+  `ticketSources.ts` source (`<id>.status` / `<id>.statusCategory`, see
+  below), hoverable issue URLs and `proj#123` refs, session card fields,
+  and the forge's tracker view. Settings: `hostname` (GHES / self-hosted);
+  gh-issues `status-field` (default `Status`) and `projects`; glab-issues
+  `boards`, `status-labels` and `status-scope` (default `workflow`).
+  **Status** is Jira-level: GitHub takes the issue's Projects v2
+  `status-field` value (first project with a value, or one of `projects`
+  — `owner/number`, number or title), category from the option's name and
+  position (`optionCategory`: done-ish names done, todo-ish new, else the
+  first option new, the last done, between in progress); without the
+  `read:project` scope the query falls back to the project-less one.
+  GitLab takes a `status-labels` label (category by name, else position
+  in the list) or a `status-scope` scoped label (`workflow::In review` →
+  `In review`, category by name, else in progress). Closed issues and
+  issues without one are `closed` (done) / `opened` (new). Ticket searches
+  page to the end: GitHub GraphQL search with a cursor (100 per page, the
+  API's 1,000-result cap), GitLab REST `page`/`per_page=100` until a short
+  page. The GitLab filter is one shell-quoted argument.
+- **Tracker views** (gh-issues, glab-issues, jira) —
+  each issue plugin owns a rail item (badge = its unread to-dos: GitHub
+  notifications, GitLab to-dos, Jira work assigned to you — polled every
+  2 min while the view is closed) and a view over one tracker, built from
+  the shared `tracker/` library (not a plugin): the generic
+  `TrackerProvider` (`tracker/model.ts`: boards, to-dos, item detail,
+  move/transition/comment/assign — absent methods hide their UI), the
+  store and IndexedDB snapshots, board/list/inbox/drawer components and
+  `tracker/plugin.tsx` (`TrackerRail`, `TrackerPluginView` — rail and
+  poller eager, the view body a lazy chunk). Providers: **GitHub**
+  (`tracker/github.ts`, `gh`: Projects v2 as boards, the `status-field`
+  single-select options as columns, notifications as the inbox,
+  issues/PRs with close/reopen), **GitLab** (`tracker/gitlab.ts`, `glab
+  api`: issue boards of the `boards` projects/groups — Open, one column
+  per list label, Closed; a move swaps list labels or changes state;
+  to-dos as the inbox) and **Jira** (`tracker/jira.ts`, the jira
+  section's login: agile boards with their column→status mapping, a drop
+  runs the workflow transition into the target column; "assigned to me,
+  not done" as the inbox). Each view's empty state explains its own
+  setup. Views: Inbox (reason
   filters, mark done), Board (drag between columns, optimistic with revert),
   and an issue drawer (markdown body, comments, comment composer, state
   changes, assign me, Start worktree via the worktrees plugin, sessions
@@ -532,10 +563,18 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   review decision, checks/pipeline, conflicts, diff size, milestone/fix
   version, linked PRs or parent, priority, due date, weight, estimate) and
   how many older comments live only in the browser.
-  Settings: `github`, `github-host`, `github-status-field`, `gitlab`,
-  `gitlab-host`, `gitlab-boards`, `jira`. Stories: `plugins/Tracker` (real
-  providers against canned CLI output, `tracker/storyFixtures.ts`); live
-  read-only check: `TRACKER_LIVE=1 pnpm exec vitest run tracker.live`.
+  Board selection, layout, sort, Hide empty and collapsed lanes persist
+  per plugin (its app state). **Deprecated `tracker:` section**: the
+  retired `tracker` plugin's keys still load — `github-host` →
+  `gh-issues.hostname`, `github-status-field` → `gh-issues.status-field`,
+  `gitlab-host` → `glab-issues.hostname`, `gitlab-boards` →
+  `glab-issues.boards`, and `tracker.enabled` with `github` / `gitlab` /
+  `jira` not false turns on gh-issues / glab-issues / jira (jira only
+  with a `base-url`) — each only while the new key is unset
+  (`migrateLegacyTracker` in `pluginSettings.ts`). Stories: `plugins/Issue
+  trackers` (each plugin's view against canned CLI output,
+  `tracker/storyFixtures.ts`); live read-only check: `TRACKER_LIVE=1 pnpm
+  exec vitest run tracker.live`.
 - **git-status** / **git-inspect** — git-status (titled `git`) reports
   repo/branch fields; git-inspect (`dependsOn git-status`) owns entry points
   only: `repoMenuItems` rows + `axn-git [ref]` → `ctx.openTab({ path, kind:

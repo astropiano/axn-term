@@ -12,7 +12,6 @@ import type {
   TrackerProvider,
   TrackerUser,
 } from './model';
-import { trackerSection } from './settings';
 
 /**
  * Jira Cloud through the jira plugin's login (`jira:` section — base-url,
@@ -201,7 +200,7 @@ export const jiraProvider: TrackerProvider = {
   name: 'Jira',
   logo: 'Ticket',
   enabled: (settings) =>
-    trackerSection(settings).jira !== false && jiraConfig(settings.jira as PluginSettingsSection | undefined).ok,
+    jiraConfig(settings.jira as PluginSettingsSection | undefined).ok,
   settingsKey: (settings) => {
     const r = jiraConfig(settings.jira as PluginSettingsSection | undefined);
     return r.ok ? `${r.config.baseUrl}|${r.config.projectKeys.join(',')}` : '';

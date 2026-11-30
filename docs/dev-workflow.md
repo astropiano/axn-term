@@ -200,6 +200,65 @@ url (`…/-/merge_requests/123`), a GitHub PR url (`…/pull/45`) or a bare
 `http(s)` value shortens to host/path. Required-but-empty vars get a `*`
 marker; `axn-workflow start` refuses to start until they're supplied.
 
+## Ticket link (`tickets`)
+
+A workflow can follow an issue tracker: `tickets.source` names a plugin
+that publishes `<source>.status` / `<source>.statusCategory` fields (card
+enricher) and a ticket source — `jira`, `gh-issues` or `glab-issues`.
+`var` is the workflow var holding the ticket key (default `ticket`),
+`status-map` maps tracker statuses (case-insensitive) to the state a ticket
+in that status enters at; each mapped state covers the states up to the
+next mapped one. Unmapped statuses fall back to the category: `new` → the
+start state, `indeterminate` → the states between, `done` → the last
+state. A session whose state lies outside its ticket's range gets a drift
+badge (never moved automatically). `query` lists tickets without a session
+as backlog cards in their entry state; searches page through all results.
+
+Jira (JQL; status = the Jira status):
+
+```yaml
+tickets:
+  source: jira
+  query: project = PAY AND sprint in openSprints() AND assignee = currentUser()
+  status-map:
+    To Do: triage
+    In Progress: implement
+    In Review: review
+    Done: done
+```
+
+GitHub (issue search syntax; status = the Projects v2 `status-field`
+value of the issue's project — `gh-issues: projects` narrows which —
+else `opened` / `closed`; needs `gh auth refresh -s read:project`):
+
+```yaml
+tickets:
+  source: gh-issues
+  query: repo:acme/api is:issue is:open assignee:@me
+  status-map:
+    Todo: triage
+    In progress: implement
+    In review: review
+    closed: done
+```
+
+GitLab (REST issues filter; status = a `glab-issues: status-labels` label,
+else the value of a `status-scope` scoped label like `workflow::In review`,
+else `opened` / `closed`):
+
+```yaml
+tickets:
+  source: glab-issues
+  query: scope=assigned_to_me&state=opened&labels=backend
+  status-map:
+    opened: triage
+    Doing: implement
+    In review: review
+    closed: done
+```
+
+Forge ticket keys are `host/project#iid` (`github.com/acme/api#12`).
+
 ## State tracking
 
 The state of record lives **in the session's `pluginState`**
