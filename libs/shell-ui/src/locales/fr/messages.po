@@ -277,6 +277,8 @@ msgstr "Écritures du presse-papiers par les programmes"
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1359
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1689
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1690
+#: libs/shell-ui/src/app/session-plugins/jira.tsx:727
+#: libs/shell-ui/src/app/session-plugins/jira.tsx:728
 #: libs/shell-ui/src/app/SessionPanel.tsx:864
 #: libs/shell-ui/src/app/SettingsModal.tsx:170
 msgid "Close"
@@ -744,11 +746,11 @@ msgstr "Police de l'interface"
 msgid "Invalid default folder"
 msgstr "Dossier par défaut invalide"
 
-#: libs/shell-ui/src/app/session-plugins/jira.tsx:659
+#: libs/shell-ui/src/app/session-plugins/jira.tsx:689
 msgid "Jira"
 msgstr "Jira"
 
-#: libs/shell-ui/src/app/session-plugins/jira.tsx:691
+#: libs/shell-ui/src/app/session-plugins/jira.tsx:723
 msgid "Jira tickets"
 msgstr "Tickets Jira"
 
