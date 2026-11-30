@@ -496,6 +496,46 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   keys from MR/PR titles → branch → name → cwd basename
   (`sessionTicketKeys`); also a `ticketSources.ts` source for dev-workflow
   backlog queries.
+- **tracker** (opt-in) — one rail view over the trackers a developer works
+  in, through a generic `TrackerProvider` (`tracker/model.ts`: boards,
+  to-dos, item detail, move/transition/comment/assign — absent methods hide
+  their UI). Providers: **GitHub** (`gh`: Projects v2 as boards, the
+  `github-status-field` single-select options as columns, notifications as
+  the inbox, issues/PRs with close/reopen), **GitLab** (`glab api`: issue
+  boards of the `gitlab-boards` projects/groups — Open, one column per list
+  label, Closed; a move swaps list labels or changes state; to-dos as the
+  inbox) and **Jira** (the jira section's login: agile boards with their
+  column→status mapping, a drop runs the workflow transition into the target
+  column; "assigned to me, not done" as the inbox). Views: Inbox (reason
+  filters, mark done), Board (drag between columns, optimistic with revert),
+  and an issue drawer (markdown body, comments, comment composer, state
+  changes, assign me, Start worktree via the worktrees plugin, sessions
+  working on the item from branch/name refs, a Status picker that moves the
+  card). Rail badge = unread to-dos. Boards load every item: providers page
+  to the end and report each page (`loadBoard(…, onProgress)`), so a large
+  board paints after its first page and fills in; refreshes swap in only
+  the complete answer. Done/closed work older than 30 days is left out
+  (Jira, GitLab) — it is history, not board state. Lanes and the grouped
+  List layout render cards in slices as they scroll (`incremental.ts`).
+  Filter field syntax: `assignee:@me|none|name`, `label:"good first issue"`,
+  `repo:`, `type:`, `status:`, `is:open|closed|pr|issue|draft`, `-` negates;
+  the Mine / Assignee / Label / Repository / Type chips write the same
+  terms. Sort (board order, updated, number, title), Hide empty and
+  collapsed lanes persist per view. Keys: `/` filter, `r` refresh, `j`/`k`
+  next/previous card, Esc closes the drawer. Dragging uses `@dnd-kit/core`
+  (pointer events and an overlay card — WebKitGTK's native drag image is
+  unusable). Caching: boards, board items and the inbox are snapshotted to
+  IndexedDB (`tracker/persist.ts`) and painted at once on the next open
+  while the fetch runs; polling pauses while the app is hidden and slows
+  to 3 / 10 min for boards over 500 / 2,000 items; resting the pointer on
+  a card prefetches its detail. The drawer shows provider facts (branch,
+  review decision, checks/pipeline, conflicts, diff size, milestone/fix
+  version, linked PRs or parent, priority, due date, weight, estimate) and
+  how many older comments live only in the browser.
+  Settings: `github`, `github-host`, `github-status-field`, `gitlab`,
+  `gitlab-host`, `gitlab-boards`, `jira`. Stories: `plugins/Tracker` (real
+  providers against canned CLI output, `tracker/storyFixtures.ts`); live
+  read-only check: `TRACKER_LIVE=1 pnpm exec vitest run tracker.live`.
 - **git-status** / **git-inspect** — git-status (titled `git`) reports
   repo/branch fields; git-inspect (`dependsOn git-status`) owns entry points
   only: `repoMenuItems` rows + `axn-git [ref]` → `ctx.openTab({ path, kind:

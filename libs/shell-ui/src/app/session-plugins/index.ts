@@ -6,6 +6,7 @@ import { ghPrPlugin } from './ghPr';
 import { glabIssuesPlugin } from './glabIssues';
 import { ghIssuesPlugin } from './ghIssues';
 import { jiraPlugin } from './jira';
+import { trackerPlugin } from './tracker';
 import { devinPlugin } from './devinTasks';
 import { claudePlugin } from './claude';
 import { codexPlugin } from './codex';
@@ -43,6 +44,7 @@ export { ghPrPlugin } from './ghPr';
 export { glabIssuesPlugin } from './glabIssues';
 export { ghIssuesPlugin } from './ghIssues';
 export { jiraPlugin } from './jira';
+export { trackerPlugin } from './tracker';
 export { registerCardEnricher, CardChips } from './cardEnrichers';
 export type { CardEnricher, CardSubject, CardEnrichment, CardChip } from './cardEnrichers';
 export { devinPlugin } from './devinTasks';
@@ -74,6 +76,7 @@ const defaultPlugins: SessionViewPlugin[] = [
   glabIssuesPlugin,
   ghIssuesPlugin,
   jiraPlugin,
+  trackerPlugin,
   devinPlugin,
   claudePlugin,
   codexPlugin,

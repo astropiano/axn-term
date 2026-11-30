@@ -9,7 +9,7 @@ import {
 // same descriptions every poll, and marked is a lazy chunk.
 const htmlCache = new Map<string, string>();
 
-async function renderMarkdown(markdown: string): Promise<string> {
+export async function renderMarkdown(markdown: string): Promise<string> {
   const hit = htmlCache.get(markdown);
   if (hit !== undefined) return hit;
   const { marked } = await import('marked');

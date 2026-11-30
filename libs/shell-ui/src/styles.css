@@ -524,3 +524,14 @@ svg.lucide {
 .axn-cm-stale {
   opacity: 0.45;
 }
+
+/* Tracker view: markdown bodies/comments without the preview pane's padding, themed scrollbars. */
+.axn-tracker-prose {
+  padding: 0;
+  max-width: none;
+  font-size: 12.5px;
+}
+.axn-tracker-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--hairline-strong) transparent;
+}

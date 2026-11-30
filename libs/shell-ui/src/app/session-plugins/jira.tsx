@@ -245,7 +245,12 @@ function heredocLiteral(value: string): string {
  * `sh` script that POSTs `body` (JSON) to `url` with basic auth and prints
  * the response body, a newline, and the HTTP status. Pure, for tests.
  */
-export function buildRequestScript(config: JiraConfig, path: string, body: string): string {
+export function buildRequestScript(
+  config: JiraConfig,
+  path: string,
+  body: string | undefined,
+  method: 'GET' | 'POST' | 'PUT' = 'POST',
+): string {
   const auth = config.auth;
   const tokenLine =
     auth.kind === 'token'
@@ -261,10 +266,11 @@ export function buildRequestScript(config: JiraConfig, path: string, body: strin
     // `${tok}` stays unescaped so the heredoc expands it; the token was
     // curl-escaped above, the email is escaped here.
     `user = "${heredocLiteral(curlInner(config.email))}:\${tok}"`,
-    lit('request = "POST"'),
+    lit(`request = "${method}"`),
     lit('header = "Accept: application/json"'),
-    lit('header = "Content-Type: application/json"'),
-    lit(`data-raw = "${curlInner(body)}"`),
+    ...(body === undefined
+      ? []
+      : [lit('header = "Content-Type: application/json"'), lit(`data-raw = "${curlInner(body)}"`)]),
     lit('silent'),
     lit('show-error'),
     lit('max-time = 30'),
@@ -372,11 +378,25 @@ function report(message: string): void {
 
 /** POST a JSON body through the exec host; parsed JSON, or a thrown error. */
 async function jiraPost(config: JiraConfig, path: string, body: unknown): Promise<unknown> {
-  const runtime = appRuntime();
-  if (!runtime) throw new Error('jira: no exec host');
+  return jiraRequest(config, 'POST', path, body);
+}
+
+/**
+ * Any Jira REST call through the exec host (`exec` overridable for tests);
+ * parsed JSON (undefined for an empty 204 body), or a thrown error.
+ */
+export async function jiraRequest(
+  config: JiraConfig,
+  method: 'GET' | 'POST' | 'PUT',
+  path: string,
+  body?: unknown,
+  exec?: (command: string) => Promise<string>,
+): Promise<unknown> {
+  const run = exec ?? appRuntime()?.exec.bind(appRuntime());
+  if (!run) throw new Error('jira: no exec host');
   let stdout: string;
   try {
-    stdout = await runtime.exec(buildRequestScript(config, path, JSON.stringify(body)));
+    stdout = await run(buildRequestScript(config, path, body === undefined ? undefined : JSON.stringify(body), method));
   } catch (e) {
     report(`request failed: ${String(e instanceof Error ? e.message : e).slice(0, 300)}`);
     throw e;
@@ -396,12 +416,12 @@ async function jiraPost(config: JiraConfig, path: string, body: unknown): Promis
     );
     throw new Error('jira: HTTP 404');
   }
-  if (res.status !== 200) {
+  if (res.status < 200 || res.status > 299) {
     report(`HTTP ${res.status}: ${res.body.slice(0, 200)}`);
     throw new Error(`jira: HTTP ${res.status}: ${res.body.slice(0, 200)}`);
   }
   lastReported = undefined;
-  return JSON.parse(res.body);
+  return res.body.trim() ? JSON.parse(res.body) : undefined;
 }
 
 async function fetchIssues(
