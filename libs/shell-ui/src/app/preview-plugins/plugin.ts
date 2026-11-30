@@ -24,6 +24,11 @@ export interface FilePreviewContext {
   readSibling: (rel: string) => Promise<Uint8Array>;
   /** False while the preview tab lives in the background. */
   isVisible?: boolean;
+  /**
+   * Open another preview tab next to this one (an image or a diagram shown
+   * on its own). Absent where the host cannot open tabs.
+   */
+  openPreview?: (path: string) => void;
 }
 
 /**
@@ -53,6 +58,11 @@ export interface FilePreviewPlugin {
    * specific renderers, no matter when they were registered.
    */
   fallback?: boolean;
+  /**
+   * Renders reading text (markdown, asciidoc): the preview header then
+   * offers the full-width toggle. String-returning plugins get it too.
+   */
+  prose?: boolean;
   /**
    * Render the preview body. Return a ReactNode; a plain string is treated as
    * HTML, sanitized, and injected — that is the form external `.mjs` plugins

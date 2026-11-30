@@ -254,18 +254,37 @@ Preview tabs (`editors[].kind === 'preview'`, `app/PreviewView.tsx`) are
 rendered by `FilePreviewPlugin`s (`preview-plugins/`): `id`, `title`,
 `settingsKey`, `defaultEnabled`, `matches(path)`, `render(ctx)` where ctx is
 `{ path, resolvedPath, cwd, readFile()/readBytes()/readSibling(rel),
-pluginSettings, isVisible }`. `render` returns a ReactNode; a string is
+pluginSettings, isVisible, openPreview? }` (`openPreview(path)` opens another
+preview tab next to this one; absent where the host cannot open tabs). `render` returns a ReactNode; a string is
 DOMPurify-sanitized HTML (the form external plugins use).
 `resolveFilePreviewPlugin` picks the first enabled match; `text` is
 registered last as fallback.
 
 Built-ins: `svg`, `image` (raster, plus a Copy button putting the image on
 the clipboard via `services.copyImage`), `markdown`, `asciidoc`, `mermaid`,
-`text`. marked/asciidoctor/mermaid/dompurify lazy-load via `import()`.
+`diagram` (one diagram of a document, see below), `text`. marked/asciidoctor/mermaid/dompurify lazy-load via `import()`.
 `preview-plugins/html.tsx` post-processes markup: `code.language-mermaid`
 blocks render as diagrams (mermaid fences in markdown,
 `[source,mermaid]`/`[mermaid]` in asciidoc) and relative `img[src]` rewrite
 to blob URLs. Mermaid follows theme light/dark; `securityLevel: 'strict'`.
+
+Reading width: `.axn-prose` caps the text column; plugins marked `prose`
+(markdown, asciidoc) and string-returning plugins get a full-width toggle in
+the preview header, stored as `previewWidth: readable | full` in config.yaml
+(one setting for every preview).
+
+Pictures on their own: hovering a rendered diagram or a local image in a
+document shows an "open in its own tab" button (`HtmlPreview`, only when
+`ctx.openPreview` exists). Images open as their file's preview tab;
+diagrams as the `diagram` plugin's tab, path `<document>#axn-diagram=<n>`
+(`preview-plugins/diagramRef.ts` — n = position among the document's
+mermaid blocks, which `diagram.tsx` re-derives by re-rendering the document,
+so the tab follows edits; the tab strip labels it `doc.md · diagram n`). The
+image, svg, mermaid and diagram views share `ZoomPane`
+(`preview-plugins/ZoomPane.tsx`): fitted to the tab until the user zooms,
+then ⌘/Ctrl + wheel or pinch zooms around the pointer, drag pans, `+`/`-`/
+`0` while focused, and a corner control offers −, 1:1 (the percentage), +
+and fit.
 
 External `.mjs` plugins attach a `preview` capability to their default
 export: `{ extensions: ['foo'] | match(path), title?, render(ctx) }` —

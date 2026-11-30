@@ -3,6 +3,7 @@ import { useLingui } from '@lingui/react/macro';
 import { Bot, Eye, FileText, Folder, GitBranch, SquareTerminal, Terminal, X , PanelLeft} from 'lucide-react';
 import type { EditorTab, SessionMainView } from '../types';
 import { defaultTabLabel } from './subshellPromote';
+import { parseDiagramPath } from './preview-plugins/diagramRef';
 import { useSettings } from '../SettingsProvider';
 import { tabStripTabClasses } from './tabStyles';
 import { TabStrip } from './TabStrip';
@@ -13,6 +14,13 @@ import { TabStrip } from './TabStrip';
  * whose agent reports hook status shows it as a dot (red pulsing: blocked),
  * and its on-screen task list as done/total (the list in the tooltip).
  */
+/** A file tab's label: the basename, or "doc.md · diagram 2" for a diagram tab. */
+export function tabFileLabel(path: string, diagram: (name: string, n: number) => string): string {
+  const ref = parseDiagramPath(path);
+  const base = (p: string) => p.split('/').pop() || p;
+  return ref ? diagram(base(ref.document), ref.index + 1) : base(path);
+}
+
 export function SessionTabStrip({
   editors,
   activeTab,
@@ -129,7 +137,7 @@ export function SessionTabStrip({
                 ? (ed.label ?? defaultTabLabel(ed))
                 : ed.kind === 'acp'
                   ? (ed.label ?? ed.acpCommand?.[0] ?? 'agent')
-                  : ed.path.split('/').pop() || ed.path}
+                  : tabFileLabel(ed.path, (name, n) => t`${name} · diagram ${n}`)}
             </span>
             {ed.dirty && (
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--orange)]" />

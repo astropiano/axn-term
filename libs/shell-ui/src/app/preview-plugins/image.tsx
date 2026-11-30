@@ -5,6 +5,7 @@ import { extensionMatcher } from './plugin';
 import type { FilePreviewContext, FilePreviewPlugin } from './plugin';
 import { decodeImageRgba, IMAGE_MIME, imageMimeFor } from '../../imageMime';
 import { shellServices } from '../../services';
+import { ZoomPane, type Size } from './ZoomPane';
 
 export { IMAGE_MIME, imageMimeFor };
 
@@ -14,6 +15,7 @@ function ImagePreview({ ctx }: { ctx: FilePreviewContext }) {
   const [url, setUrl] = useState<string | null>(null);
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [natural, setNatural] = useState<Size | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -44,12 +46,20 @@ function ImagePreview({ ctx }: { ctx: FilePreviewContext }) {
     return <div className="p-4 text-xs text-[var(--text-secondary)]">Loading…</div>;
   }
   return (
-    <div className="relative flex h-full items-center justify-center p-4">
-      <img
-        src={url}
-        alt={ctx.resolvedPath}
-        className="max-h-full max-w-full object-contain"
-      />
+    <div className="relative h-full">
+      <ZoomPane natural={natural}>
+        {(size) => (
+          <img
+            src={url}
+            alt={ctx.resolvedPath}
+            draggable={false}
+            onLoad={(e) =>
+              setNatural({ w: e.currentTarget.naturalWidth || 1, h: e.currentTarget.naturalHeight || 1 })
+            }
+            style={size ? { width: size.w, height: size.h, maxWidth: 'none' } : undefined}
+          />
+        )}
+      </ZoomPane>
       {bytes && services?.copyImage && (
         <button
           type="button"
