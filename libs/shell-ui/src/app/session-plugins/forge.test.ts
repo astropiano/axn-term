@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -131,6 +131,62 @@ describe('forgeCliCommand', () => {
     expect(isAuthHintRelevant('glab', res.stderr)).toBe(false);
     // The marker file is gone again.
     expect(readdirSync(dir)).toEqual(['glab']);
+  });
+
+  // A fake glab: detach a child (its pid lands in $CHILD_PID_FILE) and then
+  // hang like the real CLI on a dead connection. $childTrap/$selfTrap of
+  // `trap '' TERM` makes that process ignore TERM — ignored dispositions
+  // survive exec, so the sleep under it needs the KILL sweep. Children
+  // redirect to /dev/null so a surviving one can't hang the exec on a held
+  // pipe; the pid file tells us whether it was actually killed.
+  function hangingCli(dir: string, opts: { childIgnoresTerm?: boolean; selfIgnoresTerm?: boolean }) {
+    const ignore = 'trap "" TERM; ';
+    writeFileSync(
+      join(dir, 'glab'),
+      '#!/bin/sh\n' +
+        (opts.selfIgnoresTerm ? ignore : '') +
+        `( ${opts.childIgnoresTerm ? ignore : ''}exec sleep 30 ) >/dev/null 2>&1 &\n` +
+        'echo $! > "$CHILD_PID_FILE"\n' +
+        'exec sleep 30\n',
+      { mode: 0o755 },
+    );
+    const childPidFile = join(dir, 'child.pid');
+    const started = Date.now();
+    const res = spawnSync('/bin/sh', ['-c', forgeCliCommand('glab', 'api user', 1)], {
+      env: { PATH: `${dir}:/usr/bin:/bin`, TMPDIR: dir, CHILD_PID_FILE: childPidFile },
+      encoding: 'utf8',
+      timeout: 20_000,
+    });
+    return { res, elapsed: Date.now() - started, childPid: Number(readFileSync(childPidFile, 'utf8')) };
+  }
+
+  it('stops children the CLI spawned too, so they cannot outlive the kill', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'axn-forge-'));
+    const { res, elapsed, childPid } = hangingCli(dir, {});
+    expect(res.stderr).toContain(cliTimeoutMarker('glab'));
+    expect(elapsed).toBeLessThan(6_000);
+    // ESRCH: the detached child did not outlive its parent. Without the
+    // pgrep pass the 30 s sleep would still be running here.
+    expect(() => process.kill(childPid, 0)).toThrow();
+  });
+
+  it('still stops a TERM-ignoring child whose parent died to TERM', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'axn-forge-'));
+    // The parent dies to TERM, so the main line kills the watchdog inside
+    // its grace sleep — the owed KILL on the child rides the trap.
+    const { res, elapsed, childPid } = hangingCli(dir, { childIgnoresTerm: true });
+    expect(res.stderr).toContain(cliTimeoutMarker('glab'));
+    expect(elapsed).toBeLessThan(6_000);
+    expect(() => process.kill(childPid, 0)).toThrow();
+  });
+
+  it('escalates to KILL when the CLI and its child both ignore TERM', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'axn-forge-'));
+    const { res, elapsed, childPid } = hangingCli(dir, { selfIgnoresTerm: true, childIgnoresTerm: true });
+    expect(res.stderr).toContain(cliTimeoutMarker('glab'));
+    // deadline (1 s) + grace (2 s) + slack
+    expect(elapsed).toBeLessThan(6_000);
+    expect(() => process.kill(childPid, 0)).toThrow();
   });
 
   it('passes a fast CLI through without waiting for the deadline', () => {

@@ -459,7 +459,8 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   `forgeOfRemote` keeps each plugin to its forge, `forgeCliCommand` gates on
   `command -v` and stops the CLI after `FORGE_CLI_TIMEOUT_SECONDS` (60 s; gh/glab
   have no deadline of their own and wait forever on a dead connection, which
-  kept the single-flight overview refresh hung), `classifyCliError` → `forgeRailMode` (hidden while CLI
+  kept the single-flight overview refresh hung) — TERM, then KILL 2 s later,
+  sweeping any children the CLI spawned with it —, `classifyCliError` → `forgeRailMode` (hidden while CLI
   missing, muted when signed out, red triangle only for real errors),
   `shellQuote` for all args. `*.repo-roots` adds clone folders to `repoDirs`
   providers; MR rows carry `mrActions` providers (dev-workflow's review
