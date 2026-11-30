@@ -157,7 +157,7 @@ function CommitHoverCard({
         <span className="whitespace-nowrap text-[var(--accent)] group-hover:underline">
           {c.hash}
         </span>
-        <span className="shrink-0 font-sans text-[10px] text-[var(--text-secondary)]">
+        <span className="shrink-0 font-sans text-[11px] text-[var(--text-secondary)]">
           {copied ? '✓ copied' : 'click to copy'}
         </span>
       </button>
@@ -384,7 +384,7 @@ export function GitGraph({ rows, laneCount, selectedHash, onSelect, onContextMen
             {chips.map((chip, j) => (
               <span
                 key={j}
-                className={`shrink-0 rounded px-1 py-px font-mono text-[10px] leading-tight ${chipColor[chip.kind]}`}
+                className={`shrink-0 rounded px-1 py-px font-mono text-[11px] leading-tight ${chipColor[chip.kind]}`}
               >
                 {chip.label}
               </span>
@@ -396,7 +396,7 @@ export function GitGraph({ rows, laneCount, selectedHash, onSelect, onContextMen
             >
               {c.subject || '(no message)'}
             </span>
-            <span className="ml-auto flex shrink-0 items-center gap-2 font-mono text-[10px]">
+            <span className="ml-auto flex shrink-0 items-center gap-2 font-mono text-[11px]">
               {c.hash !== '' && rowExtra?.(c)}
               <span className="max-w-28 truncate">{c.author}</span>
               <span>{relTime(c.time)}</span>

@@ -70,7 +70,7 @@ export function MrDescription({ markdown }: { markdown: string }) {
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="mt-0.5 text-[10px] text-[var(--accent)] hover:underline"
+          className="mt-0.5 text-[11px] text-[var(--accent)] hover:underline"
         >
           {expanded ? 'show less' : 'show more'}
         </button>

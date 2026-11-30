@@ -24,12 +24,18 @@ import {
   useRestoring,
 } from './restoring';
 import { PluginIcon, SessionPanel } from './SessionPanel';
-import { SettingsModal } from './SettingsModal';
-import { EditorView, GitInspectView, IdeView, preloadMonacoViews } from './lazyViews';
+import { BroadcastDeck } from './BroadcastDeck';
+import {
+  BrowserView,
+  EditorView,
+  GitInspectView,
+  IdeView,
+  PreviewView,
+  SettingsModal,
+  preloadMonacoViews,
+} from './lazyViews';
 import { useEditorClose } from './useEditorClose';
-import { BrowserView } from './BrowserView';
 import { SubShellView } from './SubShellView';
-import { PreviewView } from './PreviewView';
 import { perfMark } from '../perf';
 import { AcpSessionTab } from './acp/AcpSessionTab';
 import { backendFileService, resolvePath } from './fileService';
@@ -127,7 +133,6 @@ import { SessionTabStrip } from './SessionTabStrip';
 import { tabStripTabClasses } from './tabStyles';
 import { TabStrip } from './TabStrip';
 import { browserTabPatch, ideTabPatch, resolveSessionPath } from './shellCommandSupport';
-import { BroadcastDeck } from './BroadcastDeck';
 import { broadcastSet, useBroadcastSet } from './broadcastSet';
 import { installDropGuard } from './dropGuard';
 import type { AgentCli, EditorTab, SessionAttention, SessionMainView, ShellSession, WindowState } from '../types';
@@ -2859,7 +2864,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
       <PanelLeft className="h-4 w-4" />
       {!sidebarOpen && railAttention && (
         <span
-          className={`pointer-events-none absolute -right-1 -top-1 min-w-4 select-none rounded-full px-1 text-center text-[10px] font-semibold leading-4 tabular-nums shadow-[0_0_0_2px_var(--chrome)] ${
+          className={`pointer-events-none absolute -right-1 -top-1 min-w-4 select-none rounded-full px-1 text-center text-[11px] font-semibold leading-4 tabular-nums shadow-[0_0_0_2px_var(--chrome)] ${
             railAttention.level === 'critical'
               ? 'bg-[var(--attention)] text-white'
               : 'bg-[var(--orange)] text-[var(--text-inverted)]'

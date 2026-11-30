@@ -73,7 +73,8 @@ it('toggles the settings dialog on the app menu event (Preferences…, ⌘,)', a
   await act(async () => {
     window.dispatchEvent(new CustomEvent('axn:menu-settings'));
   });
-  expect(dialog()?.textContent).toBe('Settings');
+  // The settings body is a lazy chunk — wait for it to resolve.
+  await vi.waitFor(() => expect(dialog()?.textContent).toBe('Settings'));
 
   // The same key closes it again — like the gear at the bottom of the rail.
   await act(async () => {

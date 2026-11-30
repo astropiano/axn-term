@@ -2544,7 +2544,7 @@ function MrReviewButton({ mr, env }: MrActionProps) {
               setPick({ x: e.clientX, y: e.clientY, def });
             }
           }}
-          className="flex shrink-0 items-center gap-1 rounded border border-[var(--border)] px-1 py-px text-[10px] text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-wait disabled:opacity-70"
+          className="flex shrink-0 items-center gap-1 rounded border border-[var(--border)] px-1 py-px text-[11px] text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-wait disabled:opacity-70"
         >
           {busy === def.id ? (
             <>
@@ -2661,13 +2661,13 @@ function BacklogCard({ def, ticket, env }: { def: WorkflowDef; ticket: Ticket; e
               .finally(() => setBusy(false));
           }}
           data-tip={err ?? `Start ${ticket.key}: worktree + session, workflow bound`}
-          className="ml-auto flex shrink-0 items-center gap-0.5 rounded border border-[var(--border)] px-1 py-px text-[9px] text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-wait"
+          className="ml-auto flex shrink-0 items-center gap-0.5 rounded border border-[var(--border)] px-1 py-px text-[11px] text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-wait"
         >
           {busy ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : <Play className="h-2.5 w-2.5" />}
           {err ? <span className="text-[var(--red)]">failed</span> : 'Start'}
         </button>
       </div>
-      <div className="mt-0.5 line-clamp-2 break-words text-[10px] text-[var(--text-secondary)]">
+      <div className="mt-0.5 line-clamp-2 break-words text-[11px] text-[var(--text-secondary)]">
         {ticket.summary}
       </div>
     </div>
@@ -2700,7 +2700,7 @@ function TicketCardInfo({
       {drift && (
         <span
           data-tip={drift}
-          className="inline-flex items-center gap-0.5 rounded border border-[var(--orange)] px-1 py-px text-[9px] text-[var(--orange)]"
+          className="inline-flex items-center gap-0.5 rounded border border-[var(--orange)] px-1 py-px text-[11px] text-[var(--orange)]"
         >
           <AlertTriangle className="h-2.5 w-2.5" />
           drift
@@ -2749,7 +2749,7 @@ function CardVarRow({
   const [draft, setDraft] = useState('');
   const empty = !(value ?? '').trim();
   return (
-    <div className="flex items-center gap-1 text-[10px] text-[var(--text-secondary)]">
+    <div className="flex items-center gap-1 text-[11px] text-[var(--text-secondary)]">
       <span className="shrink-0" data-tip={spec.hint ?? spec.key}>
         {spec.label ?? spec.key}
         {spec.required && empty ? <span className="text-[var(--orange)]"> *</span> : ''}:
@@ -2775,7 +2775,7 @@ function CardVarRow({
             onSave(draft);
             setEditing(false);
           }}
-          className="min-w-0 flex-1 rounded border border-[var(--border)] bg-[var(--bg)] px-1 py-px font-mono text-[10px] text-[var(--text-primary)]"
+          className="min-w-0 flex-1 rounded border border-[var(--border)] bg-[var(--bg)] px-1 py-px font-mono text-[11px] text-[var(--text-primary)]"
         />
       ) : (
         <button
@@ -3239,12 +3239,12 @@ function DevWorkflowView({
               })}
             </div>
             {ticketList?.error && (
-              <div className="text-[10px] text-[var(--red)]" data-tip={ticketList.error}>
+              <div className="text-[11px] text-[var(--red)]" data-tip={ticketList.error}>
                 tickets could not be loaded — see the app log ({def.tickets?.source})
               </div>
             )}
             {cards.length === 0 && backlog.length === 0 && (
-              <div className="text-[10px] text-[var(--text-secondary)]">
+              <div className="text-[11px] text-[var(--text-secondary)]">
                 no sessions on this workflow — start one with axn-workflow start {def.id}
               </div>
             )}
@@ -3613,7 +3613,7 @@ export const devWorkflowPlugin: SessionViewPlugin = {
         const def = workflowsOf(ctx).find((d) => d.id === bound.workflow);
         const specs = def?.vars ?? [];
         return (
-          <div className="mb-2 flex flex-wrap items-baseline gap-x-2 text-[10px] text-[var(--text-secondary)]">
+          <div className="mb-2 flex flex-wrap items-baseline gap-x-2 text-[11px] text-[var(--text-secondary)]">
             <span>
               workflow:{' '}
               <span className="text-[var(--accent)]">

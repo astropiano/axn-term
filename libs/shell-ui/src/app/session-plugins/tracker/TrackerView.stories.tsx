@@ -45,7 +45,17 @@ function TrackerExample({ initial, withRail }: { initial: TrackerAppState; withR
           </div>
         )}
         <div className="min-w-0 flex-1">
-        {open ? <TrackerView
+        {open && withRail ? (
+          // Through the plugin, like the app: the view body is a lazy chunk.
+          trackerPlugin.renderView!({
+            appState: state,
+            updateAppState: (patch: Partial<TrackerAppState>) => setState((s) => ({ ...s, ...patch })),
+            sessions: storySessions,
+            selectedSessionId: storySessions[0]?.id,
+            selectSession: () => {},
+            close: () => setOpen(false),
+          } as never)
+        ) : open ? <TrackerView
           appState={state}
           updateAppState={(patch) => setState((s) => ({ ...s, ...patch }))}
           sessions={storySessions}

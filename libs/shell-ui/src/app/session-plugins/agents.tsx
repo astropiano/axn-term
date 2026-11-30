@@ -166,7 +166,7 @@ function PersonaCard({
         </div>
       )}
       <div className="mt-1 flex items-center justify-between">
-        <span className="text-[10px] text-[var(--text-secondary)]">
+        <span className="text-[11px] text-[var(--text-secondary)]">
           {running.length > 0 ? `${running.length} session${running.length === 1 ? '' : 's'}` : ''}
         </span>
         <span data-tip={api ? `open a session running ${persona.name}` : 'no session to launch from'}>
@@ -253,7 +253,7 @@ function RunningSessionRow({
     >
       <AgentIcon cli={session.process} className="h-3 w-3 shrink-0" />
       <span className="min-w-0 flex-1 truncate">{session.name ?? session.id}</span>
-      <span className="shrink-0 text-[10px] text-[var(--text-secondary)]">
+      <span className="shrink-0 text-[11px] text-[var(--text-secondary)]">
         {personaOf(session) ?? session.process}
       </span>
     </button>

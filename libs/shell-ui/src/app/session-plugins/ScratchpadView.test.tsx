@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ShellSession } from '../../types';
 import { StoryShellProviders } from '../storyMocks';
-import { ScratchpadView, resetScratchpadCache } from './scratchpad';
+import { ScratchpadView, resetScratchpadCache } from './ScratchpadView';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

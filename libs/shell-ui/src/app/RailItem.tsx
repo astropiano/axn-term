@@ -85,7 +85,7 @@ export function RailItem({
       {children}
       {badge !== undefined && badge !== null && badge !== false && (
         <span
-          className={`pointer-events-none absolute right-0 top-px min-w-4 select-none rounded-full px-1 text-center text-[10px] font-semibold leading-4 tabular-nums shadow-[0_0_0_2px_var(--chrome)] ${badgeTone[tone]}`}
+          className={`pointer-events-none absolute right-0 top-px min-w-4 select-none rounded-full px-1 text-center text-[11px] font-semibold leading-4 tabular-nums shadow-[0_0_0_2px_var(--chrome)] ${badgeTone[tone]}`}
         >
           {badge}
         </span>

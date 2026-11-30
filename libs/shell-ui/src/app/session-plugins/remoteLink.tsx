@@ -606,7 +606,7 @@ function PhonePairing({ link }: { link: string | null }) {
     );
   return (
     <div className="mt-6">
-      <div className="mb-3 text-xs font-medium uppercase tracking-wide text-[var(--text-secondary)]">
+      <div className="mb-3 text-xs font-medium text-[var(--text-secondary)]">
         <Trans>Connect a phone</Trans>
       </div>
       <div className="flex flex-wrap items-start gap-4">
@@ -633,7 +633,7 @@ function PhonePairing({ link }: { link: string | null }) {
             </Trans>
           </p>
           <div className="flex min-w-0 items-center gap-2">
-            <code title={link} className="min-w-0 flex-1 truncate text-[10px] opacity-70">
+            <code data-tip={link} className="min-w-0 flex-1 truncate text-[11px] opacity-70">
               {link}
             </code>
             <button type="button" className={`${authBtnCls} shrink-0`} onClick={copy}>

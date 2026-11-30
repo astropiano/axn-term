@@ -33,7 +33,7 @@ export function StatusChip({
   children?: ReactNode;
 }) {
   const cls =
-    'inline-flex h-4 max-w-full shrink-0 select-none items-center justify-center gap-0.5 self-center rounded border px-1 font-mono text-[9px] font-medium leading-none';
+    'inline-flex h-4 max-w-full shrink-0 select-none items-center justify-center gap-0.5 self-center rounded border px-1 font-mono text-[11px] font-medium leading-none';
   const style = chipStyle({ color, tone });
   const swallowRightButton: MouseEventHandler = (e) => {
     // A held right-button would otherwise start the row's long-press menu.
