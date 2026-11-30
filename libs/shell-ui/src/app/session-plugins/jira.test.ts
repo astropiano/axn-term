@@ -253,6 +253,59 @@ describe('parseSearch', () => {
   });
 });
 
+import { SEARCH_MAX, searchIssues } from './jira';
+
+describe('searchIssues', () => {
+  const cfg: JiraConfig = {
+    baseUrl: 'https://x.atlassian.net',
+    email: 'me@example.com',
+    projectKeys: ['AIACC'],
+    auth: { kind: 'token', value: 't' },
+    statusColors: {},
+  };
+  const issue = (key: string) => ({ key, fields: { summary: 's' } });
+  const post = (pages: Record<string, unknown>[]) => {
+    const calls: unknown[] = [];
+    return {
+      calls,
+      fn: async (_c: JiraConfig, _p: string, body: unknown) => {
+        calls.push(body);
+        return pages[Math.min(calls.length, pages.length) - 1];
+      },
+    };
+  };
+
+  it('follows nextPageToken until isLast', async () => {
+    const { calls, fn } = post([
+      { issues: [issue('AIACC-1')], nextPageToken: 'p2', isLast: false },
+      { issues: [issue('AIACC-2')], isLast: true },
+    ]);
+    const tickets = await searchIssues(cfg, 'project = AIACC', fn);
+    expect(tickets.map((t) => t.key)).toEqual(['AIACC-1', 'AIACC-2']);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toMatchObject({ nextPageToken: 'p2', jql: 'project = AIACC' });
+    expect(calls[0]).not.toHaveProperty('nextPageToken');
+  });
+
+  it('stops on a missing nextPageToken even without isLast', async () => {
+    const { calls, fn } = post([{ issues: [issue('AIACC-1')] }]);
+    expect((await searchIssues(cfg, 'q', fn)).map((t) => t.key)).toEqual(['AIACC-1']);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('caps the total at SEARCH_MAX', async () => {
+    const page = {
+      issues: Array.from({ length: 50 }, (_, i) => issue(`AIACC-${i}`)),
+      nextPageToken: 'more',
+      isLast: false,
+    };
+    const { calls, fn } = post([page]);
+    const tickets = await searchIssues(cfg, 'q', fn);
+    expect(tickets).toHaveLength(SEARCH_MAX);
+    expect(calls).toHaveLength(SEARCH_MAX / 50);
+  });
+});
+
 import { findIssueKeys, sessionMrTitles, sessionTicketKeys } from './jira';
 
 describe('session tickets', () => {
