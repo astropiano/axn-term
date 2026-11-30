@@ -1,7 +1,9 @@
 # Online session hosts (gateway env)
 
 `apps/gateway/SessionHostContainerService.cs` spawns one container per
-user. Env knobs (passed through `scenarios/axn-term-online/compose.yaml`):
+user. Env knobs (passed through `scenarios/axn-term-online/compose.yaml`
+(dev) or `deploy/compose.prod.yaml` (production, see
+[deployment.md](deployment.md))):
 
 - `SESSION_HOST_RUNTIME=kata` + `SESSION_HOST_DIND=1` +
   `SESSION_HOST_USER=0:0` — per-user VM with an inner dockerd.

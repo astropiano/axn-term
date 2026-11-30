@@ -1,0 +1,123 @@
+# Production deployment (online stack)
+
+`scenarios/axn-term-online` is a **development** stack (Keycloak
+`start-dev` with `admin/admin`, demo users, a root gateway on the raw Docker
+socket, a Vite dev server). Do not expose it. Production uses
+[`deploy/compose.prod.yaml`](../deploy/compose.prod.yaml).
+
+## What the production template does
+
+| Concern | Production template |
+| --- | --- |
+| Keycloak | `start` (prod mode) on PostgreSQL, `KC_HOSTNAME=https://<host>/auth`, `KC_PROXY_HEADERS=xforwarded`, realm imported without users |
+| Secrets | No defaults: every secret is `${VAR:?}`; compose refuses to start while one is unset |
+| Gateway | Image user `app` (UID 1654), `ASPNETCORE_ENVIRONMENT=Production`, read-only root fs, all caps dropped, no curl in the image |
+| Docker API | `docker-socket-proxy` (pinned by digest) in front of the socket; only containers + volumes, `DOCKER_HOST=tcp://docker-proxy:2375` |
+| Session hosts | Own `axn-term-sessions` network (egress allowed) shared only with the gateway; non-root (`PUID:PGID`) by default |
+| Edge | Caddy as UID `AXN_RUN_UID`, automatic HTTPS, static web build, Keycloak admin console limited to `AXN_ADMIN_CIDRS` |
+
+Networks:
+
+```
+internet ─ caddy ──edge── keycloak ──kc-db── postgres
+                    │
+                 gateway (listens only on its edge IP)
+                 │     └──docker (internal)── docker-proxy ── engine socket
+                 └──sessions── session hosts ── egress
+```
+
+The gateway reaches each session host by container name on `sessions`; the
+hosts cannot reach Keycloak (nor its management port 9000), PostgreSQL, the
+socket proxy, or the gateway's port, because the gateway binds only
+`AXN_GATEWAY_EDGE_IP`.
+
+## Required settings
+
+Copy `deploy/.env.example` to `deploy/.env` (`chmod 600`; it is gitignored)
+and set:
+
+| Variable | Meaning |
+| --- | --- |
+| `AXN_HOSTNAME` | Public DNS name; A/AAAA record must point at the host, ports 80+443 open |
+| `ACME_EMAIL` | Contact for Let's Encrypt |
+| `KC_BOOTSTRAP_ADMIN_USERNAME` / `KC_BOOTSTRAP_ADMIN_PASSWORD` | Temporary Keycloak admin (first start) |
+| `KC_DB_PASSWORD` | PostgreSQL password for Keycloak |
+| `AXN_WEB_DIST` | Directory with the built web frontend |
+| `AXN_CADDY_DATA` | Directory for Caddy's certificates, owned by `AXN_RUN_UID` (default 1000) |
+| `DOCKER_SOCK` | Engine API socket for the proxy (rootless podman/docker recommended) |
+
+Optional: `AXN_ADMIN_CIDRS`, `AXN_IMAGE_TAG`, `AXN_EDGE_SUBNET` +
+`AXN_GATEWAY_EDGE_IP` (change together if the subnet collides),
+`DATA_MOUNT`, `SESSION_HOST_*` limits (see
+[session-hosts.md](session-hosts.md)). Secrets can come from a secrets
+manager that writes `deploy/.env` or exports the variables before `compose`.
+
+## First deployment
+
+```bash
+# 1. Images (gateway + session host)
+docker compose -f docker-compose.build.yml --profile server build gateway-image session-host-image
+
+# 2. Web frontend — Vite bakes the URLs in at build time
+VITE_KEYCLOAK_URL=https://$AXN_HOSTNAME/auth \
+VITE_SHELL_WS_URL=wss://$AXN_HOSTNAME/gw/ws \
+VITE_KEYCLOAK_REALM=axn-term VITE_KEYCLOAK_CLIENT_ID=axn-term \
+  pnpm exec nx build web
+sudo install -d /srv/axn-term/web && sudo cp -r dist/apps/web/. /srv/axn-term/web/   # check the nx output path
+
+# 3. Caddy state dir
+sudo install -d -o 1000 -g 1000 -m 0700 /srv/axn-term/caddy
+
+# 4. Validate (fails on any missing secret), then start
+docker compose --env-file deploy/.env -f deploy/compose.prod.yaml config -q
+docker compose --env-file deploy/.env -f deploy/compose.prod.yaml up -d
+```
+
+Then, in the Keycloak console (`https://$AXN_HOSTNAME/auth/admin` from an
+`AXN_ADMIN_CIDRS` address, or through an SSH tunnel:
+`ssh -L 8080:172.31.250.x:8080 host` to the keycloak container's edge IP):
+
+1. Create a permanent admin in the `master` realm, sign in with it, delete
+   the bootstrap admin, and remove `KC_BOOTSTRAP_*` from `deploy/.env`
+   (keycloak-init needs admin credentials; give it the new account's if you
+   re-run it).
+2. Create users in the `axn-term` realm (or connect an identity provider).
+
+## TLS
+
+Caddy obtains and renews certificates automatically for `AXN_HOSTNAME`
+(HTTP-01 on port 80 / TLS-ALPN on 443). Certificates live in
+`AXN_CADDY_DATA` — keep it across upgrades to avoid rate limits. Behind
+another TLS terminator, replace the site address in `deploy/Caddyfile`
+with `http://` and configure that proxy to send `X-Forwarded-*`.
+
+## Upgrade
+
+```bash
+git pull
+docker compose -f docker-compose.build.yml --profile server build gateway-image session-host-image
+# rebuild the web frontend if apps/web changed (step 2 above)
+docker compose --env-file deploy/.env -f deploy/compose.prod.yaml up -d
+```
+
+Session hosts are created by the gateway, not compose: running ones keep
+the old image until they are recreated (users reconnecting after a
+`docker rm -f` of `axn-term-host-*`, or the in-app recreate). To bump
+Keycloak, change `KEYCLOAK_IMAGE`, back up the `postgres-data` volume first
+(`docker compose … exec postgres pg_dump -U keycloak keycloak > kc.sql`).
+
+## Known limits
+
+- **The socket proxy filters endpoints, not request bodies.** A
+  compromised gateway can still `POST /containers/create` with
+  `Privileged` or host bind mounts. Run the engine rootless (podman or
+  rootless docker) or put session hosts under kata
+  (`SESSION_HOST_RUNTIME=kata`) so that container creation is not host
+  root.
+- The proxy itself runs as root in its container to open the socket; it
+  has no published port, a read-only fs and sits on an internal network.
+- Session hosts have unrestricted egress, including to the host's public
+  address (they see Caddy like any internet client) and to other services
+  on the host. Firewall the `axn-term-sessions` bridge if that matters.
+- PostgreSQL's entrypoint starts as root to fix data-dir ownership, then
+  drops to `postgres`.
