@@ -3,6 +3,7 @@ import { registerFilePreviewPlugin, extensionMatcher } from './plugin';
 import type { FilePreviewContext, FilePreviewPlugin } from './plugin';
 import { imagePreviewPlugin } from './image';
 import { svgPreviewPlugin } from './svg';
+import { videoPreviewPlugin } from './video';
 import { markdownPreviewPlugin } from './markdown';
 import { asciidocPreviewPlugin } from './asciidoc';
 import { mermaidPreviewPlugin } from './mermaid';
@@ -21,6 +22,7 @@ export { imageMimeFor } from './image';
 export const builtinFilePreviewPlugins: FilePreviewPlugin[] = [
   svgPreviewPlugin,
   imagePreviewPlugin,
+  videoPreviewPlugin,
   markdownPreviewPlugin,
   asciidocPreviewPlugin,
   mermaidPreviewPlugin,

@@ -39,3 +39,28 @@ export function imageMimeFor(path: string): string {
   const ext = path.split('.').pop()?.toLowerCase() ?? '';
   return IMAGE_MIME[ext] ?? 'application/octet-stream';
 }
+
+/**
+ * Video formats offered as previews. What actually plays depends on the
+ * webview's codecs (WebKit has no Ogg Theora, for one); a file it cannot
+ * decode shows the preview's error note instead.
+ */
+export const VIDEO_MIME: Record<string, string> = {
+  webm: 'video/webm',
+  mp4: 'video/mp4',
+  m4v: 'video/mp4',
+  mov: 'video/quicktime',
+  ogv: 'video/ogg',
+};
+
+export const VIDEO_EXTENSIONS = Object.keys(VIDEO_MIME);
+
+export function videoMimeFor(path: string): string {
+  const ext = path.split('.').pop()?.toLowerCase() ?? '';
+  return VIDEO_MIME[ext] ?? 'application/octet-stream';
+}
+
+export function isVideoPath(path: string): boolean {
+  const ext = path.split('.').pop()?.toLowerCase() ?? '';
+  return path.includes('.') && ext in VIDEO_MIME;
+}

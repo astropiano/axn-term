@@ -31,8 +31,8 @@ is absent — never stub a no-op).
   (Reload view / Close tab) and a root one in `ShellApp` (Reload window — a
   page reload runs no React cleanup, so PTYs survive and reattach).
 - `PathActionMenu` / `FileHoverPreview` — the shared file row menu (Open,
-  Edit, Preview, Reveal, Copy Path, content preview, Copy for decoded
-  images) and hover card (`placeHoverCard` in `hoverCardPlacement.ts`,
+  Edit, Preview, Reveal, Copy Path, content preview — a thumbnail for
+  images, a muted looping one for videos — Copy for decoded images) and hover card (`placeHoverCard` in `hoverCardPlacement.ts`,
   re-placed via ResizeObserver).
 - Reuse instead of ad-hoc classes: `app/StatusChip.tsx` (the coloured 16 px
   title-row chip — `color` a theme colour name or hex, optional

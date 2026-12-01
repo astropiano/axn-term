@@ -249,7 +249,7 @@ msgstr "axn-term ha incontrato un errore imprevisto"
 msgid "Back to the session"
 msgstr "Torna alla sessione"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:82
+#: libs/shell-ui/src/PathActionMenu.tsx:87
 msgid "Binary file"
 msgstr "File binario"
 
@@ -518,8 +518,8 @@ msgstr "Copiato"
 #: libs/shell-ui/src/app/preview-plugins/image.tsx:75
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:206
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:207
-#: libs/shell-ui/src/PathActionMenu.tsx:215
-#: libs/shell-ui/src/PathActionMenu.tsx:304
+#: libs/shell-ui/src/PathActionMenu.tsx:232
+#: libs/shell-ui/src/PathActionMenu.tsx:321
 msgid "Copy"
 msgstr "Copia"
 
@@ -534,7 +534,7 @@ msgid "Copy command"
 msgstr "Copia comando"
 
 #: libs/shell-ui/src/app/preview-plugins/image.tsx:71
-#: libs/shell-ui/src/PathActionMenu.tsx:300
+#: libs/shell-ui/src/PathActionMenu.tsx:317
 msgid "Copy image to clipboard"
 msgstr "Copia l'immagine negli appunti"
 
@@ -553,19 +553,19 @@ msgstr "Copia link"
 msgid "Copy path"
 msgstr "Copia percorso"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:284
-#: libs/shell-ui/src/PathActionMenu.tsx:288
+#: libs/shell-ui/src/PathActionMenu.tsx:301
+#: libs/shell-ui/src/PathActionMenu.tsx:305
 msgid "Copy Path"
 msgstr "Copia percorso"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:211
+#: libs/shell-ui/src/PathActionMenu.tsx:228
 msgid "Copy selection"
 msgstr "Copia selezione"
 
 #: libs/shell-ui/src/app/TargetCard.tsx:92
 #: libs/shell-ui/src/app/TargetCard.tsx:96
-#: libs/shell-ui/src/PathActionMenu.tsx:284
-#: libs/shell-ui/src/PathActionMenu.tsx:288
+#: libs/shell-ui/src/PathActionMenu.tsx:301
+#: libs/shell-ui/src/PathActionMenu.tsx:305
 msgid "Copy URL"
 msgstr "Copia URL"
 
@@ -662,7 +662,7 @@ msgstr "Workflow di sviluppo"
 msgid "Diagram {n} is no longer in {doc}."
 msgstr "Il diagramma {n} non è più in {doc}."
 
-#: libs/shell-ui/src/PathActionMenu.tsx:42
+#: libs/shell-ui/src/PathActionMenu.tsx:43
 msgid "Directory"
 msgstr "Directory"
 
@@ -707,7 +707,7 @@ msgstr "Duplica sessione"
 msgid "Each view gets its own rail item. Give a URL, or a command that prints one when the view opens (for addresses carrying a token — it is never saved)."
 msgstr "Ogni vista ha il proprio elemento nella barra. Indica un URL, o un comando che ne stampa uno all’apertura (per indirizzi con token: non viene mai salvato)."
 
-#: libs/shell-ui/src/PathActionMenu.tsx:256
+#: libs/shell-ui/src/PathActionMenu.tsx:273
 msgid "Edit"
 msgstr "Modifica"
 
@@ -1108,7 +1108,8 @@ msgid "loading…"
 msgstr "caricamento…"
 
 #: libs/shell-ui/src/app/preview-plugins/diagram.tsx:85
-#: libs/shell-ui/src/PathActionMenu.tsx:125
+#: libs/shell-ui/src/app/preview-plugins/video.tsx:44
+#: libs/shell-ui/src/PathActionMenu.tsx:142
 msgid "Loading…"
 msgstr "Caricamento…"
 
@@ -1440,8 +1441,8 @@ msgstr "solo questo dispositivo, nessuna sessione aperta"
 
 #: libs/shell-ui/src/app/AppContextMenu.tsx:148
 #: libs/shell-ui/src/app/FilePickerModal.tsx:250
-#: libs/shell-ui/src/PathActionMenu.tsx:229
-#: libs/shell-ui/src/PathActionMenu.tsx:242
+#: libs/shell-ui/src/PathActionMenu.tsx:246
+#: libs/shell-ui/src/PathActionMenu.tsx:259
 msgid "Open"
 msgstr "Apri"
 
@@ -1501,7 +1502,7 @@ msgstr "Apri link"
 msgid "Open log folder…"
 msgstr "Apri cartella dei log…"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:115
+#: libs/shell-ui/src/PathActionMenu.tsx:132
 msgid "Open preview in a tab"
 msgstr "Apri l'anteprima in una scheda"
 
@@ -1582,11 +1583,11 @@ msgstr "/ per attivare. Qualificatori: assignee:@me, label:, repo:, type:, statu
 #: libs/shell-ui/src/app/FontPicker.tsx:246
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:451
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:452
-#: libs/shell-ui/src/PathActionMenu.tsx:263
+#: libs/shell-ui/src/PathActionMenu.tsx:280
 msgid "Preview"
 msgstr "Anteprima"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:48
+#: libs/shell-ui/src/PathActionMenu.tsx:49
 msgid "Preview unavailable"
 msgstr "Anteprima non disponibile"
 
@@ -2249,6 +2250,10 @@ msgstr "Questo plugin non dichiara impostazioni."
 msgid "This text is longer than three lines — it will be shortened in the session list."
 msgstr "Questo testo supera le tre righe — verrà accorciato nell’elenco delle sessioni."
 
+#: libs/shell-ui/src/app/preview-plugins/video.tsx:62
+msgid "This video format cannot be played here."
+msgstr "Questo formato video non può essere riprodotto qui."
+
 #: libs/shell-ui/src/app/ErrorBoundary.tsx:63
 msgid "This view hit an unexpected error"
 msgstr "Questa vista ha incontrato un errore imprevisto"
@@ -2302,8 +2307,8 @@ msgstr "Digita nella sessione"
 msgid "UI zoom"
 msgstr "Zoom UI"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:67
-#: libs/shell-ui/src/PathActionMenu.tsx:92
+#: libs/shell-ui/src/PathActionMenu.tsx:72
+#: libs/shell-ui/src/PathActionMenu.tsx:97
 msgid "Unable to read file"
 msgstr "Impossibile leggere il file"
 

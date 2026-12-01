@@ -249,7 +249,7 @@ msgstr "axn-term에서 예기치 않은 오류가 발생했습니다"
 msgid "Back to the session"
 msgstr "세션으로 돌아가기"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:82
+#: libs/shell-ui/src/PathActionMenu.tsx:87
 msgid "Binary file"
 msgstr "바이너리 파일"
 
@@ -518,8 +518,8 @@ msgstr "복사됨"
 #: libs/shell-ui/src/app/preview-plugins/image.tsx:75
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:206
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:207
-#: libs/shell-ui/src/PathActionMenu.tsx:215
-#: libs/shell-ui/src/PathActionMenu.tsx:304
+#: libs/shell-ui/src/PathActionMenu.tsx:232
+#: libs/shell-ui/src/PathActionMenu.tsx:321
 msgid "Copy"
 msgstr "복사"
 
@@ -534,7 +534,7 @@ msgid "Copy command"
 msgstr "명령 복사"
 
 #: libs/shell-ui/src/app/preview-plugins/image.tsx:71
-#: libs/shell-ui/src/PathActionMenu.tsx:300
+#: libs/shell-ui/src/PathActionMenu.tsx:317
 msgid "Copy image to clipboard"
 msgstr "클립보드에 이미지 복사"
 
@@ -553,19 +553,19 @@ msgstr "링크 복사"
 msgid "Copy path"
 msgstr "경로 복사"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:284
-#: libs/shell-ui/src/PathActionMenu.tsx:288
+#: libs/shell-ui/src/PathActionMenu.tsx:301
+#: libs/shell-ui/src/PathActionMenu.tsx:305
 msgid "Copy Path"
 msgstr "경로 복사"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:211
+#: libs/shell-ui/src/PathActionMenu.tsx:228
 msgid "Copy selection"
 msgstr "선택 영역 복사"
 
 #: libs/shell-ui/src/app/TargetCard.tsx:92
 #: libs/shell-ui/src/app/TargetCard.tsx:96
-#: libs/shell-ui/src/PathActionMenu.tsx:284
-#: libs/shell-ui/src/PathActionMenu.tsx:288
+#: libs/shell-ui/src/PathActionMenu.tsx:301
+#: libs/shell-ui/src/PathActionMenu.tsx:305
 msgid "Copy URL"
 msgstr "URL 복사"
 
@@ -662,7 +662,7 @@ msgstr "개발 워크플로"
 msgid "Diagram {n} is no longer in {doc}."
 msgstr "다이어그램 {n}이(가) 더 이상 {doc}에 없습니다."
 
-#: libs/shell-ui/src/PathActionMenu.tsx:42
+#: libs/shell-ui/src/PathActionMenu.tsx:43
 msgid "Directory"
 msgstr "디렉터리"
 
@@ -707,7 +707,7 @@ msgstr "세션 복제"
 msgid "Each view gets its own rail item. Give a URL, or a command that prints one when the view opens (for addresses carrying a token — it is never saved)."
 msgstr "각 보기는 레일에 고유한 항목을 갖습니다. URL을 입력하거나, 열 때 URL을 출력하는 명령을 입력하세요(토큰이 포함된 주소용 — 저장되지 않습니다)."
 
-#: libs/shell-ui/src/PathActionMenu.tsx:256
+#: libs/shell-ui/src/PathActionMenu.tsx:273
 msgid "Edit"
 msgstr "편집"
 
@@ -1108,7 +1108,8 @@ msgid "loading…"
 msgstr "로딩 중…"
 
 #: libs/shell-ui/src/app/preview-plugins/diagram.tsx:85
-#: libs/shell-ui/src/PathActionMenu.tsx:125
+#: libs/shell-ui/src/app/preview-plugins/video.tsx:44
+#: libs/shell-ui/src/PathActionMenu.tsx:142
 msgid "Loading…"
 msgstr "불러오는 중…"
 
@@ -1442,8 +1443,8 @@ msgstr "이 기기만, 세션을 보고 있지 않음"
 
 #: libs/shell-ui/src/app/AppContextMenu.tsx:148
 #: libs/shell-ui/src/app/FilePickerModal.tsx:250
-#: libs/shell-ui/src/PathActionMenu.tsx:229
-#: libs/shell-ui/src/PathActionMenu.tsx:242
+#: libs/shell-ui/src/PathActionMenu.tsx:246
+#: libs/shell-ui/src/PathActionMenu.tsx:259
 msgid "Open"
 msgstr "열기"
 
@@ -1503,7 +1504,7 @@ msgstr "링크 열기"
 msgid "Open log folder…"
 msgstr "로그 폴더 열기…"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:115
+#: libs/shell-ui/src/PathActionMenu.tsx:132
 msgid "Open preview in a tab"
 msgstr "탭에서 미리보기 열기"
 
@@ -1584,11 +1585,11 @@ msgstr "/ 로 포커스. 한정자: assignee:@me, label:, repo:, type:, status:,
 #: libs/shell-ui/src/app/FontPicker.tsx:246
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:451
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:452
-#: libs/shell-ui/src/PathActionMenu.tsx:263
+#: libs/shell-ui/src/PathActionMenu.tsx:280
 msgid "Preview"
 msgstr "미리보기"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:48
+#: libs/shell-ui/src/PathActionMenu.tsx:49
 msgid "Preview unavailable"
 msgstr "미리보기를 사용할 수 없음"
 
@@ -2251,6 +2252,10 @@ msgstr "이 플러그인은 설정을 선언하지 않았습니다."
 msgid "This text is longer than three lines — it will be shortened in the session list."
 msgstr "이 텍스트는 세 줄을 넘습니다 — 세션 목록에서는 잘려 표시됩니다."
 
+#: libs/shell-ui/src/app/preview-plugins/video.tsx:62
+msgid "This video format cannot be played here."
+msgstr "이 동영상 형식은 여기서 재생할 수 없습니다."
+
 #: libs/shell-ui/src/app/ErrorBoundary.tsx:63
 msgid "This view hit an unexpected error"
 msgstr "이 보기에서 예기치 않은 오류가 발생했습니다"
@@ -2304,8 +2309,8 @@ msgstr "세션에 입력"
 msgid "UI zoom"
 msgstr "UI zoom"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:67
-#: libs/shell-ui/src/PathActionMenu.tsx:92
+#: libs/shell-ui/src/PathActionMenu.tsx:72
+#: libs/shell-ui/src/PathActionMenu.tsx:97
 msgid "Unable to read file"
 msgstr "파일을 읽을 수 없음"
 
