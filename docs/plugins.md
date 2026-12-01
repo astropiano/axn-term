@@ -261,7 +261,9 @@ DOMPurify-sanitized HTML (the form external plugins use).
 registered last as fallback.
 
 Built-ins: `svg`, `image` (raster, plus a Copy button putting the image on
-the clipboard via `services.copyImage`), `markdown`, `asciidoc`, `mermaid`,
+the clipboard via `services.copyImage`), `video` (webm/mp4/m4v/mov/ogv in a
+zoomable player with controls; which codecs play is up to the webview —
+WebKit has no Ogg), `markdown`, `asciidoc`, `mermaid`,
 `diagram` (one diagram of a document, see below), `text`. marked/asciidoctor/mermaid/dompurify lazy-load via `import()`.
 `preview-plugins/html.tsx` post-processes markup: `code.language-mermaid`
 blocks render as diagrams (mermaid fences in markdown,
