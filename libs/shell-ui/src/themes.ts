@@ -145,6 +145,12 @@ export interface AppSettings {
    */
   terminalClipboardWrites?: 'focused' | 'off';
   /**
+   * Width of rendered markdown/asciidoc previews: `readable` (default) caps
+   * the text column, `full` uses the whole tab. Toggled from the preview
+   * header.
+   */
+  previewWidth?: 'readable' | 'full';
+  /**
    * How many sessions start at once while a window restores (default: half
    * the cores, 2 to 6): the selected one first, the next released when a
    * started one has settled.

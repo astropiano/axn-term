@@ -86,6 +86,11 @@ msgstr "vor {min} Min."
 msgid "{n} files"
 msgstr "{n} Dateien"
 
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:140
+#: libs/shell-ui/src/app/ShellApp.tsx:3519
+msgid "{name} · diagram {n}"
+msgstr "{name} · Diagramm {n}"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/plugin.tsx:58
 msgid "{unread} unread to-dos"
 msgstr "{unread} ungelesene To-dos"
@@ -111,6 +116,10 @@ msgstr "Eine Sitzung arbeitet daran"
 #: libs/shell-ui/src/app/SettingsModal.tsx:647
 #~ msgid "Account"
 #~ msgstr "Konto"
+
+#: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:189
+msgid "Actual size"
+msgstr "Originalgröße"
 
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:510
 msgid "Add a path or URL — or '> a command'  (> label = cmd)"
@@ -138,11 +147,11 @@ msgstr "Ansicht hinzufügen"
 msgid "Advanced"
 msgstr "Erweitert"
 
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:60
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:68
 msgid "agent"
 msgstr "Agent"
 
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:50
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:58
 msgid "Agent"
 msgstr "Agent"
 
@@ -413,9 +422,9 @@ msgstr "Session schließen"
 msgid "Close session?"
 msgstr "Session schließen?"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3409
-#: libs/shell-ui/src/app/ShellApp.tsx:3527
+#: libs/shell-ui/src/app/ShellApp.tsx:3410
 #: libs/shell-ui/src/app/ShellApp.tsx:3528
+#: libs/shell-ui/src/app/ShellApp.tsx:3529
 msgid "Close tab"
 msgstr "Tab schließen"
 
@@ -506,7 +515,7 @@ msgstr "Kopiert"
 #: libs/shell-ui/src/app/AppContextMenu.tsx:162
 #: libs/shell-ui/src/app/AppContextMenu.tsx:184
 #: libs/shell-ui/src/app/AppContextMenu.tsx:198
-#: libs/shell-ui/src/app/preview-plugins/image.tsx:65
+#: libs/shell-ui/src/app/preview-plugins/image.tsx:75
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:206
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:207
 #: libs/shell-ui/src/PathActionMenu.tsx:215
@@ -524,7 +533,7 @@ msgstr "Branch-Namen kopieren"
 msgid "Copy command"
 msgstr "Befehl kopieren"
 
-#: libs/shell-ui/src/app/preview-plugins/image.tsx:61
+#: libs/shell-ui/src/app/preview-plugins/image.tsx:71
 #: libs/shell-ui/src/PathActionMenu.tsx:300
 msgid "Copy image to clipboard"
 msgstr "Bild in die Zwischenablage kopieren"
@@ -648,6 +657,10 @@ msgstr "Workspace „{0}“ löschen?"
 #: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2833
 msgid "Dev workflows"
 msgstr "Dev-Workflows"
+
+#: libs/shell-ui/src/app/preview-plugins/diagram.tsx:77
+msgid "Diagram {n} is no longer in {doc}."
+msgstr "Diagramm {n} ist nicht mehr in {doc}."
 
 #: libs/shell-ui/src/PathActionMenu.tsx:42
 msgid "Directory"
@@ -855,6 +868,14 @@ msgstr "Filtern…"
 #~ msgid "first ones shown"
 #~ msgstr "die ersten werden angezeigt"
 
+#: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:201
+msgid "Fit to view"
+msgstr "An Ansicht anpassen"
+
+#: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:200
+msgid "Fit to view (0)"
+msgstr "An Ansicht anpassen (0)"
+
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:44
 msgid "Fix the path or open the session in your home folder."
 msgstr "Korrigiere den Pfad oder öffne die Session im Home-Ordner."
@@ -890,6 +911,11 @@ msgstr "Vergessen"
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:189
 msgid "Found in the remote of an open session"
 msgstr "Im Remote einer offenen Session gefunden"
+
+#: libs/shell-ui/src/app/PreviewView.tsx:121
+#: libs/shell-ui/src/app/PreviewView.tsx:122
+msgid "Full width"
+msgstr "Volle Breite"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:119
 msgid "General"
@@ -1081,6 +1107,7 @@ msgstr "Lade {0} …"
 msgid "loading…"
 msgstr "lädt…"
 
+#: libs/shell-ui/src/app/preview-plugins/diagram.tsx:85
 #: libs/shell-ui/src/PathActionMenu.tsx:125
 msgid "Loading…"
 msgstr "Laden…"
@@ -1281,6 +1308,10 @@ msgstr "Keine Treffer."
 msgid "No matching font"
 msgstr "Keine passende Schrift"
 
+#: libs/shell-ui/src/app/PreviewView.tsx:146
+msgid "No preview available for this file."
+msgstr "Für diese Datei ist keine Vorschau verfügbar."
+
 #. placeholder {0}: adapter.forgeName
 #: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:617
 #~ msgid "No session carries a {0} issue."
@@ -1423,9 +1454,19 @@ msgstr "{title} öffnen"
 msgid "Open a saved workspace set file"
 msgstr "Gespeicherte Workspace-Set-Datei öffnen"
 
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:285
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:286
+msgid "Open diagram in its own tab"
+msgstr "Diagramm in eigenem Tab öffnen"
+
 #: libs/shell-ui/src/app/FilePickerModal.tsx:146
 msgid "Open file"
 msgstr "Datei öffnen"
+
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:285
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:286
+msgid "Open image in its own tab"
+msgstr "Bild in eigenem Tab öffnen"
 
 #. placeholder {0}: provider.name
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:490
@@ -1600,6 +1641,11 @@ msgstr "Leisteneintrag"
 msgid "RAM usage"
 msgstr "RAM-Auslastung"
 
+#: libs/shell-ui/src/app/PreviewView.tsx:121
+#: libs/shell-ui/src/app/PreviewView.tsx:122
+msgid "Readable width"
+msgstr "Lesebreite"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:69
 msgid "Ready to merge"
 msgstr "Bereit zum Mergen"
@@ -1621,6 +1667,8 @@ msgstr "Zuletzt aktualisiert"
 msgid "Refresh"
 msgstr "Aktualisieren"
 
+#: libs/shell-ui/src/app/PreviewView.tsx:132
+#: libs/shell-ui/src/app/PreviewView.tsx:133
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:164
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:164
 msgid "Reload"
@@ -1944,7 +1992,7 @@ msgid "Set the Jira URL, account email, project keys and an API token in the jir
 msgstr "Trage Jira-URL, Konto-E-Mail, Projektschlüssel und ein API-Token im Abschnitt jira unter Einstellungen → Plugins ein."
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3141
+#: libs/shell-ui/src/app/ShellApp.tsx:3142
 msgid "Settings"
 msgstr "Einstellungen"
 
@@ -1952,8 +2000,8 @@ msgstr "Einstellungen"
 #~ msgid "shell"
 #~ msgstr "Shell"
 
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:50
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:60
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:58
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:68
 msgid "Shell"
 msgstr "Shell"
 
@@ -1964,6 +2012,16 @@ msgstr "Shell-Schrift"
 #: libs/shell-ui/src/app/SessionPanel.tsx:2346
 msgid "Show all sessions"
 msgstr "Alle Sessions anzeigen"
+
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:272
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:273
+msgid "Show code"
+msgstr "Code anzeigen"
+
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:272
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:273
+msgid "Show diagram"
+msgstr "Diagramm anzeigen"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:2346
 msgid "Show only sessions that need you"
@@ -2337,3 +2395,19 @@ msgstr "Worktree entfernt — Branch {0} bleibt erhalten"
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:38
 msgid "Your thread"
 msgstr "Dein Thread"
+
+#: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:193
+msgid "Zoom in"
+msgstr "Vergrößern"
+
+#: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:193
+msgid "Zoom in (+)"
+msgstr "Vergrößern (+)"
+
+#: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:182
+msgid "Zoom out"
+msgstr "Verkleinern"
+
+#: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:182
+msgid "Zoom out (−)"
+msgstr "Verkleinern (−)"

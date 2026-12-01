@@ -28,6 +28,7 @@ export async function renderMermaidInto(
     const mermaid = await loadMermaid(theme);
     const { svg } = await mermaid.render(`axn-mmd-${++counter}`, source.trim());
     el.innerHTML = svg;
+    untitleSvg(el);
   } catch (e) {
     el.innerHTML = '';
     const note = document.createElement('div');
@@ -36,5 +37,22 @@ export async function renderMermaidInto(
     const pre = document.createElement('pre');
     pre.textContent = source;
     el.append(note, pre);
+  }
+}
+
+/**
+ * Mermaid puts a `<title>` on the diagram's root `<svg>`; WebKit shows it as
+ * a native tooltip over the whole diagram whenever the pointer rests on it.
+ * Keep the text for assistive tech as `aria-label` and drop the element.
+ * `<title>`s on individual nodes (mermaid's tooltip directive) stay.
+ */
+export function untitleSvg(el: Element): void {
+  for (const svg of el.querySelectorAll('svg')) {
+    if (svg.parentElement?.closest('svg')) continue; // only root svgs
+    for (const title of [...svg.children].filter((c) => c.tagName.toLowerCase() === 'title')) {
+      const text = title.textContent?.trim();
+      if (text && !svg.getAttribute('aria-label')) svg.setAttribute('aria-label', text);
+      title.remove();
+    }
   }
 }

@@ -86,6 +86,11 @@ msgstr "{min}분 전"
 msgid "{n} files"
 msgstr "파일 {n}개"
 
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:140
+#: libs/shell-ui/src/app/ShellApp.tsx:3519
+msgid "{name} · diagram {n}"
+msgstr "{name} · 다이어그램 {n}"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/plugin.tsx:58
 msgid "{unread} unread to-dos"
 msgstr "읽지 않은 할 일 {unread}개"
@@ -111,6 +116,10 @@ msgstr "세션이 작업 중"
 #: libs/shell-ui/src/app/SettingsModal.tsx:647
 #~ msgid "Account"
 #~ msgstr "계정"
+
+#: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:189
+msgid "Actual size"
+msgstr "실제 크기"
 
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:510
 msgid "Add a path or URL — or '> a command'  (> label = cmd)"
@@ -138,11 +147,11 @@ msgstr "보기 추가"
 msgid "Advanced"
 msgstr "고급"
 
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:60
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:68
 msgid "agent"
 msgstr "에이전트"
 
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:50
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:58
 msgid "Agent"
 msgstr "에이전트"
 
@@ -413,9 +422,9 @@ msgstr "세션 닫기"
 msgid "Close session?"
 msgstr "세션을 닫을까요?"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3409
-#: libs/shell-ui/src/app/ShellApp.tsx:3527
+#: libs/shell-ui/src/app/ShellApp.tsx:3410
 #: libs/shell-ui/src/app/ShellApp.tsx:3528
+#: libs/shell-ui/src/app/ShellApp.tsx:3529
 msgid "Close tab"
 msgstr "탭 닫기"
 
@@ -506,7 +515,7 @@ msgstr "복사됨"
 #: libs/shell-ui/src/app/AppContextMenu.tsx:162
 #: libs/shell-ui/src/app/AppContextMenu.tsx:184
 #: libs/shell-ui/src/app/AppContextMenu.tsx:198
-#: libs/shell-ui/src/app/preview-plugins/image.tsx:65
+#: libs/shell-ui/src/app/preview-plugins/image.tsx:75
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:206
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:207
 #: libs/shell-ui/src/PathActionMenu.tsx:215
@@ -524,7 +533,7 @@ msgstr "브랜치 이름 복사"
 msgid "Copy command"
 msgstr "명령 복사"
 
-#: libs/shell-ui/src/app/preview-plugins/image.tsx:61
+#: libs/shell-ui/src/app/preview-plugins/image.tsx:71
 #: libs/shell-ui/src/PathActionMenu.tsx:300
 msgid "Copy image to clipboard"
 msgstr "클립보드에 이미지 복사"
@@ -648,6 +657,10 @@ msgstr "워크스페이스 “{0}”을(를) 삭제하시겠습니까?"
 #: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2833
 msgid "Dev workflows"
 msgstr "개발 워크플로"
+
+#: libs/shell-ui/src/app/preview-plugins/diagram.tsx:77
+msgid "Diagram {n} is no longer in {doc}."
+msgstr "다이어그램 {n}이(가) 더 이상 {doc}에 없습니다."
 
 #: libs/shell-ui/src/PathActionMenu.tsx:42
 msgid "Directory"
@@ -855,6 +868,14 @@ msgstr "필터…"
 #~ msgid "first ones shown"
 #~ msgstr "처음 항목만 표시"
 
+#: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:201
+msgid "Fit to view"
+msgstr "화면에 맞추기"
+
+#: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:200
+msgid "Fit to view (0)"
+msgstr "화면에 맞추기 (0)"
+
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:44
 msgid "Fix the path or open the session in your home folder."
 msgstr "경로를 수정하거나 홈 폴더에서 세션을 여세요."
@@ -890,6 +911,11 @@ msgstr "삭제"
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:189
 msgid "Found in the remote of an open session"
 msgstr "열려 있는 세션의 원격 저장소에서 찾음"
+
+#: libs/shell-ui/src/app/PreviewView.tsx:121
+#: libs/shell-ui/src/app/PreviewView.tsx:122
+msgid "Full width"
+msgstr "전체 너비"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:119
 msgid "General"
@@ -1081,6 +1107,7 @@ msgstr "{0}개 불러오는 중…"
 msgid "loading…"
 msgstr "로딩 중…"
 
+#: libs/shell-ui/src/app/preview-plugins/diagram.tsx:85
 #: libs/shell-ui/src/PathActionMenu.tsx:125
 msgid "Loading…"
 msgstr "불러오는 중…"
@@ -1282,6 +1309,10 @@ msgstr "일치하는 항목이 없습니다."
 msgid "No matching font"
 msgstr "일치하는 글꼴 없음"
 
+#: libs/shell-ui/src/app/PreviewView.tsx:146
+msgid "No preview available for this file."
+msgstr "이 파일의 미리 보기를 사용할 수 없습니다."
+
 #. placeholder {0}: adapter.forgeName
 #: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:617
 #~ msgid "No session carries a {0} issue."
@@ -1425,9 +1456,19 @@ msgstr "{title} 열기"
 msgid "Open a saved workspace set file"
 msgstr "저장된 워크스페이스 세트 파일 열기"
 
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:285
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:286
+msgid "Open diagram in its own tab"
+msgstr "다이어그램을 별도 탭에서 열기"
+
 #: libs/shell-ui/src/app/FilePickerModal.tsx:146
 msgid "Open file"
 msgstr "파일 열기"
+
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:285
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:286
+msgid "Open image in its own tab"
+msgstr "이미지를 별도 탭에서 열기"
 
 #. placeholder {0}: provider.name
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:490
@@ -1602,6 +1643,11 @@ msgstr "레일 항목"
 msgid "RAM usage"
 msgstr "RAM 사용량"
 
+#: libs/shell-ui/src/app/PreviewView.tsx:121
+#: libs/shell-ui/src/app/PreviewView.tsx:122
+msgid "Readable width"
+msgstr "읽기 좋은 너비"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:69
 msgid "Ready to merge"
 msgstr "병합 가능"
@@ -1623,6 +1669,8 @@ msgstr "최근 업데이트됨"
 msgid "Refresh"
 msgstr "새로 고침"
 
+#: libs/shell-ui/src/app/PreviewView.tsx:132
+#: libs/shell-ui/src/app/PreviewView.tsx:133
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:164
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:164
 msgid "Reload"
@@ -1946,7 +1994,7 @@ msgid "Set the Jira URL, account email, project keys and an API token in the jir
 msgstr "설정 → 플러그인의 jira 섹션에서 Jira URL, 계정 이메일, 프로젝트 키와 API 토큰을 설정하세요."
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3141
+#: libs/shell-ui/src/app/ShellApp.tsx:3142
 msgid "Settings"
 msgstr "설정"
 
@@ -1954,8 +2002,8 @@ msgstr "설정"
 #~ msgid "shell"
 #~ msgstr "shell"
 
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:50
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:60
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:58
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:68
 msgid "Shell"
 msgstr "셸"
 
@@ -1966,6 +2014,16 @@ msgstr "셸 글꼴"
 #: libs/shell-ui/src/app/SessionPanel.tsx:2346
 msgid "Show all sessions"
 msgstr "모든 세션 표시"
+
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:272
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:273
+msgid "Show code"
+msgstr "코드 보기"
+
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:272
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:273
+msgid "Show diagram"
+msgstr "다이어그램 보기"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:2346
 msgid "Show only sessions that need you"
@@ -2339,3 +2397,19 @@ msgstr "워크트리 삭제됨 — 브랜치 {0} 유지"
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:38
 msgid "Your thread"
 msgstr "내 스레드"
+
+#: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:193
+msgid "Zoom in"
+msgstr "확대"
+
+#: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:193
+msgid "Zoom in (+)"
+msgstr "확대 (+)"
+
+#: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:182
+msgid "Zoom out"
+msgstr "축소"
+
+#: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:182
+msgid "Zoom out (−)"
+msgstr "축소 (−)"

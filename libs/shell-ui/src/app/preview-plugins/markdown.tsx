@@ -3,6 +3,12 @@ import { extensionMatcher } from './plugin';
 import type { FilePreviewContext, FilePreviewPlugin } from './plugin';
 import { HtmlPreview } from './html';
 
+/** Markdown source → HTML (unsanitized), as the preview renders it. */
+export async function markdownToHtml(source: string): Promise<string> {
+  const { marked } = await import('marked');
+  return marked.parse(source, { gfm: true });
+}
+
 function MarkdownPreview({ ctx }: { ctx: FilePreviewContext }) {
   const [html, setHtml] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -12,8 +18,7 @@ function MarkdownPreview({ ctx }: { ctx: FilePreviewContext }) {
     (async () => {
       try {
         const source = await ctx.readFile();
-        const { marked } = await import('marked');
-        const rendered = await marked.parse(source, { gfm: true });
+        const rendered = await markdownToHtml(source);
         if (live) setHtml(rendered);
       } catch (e) {
         if (live) setError(String(e));
@@ -37,6 +42,7 @@ export const markdownPreviewPlugin: FilePreviewPlugin = {
   id: 'markdown',
   title: 'Markdown',
   version: '0.1.0',
+  prose: true,
   matches: extensionMatcher(['md', 'markdown', 'mdown', 'mkd', 'mkdn']),
   render: (ctx) => <MarkdownPreview ctx={ctx} />,
 };

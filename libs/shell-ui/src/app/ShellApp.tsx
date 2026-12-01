@@ -129,7 +129,7 @@ import { ptyIdOf } from '../types';
 import { CloseConfirmModal } from './CloseConfirmModal';
 import { TabContextMenu } from './TabContextMenu';
 import { useSessionCommands } from './useSessionCommands';
-import { SessionTabStrip } from './SessionTabStrip';
+import { SessionTabStrip, tabFileLabel } from './SessionTabStrip';
 import { tabStripTabClasses } from './tabStyles';
 import { TabStrip } from './TabStrip';
 import { browserTabPatch, ideTabPatch, resolveSessionPath } from './shellCommandSupport';
@@ -2905,6 +2905,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
                         sessionId={session.id}
                         isVisible={visible}
                         focusId={ed.id}
+                        onOpenPreview={(p) => openPreview(session.id, p)}
                       />
                     ) : ed.kind === 'shell' ? (
                       <SubShellView
@@ -3515,7 +3516,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
                           <FileText className="h-3.5 w-3.5" />
                         )}
                         <span className="max-w-40 truncate">
-                          {ed.path.split('/').pop() || ed.path}
+                          {tabFileLabel(ed.path, (name, n) => t`${name} · diagram ${n}`)}
                         </span>
                         {ed.dirty && (
                           <span className="h-1.5 w-1.5 rounded-full bg-[var(--orange)]" />
@@ -3579,7 +3580,12 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
                         }
                       />
                     ) : ed.kind === 'preview' ? (
-                      <PreviewView path={ed.path} isVisible={viewTab === ed.id} focusId={ed.id} />
+                      <PreviewView
+                        path={ed.path}
+                        isVisible={viewTab === ed.id}
+                        focusId={ed.id}
+                        onOpenPreview={(p) => openPluginTab(viewPlugin.id, { path: p, kind: 'preview' })}
+                      />
                     ) : (
                       <EditorView
                         ref={(handle) => registerEditor(ed.id, handle)}

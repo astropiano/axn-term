@@ -6,6 +6,7 @@ import { svgPreviewPlugin } from './svg';
 import { markdownPreviewPlugin } from './markdown';
 import { asciidocPreviewPlugin } from './asciidoc';
 import { mermaidPreviewPlugin } from './mermaid';
+import { diagramPreviewPlugin } from './diagram';
 import { textPreviewPlugin } from './text';
 import { axnLog } from '../log';
 
@@ -23,6 +24,7 @@ export const builtinFilePreviewPlugins: FilePreviewPlugin[] = [
   markdownPreviewPlugin,
   asciidocPreviewPlugin,
   mermaidPreviewPlugin,
+  diagramPreviewPlugin,
   textPreviewPlugin,
 ];
 
