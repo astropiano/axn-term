@@ -1,4 +1,5 @@
 import { t } from '@lingui/core/macro';
+import { Plural } from '@lingui/react/macro';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { PublishPanelStatus } from '../PanelStatusSection';
 import { ghostButtonClass } from '../chromeStyles';
@@ -7,11 +8,18 @@ import { usePluginSettingsOptional } from '../PluginSettingsProvider';
 import { ForgeSetup, suggestForgeHost } from './forgeSetup';
 import { appRuntime } from '../appRuntime';
 import {
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
+  ChevronDown,
+  ChevronRight,
   GitPullRequest,
   Globe,
+  History,
+  PenLine,
   RefreshCw,
   Text,
   X,
+  Zap,
   AlertTriangle,
   Check,
   GitPullRequestClosed,
@@ -27,7 +35,8 @@ import { extractTicketFromTitle } from '../ticketKeys';
 import type { ShellSession, SessionAttention} from '../../types';
 import { sessionLastSelectedAt } from '../attention';
 import { getSessionViewPlugins, isPluginEnabled } from './index';
-import { PluginIcon } from '../SessionPanel';
+import { PanelSearch, PluginIcon } from '../SessionPanel';
+import { toggleCollapsedGroup, useCollapsedGroup } from '../collapsedGroups';
 import { RailItem } from '../RailItem';
 import type { PluginSettings } from '../pluginSettings';
 import {
@@ -68,10 +77,18 @@ import {
   SessionMergedChip,
   SessionMrChip,
   ThreadIndicator,
+  MrStatusDot,
   type GlabMrItem,
   type MrDiscussion,
   type MrThreadSummary,
 } from './glabMr';
+import {
+  MR_SORT_MODES,
+  mrHiddenByFlags,
+  mrVisible,
+  sortMrs,
+  type MrSortMode,
+} from './mrList';
 import {
   findMerged,
   repoSig,
@@ -1151,7 +1168,7 @@ function PrActions({ pr, env }: { pr: MrRef; env: MrRowEnv }) {
   const providers = mrActionProviders();
   if (providers.length === 0) return null;
   return (
-    <span className="flex shrink-0 items-center gap-0.5 pt-1">
+    <span className="flex shrink-0 items-center gap-0.5 pt-0.5">
       {providers.map((Provider, i) => (
         <Provider key={i} mr={pr} env={env} />
       ))}
@@ -1162,8 +1179,19 @@ function PrActions({ pr, env }: { pr: MrRef; env: MrRowEnv }) {
 function PrRow({ pr, badge, env, showDescription = true }: { showDescription?: boolean; pr: GhPrItem; badge?: string; env: MrRowEnv }) {
   const threads = openThreads(pr);
   return (
-    <div className="flex items-start gap-1 rounded px-2 py-0.5 transition hover:bg-[var(--surface)]">
-      <div className="min-w-0 flex-1 py-1 text-xs text-[var(--text-primary)]">
+    <div className="flex items-start gap-2 rounded px-3 py-1 transition hover:bg-[var(--surface)]">
+      <MrStatusDot
+        facts={{
+          draft: pr.draft,
+          conflicts: pr.conflicts,
+          pipeline: pr.pipeline,
+          mergeStatus: pr.mergeStatus,
+          openThreads: threads,
+          threadSummary: pr.threadSummary,
+          changesRequested: pr.reviewDecision === 'changes_requested',
+        }}
+      />
+      <div className="min-w-0 flex-1 text-xs text-[var(--text-primary)]">
         <a
           href={pr.url}
           target="_blank"
@@ -1225,6 +1253,7 @@ function PrRow({ pr, badge, env, showDescription = true }: { showDescription?: b
 
 function PrSection({
   title,
+  collapseKey,
   prs,
   count,
   total,
@@ -1234,6 +1263,8 @@ function PrSection({
 }: {
   showDescriptions: boolean;
   title: string;
+  /** `useCollapsedGroup` key — namespaced per plugin (`gh-pr:mine`, …). */
+  collapseKey: string;
   prs: GhPrItem[];
   count: number;
   total: number;
@@ -1241,40 +1272,31 @@ function PrSection({
   marker?: (pr: GhPrItem) => string | null;
   env: MrRowEnv;
 }) {
+  const isCollapsed = useCollapsedGroup(collapseKey);
   return (
-    <div className="mb-4">
-      <div className="mb-1 flex items-baseline gap-2 px-2 text-[11px] text-[var(--text-secondary)]">
-        <span>{title}</span>
-        <span className={count > 0 ? 'font-semibold text-[var(--orange)]' : ''}>
+    <div>
+      <button
+        type="button"
+        onClick={() => toggleCollapsedGroup(collapseKey)}
+        className="flex w-full items-center gap-1 px-2 pb-0.5 pt-1 text-[11px] font-semibold text-[var(--text-secondary)]"
+      >
+        {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+        {title}
+        <span className={`font-normal ${count > 0 ? 'font-semibold text-[var(--orange)]' : ''}`}>
           {count}/{total}
         </span>
-      </div>
-      {prs.length === 0 ? (
-        <div className="px-2 py-1 text-xs italic text-[var(--text-secondary)]">none</div>
-      ) : (
-        <div className="flex flex-col gap-0.5">
-          {prs.map((pr) => (
-            <PrRow key={pr.key} pr={pr} badge={marker?.(pr) ?? undefined} env={env} showDescription={showDescriptions} />
-          ))}
-        </div>
-      )}
+      </button>
+      {!isCollapsed &&
+        (prs.length === 0 ? (
+          <div className="px-3 py-1 text-xs italic text-[var(--text-secondary)]">none</div>
+        ) : (
+          <div className="border-l border-[var(--border)]" style={{ marginLeft: '14px' }}>
+            {prs.map((pr) => (
+              <PrRow key={pr.key} pr={pr} badge={marker?.(pr) ?? undefined} env={env} showDescription={showDescriptions} />
+            ))}
+          </div>
+        ))}
     </div>
-  );
-}
-
-function sortMine(prs: GhPrItem[]): GhPrItem[] {
-  return [...prs].sort(
-    (a, b) =>
-      Number(prNeedsAction(b)) - Number(prNeedsAction(a)) ||
-      b.updatedAt.localeCompare(a.updatedAt),
-  );
-}
-
-function sortReview(prs: GhPrItem[], me: string): GhPrItem[] {
-  return [...prs].sort(
-    (a, b) =>
-      Number(mrWaitingForMe(b, me)) - Number(mrWaitingForMe(a, me)) ||
-      b.updatedAt.localeCompare(a.updatedAt),
   );
 }
 
@@ -1283,20 +1305,35 @@ function GhPrView({
   env,
   settings,
   selectedSessionId,
-  showDescriptions = true,
-  onToggleDescriptions,
+  appState,
+  updateAppState,
 }: {
-  showDescriptions?: boolean;
-  onToggleDescriptions?: () => void;
   close: () => void;
   env: MrRowEnv;
   /** The plugin's settings — carries `hostname`; without it the CLI queries its default host. */
-  settings?: { hostname?: unknown };
+  settings?: { hostname?: unknown; staleDays?: unknown };
   /** The session selected in the panel — hosts the sign-in shell of the onboarding. */
   selectedSessionId?: string;
+  appState: unknown;
+  updateAppState: (patch: Record<string, unknown>) => void;
 }) {
   const data = usePrOverview();
   const me = data.username ?? '';
+  const state = (appState ?? {}) as {
+    showDescriptions?: boolean;
+    query?: string;
+    hideDrafts?: boolean;
+    hideStale?: boolean;
+    sort?: string;
+  };
+  const showDescriptions = state.showDescriptions !== false;
+  const query = state.query ?? '';
+  const hideDrafts = state.hideDrafts === true;
+  const hideStale = state.hideStale === true;
+  const sort: MrSortMode = (MR_SORT_MODES as string[]).includes(state.sort ?? '')
+    ? (state.sort as MrSortMode)
+    : 'attention';
+  const staleDays = typeof settings?.staleDays === 'number' && settings.staleDays > 0 ? settings.staleDays : 14;
   // Onboarding helpers: write the `hostname` setting, run the sign-in in a
   // shell tab of the selected (else first) session.
   const pluginSettingsCtx = usePluginSettingsOptional();
@@ -1310,10 +1347,24 @@ function GhPrView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const mine = sortMine(data.mine);
-  const review = sortReview(data.review, me);
+  const filter = { query, hideDrafts, hideStale, staleDays };
+  const mine = sortMrs(data.mine.filter((m) => mrVisible(m, filter)), sort, prNeedsAction);
+  const review = sortMrs(data.review.filter((m) => mrVisible(m, filter)), sort, (m) =>
+    mrWaitingForMe(m, me),
+  );
   const mineAction = mine.filter((m) => prNeedsAction(m)).length;
   const reviewWaiting = review.filter((m) => mrWaitingForMe(m, me)).length;
+  const hiddenCount = [...data.mine, ...data.review].filter((m) =>
+    mrHiddenByFlags(m, filter),
+  ).length;
+  const sortIcon =
+    sort === 'newest' ? (
+      <ArrowDownWideNarrow className="h-3.5 w-3.5" />
+    ) : sort === 'oldest' ? (
+      <ArrowUpNarrowWide className="h-3.5 w-3.5" />
+    ) : (
+      <Zap className="h-3.5 w-3.5" />
+    );
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
@@ -1327,22 +1378,59 @@ function GhPrView({
           </PanelHeaderChip>
         }
       >
+        <div className="min-w-0 flex-1">
+          <PanelSearch
+            value={query}
+            onChange={(v) => updateAppState({ query: v })}
+            placeholder={t`Filter pull requests…`}
+          />
+        </div>
+        <PanelHeaderButton
+          title={
+            sort === 'attention'
+              ? t`Sort: attention first`
+              : sort === 'newest'
+                ? t`Sort: newest first`
+                : t`Sort: oldest first`
+          }
+          onClick={() =>
+            updateAppState({
+              sort: MR_SORT_MODES[(MR_SORT_MODES.indexOf(sort) + 1) % MR_SORT_MODES.length],
+            })
+          }
+        >
+          {sortIcon}
+        </PanelHeaderButton>
+        <PanelHeaderButton
+          title={hideDrafts ? t`Show drafts` : t`Hide drafts`}
+          onClick={() => updateAppState({ hideDrafts: !hideDrafts })}
+          active={!hideDrafts}
+          pressed={!hideDrafts}
+        >
+          <PenLine className="h-3.5 w-3.5" />
+        </PanelHeaderButton>
+        <PanelHeaderButton
+          title={hideStale ? t`Show inactive pull requests` : t`Hide pull requests with no activity for ${staleDays} days`}
+          onClick={() => updateAppState({ hideStale: !hideStale })}
+          active={!hideStale}
+          pressed={!hideStale}
+        >
+          <History className="h-3.5 w-3.5" />
+        </PanelHeaderButton>
+        <PanelHeaderButton
+          title={showDescriptions ? 'Hide descriptions' : 'Show descriptions'}
+          onClick={() => updateAppState({ showDescriptions: !showDescriptions })}
+          active={showDescriptions}
+          pressed={showDescriptions}
+        >
+          <Text className="h-3.5 w-3.5" />
+        </PanelHeaderButton>
         {data.fetchedAt && (
           <span className="text-[11px] text-[var(--text-secondary)]">
             updated {Math.max(0, Math.round((Date.now() - data.fetchedAt) / 1000))}s ago
           </span>
         )}
         <PanelHeaderSpacer />
-        {onToggleDescriptions && (
-          <PanelHeaderButton
-            title={showDescriptions ? 'Hide descriptions' : 'Show descriptions'}
-            onClick={onToggleDescriptions}
-            active={showDescriptions}
-            pressed={showDescriptions}
-          >
-            <Text className="h-3.5 w-3.5" />
-          </PanelHeaderButton>
-        )}
         <button
           type="button"
           onClick={() => void refreshPrOverview(settings)}
@@ -1362,7 +1450,22 @@ function GhPrView({
           <X className="h-3.5 w-3.5" />
         </button>
       </PanelHeader>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+      <div className="min-h-0 flex-1 overflow-y-auto py-1">
+        {hiddenCount > 0 && (
+          <button
+            type="button"
+            onClick={() => updateAppState({ hideDrafts: false, hideStale: false })}
+            data-tip={t`Show drafts and inactive pull requests`}
+            className="mx-3 mb-1 mt-1 flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--raised)] px-2.5 py-1.5 text-left text-[11px] text-[var(--text-secondary)] shadow-[0_0_0_1px_var(--hairline)] transition-colors duration-[var(--dur-1)] hover:text-[var(--text-primary)]"
+          >
+            <History className="h-3 w-3 shrink-0 text-[var(--orange)]" />
+            <Plural
+              value={hiddenCount}
+              one="# pull request is hidden by the filters — show"
+              other="# pull requests are hidden by the filters — show"
+            />
+          </button>
+        )}
         {data.status === 'error' && data.failure !== 'error' ? (
           <ForgeSetup
             cli="gh"
@@ -1389,7 +1492,7 @@ function GhPrView({
             onRetry={() => void refreshPrOverview(settings)}
           />
         ) : data.status === 'error' ? (
-          <div className="rounded-[var(--radius-lg)] bg-[var(--raised)] p-3.5 text-xs leading-relaxed text-[var(--text-primary)] shadow-[0_0_0_1px_var(--hairline)]">
+          <div className="m-3 rounded-[var(--radius-lg)] bg-[var(--raised)] p-3.5 text-xs leading-relaxed text-[var(--text-primary)] shadow-[0_0_0_1px_var(--hairline)]">
             <div className="mb-1 font-semibold text-[var(--red)]">Failed to load pull requests</div>
             <div className="mb-2 text-[var(--text-secondary)]">{data.error}</div>
             {isAuthHintRelevant('gh', data.error) && (
@@ -1406,7 +1509,7 @@ function GhPrView({
             {data.warning && (
               <div
                 role="status"
-                className="mb-2 flex items-start gap-1.5 rounded-[var(--radius-lg)] bg-[var(--raised)] p-2 text-[11px] leading-relaxed text-[var(--text-secondary)] shadow-[0_0_0_1px_var(--hairline)]"
+                className="mx-3 mb-2 flex items-start gap-1.5 rounded-[var(--radius-lg)] bg-[var(--raised)] p-2 text-[11px] leading-relaxed text-[var(--text-secondary)] shadow-[0_0_0_1px_var(--hairline)]"
               >
                 <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-[var(--orange)]" />
                 <span>{data.warning}</span>
@@ -1414,6 +1517,7 @@ function GhPrView({
             )}
             <PrSection
               title={t`Assigned to me / authored without assignee`}
+              collapseKey="gh-pr:mine"
               prs={mine}
               count={mineAction}
               total={mine.length}
@@ -1423,6 +1527,7 @@ function GhPrView({
             />
             <PrSection
               title={t`Review requested`}
+              collapseKey="gh-pr:review"
               prs={review}
               count={reviewWaiting}
               total={review.length}
@@ -1431,7 +1536,7 @@ function GhPrView({
               showDescriptions={showDescriptions}
             />
             {data.status === 'loading' && (
-              <div className="px-2 text-[11px] text-[var(--text-tertiary)]">Refreshing…</div>
+              <div className="px-3 text-[11px] text-[var(--text-tertiary)]">Refreshing…</div>
             )}
           </>
         )}
@@ -1504,6 +1609,14 @@ export const ghPrPlugin: SessionViewPlugin = {
       description: 'How often the app-wide PR list is polled.',
       type: 'number',
       default: 120,
+    },
+    {
+      key: 'staleDays',
+      label: 'Stale after (days)',
+      description:
+        'PRs with no update or thread comment for this long count as inactive for the stale filter in the PR view.',
+      type: 'number',
+      default: 14,
     },
     {
       key: 'watchPrChanges',
@@ -1625,13 +1738,9 @@ export const ghPrPlugin: SessionViewPlugin = {
   renderView: ({ pluginSettings, close, sessions, workspaces, selectSession, selectedSessionId, sessionApi, appState, updateAppState }) => (
     <GhPrView
       close={close}
-      showDescriptions={(appState as { showDescriptions?: boolean } | undefined)?.showDescriptions !== false}
-      onToggleDescriptions={() =>
-        updateAppState({
-          showDescriptions: (appState as { showDescriptions?: boolean } | undefined)?.showDescriptions === false,
-        })
-      }
-      settings={pluginSettings as { hostname?: unknown } | undefined}
+      appState={appState}
+      updateAppState={updateAppState}
+      settings={pluginSettings as { hostname?: unknown; staleDays?: unknown } | undefined}
       selectedSessionId={selectedSessionId}
       env={{
         sessions,

@@ -1,4 +1,5 @@
 import { t } from '@lingui/core/macro';
+import { Plural } from '@lingui/react/macro';
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { PublishPanelStatus } from '../PanelStatusSection';
 import { ghostButtonClass } from '../chromeStyles';
@@ -7,12 +8,19 @@ import { usePluginSettingsOptional } from '../PluginSettingsProvider';
 import { ForgeSetup, suggestForgeHost } from './forgeSetup';
 import { appRuntime } from '../appRuntime';
 import {
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
+  ChevronDown,
+  ChevronRight,
   GitMerge,
   Globe,
+  History,
   MessageSquare,
+  PenLine,
   RefreshCw,
   Text,
   X,
+  Zap,
   AlertTriangle,
   Check,
 } from 'lucide-react';
@@ -31,8 +39,15 @@ import {
   type MrRef,
   type MrRowEnv,
 } from './mrActions';
-import { CardChips } from './cardEnrichers';
+import { CardChips, NAMED_CHIP_COLORS } from './cardEnrichers';
 import { MrStatusChip, worstTone, type MrTone } from './mrStatus';
+import {
+  MR_SORT_MODES,
+  mrHiddenByFlags,
+  mrVisible,
+  sortMrs,
+  type MrSortMode,
+} from './mrList';
 import { MrDescription } from './mrDescription';
 import {
   findMerged,
@@ -44,7 +59,8 @@ import {
 import { shellQuote } from '../../shellQuote';
 import { sessionLastSelectedAt } from '../attention';
 import { getSessionViewPlugins, isPluginEnabled } from './index';
-import { PluginIcon } from '../SessionPanel';
+import { PanelSearch, PluginIcon } from '../SessionPanel';
+import { toggleCollapsedGroup, useCollapsedGroup } from '../collapsedGroups';
 import { RailItem } from '../RailItem';
 import type { PluginSettings } from '../pluginSettings';
 import {
@@ -1488,7 +1504,7 @@ function MrActions({ mr, env }: { mr: MrRef; env: MrRowEnv }) {
   const providers = mrActionProviders();
   if (providers.length === 0) return null;
   return (
-    <span className="flex shrink-0 items-center gap-0.5 pt-1">
+    <span className="flex shrink-0 items-center gap-0.5 pt-0.5">
       {providers.map((Provider, i) => (
         <Provider key={i} mr={mr} env={env} />
       ))}
@@ -1496,11 +1512,33 @@ function MrActions({ mr, env }: { mr: MrRef; env: MrRowEnv }) {
   );
 }
 
+/** The docker-style status dot in front of an MR/PR row — `mrStatusTone` coloured. */
+export function MrStatusDot({ facts }: { facts: MrStatusFacts }) {
+  const { tone, reasons } = mrStatusTone(facts);
+  return (
+    <span
+      className="mt-1 h-2 w-2 shrink-0 rounded-full"
+      style={{ background: NAMED_CHIP_COLORS[tone] }}
+      data-tip={reasons.join(' · ')}
+    />
+  );
+}
+
 function MrRow({ mr, badge, env, showDescription = true }: { showDescription?: boolean; mr: GlabMrItem; badge?: string; env: MrRowEnv }) {
   const threads = openThreads(mr);
   return (
-    <div className="flex items-start gap-1 rounded px-2 py-0.5 transition hover:bg-[var(--surface)]">
-      <div className="min-w-0 flex-1 py-1 text-xs text-[var(--text-primary)]">
+    <div className="flex items-start gap-2 rounded px-3 py-1 transition hover:bg-[var(--surface)]">
+      <MrStatusDot
+        facts={{
+          draft: mr.draft,
+          conflicts: mr.conflicts,
+          pipeline: mr.pipeline,
+          mergeStatus: mr.mergeStatus,
+          openThreads: threads,
+          threadSummary: mr.threadSummary,
+        }}
+      />
+      <div className="min-w-0 flex-1 text-xs text-[var(--text-primary)]">
         <a
           href={mr.url}
           target="_blank"
@@ -1556,6 +1594,7 @@ function MrRow({ mr, badge, env, showDescription = true }: { showDescription?: b
 
 function MrSection({
   title,
+  collapseKey,
   mrs,
   count,
   total,
@@ -1565,6 +1604,8 @@ function MrSection({
 }: {
   showDescriptions: boolean;
   title: string;
+  /** `useCollapsedGroup` key — namespaced per plugin (`glab-mr:mine`, …). */
+  collapseKey: string;
   mrs: GlabMrItem[];
   count: number;
   total: number;
@@ -1572,40 +1613,31 @@ function MrSection({
   marker?: (mr: GlabMrItem) => string | null;
   env: MrRowEnv;
 }) {
+  const isCollapsed = useCollapsedGroup(collapseKey);
   return (
-    <div className="mb-4">
-      <div className="mb-1 flex items-baseline gap-2 px-2 text-[11px] text-[var(--text-secondary)]">
-        <span>{title}</span>
-        <span className={count > 0 ? 'font-semibold text-[var(--orange)]' : ''}>
+    <div>
+      <button
+        type="button"
+        onClick={() => toggleCollapsedGroup(collapseKey)}
+        className="flex w-full items-center gap-1 px-2 pb-0.5 pt-1 text-[11px] font-semibold text-[var(--text-secondary)]"
+      >
+        {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+        {title}
+        <span className={`font-normal ${count > 0 ? 'font-semibold text-[var(--orange)]' : ''}`}>
           {count}/{total}
         </span>
-      </div>
-      {mrs.length === 0 ? (
-        <div className="px-2 py-1 text-xs italic text-[var(--text-secondary)]">none</div>
-      ) : (
-        <div className="flex flex-col gap-0.5">
-          {mrs.map((mr) => (
-            <MrRow key={mr.key} mr={mr} badge={marker?.(mr) ?? undefined} env={env} showDescription={showDescriptions} />
-          ))}
-        </div>
-      )}
+      </button>
+      {!isCollapsed &&
+        (mrs.length === 0 ? (
+          <div className="px-3 py-1 text-xs italic text-[var(--text-secondary)]">none</div>
+        ) : (
+          <div className="border-l border-[var(--border)]" style={{ marginLeft: '14px' }}>
+            {mrs.map((mr) => (
+              <MrRow key={mr.key} mr={mr} badge={marker?.(mr) ?? undefined} env={env} showDescription={showDescriptions} />
+            ))}
+          </div>
+        ))}
     </div>
-  );
-}
-
-function sortMine(mrs: GlabMrItem[]): GlabMrItem[] {
-  return [...mrs].sort(
-    (a, b) =>
-      Number(mrNeedsAction(b)) - Number(mrNeedsAction(a)) ||
-      b.updatedAt.localeCompare(a.updatedAt),
-  );
-}
-
-function sortReview(mrs: GlabMrItem[], me: string): GlabMrItem[] {
-  return [...mrs].sort(
-    (a, b) =>
-      Number(mrWaitingForMe(b, me)) - Number(mrWaitingForMe(a, me)) ||
-      b.updatedAt.localeCompare(a.updatedAt),
   );
 }
 
@@ -1614,20 +1646,35 @@ function GlabMrView({
   env,
   settings,
   selectedSessionId,
-  showDescriptions = true,
-  onToggleDescriptions,
+  appState,
+  updateAppState,
 }: {
-  showDescriptions?: boolean;
-  onToggleDescriptions?: () => void;
   close: () => void;
   env: MrRowEnv;
   /** The plugin's settings — carries `hostname`; without it the CLI queries its default host. */
-  settings?: { hostname?: unknown };
+  settings?: { hostname?: unknown; staleDays?: unknown };
   /** The session selected in the panel — hosts the sign-in shell of the onboarding. */
   selectedSessionId?: string;
+  appState: unknown;
+  updateAppState: (patch: Record<string, unknown>) => void;
 }) {
   const data = useMrOverview();
   const me = data.username ?? '';
+  const state = (appState ?? {}) as {
+    showDescriptions?: boolean;
+    query?: string;
+    hideDrafts?: boolean;
+    hideStale?: boolean;
+    sort?: string;
+  };
+  const showDescriptions = state.showDescriptions !== false;
+  const query = state.query ?? '';
+  const hideDrafts = state.hideDrafts === true;
+  const hideStale = state.hideStale === true;
+  const sort: MrSortMode = (MR_SORT_MODES as string[]).includes(state.sort ?? '')
+    ? (state.sort as MrSortMode)
+    : 'attention';
+  const staleDays = typeof settings?.staleDays === 'number' && settings.staleDays > 0 ? settings.staleDays : 14;
   // Onboarding helpers: write the `hostname` setting, run the sign-in in a
   // shell tab of the selected (else first) session.
   const pluginSettingsCtx = usePluginSettingsOptional();
@@ -1641,10 +1688,24 @@ function GlabMrView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const mine = sortMine(data.mine);
-  const review = sortReview(data.review, me);
+  const filter = { query, hideDrafts, hideStale, staleDays };
+  const mine = sortMrs(data.mine.filter((m) => mrVisible(m, filter)), sort, mrNeedsAction);
+  const review = sortMrs(data.review.filter((m) => mrVisible(m, filter)), sort, (m) =>
+    mrWaitingForMe(m, me),
+  );
   const mineAction = mine.filter((m) => mrNeedsAction(m)).length;
   const reviewWaiting = review.filter((m) => mrWaitingForMe(m, me)).length;
+  const hiddenCount = [...data.mine, ...data.review].filter((m) =>
+    mrHiddenByFlags(m, filter),
+  ).length;
+  const sortIcon =
+    sort === 'newest' ? (
+      <ArrowDownWideNarrow className="h-3.5 w-3.5" />
+    ) : sort === 'oldest' ? (
+      <ArrowUpNarrowWide className="h-3.5 w-3.5" />
+    ) : (
+      <Zap className="h-3.5 w-3.5" />
+    );
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
@@ -1658,22 +1719,59 @@ function GlabMrView({
           </PanelHeaderChip>
         }
       >
+        <div className="min-w-0 flex-1">
+          <PanelSearch
+            value={query}
+            onChange={(v) => updateAppState({ query: v })}
+            placeholder={t`Filter merge requests…`}
+          />
+        </div>
+        <PanelHeaderButton
+          title={
+            sort === 'attention'
+              ? t`Sort: attention first`
+              : sort === 'newest'
+                ? t`Sort: newest first`
+                : t`Sort: oldest first`
+          }
+          onClick={() =>
+            updateAppState({
+              sort: MR_SORT_MODES[(MR_SORT_MODES.indexOf(sort) + 1) % MR_SORT_MODES.length],
+            })
+          }
+        >
+          {sortIcon}
+        </PanelHeaderButton>
+        <PanelHeaderButton
+          title={hideDrafts ? t`Show drafts` : t`Hide drafts`}
+          onClick={() => updateAppState({ hideDrafts: !hideDrafts })}
+          active={!hideDrafts}
+          pressed={!hideDrafts}
+        >
+          <PenLine className="h-3.5 w-3.5" />
+        </PanelHeaderButton>
+        <PanelHeaderButton
+          title={hideStale ? t`Show inactive merge requests` : t`Hide merge requests with no activity for ${staleDays} days`}
+          onClick={() => updateAppState({ hideStale: !hideStale })}
+          active={!hideStale}
+          pressed={!hideStale}
+        >
+          <History className="h-3.5 w-3.5" />
+        </PanelHeaderButton>
+        <PanelHeaderButton
+          title={showDescriptions ? 'Hide descriptions' : 'Show descriptions'}
+          onClick={() => updateAppState({ showDescriptions: !showDescriptions })}
+          active={showDescriptions}
+          pressed={showDescriptions}
+        >
+          <Text className="h-3.5 w-3.5" />
+        </PanelHeaderButton>
         {data.fetchedAt && (
           <span className="text-[11px] text-[var(--text-secondary)]">
             updated {Math.max(0, Math.round((Date.now() - data.fetchedAt) / 1000))}s ago
           </span>
         )}
         <PanelHeaderSpacer />
-        {onToggleDescriptions && (
-          <PanelHeaderButton
-            title={showDescriptions ? 'Hide descriptions' : 'Show descriptions'}
-            onClick={onToggleDescriptions}
-            active={showDescriptions}
-            pressed={showDescriptions}
-          >
-            <Text className="h-3.5 w-3.5" />
-          </PanelHeaderButton>
-        )}
         <button
           type="button"
           onClick={() => void refreshMrOverview(settings)}
@@ -1693,7 +1791,22 @@ function GlabMrView({
           <X className="h-3.5 w-3.5" />
         </button>
       </PanelHeader>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+      <div className="min-h-0 flex-1 overflow-y-auto py-1">
+        {hiddenCount > 0 && (
+          <button
+            type="button"
+            onClick={() => updateAppState({ hideDrafts: false, hideStale: false })}
+            data-tip={t`Show drafts and inactive merge requests`}
+            className="mx-3 mb-1 mt-1 flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--raised)] px-2.5 py-1.5 text-left text-[11px] text-[var(--text-secondary)] shadow-[0_0_0_1px_var(--hairline)] transition-colors duration-[var(--dur-1)] hover:text-[var(--text-primary)]"
+          >
+            <History className="h-3 w-3 shrink-0 text-[var(--orange)]" />
+            <Plural
+              value={hiddenCount}
+              one="# merge request is hidden by the filters — show"
+              other="# merge requests are hidden by the filters — show"
+            />
+          </button>
+        )}
         {data.status === 'error' && data.failure !== 'error' ? (
           <ForgeSetup
             cli="glab"
@@ -1720,7 +1833,7 @@ function GlabMrView({
             onRetry={() => void refreshMrOverview(settings)}
           />
         ) : data.status === 'error' ? (
-          <div className="rounded-[var(--radius-lg)] bg-[var(--raised)] p-3.5 text-xs leading-relaxed text-[var(--text-primary)] shadow-[0_0_0_1px_var(--hairline)]">
+          <div className="m-3 rounded-[var(--radius-lg)] bg-[var(--raised)] p-3.5 text-xs leading-relaxed text-[var(--text-primary)] shadow-[0_0_0_1px_var(--hairline)]">
             <div className="mb-1 font-semibold text-[var(--red)]">Failed to load merge requests</div>
             <div className="mb-2 text-[var(--text-secondary)]">{data.error}</div>
             {isAuthHintRelevant('glab', data.error) && (
@@ -1736,6 +1849,7 @@ function GlabMrView({
           <>
             <MrSection
               title={t`Assigned to me / authored without assignee`}
+              collapseKey="glab-mr:mine"
               mrs={mine}
               count={mineAction}
               total={mine.length}
@@ -1745,6 +1859,7 @@ function GlabMrView({
             />
             <MrSection
               title={t`Review requested`}
+              collapseKey="glab-mr:review"
               mrs={review}
               count={reviewWaiting}
               total={review.length}
@@ -1753,7 +1868,7 @@ function GlabMrView({
               showDescriptions={showDescriptions}
             />
             {data.status === 'loading' && (
-              <div className="px-2 text-[11px] text-[var(--text-tertiary)]">Refreshing…</div>
+              <div className="px-3 text-[11px] text-[var(--text-tertiary)]">Refreshing…</div>
             )}
           </>
         )}
@@ -1803,6 +1918,14 @@ export const glabMrPlugin: SessionViewPlugin = {
       description: 'How often the app-wide MR list is polled.',
       type: 'number',
       default: 120,
+    },
+    {
+      key: 'staleDays',
+      label: 'Stale after (days)',
+      description:
+        'MRs with no update or thread comment for this long count as inactive for the stale filter in the MR view.',
+      type: 'number',
+      default: 14,
     },
     {
       key: 'watchMrChanges',
@@ -1918,13 +2041,9 @@ export const glabMrPlugin: SessionViewPlugin = {
   renderView: ({ pluginSettings, close, sessions, workspaces, selectSession, selectedSessionId, sessionApi, appState, updateAppState }) => (
     <GlabMrView
       close={close}
-      showDescriptions={(appState as { showDescriptions?: boolean } | undefined)?.showDescriptions !== false}
-      onToggleDescriptions={() =>
-        updateAppState({
-          showDescriptions: (appState as { showDescriptions?: boolean } | undefined)?.showDescriptions === false,
-        })
-      }
-      settings={pluginSettings as { hostname?: unknown } | undefined}
+      appState={appState}
+      updateAppState={updateAppState}
+      settings={pluginSettings as { hostname?: unknown; staleDays?: unknown } | undefined}
       selectedSessionId={selectedSessionId}
       env={{
         sessions,
