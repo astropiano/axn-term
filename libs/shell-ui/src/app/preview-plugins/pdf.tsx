@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Scaling, ZoomIn, ZoomOut } from 'lucide-reac
 import { extensionMatcher } from './plugin';
 import type { FilePreviewContext, FilePreviewPlugin } from './plugin';
 import { IconButton } from '../IconButton';
+import './pdf.css';
 
 type Pdfjs = typeof import('pdfjs-dist');
 type PdfDocument = Awaited<ReturnType<Pdfjs['getDocument']>['promise']>;
@@ -34,11 +35,17 @@ function PdfPreview({ ctx }: { ctx: FilePreviewContext }) {
   const [error, setError] = useState<string | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const textLayerRef = useRef<HTMLDivElement>(null);
+  // PreviewView recreates ctx on visibility/plugin-settings churn; the
+  // document identity is resolvedPath — re-parse only when the file changes.
+  const docPath = ctx.resolvedPath;
+  const ctxRef = useRef(ctx);
+  ctxRef.current = ctx;
 
   useEffect(() => {
     let live = true;
     let loading: ReturnType<Pdfjs['getDocument']> | undefined;
-    ctx
+    ctxRef.current
       .readBytes()
       .then((data) =>
         loadPdfjs().then((pdfjs) => {
@@ -62,7 +69,7 @@ function PdfPreview({ ctx }: { ctx: FilePreviewContext }) {
       live = false;
       void loading?.destroy();
     };
-  }, [ctx]);
+  }, [docPath]);
 
   // Refit on resize while fit-width is active.
   useEffect(() => {
@@ -76,12 +83,14 @@ function PdfPreview({ ctx }: { ctx: FilePreviewContext }) {
   useEffect(() => {
     const canvas = canvasRef.current;
     const host = hostRef.current;
-    if (!doc || !canvas || !host) return;
+    const layer = textLayerRef.current;
+    if (!doc || !canvas || !host || !layer) return;
     let cancelled = false;
     const task: { current: ReturnType<PdfPage['render']> | null } = { current: null };
+    const textLayer: { current: InstanceType<Pdfjs['TextLayer']> | null } = { current: null };
     void doc
       .getPage(pageNum)
-      .then((pdfPage) => {
+      .then(async (pdfPage) => {
         if (cancelled) return;
         const effective = fitWidth
           ? Math.min(4, Math.max(0.25, (host.clientWidth - 32) / pdfPage.getViewport({ scale: 1 }).width))
@@ -96,6 +105,18 @@ function PdfPreview({ ctx }: { ctx: FilePreviewContext }) {
         task.current.promise.catch(() => {
           // Cancellation throws RenderingCancelledException on nav/zoom.
         });
+        const pdfjs = await loadPdfjs();
+        if (cancelled) return;
+        layer.replaceChildren();
+        layer.style.setProperty('--total-scale-factor', String(effective));
+        textLayer.current = new pdfjs.TextLayer({
+          textContentSource: pdfPage.streamTextContent(),
+          container: layer,
+          viewport,
+        });
+        textLayer.current.render().catch(() => {
+          // Rejects when a newer render superseded this one.
+        });
       })
       .catch((e) => {
         if (!cancelled) setError(String(e));
@@ -103,6 +124,7 @@ function PdfPreview({ ctx }: { ctx: FilePreviewContext }) {
     return () => {
       cancelled = true;
       task.current?.cancel();
+      textLayer.current?.cancel();
     };
   }, [doc, pageNum, scale, fitWidth, resizeTick]);
 
@@ -161,7 +183,10 @@ function PdfPreview({ ctx }: { ctx: FilePreviewContext }) {
           <Scaling className="h-3.5 w-3.5" />
         </IconButton>
       </div>
-      <canvas ref={canvasRef} className="block rounded-[var(--radius-sm)] bg-white shadow-[var(--shadow-pop)]" />
+      <div className="axn-pdf relative">
+        <canvas ref={canvasRef} className="block rounded-[var(--radius-sm)] bg-white shadow-[var(--shadow-pop)]" />
+        <div ref={textLayerRef} className="textLayer" />
+      </div>
     </div>
   );
 }

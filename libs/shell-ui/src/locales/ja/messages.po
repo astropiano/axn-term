@@ -876,7 +876,7 @@ msgstr "ビューに合わせる"
 msgid "Fit to view (0)"
 msgstr "ビューに合わせる (0)"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:157
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:179
 msgid "Fit width"
 msgstr "幅に合わせる"
 
@@ -1273,7 +1273,7 @@ msgstr "このウィンドウの新しいワークスペース「{name}」"
 msgid "New worktree session"
 msgstr "新しい worktree セッション"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:129
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:151
 msgid "Next page"
 msgstr "次のページ"
 
@@ -1599,7 +1599,7 @@ msgstr "プレビュー"
 msgid "Preview unavailable"
 msgstr "プレビューできません"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:119
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:141
 msgid "Previous page"
 msgstr "前のページ"
 
@@ -2413,7 +2413,7 @@ msgstr "worktree を削除 — ブランチ {0} は保持"
 msgid "Your thread"
 msgstr "あなたのスレッド"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:147
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:169
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:193
 msgid "Zoom in"
 msgstr "拡大"
@@ -2422,7 +2422,7 @@ msgstr "拡大"
 msgid "Zoom in (+)"
 msgstr "拡大 (+)"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:137
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:159
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:182
 msgid "Zoom out"
 msgstr "縮小"

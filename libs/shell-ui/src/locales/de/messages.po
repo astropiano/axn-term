@@ -876,7 +876,7 @@ msgstr "An Ansicht anpassen"
 msgid "Fit to view (0)"
 msgstr "An Ansicht anpassen (0)"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:157
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:179
 msgid "Fit width"
 msgstr "Breite anpassen"
 
@@ -1273,7 +1273,7 @@ msgstr "Neuer Workspace „{name}“ in diesem Fenster"
 msgid "New worktree session"
 msgstr "Neue Worktree-Session"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:129
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:151
 msgid "Next page"
 msgstr "Nächste Seite"
 
@@ -1599,7 +1599,7 @@ msgstr "Vorschau"
 msgid "Preview unavailable"
 msgstr "Vorschau nicht verfügbar"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:119
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:141
 msgid "Previous page"
 msgstr "Vorherige Seite"
 
@@ -2413,7 +2413,7 @@ msgstr "Worktree entfernt — Branch {0} bleibt erhalten"
 msgid "Your thread"
 msgstr "Dein Thread"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:147
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:169
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:193
 msgid "Zoom in"
 msgstr "Vergrößern"
@@ -2422,7 +2422,7 @@ msgstr "Vergrößern"
 msgid "Zoom in (+)"
 msgstr "Vergrößern (+)"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:137
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:159
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:182
 msgid "Zoom out"
 msgstr "Verkleinern"

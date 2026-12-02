@@ -876,7 +876,7 @@ msgstr "화면에 맞추기"
 msgid "Fit to view (0)"
 msgstr "화면에 맞추기 (0)"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:157
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:179
 msgid "Fit width"
 msgstr "너비에 맞추기"
 
@@ -1274,7 +1274,7 @@ msgstr "이 창에 새 워크스페이스 “{name}”"
 msgid "New worktree session"
 msgstr "새 워크트리 세션"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:129
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:151
 msgid "Next page"
 msgstr "다음 페이지"
 
@@ -1601,7 +1601,7 @@ msgstr "미리보기"
 msgid "Preview unavailable"
 msgstr "미리보기를 사용할 수 없음"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:119
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:141
 msgid "Previous page"
 msgstr "이전 페이지"
 
@@ -2415,7 +2415,7 @@ msgstr "워크트리 삭제됨 — 브랜치 {0} 유지"
 msgid "Your thread"
 msgstr "내 스레드"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:147
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:169
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:193
 msgid "Zoom in"
 msgstr "확대"
@@ -2424,7 +2424,7 @@ msgstr "확대"
 msgid "Zoom in (+)"
 msgstr "확대 (+)"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:137
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:159
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:182
 msgid "Zoom out"
 msgstr "축소"
