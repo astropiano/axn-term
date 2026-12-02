@@ -876,7 +876,7 @@ msgstr "Adatta alla vista"
 msgid "Fit to view (0)"
 msgstr "Adatta alla vista (0)"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:179
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:361
 msgid "Fit width"
 msgstr "Adatta alla larghezza"
 
@@ -932,6 +932,11 @@ msgstr "GitHub usa il tuo accesso gh. Esegui gh auth login e, per le board dei p
 #: libs/shell-ui/src/app/session-plugins/glabIssues.tsx:135
 msgid "GitLab uses your glab login. Run glab auth login."
 msgstr "GitLab usa il tuo accesso glab. Esegui glab auth login."
+
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:331
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:332
+msgid "Go to page"
+msgstr "Vai alla pagina"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:484
 msgid "Hide empty"
@@ -1273,7 +1278,7 @@ msgstr "Nuovo workspace «{name}» in questa finestra"
 msgid "New worktree session"
 msgstr "Nuova sessione worktree"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:151
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:338
 msgid "Next page"
 msgstr "Pagina successiva"
 
@@ -1599,7 +1604,7 @@ msgstr "Anteprima"
 msgid "Preview unavailable"
 msgstr "Anteprima non disponibile"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:141
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:315
 msgid "Previous page"
 msgstr "Pagina precedente"
 
@@ -2413,7 +2418,7 @@ msgstr "worktree rimosso — branch {0} conservato"
 msgid "Your thread"
 msgstr "Il tuo thread"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:169
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:354
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:193
 msgid "Zoom in"
 msgstr "Ingrandisci"
@@ -2422,7 +2427,7 @@ msgstr "Ingrandisci"
 msgid "Zoom in (+)"
 msgstr "Ingrandisci (+)"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:159
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:346
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:182
 msgid "Zoom out"
 msgstr "Riduci"

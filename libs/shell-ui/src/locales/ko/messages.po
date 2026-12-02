@@ -876,7 +876,7 @@ msgstr "화면에 맞추기"
 msgid "Fit to view (0)"
 msgstr "화면에 맞추기 (0)"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:179
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:361
 msgid "Fit width"
 msgstr "너비에 맞추기"
 
@@ -932,6 +932,11 @@ msgstr "GitHub는 gh 로그인을 사용합니다. gh auth login을 실행하고
 #: libs/shell-ui/src/app/session-plugins/glabIssues.tsx:135
 msgid "GitLab uses your glab login. Run glab auth login."
 msgstr "GitLab은 glab 로그인을 사용합니다. glab auth login을 실행하세요."
+
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:331
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:332
+msgid "Go to page"
+msgstr "페이지로 이동"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:484
 msgid "Hide empty"
@@ -1274,7 +1279,7 @@ msgstr "이 창에 새 워크스페이스 “{name}”"
 msgid "New worktree session"
 msgstr "새 워크트리 세션"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:151
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:338
 msgid "Next page"
 msgstr "다음 페이지"
 
@@ -1601,7 +1606,7 @@ msgstr "미리보기"
 msgid "Preview unavailable"
 msgstr "미리보기를 사용할 수 없음"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:141
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:315
 msgid "Previous page"
 msgstr "이전 페이지"
 
@@ -2415,7 +2420,7 @@ msgstr "워크트리 삭제됨 — 브랜치 {0} 유지"
 msgid "Your thread"
 msgstr "내 스레드"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:169
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:354
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:193
 msgid "Zoom in"
 msgstr "확대"
@@ -2424,7 +2429,7 @@ msgstr "확대"
 msgid "Zoom in (+)"
 msgstr "확대 (+)"
 
-#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:159
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:346
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:182
 msgid "Zoom out"
 msgstr "축소"
