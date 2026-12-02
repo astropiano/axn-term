@@ -876,6 +876,10 @@ msgstr "An Ansicht anpassen"
 msgid "Fit to view (0)"
 msgstr "An Ansicht anpassen (0)"
 
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:157
+msgid "Fit width"
+msgstr "Breite anpassen"
+
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:44
 msgid "Fix the path or open the session in your home folder."
 msgstr "Korrigiere den Pfad oder öffne die Session im Home-Ordner."
@@ -1269,6 +1273,10 @@ msgstr "Neuer Workspace „{name}“ in diesem Fenster"
 msgid "New worktree session"
 msgstr "Neue Worktree-Session"
 
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:129
+msgid "Next page"
+msgstr "Nächste Seite"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:648
 #~ msgid "No board was found for the Jira project keys in your jira settings."
 #~ msgstr "Für die Jira-Projektschlüssel in deinen Jira-Einstellungen wurde kein Board gefunden."
@@ -1590,6 +1598,10 @@ msgstr "Vorschau"
 #: libs/shell-ui/src/PathActionMenu.tsx:49
 msgid "Preview unavailable"
 msgstr "Vorschau nicht verfügbar"
+
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:119
+msgid "Previous page"
+msgstr "Vorherige Seite"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:34
 msgid "Priority"
@@ -2401,6 +2413,7 @@ msgstr "Worktree entfernt — Branch {0} bleibt erhalten"
 msgid "Your thread"
 msgstr "Dein Thread"
 
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:147
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:193
 msgid "Zoom in"
 msgstr "Vergrößern"
@@ -2409,6 +2422,7 @@ msgstr "Vergrößern"
 msgid "Zoom in (+)"
 msgstr "Vergrößern (+)"
 
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:137
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:182
 msgid "Zoom out"
 msgstr "Verkleinern"

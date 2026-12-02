@@ -876,6 +876,10 @@ msgstr "화면에 맞추기"
 msgid "Fit to view (0)"
 msgstr "화면에 맞추기 (0)"
 
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:157
+msgid "Fit width"
+msgstr "너비에 맞추기"
+
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:44
 msgid "Fix the path or open the session in your home folder."
 msgstr "경로를 수정하거나 홈 폴더에서 세션을 여세요."
@@ -1270,6 +1274,10 @@ msgstr "이 창에 새 워크스페이스 “{name}”"
 msgid "New worktree session"
 msgstr "새 워크트리 세션"
 
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:129
+msgid "Next page"
+msgstr "다음 페이지"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:648
 #~ msgid "No board was found for the Jira project keys in your jira settings."
 #~ msgstr "jira 설정의 Jira 프로젝트 키에 해당하는 보드가 없습니다."
@@ -1592,6 +1600,10 @@ msgstr "미리보기"
 #: libs/shell-ui/src/PathActionMenu.tsx:49
 msgid "Preview unavailable"
 msgstr "미리보기를 사용할 수 없음"
+
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:119
+msgid "Previous page"
+msgstr "이전 페이지"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:34
 msgid "Priority"
@@ -2403,6 +2415,7 @@ msgstr "워크트리 삭제됨 — 브랜치 {0} 유지"
 msgid "Your thread"
 msgstr "내 스레드"
 
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:147
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:193
 msgid "Zoom in"
 msgstr "확대"
@@ -2411,6 +2424,7 @@ msgstr "확대"
 msgid "Zoom in (+)"
 msgstr "확대 (+)"
 
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:137
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:182
 msgid "Zoom out"
 msgstr "축소"
