@@ -167,11 +167,20 @@ program use `axn-term session …` above:
   drive the workflow. Print the marker with the token expanded, e.g.
   `echo "axn-workflow-state[$AXN_WORKFLOW_TOKEN]: review"`.
 - `axn-workflow run [action]` — run a named action of the current state
-  (name optional when the state has exactly one). Two more whole-line output
+  (name optional when the state has exactly one). More whole-line output
   markers extend the handoff protocol: `axn-workflow-run[<token>]: <name>` asks the
-  plugin to fire that action (equivalent of pressing its Run button), and
+  plugin to fire that action (equivalent of pressing its Run button),
   `axn-workflow-check[<token>]: <name> <rc>` reports a check result for a command
-  action — `<state>:<name> <rc>` addresses a check on another state.
+  action — `<state>:<name> <rc>` addresses a check on another state — and
+  `axn-workflow-eval[<token>]: <name> <pass|fail|score>` records an eval
+  (an optional trailing number is the score) — evals feed `when: { eval }`
+  transition gates, so report them before moving on.
+- `axn-workflow view` — open the session's pipeline tab (state lanes,
+  checks, evals, autopilot control).
+- `axn-workflow auto [until <state>|stop]` — autopilot: run the current
+  state's actions and keep advancing through open transitions until
+  `<state>` (default: the last state). Stops on a failed check or when no
+  transition gate is open. `stop` disarms.
 - `axn-workflow` — echo the session's bound workflow/state;
   `axn-workflow stop` — clear the binding. Both need
   `dev-workflow.enabled: true`; see docs/dev-workflow.md.
