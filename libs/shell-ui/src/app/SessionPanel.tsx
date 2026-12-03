@@ -1557,7 +1557,6 @@ export function SessionItem({
             onOpenSubShell={(folder) => onOpenSubShell(session.id, undefined, folder.path, folder.name)}
             onBrowse={(folder) => onOpenBrowser(session.id, folder.path)}
             onRemove={(path) => updateSession(session.id, { relatedFolders: removeRelatedFolder(session, path) })}
-            onAdd={pickRelatedFolder}
           />
         ) : null;
       default:

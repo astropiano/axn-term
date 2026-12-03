@@ -23,7 +23,7 @@ import type {
   SessionViewContext,
   SessionViewPlugin,
 } from './plugin';
-import type { ShellSession, SessionAttention} from '../../types';
+import type { RepoInfo, ShellSession, SessionAttention} from '../../types';
 import {
   createMrPeopleCache,
   mrActionProviders,
@@ -572,12 +572,15 @@ async function fetchBranchMrs(
   return mrs;
 }
 
+/** glab-mr's state for one related folder: its open MRs, else the merged one. */
+type RelatedMrState = { mrs?: SessionMr[]; merged?: SessionMerged | null };
+
 async function refreshSessionMrs(ctx: SessionViewContext & PluginApi) {
   const session = ctx.getSession();
   const root = session.repo?.root;
   const branch = session.repo?.branch;
   const state = ctx.pluginState as
-    | { mrs?: SessionMr[]; merged?: SessionMerged | null; related?: Record<string, { mrs?: SessionMr[] }> }
+    | { mrs?: SessionMr[]; merged?: SessionMerged | null; related?: Record<string, RelatedMrState> }
     | undefined;
   const hostname = (ctx.pluginSettings as { hostname?: unknown } | undefined)?.hostname;
   const isGitLab = (remote: string | undefined) => forgeOfRemote(remote, { gitlab: hostname }) !== 'github';
@@ -595,13 +598,15 @@ async function refreshSessionMrs(ctx: SessionViewContext & PluginApi) {
   }
 
   // Each related folder's branch (the related-folders capability's state).
-  const related: Record<string, { mrs: SessionMr[] }> = {};
+  const related: Record<string, RelatedMrState> = {};
   for (const folder of readRelatedFolders(session)) {
     const r = folder.repo;
     if (!r?.root || !r.branch || !isGitLab(r.remote)) continue;
     const mrs = await fetchBranchMrs(ctx, r.root, r.branch, hostname);
-    if (mrs) related[folder.path] = { mrs };
-    else if (state?.related?.[folder.path]) related[folder.path] = { mrs: state.related[folder.path].mrs ?? [] };
+    if (mrs) {
+      // a merged branch keeps its chip, as the session's own does
+      related[folder.path] = { mrs, merged: mrs.length === 0 ? await mergedFor(ctx, r.root, r.branch, r) : null };
+    } else if (state?.related?.[folder.path]) related[folder.path] = state.related[folder.path];
   }
   if (Object.keys(related).length > 0 || Object.keys(state?.related ?? {}).length > 0) patch.related = related;
 
@@ -613,6 +618,7 @@ async function mergedFor(
   ctx: SessionViewContext & PluginApi,
   root: string,
   branch: string,
+  repo: RepoInfo | undefined = ctx.getSession().repo,
 ): Promise<SessionMerged | null> {
   let list: RawMrListItem[];
   try {
@@ -635,7 +641,7 @@ async function mergedFor(
       : [],
   );
   return (
-    (await findMerged(candidates, (script) => ctx.exec(script, root), repoSig(ctx.getSession().repo))) ?? null
+    (await findMerged(candidates, (script) => ctx.exec(script, root), repoSig(repo))) ?? null
   );
 }
 
@@ -1951,24 +1957,30 @@ export const glabMrPlugin: SessionViewPlugin = {
       label: 'GitLab merge request',
       kind: 'inline',
       value: ({ folder, folderState }) => {
-        const mrs = (folderState as { mrs?: SessionMr[] } | undefined)?.mrs ?? [];
-        if (mrs.length === 0) return null;
+        const { mrs = [], merged } = (folderState as RelatedMrState | undefined) ?? {};
+        if (mrs.length === 0) {
+          return merged ? <SessionMergedChip forge="GitLab" icon={<GitMerge className="h-2.5 w-2.5" />} merged={merged} /> : null;
+        }
         return <SessionMrChip forge="GitLab" icon={<GitMerge className="h-2.5 w-2.5" />} items={mrs} label={folder.name} />;
       },
-      tip: ({ folderState }) => {
-        const mrs = (folderState as { mrs?: SessionMr[] } | undefined)?.mrs ?? [];
-        return mrs.length ? `${mrs[0].reference}: open merge request — ${mrs[0].title}` : null;
+      tip: ({ folder, folderState }) => {
+        const { mrs = [], merged } = (folderState as RelatedMrState | undefined) ?? {};
+        if (mrs.length) return `${mrs[0].reference}: open merge request — ${mrs[0].title}`;
+        return merged ? `${merged.reference}: merged — ${merged.title} (related folder ${folder.name})` : null;
       },
-      search: ({ folderState }) =>
-        ((folderState as { mrs?: SessionMr[] } | undefined)?.mrs ?? []).flatMap((m) => [m.reference, m.title]),
+      search: ({ folderState }) => {
+        const { mrs = [], merged } = (folderState as RelatedMrState | undefined) ?? {};
+        return [...mrs.flatMap((m) => [m.reference, m.title]), ...(merged ? [merged.reference, merged.title] : [])];
+      },
     },
     {
       id: 'mrs',
       label: 'GitLab merge requests',
       kind: 'block',
       value: ({ folderState }) => {
-        const mrs = (folderState as { mrs?: SessionMr[] } | undefined)?.mrs ?? [];
-        return mrs.length ? <SessionMrList mrs={mrs} /> : null;
+        const { mrs = [], merged } = (folderState as RelatedMrState | undefined) ?? {};
+        if (mrs.length) return <SessionMrList mrs={mrs} />;
+        return merged ? <SessionMergedChip forge="GitLab" icon={<GitMerge className="h-2.5 w-2.5" />} merged={merged} /> : null;
       },
     },
   ],

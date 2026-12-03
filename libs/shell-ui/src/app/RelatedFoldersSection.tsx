@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { FolderOpen, FolderPlus, FolderX, MoreHorizontal, SquareTerminal, X } from 'lucide-react';
+import { FolderOpen, FolderX, MoreHorizontal, SquareTerminal, X } from 'lucide-react';
 import { ContextMenu, menuItemClass } from '../ContextMenu';
 import type { RelatedFolder } from './session-plugins/plugin';
 
@@ -19,7 +19,6 @@ export function RelatedFoldersSection({
   onOpenSubShell,
   onBrowse,
   onRemove,
-  onAdd,
 }: {
   folders: RelatedFolder[];
   missing: string[];
@@ -28,11 +27,10 @@ export function RelatedFoldersSection({
   onOpenSubShell?: (folder: RelatedFolder) => void;
   onBrowse?: (folder: RelatedFolder) => void;
   onRemove?: (path: string) => void;
-  onAdd?: () => void;
 }) {
   const { t } = useLingui();
   const [menu, setMenu] = useState<{ x: number; y: number; folder: RelatedFolder } | null>(null);
-  if (folders.length === 0 && missing.length === 0 && !onAdd) return null;
+  if (folders.length === 0 && missing.length === 0) return null;
   const close = () => setMenu(null);
   return (
     <div className="mb-2 flex flex-col gap-1 text-[11px]" data-testid="related-folders">
@@ -97,20 +95,6 @@ export function RelatedFoldersSection({
           )}
         </div>
       ))}
-      {onAdd && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onAdd();
-          }}
-          className="axn-related-box flex items-center gap-1 rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[var(--text-secondary)] hover:bg-[var(--fill-1)] hover:text-[var(--text-primary)]"
-          data-tip={t`Add a related folder`}
-        >
-          <FolderPlus className="h-3 w-3 shrink-0" />
-          <Trans>Add a related folder</Trans>
-        </button>
-      )}
       {menu && (
         <ContextMenu x={menu.x} y={menu.y} onClose={close} className="rounded-[var(--radius-lg)] bg-[var(--elevated)] p-1 shadow-[var(--shadow-pop)]">
           {onOpenSubShell && (

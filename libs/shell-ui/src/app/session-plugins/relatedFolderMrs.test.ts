@@ -89,6 +89,32 @@ describe('glab-mr related folders', () => {
     expect(ctx.exec.mock.calls.some(([, cwd]) => cwd === GONE)).toBe(false);
   });
 
+  it('keeps a related folder’s merged MR when no open one exists', async () => {
+    const s = session('git@gitlab.example.com:g/own.git', { id: 's-merged' });
+    const { ctx, updates } = ctxFor(s, async (cmd, cwd) => {
+      if (/--merged/.test(cmd)) {
+        return cwd === DOCS
+          ? JSON.stringify([
+              { iid: 810, title: 'docs', web_url: 'https://gitlab.example.com/g/docs/-/merge_requests/810', sha: 'abc', merged_at: '2026-12-03T13:12:12Z' },
+            ])
+          : '[]';
+      }
+      if (/mr list/.test(cmd)) return '[]';
+      if (/merge-base --is-ancestor/.test(cmd)) return cwd === DOCS ? 'ancestor 1\nafter 0\ndirty 0\nuntracked 0' : 'ancestor 0';
+      throw new Error('no detail');
+    });
+    glabMrPlugin.onSessionOpen!(ctx as never);
+    await settle();
+    const related = updates.at(-1)!.related as Record<string, { mrs: unknown[]; merged: { reference: string; url: string } | null }>;
+    expect(related[DOCS].mrs).toEqual([]);
+    expect(related[DOCS].merged).toMatchObject({ reference: '!810', url: 'https://gitlab.example.com/g/docs/-/merge_requests/810' });
+    // the merged chip renders for the folder
+    const field = glabMrPlugin.relatedFolderFields!.find((f) => f.id === 'mr')!;
+    const folder = { path: DOCS, name: 'docs' };
+    expect(field.tip!({ folder, folderState: related[DOCS] } as never)).toMatch(/^!810: merged/);
+    expect(field.value({ folder, folderState: related[DOCS] } as never)).not.toBeNull();
+  });
+
   it('leaves a GitHub related folder to gh-pr', async () => {
     const s = session('git@gitlab.example.com:g/own.git', {
       relatedFolderInfo: { [DOCS]: { exists: true, repo: repo(DOCS, 'feat/docs', 'git@github.com:o/docs.git') } },

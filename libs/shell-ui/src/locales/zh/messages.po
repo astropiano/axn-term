@@ -54,7 +54,7 @@ msgstr "已选择 {0} 个会话"
 msgid "{agent} is running in the main checkout — isolate it in a worktree?"
 msgstr "{agent} 正在主检出中运行 — 要隔离到 worktree 吗？"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2486
+#: libs/shell-ui/src/app/SessionPanel.tsx:2485
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount} 个等待中"
 
@@ -91,7 +91,7 @@ msgstr "{n} 个文件"
 msgid "{name} · diagram {n}"
 msgstr "{name} · 图 {n}"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:81
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:79
 msgid "{path} no longer exists"
 msgstr "{path} 已不存在"
 
@@ -131,8 +131,8 @@ msgstr "添加路径或 URL — 或 \"> 命令\" (> 标签 = 命令)"
 
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:108
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:111
-msgid "Add a related folder"
-msgstr "添加相关文件夹"
+#~ msgid "Add a related folder"
+#~ msgstr "添加相关文件夹"
 
 #: libs/shell-ui/src/app/BrowserView.tsx:821
 #: libs/shell-ui/src/app/BrowserView.tsx:866
@@ -223,8 +223,8 @@ msgstr "分配给我"
 msgid "Assigned"
 msgstr "已分配"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1455
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1787
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1461
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1793
 msgid "Assigned to me / authored without assignee"
 msgstr "分配给我 / 无受理人由我创建"
 
@@ -293,7 +293,7 @@ msgstr "两者"
 msgid "Branch"
 msgstr "分支"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:139
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:123
 #: libs/shell-ui/src/app/SessionPanel.tsx:1003
 msgid "Browse folder"
 msgstr "浏览文件夹"
@@ -415,10 +415,10 @@ msgstr "程序写入剪贴板"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:849
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1397
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1398
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1738
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1739
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1403
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1404
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1744
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1745
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:200
@@ -1178,8 +1178,8 @@ msgstr "提及"
 msgid "Merge"
 msgstr "合并"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1475
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1702
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1481
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1708
 msgid "Merge requests"
 msgstr "合并请求"
 
@@ -1223,7 +1223,7 @@ msgstr "上移"
 msgid "needs attention"
 msgstr "需要处理"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1752
+#: libs/shell-ui/src/app/SessionPanel.tsx:1751
 msgid "Needs you"
 msgstr "需要处理"
 
@@ -1239,7 +1239,7 @@ msgstr "新评论"
 msgid "New name for {name}"
 msgstr "{name} 的新名称"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2677
+#: libs/shell-ui/src/app/SessionPanel.tsx:2676
 msgid "New session"
 msgstr "新建会话"
 
@@ -1247,7 +1247,7 @@ msgstr "新建会话"
 msgid "New session button"
 msgstr "新建会话按钮"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2801
+#: libs/shell-ui/src/app/SessionPanel.tsx:2800
 msgid "New session in folder…"
 msgstr "在文件夹中新建会话…"
 
@@ -1470,7 +1470,7 @@ msgstr "打开"
 msgid "Open {title}"
 msgstr "打开{title}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2781
+#: libs/shell-ui/src/app/SessionPanel.tsx:2780
 msgid "Open a saved workspace set file"
 msgstr "打开已保存的工作区集文件"
 
@@ -1525,15 +1525,15 @@ msgstr "打开日志文件夹…"
 msgid "Open preview in a tab"
 msgstr "在标签页中打开预览"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:126
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:110
 msgid "Open sub-shell here"
 msgstr "在此打开子 Shell"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2789
+#: libs/shell-ui/src/app/SessionPanel.tsx:2788
 msgid "Open workspace set from file…"
 msgstr "从文件打开工作区集…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2451
+#: libs/shell-ui/src/app/SessionPanel.tsx:2450
 msgid "Open…"
 msgstr "打开…"
 
@@ -1591,7 +1591,7 @@ msgstr "权限："
 msgid "phones and browsers signed in as the same account can attach"
 msgstr "使用同一账号登录的手机和浏览器可以连接"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2796
+#: libs/shell-ui/src/app/SessionPanel.tsx:2795
 msgid "Pick a folder — the new session starts in it"
 msgstr "选择文件夹 — 新会话在其中启动"
 
@@ -1648,8 +1648,8 @@ msgstr "发布"
 #~ msgid "Publishing \\u2014 connected"
 #~ msgstr "\\u5df2\\u53d1\\u5e03 \\u2014 \\u5df2\\u8fde\\u63a5"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1128
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1361
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1134
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1367
 msgid "Pull requests"
 msgstr "拉取请求"
 
@@ -1682,21 +1682,21 @@ msgstr "最近更新"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:840
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:371
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:372
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1388
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1389
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1729
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1730
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1394
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1395
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1735
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1736
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:253
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:380
 msgid "Refresh"
 msgstr "刷新"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:68
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:66
 msgid "Related folder actions"
 msgstr "相关文件夹操作"
 
 #. placeholder {0}: folder.path
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:52
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:50
 msgid "Related folder: {0}"
 msgstr "相关文件夹：{0}"
 
@@ -1750,7 +1750,7 @@ msgstr "远程访问"
 #~ msgid "Remote control"
 #~ msgstr "\\u8fdc\\u7a0b\\u63a7\\u5236"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:93
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:91
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:471
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:248
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:248
@@ -1761,7 +1761,7 @@ msgstr "移除"
 msgid "Remove icon"
 msgstr "移除图标"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:152
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:136
 msgid "Remove related folder"
 msgstr "移除相关文件夹"
 
@@ -1773,7 +1773,7 @@ msgstr "移除 worktree"
 msgid "Rename {name}"
 msgstr "重命名 {name}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1689
+#: libs/shell-ui/src/app/SessionPanel.tsx:1688
 msgid "Rename session"
 msgstr "重命名会话"
 
@@ -1861,8 +1861,8 @@ msgstr "…"
 msgid "Review"
 msgstr "评审"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1464
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1796
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1470
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1802
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:26
 msgid "Review requested"
 msgstr "请求审阅"
@@ -1892,7 +1892,7 @@ msgid "Run the login in a shell, then check again."
 msgstr "在 Shell 中运行登录命令，然后重新检查。"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:64
-#: libs/shell-ui/src/app/SessionPanel.tsx:2740
+#: libs/shell-ui/src/app/SessionPanel.tsx:2739
 msgid "Running"
 msgstr "运行中"
 
@@ -1908,7 +1908,7 @@ msgstr "已沙箱化 — 无权限（无 shell、文件或终端访问）"
 msgid "Save"
 msgstr "保存"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2447
+#: libs/shell-ui/src/app/SessionPanel.tsx:2446
 msgid "Save workspace set"
 msgstr "保存工作区集"
 
@@ -1973,8 +1973,8 @@ msgstr "服务器地址"
 #~ msgid "Server URL"
 #~ msgstr "服务器 URL"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1725
-#: libs/shell-ui/src/app/SessionPanel.tsx:1727
+#: libs/shell-ui/src/app/SessionPanel.tsx:1724
+#: libs/shell-ui/src/app/SessionPanel.tsx:1726
 msgid "Session actions"
 msgstr "会话操作"
 
@@ -2007,7 +2007,7 @@ msgid "Session: {0}"
 msgstr "会话：{0}"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:285
-#: libs/shell-ui/src/app/SessionPanel.tsx:2735
+#: libs/shell-ui/src/app/SessionPanel.tsx:2734
 msgid "Sessions"
 msgstr "会话"
 
@@ -2051,7 +2051,7 @@ msgstr "Shell"
 msgid "Shell font"
 msgstr "Shell 字体"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2479
+#: libs/shell-ui/src/app/SessionPanel.tsx:2478
 msgid "Show all sessions"
 msgstr "显示所有会话"
 
@@ -2065,7 +2065,7 @@ msgstr "显示代码"
 msgid "Show diagram"
 msgstr "显示图"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2479
+#: libs/shell-ui/src/app/SessionPanel.tsx:2478
 msgid "Show only sessions that need you"
 msgstr "仅显示需要处理的会话"
 

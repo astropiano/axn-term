@@ -54,7 +54,7 @@ msgstr "{0} sessioni selezionate"
 msgid "{agent} is running in the main checkout — isolate it in a worktree?"
 msgstr "{agent} è in esecuzione nel checkout principale — isolarlo in un worktree?"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2486
+#: libs/shell-ui/src/app/SessionPanel.tsx:2485
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount} in attesa"
 
@@ -91,7 +91,7 @@ msgstr "{n} file"
 msgid "{name} · diagram {n}"
 msgstr "{name} · diagramma {n}"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:81
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:79
 msgid "{path} no longer exists"
 msgstr "{path} non esiste più"
 
@@ -131,8 +131,8 @@ msgstr "Aggiungi un percorso o URL — oppure \"> un comando\" (> etichetta = co
 
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:108
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:111
-msgid "Add a related folder"
-msgstr "Aggiungi una cartella correlata"
+#~ msgid "Add a related folder"
+#~ msgstr "Aggiungi una cartella correlata"
 
 #: libs/shell-ui/src/app/BrowserView.tsx:821
 #: libs/shell-ui/src/app/BrowserView.tsx:866
@@ -223,8 +223,8 @@ msgstr "Assegna a me"
 msgid "Assigned"
 msgstr "Assegnato"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1455
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1787
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1461
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1793
 msgid "Assigned to me / authored without assignee"
 msgstr "Assegnate a me / create senza assegnatario"
 
@@ -293,7 +293,7 @@ msgstr "Entrambi"
 msgid "Branch"
 msgstr "Branch"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:139
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:123
 #: libs/shell-ui/src/app/SessionPanel.tsx:1003
 msgid "Browse folder"
 msgstr "Sfoglia cartella"
@@ -415,10 +415,10 @@ msgstr "Scritture negli appunti dai programmi"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:849
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1397
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1398
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1738
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1739
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1403
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1404
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1744
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1745
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:200
@@ -1178,8 +1178,8 @@ msgstr "Menzioni"
 msgid "Merge"
 msgstr "Merge"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1475
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1702
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1481
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1708
 msgid "Merge requests"
 msgstr "Merge request"
 
@@ -1223,7 +1223,7 @@ msgstr "Sposta su"
 msgid "needs attention"
 msgstr "richiede attenzione"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1752
+#: libs/shell-ui/src/app/SessionPanel.tsx:1751
 msgid "Needs you"
 msgstr "Ti aspetta"
 
@@ -1239,7 +1239,7 @@ msgstr "Nuovo commento"
 msgid "New name for {name}"
 msgstr "Nuovo nome per {name}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2677
+#: libs/shell-ui/src/app/SessionPanel.tsx:2676
 msgid "New session"
 msgstr "Nuova sessione"
 
@@ -1247,7 +1247,7 @@ msgstr "Nuova sessione"
 msgid "New session button"
 msgstr "Pulsante nuova sessione"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2801
+#: libs/shell-ui/src/app/SessionPanel.tsx:2800
 msgid "New session in folder…"
 msgstr "Nuova sessione nella cartella…"
 
@@ -1470,7 +1470,7 @@ msgstr "Apri"
 msgid "Open {title}"
 msgstr "Apri {title}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2781
+#: libs/shell-ui/src/app/SessionPanel.tsx:2780
 msgid "Open a saved workspace set file"
 msgstr "Apri un file di set di workspace salvato"
 
@@ -1525,15 +1525,15 @@ msgstr "Apri cartella dei log…"
 msgid "Open preview in a tab"
 msgstr "Apri l'anteprima in una scheda"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:126
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:110
 msgid "Open sub-shell here"
 msgstr "Apri una sotto-shell qui"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2789
+#: libs/shell-ui/src/app/SessionPanel.tsx:2788
 msgid "Open workspace set from file…"
 msgstr "Apri set di workspace da file…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2451
+#: libs/shell-ui/src/app/SessionPanel.tsx:2450
 msgid "Open…"
 msgstr "Apri…"
 
@@ -1591,7 +1591,7 @@ msgstr "permessi:"
 msgid "phones and browsers signed in as the same account can attach"
 msgstr "telefoni e browser con lo stesso account possono collegarsi"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2796
+#: libs/shell-ui/src/app/SessionPanel.tsx:2795
 msgid "Pick a folder — the new session starts in it"
 msgstr "Scegli una cartella — la nuova sessione si avvia lì"
 
@@ -1648,8 +1648,8 @@ msgstr "Pubblicazione"
 #~ msgid "Publishing \\u2014 connected"
 #~ msgstr "Pubblicato \\u2014 connesso"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1128
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1361
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1134
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1367
 msgid "Pull requests"
 msgstr "Pull request"
 
@@ -1682,21 +1682,21 @@ msgstr "Aggiornati di recente"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:840
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:371
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:372
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1388
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1389
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1729
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1730
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1394
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1395
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1735
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1736
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:253
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:380
 msgid "Refresh"
 msgstr "Aggiorna"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:68
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:66
 msgid "Related folder actions"
 msgstr "Azioni della cartella correlata"
 
 #. placeholder {0}: folder.path
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:52
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:50
 msgid "Related folder: {0}"
 msgstr "Cartella correlata: {0}"
 
@@ -1750,7 +1750,7 @@ msgstr "Accesso remoto"
 #~ msgid "Remote control"
 #~ msgstr "Controllo remoto"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:93
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:91
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:471
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:248
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:248
@@ -1761,7 +1761,7 @@ msgstr "Rimuovi"
 msgid "Remove icon"
 msgstr "Rimuovi icona"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:152
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:136
 msgid "Remove related folder"
 msgstr "Rimuovi cartella correlata"
 
@@ -1773,7 +1773,7 @@ msgstr "Rimuovi worktree"
 msgid "Rename {name}"
 msgstr "Rinomina {name}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1689
+#: libs/shell-ui/src/app/SessionPanel.tsx:1688
 msgid "Rename session"
 msgstr "Rinomina sessione"
 
@@ -1861,8 +1861,8 @@ msgstr "Nuovo tentativo…"
 msgid "Review"
 msgstr "Revisione"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1464
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1796
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1470
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1802
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:26
 msgid "Review requested"
 msgstr "Revisione richiesta"
@@ -1892,7 +1892,7 @@ msgid "Run the login in a shell, then check again."
 msgstr "Esegui l'accesso in una shell, poi controlla di nuovo."
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:64
-#: libs/shell-ui/src/app/SessionPanel.tsx:2740
+#: libs/shell-ui/src/app/SessionPanel.tsx:2739
 msgid "Running"
 msgstr "Attive"
 
@@ -1908,7 +1908,7 @@ msgstr "in sandbox — nessun permesso (nessun accesso a shell, file o terminale
 msgid "Save"
 msgstr "Salva"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2447
+#: libs/shell-ui/src/app/SessionPanel.tsx:2446
 msgid "Save workspace set"
 msgstr "Salva set di workspace"
 
@@ -1973,8 +1973,8 @@ msgstr "Indirizzo del server"
 #~ msgid "Server URL"
 #~ msgstr "URL del server"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1725
-#: libs/shell-ui/src/app/SessionPanel.tsx:1727
+#: libs/shell-ui/src/app/SessionPanel.tsx:1724
+#: libs/shell-ui/src/app/SessionPanel.tsx:1726
 msgid "Session actions"
 msgstr "Azioni sessione"
 
@@ -2007,7 +2007,7 @@ msgid "Session: {0}"
 msgstr "Sessione: {0}"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:285
-#: libs/shell-ui/src/app/SessionPanel.tsx:2735
+#: libs/shell-ui/src/app/SessionPanel.tsx:2734
 msgid "Sessions"
 msgstr "Sessioni"
 
@@ -2051,7 +2051,7 @@ msgstr "Shell"
 msgid "Shell font"
 msgstr "Font della shell"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2479
+#: libs/shell-ui/src/app/SessionPanel.tsx:2478
 msgid "Show all sessions"
 msgstr "Mostra tutte le sessioni"
 
@@ -2065,7 +2065,7 @@ msgstr "Mostra il codice"
 msgid "Show diagram"
 msgstr "Mostra il diagramma"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2479
+#: libs/shell-ui/src/app/SessionPanel.tsx:2478
 msgid "Show only sessions that need you"
 msgstr "Mostra solo le sessioni che ti aspettano"
 
