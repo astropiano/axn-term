@@ -54,7 +54,7 @@ msgstr "已选择 {0} 个会话"
 msgid "{agent} is running in the main checkout — isolate it in a worktree?"
 msgstr "{agent} 正在主检出中运行 — 要隔离到 worktree 吗？"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2429
+#: libs/shell-ui/src/app/SessionPanel.tsx:2435
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount} 个等待中"
 
@@ -1214,7 +1214,7 @@ msgstr "上移"
 msgid "needs attention"
 msgstr "需要处理"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1707
+#: libs/shell-ui/src/app/SessionPanel.tsx:1713
 msgid "Needs you"
 msgstr "需要处理"
 
@@ -1230,7 +1230,7 @@ msgstr "新评论"
 msgid "New name for {name}"
 msgstr "{name} 的新名称"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2620
+#: libs/shell-ui/src/app/SessionPanel.tsx:2626
 msgid "New session"
 msgstr "新建会话"
 
@@ -1238,7 +1238,7 @@ msgstr "新建会话"
 msgid "New session button"
 msgstr "新建会话按钮"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2744
+#: libs/shell-ui/src/app/SessionPanel.tsx:2750
 msgid "New session in folder…"
 msgstr "在文件夹中新建会话…"
 
@@ -1461,7 +1461,7 @@ msgstr "打开"
 msgid "Open {title}"
 msgstr "打开{title}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2724
+#: libs/shell-ui/src/app/SessionPanel.tsx:2730
 msgid "Open a saved workspace set file"
 msgstr "打开已保存的工作区集文件"
 
@@ -1520,11 +1520,11 @@ msgstr "在标签页中打开预览"
 msgid "Open sub-shell here"
 msgstr "在此打开子 Shell"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2732
+#: libs/shell-ui/src/app/SessionPanel.tsx:2738
 msgid "Open workspace set from file…"
 msgstr "从文件打开工作区集…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2394
+#: libs/shell-ui/src/app/SessionPanel.tsx:2400
 msgid "Open…"
 msgstr "打开…"
 
@@ -1582,7 +1582,7 @@ msgstr "权限："
 msgid "phones and browsers signed in as the same account can attach"
 msgstr "使用同一账号登录的手机和浏览器可以连接"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2739
+#: libs/shell-ui/src/app/SessionPanel.tsx:2745
 msgid "Pick a folder — the new session starts in it"
 msgstr "选择文件夹 — 新会话在其中启动"
 
@@ -1764,7 +1764,7 @@ msgstr "移除 worktree"
 msgid "Rename {name}"
 msgstr "重命名 {name}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1647
+#: libs/shell-ui/src/app/SessionPanel.tsx:1650
 msgid "Rename session"
 msgstr "重命名会话"
 
@@ -1883,7 +1883,7 @@ msgid "Run the login in a shell, then check again."
 msgstr "在 Shell 中运行登录命令，然后重新检查。"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:64
-#: libs/shell-ui/src/app/SessionPanel.tsx:2683
+#: libs/shell-ui/src/app/SessionPanel.tsx:2689
 msgid "Running"
 msgstr "运行中"
 
@@ -1899,7 +1899,7 @@ msgstr "已沙箱化 — 无权限（无 shell、文件或终端访问）"
 msgid "Save"
 msgstr "保存"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2390
+#: libs/shell-ui/src/app/SessionPanel.tsx:2396
 msgid "Save workspace set"
 msgstr "保存工作区集"
 
@@ -1964,8 +1964,8 @@ msgstr "服务器地址"
 #~ msgid "Server URL"
 #~ msgstr "服务器 URL"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1683
-#: libs/shell-ui/src/app/SessionPanel.tsx:1685
+#: libs/shell-ui/src/app/SessionPanel.tsx:1686
+#: libs/shell-ui/src/app/SessionPanel.tsx:1688
 msgid "Session actions"
 msgstr "会话操作"
 
@@ -1998,7 +1998,7 @@ msgid "Session: {0}"
 msgstr "会话：{0}"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:285
-#: libs/shell-ui/src/app/SessionPanel.tsx:2678
+#: libs/shell-ui/src/app/SessionPanel.tsx:2684
 msgid "Sessions"
 msgstr "会话"
 
@@ -2042,7 +2042,7 @@ msgstr "Shell"
 msgid "Shell font"
 msgstr "Shell 字体"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2422
+#: libs/shell-ui/src/app/SessionPanel.tsx:2428
 msgid "Show all sessions"
 msgstr "显示所有会话"
 
@@ -2056,7 +2056,7 @@ msgstr "显示代码"
 msgid "Show diagram"
 msgstr "显示图"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2422
+#: libs/shell-ui/src/app/SessionPanel.tsx:2428
 msgid "Show only sessions that need you"
 msgstr "仅显示需要处理的会话"
 

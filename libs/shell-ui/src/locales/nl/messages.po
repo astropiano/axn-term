@@ -54,7 +54,7 @@ msgstr "{0} sessies geselecteerd"
 msgid "{agent} is running in the main checkout — isolate it in a worktree?"
 msgstr "{agent} draait in de hoofd-checkout — isoleren in een worktree?"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2429
+#: libs/shell-ui/src/app/SessionPanel.tsx:2435
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount} wachtend"
 
@@ -1214,7 +1214,7 @@ msgstr "Omhoog verplaatsen"
 msgid "needs attention"
 msgstr "vraagt aandacht"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1707
+#: libs/shell-ui/src/app/SessionPanel.tsx:1713
 msgid "Needs you"
 msgstr "Wacht op jou"
 
@@ -1230,7 +1230,7 @@ msgstr "Nieuwe reactie"
 msgid "New name for {name}"
 msgstr "Nieuwe naam voor {name}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2620
+#: libs/shell-ui/src/app/SessionPanel.tsx:2626
 msgid "New session"
 msgstr "Nieuwe sessie"
 
@@ -1238,7 +1238,7 @@ msgstr "Nieuwe sessie"
 msgid "New session button"
 msgstr "Knop nieuwe sessie"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2744
+#: libs/shell-ui/src/app/SessionPanel.tsx:2750
 msgid "New session in folder…"
 msgstr "Nieuwe sessie in map…"
 
@@ -1461,7 +1461,7 @@ msgstr "Openen"
 msgid "Open {title}"
 msgstr "{title} openen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2724
+#: libs/shell-ui/src/app/SessionPanel.tsx:2730
 msgid "Open a saved workspace set file"
 msgstr "Opgeslagen workspace-setbestand openen"
 
@@ -1520,11 +1520,11 @@ msgstr "Voorbeeld in een tabblad openen"
 msgid "Open sub-shell here"
 msgstr "Sub-shell hier openen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2732
+#: libs/shell-ui/src/app/SessionPanel.tsx:2738
 msgid "Open workspace set from file…"
 msgstr "Workspace-set uit bestand openen…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2394
+#: libs/shell-ui/src/app/SessionPanel.tsx:2400
 msgid "Open…"
 msgstr "Openen…"
 
@@ -1582,7 +1582,7 @@ msgstr "machtigingen:"
 msgid "phones and browsers signed in as the same account can attach"
 msgstr "telefoons en browsers met hetzelfde account kunnen meekijken"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2739
+#: libs/shell-ui/src/app/SessionPanel.tsx:2745
 msgid "Pick a folder — the new session starts in it"
 msgstr "Kies een map — de nieuwe sessie start daarin"
 
@@ -1764,7 +1764,7 @@ msgstr "Worktree verwijderen"
 msgid "Rename {name}"
 msgstr "{name} hernoemen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1647
+#: libs/shell-ui/src/app/SessionPanel.tsx:1650
 msgid "Rename session"
 msgstr "Sessie hernoemen"
 
@@ -1883,7 +1883,7 @@ msgid "Run the login in a shell, then check again."
 msgstr "Voer de aanmelding uit in een shell en controleer daarna opnieuw."
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:64
-#: libs/shell-ui/src/app/SessionPanel.tsx:2683
+#: libs/shell-ui/src/app/SessionPanel.tsx:2689
 msgid "Running"
 msgstr "Actief"
 
@@ -1899,7 +1899,7 @@ msgstr "gesandboxt — geen machtigingen (geen shell-, bestands- of terminaltoeg
 msgid "Save"
 msgstr "Opslaan"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2390
+#: libs/shell-ui/src/app/SessionPanel.tsx:2396
 msgid "Save workspace set"
 msgstr "Workspace-set opslaan"
 
@@ -1964,8 +1964,8 @@ msgstr "Serveradres"
 #~ msgid "Server URL"
 #~ msgstr "Server-URL"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1683
-#: libs/shell-ui/src/app/SessionPanel.tsx:1685
+#: libs/shell-ui/src/app/SessionPanel.tsx:1686
+#: libs/shell-ui/src/app/SessionPanel.tsx:1688
 msgid "Session actions"
 msgstr "Sessieacties"
 
@@ -1998,7 +1998,7 @@ msgid "Session: {0}"
 msgstr "Sessie: {0}"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:285
-#: libs/shell-ui/src/app/SessionPanel.tsx:2678
+#: libs/shell-ui/src/app/SessionPanel.tsx:2684
 msgid "Sessions"
 msgstr "Sessies"
 
@@ -2042,7 +2042,7 @@ msgstr "Shell"
 msgid "Shell font"
 msgstr "Shell-lettertype"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2422
+#: libs/shell-ui/src/app/SessionPanel.tsx:2428
 msgid "Show all sessions"
 msgstr "Alle sessies tonen"
 
@@ -2056,7 +2056,7 @@ msgstr "Code tonen"
 msgid "Show diagram"
 msgstr "Diagram tonen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2422
+#: libs/shell-ui/src/app/SessionPanel.tsx:2428
 msgid "Show only sessions that need you"
 msgstr "Alleen sessies tonen die op jou wachten"
 

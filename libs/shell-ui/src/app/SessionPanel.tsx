@@ -1560,7 +1560,9 @@ export function SessionItem({
   // render natively below.
   const badgeNodes = layout.title
     .filter((id) => id !== 'core.name' && id !== 'core.status')
-    .map((id) => <Fragment key={id}>{valueOf(id)}</Fragment>);
+    .map((id) => ({ id, node: valueOf(id) }))
+    .filter((b) => b.node !== null && b.node !== undefined && b.node !== false)
+    .map((b) => <Fragment key={b.id}>{b.node}</Fragment>);
   const alwaysRows = layout.always.map((row, i) => renderRow(row, `a${i}`)).filter(Boolean);
   const selectedRows =
     isSelected && !suppressDetails
@@ -1639,7 +1641,8 @@ export function SessionItem({
               <SessionIcon process={session.process} acpCommand={session.acpCommand} className="h-3.5 w-3.5 shrink-0" />
             </span>
           </span>
-          <span className="flex min-w-0 flex-1 flex-col">
+          {/* The name keeps room: it wraps to two lines before the badges squeeze it out. */}
+          <span className="flex min-w-[5rem] flex-1 flex-col">
             {renaming ? (
               <input
                 ref={renameInputRef}
@@ -1659,7 +1662,7 @@ export function SessionItem({
               />
             ) : (
               <span
-                className="truncate font-medium leading-[18px]"
+                className="line-clamp-2 break-words font-medium leading-[18px]"
                 onDoubleClick={(e) => {
                   e.stopPropagation();
                   startRename();
@@ -1701,7 +1704,10 @@ export function SessionItem({
               <Radio className="h-3 w-3 text-[var(--accent)]" />
             </span>
           )}
-          {badgeNodes}
+          {badgeNodes.length > 0 && (
+            // Badges wrap onto further lines instead of pushing the status dot out.
+            <span className="flex min-w-0 flex-wrap items-center justify-end gap-1">{badgeNodes}</span>
+          )}
           {attention?.level === 'critical' && (
             <span className="shrink-0 rounded-full bg-[var(--fill-attention)] px-1.5 text-[11px] font-semibold leading-[17px] text-[color-mix(in_srgb,var(--attention)_82%,var(--text-primary))]">
               {t`Needs you`}
