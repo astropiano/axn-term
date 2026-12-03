@@ -129,6 +129,7 @@ import { ptyIdOf } from '../types';
 import { CloseConfirmModal } from './CloseConfirmModal';
 import { TabContextMenu } from './TabContextMenu';
 import { useSessionCommands } from './useSessionCommands';
+import { useRelatedFolderChecks } from './useRelatedFolderChecks';
 import { SessionTabStrip, tabFileLabel } from './SessionTabStrip';
 import { tabStripTabClasses } from './tabStyles';
 import { TabStrip } from './TabStrip';
@@ -1704,6 +1705,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
     tearOffSession: canTearOff ? tearOffSession : undefined,
     selectSession: goToSession,
   });
+  useRelatedFolderChecks(sessions, backend, updateSession);
 
   // Sessions whose PTY just spawned, waiting for plugin settings to load
   // before their onSessionOpen hooks may run.
