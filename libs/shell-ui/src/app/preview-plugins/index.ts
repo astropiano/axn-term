@@ -8,6 +8,7 @@ import { markdownPreviewPlugin } from './markdown';
 import { asciidocPreviewPlugin } from './asciidoc';
 import { mermaidPreviewPlugin } from './mermaid';
 import { diagramPreviewPlugin } from './diagram';
+import { pdfPreviewPlugin } from './pdf';
 import { textPreviewPlugin } from './text';
 import { axnLog } from '../log';
 
@@ -27,6 +28,7 @@ export const builtinFilePreviewPlugins: FilePreviewPlugin[] = [
   asciidocPreviewPlugin,
   mermaidPreviewPlugin,
   diagramPreviewPlugin,
+  pdfPreviewPlugin,
   textPreviewPlugin,
 ];
 

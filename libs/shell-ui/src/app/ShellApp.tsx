@@ -40,7 +40,7 @@ import { perfMark } from '../perf';
 import { AcpSessionTab } from './acp/AcpSessionTab';
 import { backendFileService, resolvePath } from './fileService';
 import { useShellSessions, MAX_OUTPUT_LENGTH } from './useShellSessions';
-import { useAgentTasks } from './useAgentTasks';
+import { useAgentTasks, type TasksWsResolver } from './useAgentTasks';
 import { MemoryStatsProvider } from './useMemoryStats';
 import {
   getSessionViewPlugins,
@@ -188,7 +188,7 @@ export interface ShellAppProps {
    * /tasks stream endpoint, resolved per connect (e.g. token-bearing web
    * URL). Absent → no tasks stream.
    */
-  tasksWsUrl?: () => string | null | Promise<string | null>;
+  tasksWsUrl?: TasksWsResolver;
 }
 
 /** One rail item: a plugin's own (`key` = plugin id) or one of its `railEntries`. */

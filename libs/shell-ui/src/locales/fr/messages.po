@@ -895,6 +895,10 @@ msgstr "Ajuster à la vue"
 msgid "Fit to view (0)"
 msgstr "Ajuster à la vue (0)"
 
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:361
+msgid "Fit width"
+msgstr "Ajuster à la largeur"
+
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:44
 msgid "Fix the path or open the session in your home folder."
 msgstr "Corrigez le chemin ou ouvrez la session dans votre dossier personnel."
@@ -947,6 +951,11 @@ msgstr "GitHub utilise votre connexion gh. Lancez gh auth login, puis gh auth re
 #: libs/shell-ui/src/app/session-plugins/glabIssues.tsx:135
 msgid "GitLab uses your glab login. Run glab auth login."
 msgstr "GitLab utilise votre connexion glab. Lancez glab auth login."
+
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:331
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:332
+msgid "Go to page"
+msgstr "Aller à la page"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:484
 msgid "Hide empty"
@@ -1288,6 +1297,10 @@ msgstr "Nouveau workspace « {name} » dans cette fenêtre"
 msgid "New worktree session"
 msgstr "Nouvelle session worktree"
 
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:338
+msgid "Next page"
+msgstr "Page suivante"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:648
 #~ msgid "No board was found for the Jira project keys in your jira settings."
 #~ msgstr "Aucun tableau trouvé pour les clés de projet Jira de vos réglages jira."
@@ -1613,6 +1626,10 @@ msgstr "Aperçu"
 #: libs/shell-ui/src/PathActionMenu.tsx:49
 msgid "Preview unavailable"
 msgstr "Aperçu indisponible"
+
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:315
+msgid "Previous page"
+msgstr "Page précédente"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:34
 msgid "Priority"
@@ -2442,6 +2459,7 @@ msgstr "worktree supprimé — branche {0} conservée"
 msgid "Your thread"
 msgstr "Votre fil"
 
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:354
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:193
 msgid "Zoom in"
 msgstr "Zoom avant"
@@ -2450,6 +2468,7 @@ msgstr "Zoom avant"
 msgid "Zoom in (+)"
 msgstr "Zoom avant (+)"
 
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:346
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:182
 msgid "Zoom out"
 msgstr "Zoom arrière"
