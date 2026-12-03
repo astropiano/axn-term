@@ -23,6 +23,7 @@ import { appRuntime } from '../appRuntime';
 import { sh, shellRaw } from '../../shellQuote';
 import type { RepoDir, RepoDirsContext } from '../repoDirectory';
 import { PanelSearch } from '../SessionPanel';
+import { toggleCollapsedGroup, useCollapsedGroup } from '../collapsedGroups';
 import { RailItem } from '../RailItem';
 import type { SessionViewPlugin } from './plugin';
 
@@ -613,24 +614,8 @@ function ScenarioRow({ scenario, op }: { scenario: AxnDevScenario; op?: Scenario
   );
 }
 
-// Collapsed groups — module-level so they survive view switches (same
-// pattern as the docker view's collapsedProjects).
-const collapsedGroups = new Set<string>();
-function toggleCollapsedGroup(key: string) {
-  if (collapsedGroups.has(key)) collapsedGroups.delete(key);
-  else collapsedGroups.add(key);
-  for (const listener of collapsedListeners) listener();
-}
-const collapsedListeners = new Set<() => void>();
-function useCollapsedGroup(key: string): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      collapsedListeners.add(listener);
-      return () => collapsedListeners.delete(listener);
-    },
-    () => collapsedGroups.has(key),
-  );
-}
+// Collapsed groups live in the shared store (`../collapsedGroups`) so all
+// plugin views behave alike.
 
 function ScenarioSectionView({
   section,
@@ -643,7 +628,7 @@ function ScenarioSectionView({
   runningOnly: boolean;
   ops: Record<string, ScenarioOp>;
 }) {
-  const collapseKey = `${section.scope}:${section.label}`;
+  const collapseKey = `axn-dev:${section.scope}:${section.label}`;
   const isCollapsed = useCollapsedGroup(collapseKey);
   if (scenarios.length === 0) return null;
   const running = scenarios.filter((s) => s.running).length;
@@ -680,7 +665,7 @@ function TagFolderView({
   runningOnly: boolean;
   ops: Record<string, ScenarioOp>;
 }) {
-  const isCollapsed = useCollapsedGroup(`tag:${node.path}`);
+  const isCollapsed = useCollapsedGroup(`axn-dev:tag:${node.path}`);
   const body = (
     <>
       {node.scenarios.map((s) => (
@@ -696,7 +681,7 @@ function TagFolderView({
     <div>
       <button
         type="button"
-        onClick={() => toggleCollapsedGroup(`tag:${node.path}`)}
+        onClick={() => toggleCollapsedGroup(`axn-dev:tag:${node.path}`)}
         className="flex w-full items-center gap-1 px-2 pb-0.5 pt-1 text-[11px] font-semibold text-[var(--text-secondary)]"
       >
         {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}

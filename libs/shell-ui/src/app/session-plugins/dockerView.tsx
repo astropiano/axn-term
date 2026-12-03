@@ -19,6 +19,7 @@ import type { ShellSession } from '../../types';
 import { ptyIdOf } from '../../types';
 import { useSessionBackend } from '../../services';
 import { PanelSearch, PluginIcon } from '../SessionPanel';
+import { toggleCollapsedGroup, useCollapsedGroup } from '../collapsedGroups';
 import { dockerPlugin, parseDockerAvailability } from './docker';
 import type { DockerAvailability } from './docker';
 
@@ -449,12 +450,12 @@ function ProjectGroup({
   members: DockerContainer[];
   Row: (props: { c: DockerContainer }) => React.ReactNode;
 }) {
-  const isCollapsed = useCollapsed(project);
+  const isCollapsed = useCollapsedGroup(`docker:${project}`);
   const running = members.filter((c) => c.state === 'running').length;
   return (
     <div>
       <button type="button"
-        onClick={() => toggleCollapsed(project)}
+        onClick={() => toggleCollapsedGroup(`docker:${project}`)}
         className="flex w-full items-center gap-1 px-2 pb-0.5 pt-1 text-[11px] font-semibold text-[var(--text-secondary)]">
         {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
         <Layers className="h-3 w-3" data-tip="docker compose project" />
@@ -469,23 +470,5 @@ function ProjectGroup({
         </div>
       )}
     </div>
-  );
-}
-
-// Collapsed project set — module-level so it survives view switches.
-const collapsedProjects = new Set<string>();
-function toggleCollapsed(project: string) {
-  if (collapsedProjects.has(project)) collapsedProjects.delete(project);
-  else collapsedProjects.add(project);
-  for (const listener of collapsedListeners) listener();
-}
-const collapsedListeners = new Set<() => void>();
-function useCollapsed(project: string): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      collapsedListeners.add(listener);
-      return () => collapsedListeners.delete(listener);
-    },
-    () => collapsedProjects.has(project),
   );
 }
