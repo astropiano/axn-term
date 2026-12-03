@@ -16,7 +16,7 @@ export interface MrListItem {
   draft: boolean;
   /** ISO string. */
   updatedAt: string;
-  threadSummary?: { lastComment?: { at: string } };
+  threadSummary?: { lastComment?: { author?: string; at: string } };
 }
 
 export type MrSortMode = 'attention' | 'newest' | 'oldest';
