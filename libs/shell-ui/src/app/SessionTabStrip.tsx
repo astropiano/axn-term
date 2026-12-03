@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLingui } from '@lingui/react/macro';
-import { Bot, Eye, FileText, Folder, GitBranch, SquareTerminal, Terminal, X , PanelLeft} from 'lucide-react';
+import { Bot, Eye, FileText, Folder, GitBranch, Puzzle, SquareTerminal, Terminal, X , PanelLeft} from 'lucide-react';
 import type { EditorTab, SessionMainView } from '../types';
 import { defaultTabLabel } from './subshellPromote';
 import { parseDiagramPath } from './preview-plugins/diagramRef';
@@ -111,8 +111,8 @@ export function SessionTabStrip({
             type="button"
             onClick={() => onSelect(ed.id)}
             data-tip={
-              ed.kind === 'shell'
-                ? (ed.label ?? defaultTabLabel(ed))
+              ed.kind === 'shell' || ed.kind === 'plugin'
+                ? (ed.label ?? (ed.kind === 'plugin' ? ed.view : defaultTabLabel(ed)))
                 : ed.path
             }
             className="flex items-center gap-1.5"
@@ -129,6 +129,8 @@ export function SessionTabStrip({
               <GitBranch className="h-3.5 w-3.5" />
             ) : ed.kind === 'acp' ? (
               <Bot className="h-3.5 w-3.5" />
+            ) : ed.kind === 'plugin' ? (
+              <Puzzle className="h-3.5 w-3.5" />
             ) : (
               <FileText className="h-3.5 w-3.5" />
             )}
@@ -137,7 +139,9 @@ export function SessionTabStrip({
                 ? (ed.label ?? defaultTabLabel(ed))
                 : ed.kind === 'acp'
                   ? (ed.label ?? ed.acpCommand?.[0] ?? 'agent')
-                  : tabFileLabel(ed.path, (name, n) => t`${name} · diagram ${n}`)}
+                  : ed.kind === 'plugin'
+                    ? (ed.label ?? ed.view ?? 'plugin')
+                    : tabFileLabel(ed.path, (name, n) => t`${name} · diagram ${n}`)}
             </span>
             {ed.dirty && (
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--orange)]" />
