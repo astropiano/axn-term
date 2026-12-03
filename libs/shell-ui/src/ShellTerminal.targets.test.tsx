@@ -49,6 +49,7 @@ beforeEach(() => {
       return key ? ticket(key) : undefined;
     },
     actions: () => [{ id: 'start', label: 'Start worktree', run }],
+    pathActions: async () => [],
   });
 });
 
