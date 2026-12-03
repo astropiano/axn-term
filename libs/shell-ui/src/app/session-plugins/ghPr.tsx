@@ -32,7 +32,7 @@ import type {
   SessionViewPlugin,
 } from './plugin';
 import { extractTicketFromTitle } from '../ticketKeys';
-import type { ShellSession, SessionAttention} from '../../types';
+import type { RepoInfo, ShellSession, SessionAttention} from '../../types';
 import { sessionLastSelectedAt } from '../attention';
 import { getSessionViewPlugins, isPluginEnabled } from './index';
 import { PanelSearch, PluginIcon } from '../SessionPanel';
@@ -49,6 +49,7 @@ import {
 import { CardChips } from './cardEnrichers';
 import { MrDescription } from './mrDescription';
 import { shellQuote } from '../../shellQuote';
+import { readRelatedFolders } from '../relatedFolders';
 import {
   type MrPeople,
   authCommand,
@@ -60,6 +61,8 @@ import {
   forgeHost,
   forgeOfRemote,
   forgeRailMode,
+  patchChangesState,
+  runForgeRefresh,
   assertNotTruncated,
   isAuthHintRelevant,
   mrRole,
@@ -376,23 +379,22 @@ async function fetchOpenThreads(
   return open;
 }
 
-async function refreshSessionPrs(ctx: SessionViewContext & PluginApi) {
-  const session = ctx.getSession();
-  const root = session.repo?.root;
-  const branch = session.repo?.branch;
-  const had =
-    (((ctx.pluginState as { prs?: SessionPr[] } | undefined)?.prs?.length) ?? 0) > 0 ||
-    !!(ctx.pluginState as { merged?: SessionMerged | null } | undefined)?.merged;
-  const hostname = (ctx.pluginSettings as { hostname?: unknown } | undefined)?.hostname;
-  // A repo on GitLab is glab-mr's — don't spawn gh for it on every refresh.
-  if (!root || !branch || forgeOfRemote(session.repo?.remote, { github: hostname }) === 'gitlab') {
-    if (had) ctx.updatePluginState({ prs: [], merged: null });
-    return;
-  }
+/** `<root>@<branch>` of the session and of each related folder — a change refetches. */
+function sessionPrKey(session: ShellSession): string {
+  const own = session.repo?.root && session.repo?.branch ? `${session.repo.root}@${session.repo.branch}` : '';
+  const related = readRelatedFolders(session)
+    .map((f) => `${f.path}@${f.repo?.branch ?? ''}`)
+    .join('|');
+  return related ? `${own}|${related}` : own;
+}
 
-  sessionLastFetch.set(session.id, Date.now());
-  sessionLastKey.set(session.id, `${root}@${branch}`);
-
+/** The open PRs on `branch` in the checkout at `root`; null when gh fails (keep what was there). */
+async function fetchBranchPrs(
+  ctx: SessionViewContext & PluginApi,
+  root: string,
+  branch: string,
+  remote: string | undefined,
+): Promise<SessionPr[] | null> {
   let list: RawPrListItem[];
   try {
     const out = await ctx.exec(prListCommand(branch), root);
@@ -401,10 +403,10 @@ async function refreshSessionPrs(ctx: SessionViewContext & PluginApi) {
   } catch {
     // gh missing, not authenticated, or the repo is not on GitHub — leave
     // the previous state untouched.
-    return;
+    return null;
   }
   if (list.some((item) => item.isCrossRepository)) {
-    list = ownPrs(list, await pushOwners(ctx, root, branch, session.repo?.remote));
+    list = ownPrs(list, await pushOwners(ctx, root, branch, remote));
   }
 
   // Review threads come from one batched graphql call (list/view JSON
@@ -435,10 +437,52 @@ async function refreshSessionPrs(ctx: SessionViewContext & PluginApi) {
     };
   });
 
-  ctx.updatePluginState({
-    prs,
-    merged: prs.length === 0 ? await mergedFor(ctx, root, branch, hostname) : null,
-  });
+  return prs;
+}
+
+/** gh-pr's state for one related folder: its open PRs, else the merged one. */
+type RelatedPrState = { prs?: SessionPr[]; merged?: SessionMerged | null };
+
+async function refreshSessionPrs(ctx: SessionViewContext & PluginApi) {
+  const session = ctx.getSession();
+  const root = session.repo?.root;
+  const branch = session.repo?.branch;
+  const state = ctx.pluginState as
+    | { prs?: SessionPr[]; merged?: SessionMerged | null; related?: Record<string, RelatedPrState> }
+    | undefined;
+  const hostname = (ctx.pluginSettings as { hostname?: unknown } | undefined)?.hostname;
+  const isGitHub = (remote: string | undefined) => forgeOfRemote(remote, { github: hostname }) !== 'gitlab';
+
+  sessionLastFetch.set(session.id, Date.now());
+  sessionLastKey.set(session.id, sessionPrKey(session));
+
+  const patch: Record<string, unknown> = {};
+  // The session's own branch. A repo on GitLab is glab-mr's — don't spawn gh for it.
+  if (!root || !branch || !isGitHub(session.repo?.remote)) {
+    if ((state?.prs?.length ?? 0) > 0 || state?.merged) Object.assign(patch, { prs: [], merged: null });
+  } else {
+    const prs = await fetchBranchPrs(ctx, root, branch, session.repo?.remote);
+    if (prs) {
+      Object.assign(patch, { prs, merged: prs.length === 0 ? await mergedFor(ctx, root, branch, hostname) : null });
+    }
+  }
+
+  // Each related folder's branch (the related-folders capability's state).
+  const related: Record<string, RelatedPrState> = {};
+  for (const folder of readRelatedFolders(session)) {
+    const r = folder.repo;
+    if (!r?.root || !r.branch || !isGitHub(r.remote)) continue;
+    const prs = await fetchBranchPrs(ctx, r.root, r.branch, r.remote);
+    if (prs) {
+      // a merged branch keeps its chip, as the session's own does
+      related[folder.path] = { prs, merged: prs.length === 0 ? await mergedFor(ctx, r.root, r.branch, hostname, r) : null };
+    } else if (state?.related?.[folder.path]) related[folder.path] = state.related[folder.path];
+  }
+  if (Object.keys(related).length > 0 || Object.keys(state?.related ?? {}).length > 0) patch.related = related;
+
+  if (patchChangesState(patch, ctx.getSession().pluginState?.[ghPrPlugin.id] as Record<string, unknown> | undefined)) {
+    ctx.updatePluginState(patch);
+  }
 }
 
 /** The branch's merged PR when no open one exists and HEAD continues it. */
@@ -447,6 +491,7 @@ async function mergedFor(
   root: string,
   branch: string,
   _hostname: unknown,
+  repo: RepoInfo | undefined = ctx.getSession().repo,
 ): Promise<SessionMerged | null> {
   let list: RawPrListItem[];
   try {
@@ -456,7 +501,7 @@ async function mergedFor(
     return null;
   }
   if (list.some((item) => item.isCrossRepository)) {
-    list = ownPrs(list, await pushOwners(ctx, root, branch, ctx.getSession().repo?.remote));
+    list = ownPrs(list, await pushOwners(ctx, root, branch, repo?.remote));
   }
   const candidates: MergedCandidate[] = list.flatMap((item) =>
     item.headRefOid
@@ -472,7 +517,7 @@ async function mergedFor(
       : [],
   );
   return (
-    (await findMerged(candidates, (script) => ctx.exec(script, root), repoSig(ctx.getSession().repo))) ?? null
+    (await findMerged(candidates, (script) => ctx.exec(script, root), repoSig(repo))) ?? null
   );
 }
 
@@ -489,15 +534,13 @@ function scheduleSessionRefresh(
       () => {
         sessionTimers.delete(id);
         const session = ctx.getSession();
-        const root = session.repo?.root;
-        const branch = session.repo?.branch;
-        const key = root && branch ? `${root}@${branch}` : '';
+        const key = sessionPrKey(session);
         const stale = Date.now() - (sessionLastFetch.get(id) ?? 0) > PR_STALE_MS;
         // a merged branch: new commits/edits since the last probe change the chip
         const merged = (ctx.pluginState as { merged?: SessionMerged | null } | undefined)?.merged;
         const moved = !!merged && merged.sig !== repoSig(session.repo);
         if (key !== sessionLastKey.get(id) || stale || moved) {
-          void refreshSessionPrs(ctx);
+          void runForgeRefresh(`gh-pr:${id}`, () => refreshSessionPrs(ctx));
         }
       },
       immediate ? 0 : PR_REFRESH_DELAY_MS,
@@ -984,7 +1027,11 @@ function SessionPrs({ ctx }: { ctx: SessionViewContext & PluginApi }) {
     apiFor: (id) => (id === ctx.session.id ? ctx : undefined),
     selectSession: () => {},
   };
+  return <SessionPrList prs={prs} env={env} />;
+}
 
+/** The PR rows of the session card; a related folder's pass no `env` (no row actions). */
+function SessionPrList({ prs, env }: { prs: SessionPr[]; env?: MrRowEnv }) {
   return (
     <div className="mb-2">
       <div className="flex flex-col gap-1 text-[11px]">
@@ -1006,15 +1053,17 @@ function SessionPrs({ ctx }: { ctx: SessionViewContext & PluginApi }) {
                   href={pr.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="truncate font-semibold text-[var(--accent)] hover:underline"
+                  className="min-w-0 truncate font-semibold text-[var(--accent)] hover:underline"
                   data-tip={`GitHub · ${pr.title}`}
                 >
                   {pr.reference} {pr.title}
                 </a>
-                <PrActions
-                  pr={{ iid: pr.number, reference: pr.reference, title: pr.title, url: pr.url }}
-                  env={env}
-                />
+                {env && (
+                  <PrActions
+                    pr={{ iid: pr.number, reference: pr.reference, title: pr.title, url: pr.url }}
+                    env={env}
+                  />
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {pr.draft && (
@@ -1713,6 +1762,44 @@ export const ghPrPlugin: SessionViewPlugin = {
         // `showInHeader` is the legacy key so existing plugins.yaml values apply.
         if ((settings?.showInPanel ?? settings?.showInHeader) === false) return null;
         return <SessionPrs ctx={ctx} />;
+      },
+    },
+  ],
+  relatedFolderFields: [
+    {
+      id: 'pr',
+      label: 'GitHub pull request',
+      kind: 'inline',
+      value: ({ folder, folderState }) => {
+        const { prs = [], merged } = (folderState as RelatedPrState | undefined) ?? {};
+        if (prs.length === 0) return merged ? <SessionMergedChip forge="GitHub" icon={<GitPullRequest className="h-2.5 w-2.5" />} merged={merged} /> : null;
+        return (
+          <SessionMrChip
+            forge="GitHub"
+            icon={<GitPullRequest className="h-2.5 w-2.5" />}
+            items={prs.map((p) => ({ ...p, pipeline: p.checks, changesRequested: p.reviewDecision === 'changes_requested' }))}
+            label={folder.name}
+          />
+        );
+      },
+      tip: ({ folder, folderState }) => {
+        const { prs = [], merged } = (folderState as RelatedPrState | undefined) ?? {};
+        if (prs.length) return `${prs[0].reference}: open pull request — ${prs[0].title}`;
+        return merged ? `${merged.reference}: merged — ${merged.title} (related folder ${folder.name})` : null;
+      },
+      search: ({ folderState }) => {
+        const { prs = [], merged } = (folderState as RelatedPrState | undefined) ?? {};
+        return [...prs.flatMap((p) => [p.reference, p.title]), ...(merged ? [merged.reference, merged.title] : [])];
+      },
+    },
+    {
+      id: 'prs',
+      label: 'GitHub pull requests',
+      kind: 'block',
+      value: ({ folderState }) => {
+        const { prs = [], merged } = (folderState as RelatedPrState | undefined) ?? {};
+        if (prs.length) return <SessionPrList prs={prs} />;
+        return merged ? <SessionMergedChip forge="GitHub" icon={<GitPullRequest className="h-2.5 w-2.5" />} merged={merged} /> : null;
       },
     },
   ],

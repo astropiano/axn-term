@@ -471,6 +471,65 @@ pub(crate) fn initial_pty_size(cols: Option<u16>, rows: Option<u16>) -> PtySize 
     }
 }
 
+/// Built-ins that also exist as executables on every PTY's PATH. Only
+/// commands whose dispatch answers with a message (`echo` reply) belong
+/// here — the control socket does not run a replacement command line.
+#[cfg(unix)]
+const COMMAND_SHIMS: &[&str] = &["axn-relate"];
+
+/// Forwards `<name> [args…]` to the running app as `axn-term session command`,
+/// each argument quoted so paths with spaces survive the CLI's join (the
+/// app's `shellTokens` knows `'…'` and `"…"`, no escapes — an argument
+/// holding a `'` gets double quotes).
+#[cfg(unix)]
+const COMMAND_SHIM_SCRIPT: &str = r#"#!/bin/sh
+# Written by axn-term: runs the axn-term built-in of the same name when the
+# terminal did not intercept the typed line.
+name=${0##*/}
+if [ -z "$AXN_TERM_CLI" ] || [ -z "$AXN_TERM_PTY_SECRET" ]; then
+  echo "$name: only available in an axn-term terminal" >&2
+  exit 127
+fi
+line=
+for a in "$@"; do
+  case $a in
+    *\'*) line="$line \"$a\"" ;;
+    *) line="$line '$a'" ;;
+  esac
+done
+exec "$AXN_TERM_CLI" session command "$name" "${line# }"
+"#;
+
+/// `<state dir>/bin` with one shim per `COMMAND_SHIMS` entry, (re)written
+/// once per app run; `None` when it cannot be written.
+#[cfg(unix)]
+fn command_shims_dir() -> Option<std::path::PathBuf> {
+    static DIR: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = state_dir().ok()?.join("bin");
+        let write = || -> std::io::Result<()> {
+            std::fs::create_dir_all(&dir)?;
+            for name in COMMAND_SHIMS {
+                let path = dir.join(name);
+                if std::fs::read_to_string(&path).ok().as_deref() != Some(COMMAND_SHIM_SCRIPT) {
+                    std::fs::write(&path, COMMAND_SHIM_SCRIPT)?;
+                }
+                std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))?;
+            }
+            Ok(())
+        };
+        match write() {
+            Ok(()) => Some(dir),
+            Err(e) => {
+                log::warn!("command shims not written to {}: {}", dir.display(), e);
+                None
+            }
+        }
+    })
+    .clone()
+}
+
 /// Spawn `cmd` on a new PTY and register it under `id`. When `parent_id` is
 /// set the PTY is a sub-shell of that session: its exit is reported via
 /// `subshell-exited` (with the exit code) instead of `session-exited`, and it
@@ -527,6 +586,25 @@ pub(crate) fn spawn_pty(
     }
     if let Ok(exe) = std::env::current_exe() {
         cmd.env("AXN_TERM_CLI", exe);
+    }
+    // Fallback executables for the built-ins a shell line can reach when the
+    // input interceptor lost track of it (arrow keys, an accepted zsh
+    // autosuggestion, history recall) — appended, so they never shadow a
+    // real command.
+    #[cfg(unix)]
+    if let Some(bin) = command_shims_dir() {
+        let base = cmd
+            .get_env("PATH")
+            .map(|p| p.to_os_string())
+            .or_else(|| std::env::var_os("PATH"))
+            .unwrap_or_default();
+        let mut parts: Vec<std::path::PathBuf> = std::env::split_paths(&base).collect();
+        if !parts.contains(&bin) {
+            parts.push(bin);
+        }
+        if let Ok(path) = std::env::join_paths(parts) {
+            cmd.env("PATH", path);
+        }
     }
     if cmd.get_env("LANG").is_none() {
         cmd.env("LANG", "en_US.UTF-8");

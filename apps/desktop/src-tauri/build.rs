@@ -5,8 +5,95 @@ fn main() {
     println!("cargo:rerun-if-changed=../dist");
     println!("cargo:rerun-if-changed=src");
     println!("cargo:rustc-env=AXN_BUILD_DATE={}", build_timestamp());
-    tauri_build::build()
+    // An app ACL manifest makes every app command need an explicit grant in
+    // a capability (capabilities/*.json): exec-type commands are then only
+    // reachable from the app's own windows on the local origin — never from
+    // remote origins, iframes or windows that no capability names.
+    tauri_build::try_build(
+        tauri_build::Attributes::new()
+            .app_manifest(tauri_build::AppManifest::new().commands(APP_COMMANDS)),
+    )
+    .expect("failed to run tauri-build")
 }
+
+/// Every command in `generate_handler!` (lib.rs) — kept in sync by
+/// tests/window_capabilities.rs. Each one gets an `allow-<command>`
+/// permission that a capability must grant.
+const APP_COMMANDS: &[&str] = &[
+    "attach_output",
+    "ack_output",
+    "control_reply",
+    "allow_file_roots",
+    "allow_frame_origin",
+    "get_default_shell",
+    "list_shells",
+    "create_session",
+    "write_session",
+    "write_when_raw",
+    "pause_session",
+    "resume_session",
+    "resize_session",
+    "get_foreground_process",
+    "current_exe_path",
+    "get_session_cwd",
+    "get_session_tty",
+    "get_memory_stats",
+    "stat_path",
+    "fs_read_text",
+    "fs_read_bytes",
+    "fs_read_dir",
+    "fs_exists",
+    "open_directory",
+    "reveal_path",
+    "clipboard_write_text",
+    "clipboard_write_image",
+    "clipboard_read_text",
+    "get_git_repo",
+    "git_exec",
+    "close_session",
+    "load_window_state",
+    "save_window_state",
+    "delete_window_state",
+    "read_plugins",
+    "write_plugins",
+    "read_config",
+    "write_config",
+    "list_fonts",
+    "kv_get",
+    "kv_set",
+    "list_external_plugins",
+    "read_external_plugin",
+    "list_external_plugin_dirs",
+    "list_user_themes",
+    "read_external_plugin_file",
+    "create_subshell",
+    "set_subshell_parent",
+    "plugin_exec",
+    "resolve_processes",
+    "create_window",
+    "toggle_menu",
+    "set_titlebar_color",
+    "save_dropped_file",
+    "secure_get",
+    "remote_auth_report",
+    "remote_fetch",
+    "remote_announce",
+    "secure_set",
+    "set_log_level",
+    "log_dir",
+    "dev_hmr_status",
+    "dev_hmr_set_repo",
+    "dev_hmr_set_real_state",
+    "dev_hmr_start",
+    "dev_hmr_stop",
+    "dev_hmr_free_port",
+    "dev_hmr_install",
+    "dev_hmr_open_main",
+    "perf_mark",
+    "acp_spawn",
+    "acp_write",
+    "acp_close",
+];
 
 /// `YYYY-MM-DD HH:MM UTC` for "now" — civil-from-days (Howard Hinnant), so
 /// no date crate is needed in the build script.

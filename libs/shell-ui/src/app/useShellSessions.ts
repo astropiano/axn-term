@@ -26,6 +26,7 @@ const RUNTIME_SESSION_PATCH_KEYS = new Set<keyof ShellSession>([
   'agentInput',
   'process',
   'repo',
+  'relatedFolderInfo',
   'pluginState',
 ]);
 

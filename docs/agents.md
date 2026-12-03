@@ -113,6 +113,13 @@ program use `axn-term session …` above:
   empties the set, `axn-broadcasts` lists it. Broadcast-marked sessions show
   a radio badge in the panel; the session menu toggles membership. The
   `--to` line goes verbatim — it is a transport, not a message.
+- `axn-relate add [path]` / `axn-relate remove [path]` — relate another
+  folder to this session (a second checkout, the worktree of a related MR),
+  or unrelate it; no path means the current folder. Its MR/PR shows in the
+  session's title row with a dashed border and in the card's related-folders
+  section. `axn-relate` lists them (`!` marks a folder that is gone). Use it
+  when you work on several related MRs from one session. It works in
+  sub-shells and from scripts too (`$AXN_TERM_STATE_DIR/bin/axn-relate`).
 - `axn-tell <session> <message>` — message another session (agent↔agent):
   delivers `[axn-tell from "<your session name>"] <message>` as input to
   the target. Only an agent TUI (any non-shell foreground) receives it, as

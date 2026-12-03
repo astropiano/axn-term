@@ -208,6 +208,33 @@ describe('RemoteBackend', () => {
     }
   });
 
+  it('through the gateway, offers the token as a subprotocol and keeps it out of the URL', async () => {
+    const jwt = 'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJzdWItMSJ9.c2ln';
+    const seen: unknown[][] = [];
+    class FakeWs {
+      constructor(...args: unknown[]) {
+        seen.push(args);
+      }
+    }
+    vi.stubGlobal('WebSocket', FakeWs);
+    try {
+      const session = fakeSession();
+      // Stand-in for SignalR: build the socket from the global at connect time.
+      connectMock.mockImplementationOnce(async (url: string) => {
+        new globalThis.WebSocket(url);
+        return session;
+      });
+      const b = new RemoteBackend({ url: 'wss://gw/cloud', sessionId: 'axn-shared', getToken: () => jwt, webSocketOnly: true });
+      await b.ramphastosSession();
+      expect(connectMock).toHaveBeenLastCalledWith('wss://gw/cloud', expect.objectContaining({ auth: jwt }));
+      expect(seen).toEqual([['wss://gw/cloud', ['axn.v1', `bearer.${jwt}`]]]);
+      expect(globalThis.WebSocket).toBe(FakeWs);
+      await b.disconnect();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('discovers the account session when none is pinned', async () => {
     // `?remote` bare: the session name was never load-bearing — the
     // gateway's /remote/sessions lists what the account owns and a single
