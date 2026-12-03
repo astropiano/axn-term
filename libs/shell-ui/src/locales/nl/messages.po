@@ -54,7 +54,7 @@ msgstr "{0} sessies geselecteerd"
 msgid "{agent} is running in the main checkout — isolate it in a worktree?"
 msgstr "{agent} draait in de hoofd-checkout — isoleren in een worktree?"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2428
+#: libs/shell-ui/src/app/SessionPanel.tsx:2429
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount} wachtend"
 
@@ -91,7 +91,7 @@ msgstr "{n} bestanden"
 msgid "{name} · diagram {n}"
 msgstr "{name} · diagram {n}"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:100
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:81
 msgid "{path} no longer exists"
 msgstr "{path} bestaat niet meer"
 
@@ -129,8 +129,8 @@ msgstr "Werkelijke grootte"
 msgid "Add a path or URL — or '> a command'  (> label = cmd)"
 msgstr "Pad of URL toevoegen — of '> een commando' (> label = commando)"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:51
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:52
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:108
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:111
 msgid "Add a related folder"
 msgstr "Gerelateerde map toevoegen"
 
@@ -284,7 +284,7 @@ msgstr "Beide"
 msgid "Branch"
 msgstr "Branch"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:144
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:139
 #: libs/shell-ui/src/app/SessionPanel.tsx:1000
 msgid "Browse folder"
 msgstr "Map bladeren"
@@ -1214,7 +1214,7 @@ msgstr "Omhoog verplaatsen"
 msgid "needs attention"
 msgstr "vraagt aandacht"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1706
+#: libs/shell-ui/src/app/SessionPanel.tsx:1707
 msgid "Needs you"
 msgstr "Wacht op jou"
 
@@ -1230,7 +1230,7 @@ msgstr "Nieuwe reactie"
 msgid "New name for {name}"
 msgstr "Nieuwe naam voor {name}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2619
+#: libs/shell-ui/src/app/SessionPanel.tsx:2620
 msgid "New session"
 msgstr "Nieuwe sessie"
 
@@ -1238,7 +1238,7 @@ msgstr "Nieuwe sessie"
 msgid "New session button"
 msgstr "Knop nieuwe sessie"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2743
+#: libs/shell-ui/src/app/SessionPanel.tsx:2744
 msgid "New session in folder…"
 msgstr "Nieuwe sessie in map…"
 
@@ -1461,7 +1461,7 @@ msgstr "Openen"
 msgid "Open {title}"
 msgstr "{title} openen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2723
+#: libs/shell-ui/src/app/SessionPanel.tsx:2724
 msgid "Open a saved workspace set file"
 msgstr "Opgeslagen workspace-setbestand openen"
 
@@ -1516,15 +1516,15 @@ msgstr "Logmap openen…"
 msgid "Open preview in a tab"
 msgstr "Voorbeeld in een tabblad openen"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:131
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:126
 msgid "Open sub-shell here"
 msgstr "Sub-shell hier openen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2731
+#: libs/shell-ui/src/app/SessionPanel.tsx:2732
 msgid "Open workspace set from file…"
 msgstr "Workspace-set uit bestand openen…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2393
+#: libs/shell-ui/src/app/SessionPanel.tsx:2394
 msgid "Open…"
 msgstr "Openen…"
 
@@ -1582,7 +1582,7 @@ msgstr "machtigingen:"
 msgid "phones and browsers signed in as the same account can attach"
 msgstr "telefoons en browsers met hetzelfde account kunnen meekijken"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2738
+#: libs/shell-ui/src/app/SessionPanel.tsx:2739
 msgid "Pick a folder — the new session starts in it"
 msgstr "Kies een map — de nieuwe sessie start daarin"
 
@@ -1682,13 +1682,18 @@ msgstr "Recent bijgewerkt"
 msgid "Refresh"
 msgstr "Vernieuwen"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:87
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:68
 msgid "Related folder actions"
 msgstr "Acties voor gerelateerde map"
 
+#. placeholder {0}: folder.path
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:52
+msgid "Related folder: {0}"
+msgstr "Gerelateerde map: {0}"
+
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:41
-msgid "Related folders"
-msgstr "Gerelateerde mappen"
+#~ msgid "Related folders"
+#~ msgstr "Gerelateerde mappen"
 
 #: libs/shell-ui/src/app/PreviewView.tsx:132
 #: libs/shell-ui/src/app/PreviewView.tsx:133
@@ -1736,7 +1741,7 @@ msgstr "Remote-toegang"
 #~ msgid "Remote control"
 #~ msgstr "Afstandsbediening"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:112
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:93
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:471
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:248
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:248
@@ -1747,7 +1752,7 @@ msgstr "Verwijderen"
 msgid "Remove icon"
 msgstr "Icoon verwijderen"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:157
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:152
 msgid "Remove related folder"
 msgstr "Gerelateerde map verwijderen"
 
@@ -1759,7 +1764,7 @@ msgstr "Worktree verwijderen"
 msgid "Rename {name}"
 msgstr "{name} hernoemen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1646
+#: libs/shell-ui/src/app/SessionPanel.tsx:1647
 msgid "Rename session"
 msgstr "Sessie hernoemen"
 
@@ -1878,7 +1883,7 @@ msgid "Run the login in a shell, then check again."
 msgstr "Voer de aanmelding uit in een shell en controleer daarna opnieuw."
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:64
-#: libs/shell-ui/src/app/SessionPanel.tsx:2682
+#: libs/shell-ui/src/app/SessionPanel.tsx:2683
 msgid "Running"
 msgstr "Actief"
 
@@ -1894,7 +1899,7 @@ msgstr "gesandboxt — geen machtigingen (geen shell-, bestands- of terminaltoeg
 msgid "Save"
 msgstr "Opslaan"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2389
+#: libs/shell-ui/src/app/SessionPanel.tsx:2390
 msgid "Save workspace set"
 msgstr "Workspace-set opslaan"
 
@@ -1959,8 +1964,8 @@ msgstr "Serveradres"
 #~ msgid "Server URL"
 #~ msgstr "Server-URL"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1682
-#: libs/shell-ui/src/app/SessionPanel.tsx:1684
+#: libs/shell-ui/src/app/SessionPanel.tsx:1683
+#: libs/shell-ui/src/app/SessionPanel.tsx:1685
 msgid "Session actions"
 msgstr "Sessieacties"
 
@@ -1993,7 +1998,7 @@ msgid "Session: {0}"
 msgstr "Sessie: {0}"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:285
-#: libs/shell-ui/src/app/SessionPanel.tsx:2677
+#: libs/shell-ui/src/app/SessionPanel.tsx:2678
 msgid "Sessions"
 msgstr "Sessies"
 
@@ -2037,7 +2042,7 @@ msgstr "Shell"
 msgid "Shell font"
 msgstr "Shell-lettertype"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2421
+#: libs/shell-ui/src/app/SessionPanel.tsx:2422
 msgid "Show all sessions"
 msgstr "Alle sessies tonen"
 
@@ -2051,7 +2056,7 @@ msgstr "Code tonen"
 msgid "Show diagram"
 msgstr "Diagram tonen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2421
+#: libs/shell-ui/src/app/SessionPanel.tsx:2422
 msgid "Show only sessions that need you"
 msgstr "Alleen sessies tonen die op jou wachten"
 

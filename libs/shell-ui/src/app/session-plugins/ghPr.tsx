@@ -993,7 +993,7 @@ function SessionPrList({ prs, env }: { prs: SessionPr[]; env?: MrRowEnv }) {
                   href={pr.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="truncate font-semibold text-[var(--accent)] hover:underline"
+                  className="min-w-0 truncate font-semibold text-[var(--accent)] hover:underline"
                   data-tip={`GitHub · ${pr.title}`}
                 >
                   {pr.reference} {pr.title}

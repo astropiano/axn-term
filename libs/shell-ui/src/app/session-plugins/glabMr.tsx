@@ -1346,7 +1346,7 @@ export function SessionMrList({ mrs, env }: { mrs: SessionMr[]; env?: MrRowEnv }
                   href={mr.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="truncate font-semibold text-[var(--accent)] hover:underline"
+                  className="min-w-0 truncate font-semibold text-[var(--accent)] hover:underline"
                   data-tip={`GitLab · ${mr.title}`}
                 >
                   {mr.reference} {mr.title}

@@ -1505,8 +1505,9 @@ export function SessionItem({
               relatedLayout.panel
                 .map((row, i) => {
                   const parts = row.map((fid) => relatedValue(fid, folder)).filter((n) => n !== null);
+                  if (parts.length === 1) return <div key={i} className="min-w-0">{parts[0]}</div>;
                   return parts.length > 0 ? (
-                    <div key={i} className="flex flex-wrap items-center gap-1">
+                    <div key={i} className="flex min-w-0 flex-wrap items-center gap-1">
                       {parts.map((n, j) => (
                         <Fragment key={j}>{n}</Fragment>
                       ))}

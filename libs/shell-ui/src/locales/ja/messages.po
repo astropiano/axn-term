@@ -54,7 +54,7 @@ msgstr "{0} 個のセッションを選択中"
 msgid "{agent} is running in the main checkout — isolate it in a worktree?"
 msgstr "{agent} がメインチェックアウトで実行中 — worktree に隔離しますか？"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2428
+#: libs/shell-ui/src/app/SessionPanel.tsx:2429
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount} 件待機中"
 
@@ -91,7 +91,7 @@ msgstr "{n} ファイル"
 msgid "{name} · diagram {n}"
 msgstr "{name} · 図 {n}"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:100
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:81
 msgid "{path} no longer exists"
 msgstr "{path} はもう存在しません"
 
@@ -129,8 +129,8 @@ msgstr "実寸"
 msgid "Add a path or URL — or '> a command'  (> label = cmd)"
 msgstr "パスまたは URL を追加 — または「> コマンド」 (> ラベル = コマンド)"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:51
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:52
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:108
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:111
 msgid "Add a related folder"
 msgstr "関連フォルダを追加"
 
@@ -284,7 +284,7 @@ msgstr "両方"
 msgid "Branch"
 msgstr "ブランチ"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:144
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:139
 #: libs/shell-ui/src/app/SessionPanel.tsx:1000
 msgid "Browse folder"
 msgstr "フォルダーを参照"
@@ -1214,7 +1214,7 @@ msgstr "上へ移動"
 msgid "needs attention"
 msgstr "要対応"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1706
+#: libs/shell-ui/src/app/SessionPanel.tsx:1707
 msgid "Needs you"
 msgstr "要対応"
 
@@ -1230,7 +1230,7 @@ msgstr "新しいコメント"
 msgid "New name for {name}"
 msgstr "{name} の新しい名前"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2619
+#: libs/shell-ui/src/app/SessionPanel.tsx:2620
 msgid "New session"
 msgstr "新しいセッション"
 
@@ -1238,7 +1238,7 @@ msgstr "新しいセッション"
 msgid "New session button"
 msgstr "新規セッションボタン"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2743
+#: libs/shell-ui/src/app/SessionPanel.tsx:2744
 msgid "New session in folder…"
 msgstr "フォルダーで新しいセッション…"
 
@@ -1461,7 +1461,7 @@ msgstr "開く"
 msgid "Open {title}"
 msgstr "{title} を開く"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2723
+#: libs/shell-ui/src/app/SessionPanel.tsx:2724
 msgid "Open a saved workspace set file"
 msgstr "保存したワークスペースセットファイルを開く"
 
@@ -1516,15 +1516,15 @@ msgstr "ログフォルダを開く…"
 msgid "Open preview in a tab"
 msgstr "タブでプレビューを開く"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:131
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:126
 msgid "Open sub-shell here"
 msgstr "ここでサブシェルを開く"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2731
+#: libs/shell-ui/src/app/SessionPanel.tsx:2732
 msgid "Open workspace set from file…"
 msgstr "ファイルからワークスペースセットを開く…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2393
+#: libs/shell-ui/src/app/SessionPanel.tsx:2394
 msgid "Open…"
 msgstr "開く…"
 
@@ -1582,7 +1582,7 @@ msgstr "権限:"
 msgid "phones and browsers signed in as the same account can attach"
 msgstr "同じアカウントでサインインしたスマートフォンとブラウザーが接続できます"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2738
+#: libs/shell-ui/src/app/SessionPanel.tsx:2739
 msgid "Pick a folder — the new session starts in it"
 msgstr "フォルダーを選択 — 新しいセッションはそこで開始"
 
@@ -1682,13 +1682,18 @@ msgstr "最近の更新順"
 msgid "Refresh"
 msgstr "更新"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:87
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:68
 msgid "Related folder actions"
 msgstr "関連フォルダの操作"
 
+#. placeholder {0}: folder.path
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:52
+msgid "Related folder: {0}"
+msgstr "関連フォルダ: {0}"
+
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:41
-msgid "Related folders"
-msgstr "関連フォルダ"
+#~ msgid "Related folders"
+#~ msgstr "関連フォルダ"
 
 #: libs/shell-ui/src/app/PreviewView.tsx:132
 #: libs/shell-ui/src/app/PreviewView.tsx:133
@@ -1736,7 +1741,7 @@ msgstr "リモートアクセス"
 #~ msgid "Remote control"
 #~ msgstr "\\u30ea\\u30e2\\u30fc\\u30c8\\u30b3\\u30f3\\u30c8\\u30ed\\u30fc\\u30eb"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:112
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:93
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:471
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:248
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:248
@@ -1747,7 +1752,7 @@ msgstr "削除"
 msgid "Remove icon"
 msgstr "アイコンを削除"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:157
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:152
 msgid "Remove related folder"
 msgstr "関連フォルダを削除"
 
@@ -1759,7 +1764,7 @@ msgstr "worktree を削除"
 msgid "Rename {name}"
 msgstr "{name} の名前を変更"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1646
+#: libs/shell-ui/src/app/SessionPanel.tsx:1647
 msgid "Rename session"
 msgstr "セッション名を変更"
 
@@ -1878,7 +1883,7 @@ msgid "Run the login in a shell, then check again."
 msgstr "シェルでログインを実行してから、再確認してください。"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:64
-#: libs/shell-ui/src/app/SessionPanel.tsx:2682
+#: libs/shell-ui/src/app/SessionPanel.tsx:2683
 msgid "Running"
 msgstr "実行中"
 
@@ -1894,7 +1899,7 @@ msgstr "サンドボックス — 権限なし（シェル、ファイル、タ�
 msgid "Save"
 msgstr "保存"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2389
+#: libs/shell-ui/src/app/SessionPanel.tsx:2390
 msgid "Save workspace set"
 msgstr "ワークスペースセットを保存"
 
@@ -1959,8 +1964,8 @@ msgstr "サーバーアドレス"
 #~ msgid "Server URL"
 #~ msgstr "サーバーURL"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1682
-#: libs/shell-ui/src/app/SessionPanel.tsx:1684
+#: libs/shell-ui/src/app/SessionPanel.tsx:1683
+#: libs/shell-ui/src/app/SessionPanel.tsx:1685
 msgid "Session actions"
 msgstr "セッションの操作"
 
@@ -1993,7 +1998,7 @@ msgid "Session: {0}"
 msgstr "セッション：{0}"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:285
-#: libs/shell-ui/src/app/SessionPanel.tsx:2677
+#: libs/shell-ui/src/app/SessionPanel.tsx:2678
 msgid "Sessions"
 msgstr "セッション"
 
@@ -2037,7 +2042,7 @@ msgstr "シェル"
 msgid "Shell font"
 msgstr "シェルフォント"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2421
+#: libs/shell-ui/src/app/SessionPanel.tsx:2422
 msgid "Show all sessions"
 msgstr "すべてのセッションを表示"
 
@@ -2051,7 +2056,7 @@ msgstr "コードを表示"
 msgid "Show diagram"
 msgstr "図を表示"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2421
+#: libs/shell-ui/src/app/SessionPanel.tsx:2422
 msgid "Show only sessions that need you"
 msgstr "対応が必要なセッションのみ表示"
 

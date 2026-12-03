@@ -36,31 +36,12 @@ export function RelatedFoldersSection({
   const close = () => setMenu(null);
   return (
     <div className="mb-2 flex flex-col gap-1 text-[11px]" data-testid="related-folders">
-      <div className="flex items-center gap-1 text-[var(--text-secondary)]">
-        <span>
-          <Trans>Related folders</Trans>
-        </span>
-        {onAdd && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onAdd();
-            }}
-            className="ml-auto flex h-4 w-4 items-center justify-center rounded-[var(--radius-sm)] hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)]"
-            data-tip={t`Add a related folder`}
-            aria-label={t`Add a related folder`}
-          >
-            <FolderPlus className="h-3 w-3" />
-          </button>
-        )}
-      </div>
       {folders.map((folder) => {
         const rows = rowsFor(folder);
         return (
           <div
             key={folder.path}
-            className="axn-related-box flex flex-col gap-0.5 rounded-[var(--radius-sm)] px-1.5 py-1"
+            className="axn-related-box flex min-w-0 flex-col gap-0.5 overflow-hidden rounded-[var(--radius-sm)] px-1.5 py-1"
             onContextMenu={(e) => {
               e.preventDefault();
               e.stopPropagation();
@@ -68,11 +49,11 @@ export function RelatedFoldersSection({
             }}
           >
             <div className="flex min-w-0 items-center gap-1">
-              <span className="truncate font-medium text-[var(--text-primary)]" data-tip={folder.path}>
+              <span className="min-w-0 shrink truncate font-medium text-[var(--text-primary)]" data-tip={t`Related folder: ${folder.path}`}>
                 {folder.name}
               </span>
               {folder.repo?.branch && (
-                <span className="min-w-0 truncate font-mono text-[var(--text-secondary)]">
+                <span className="min-w-0 shrink-[2] truncate font-mono text-[var(--text-secondary)]" data-tip={folder.repo.branch}>
                   {folder.repo.branch}
                 </span>
               )}
@@ -89,7 +70,7 @@ export function RelatedFoldersSection({
                 <MoreHorizontal className="h-3 w-3" />
               </button>
             </div>
-            {rows}
+            <div className="flex min-w-0 flex-col gap-0.5 [&_a]:min-w-0">{rows}</div>
           </div>
         );
       })}
@@ -116,6 +97,20 @@ export function RelatedFoldersSection({
           )}
         </div>
       ))}
+      {onAdd && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onAdd();
+          }}
+          className="axn-related-box flex items-center gap-1 rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[var(--text-secondary)] hover:bg-[var(--fill-1)] hover:text-[var(--text-primary)]"
+          data-tip={t`Add a related folder`}
+        >
+          <FolderPlus className="h-3 w-3 shrink-0" />
+          <Trans>Add a related folder</Trans>
+        </button>
+      )}
       {menu && (
         <ContextMenu x={menu.x} y={menu.y} onClose={close} className="rounded-[var(--radius-lg)] bg-[var(--elevated)] p-1 shadow-[var(--shadow-pop)]">
           {onOpenSubShell && (

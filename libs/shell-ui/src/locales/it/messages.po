@@ -54,7 +54,7 @@ msgstr "{0} sessioni selezionate"
 msgid "{agent} is running in the main checkout — isolate it in a worktree?"
 msgstr "{agent} è in esecuzione nel checkout principale — isolarlo in un worktree?"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2428
+#: libs/shell-ui/src/app/SessionPanel.tsx:2429
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount} in attesa"
 
@@ -91,7 +91,7 @@ msgstr "{n} file"
 msgid "{name} · diagram {n}"
 msgstr "{name} · diagramma {n}"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:100
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:81
 msgid "{path} no longer exists"
 msgstr "{path} non esiste più"
 
@@ -129,8 +129,8 @@ msgstr "Dimensioni reali"
 msgid "Add a path or URL — or '> a command'  (> label = cmd)"
 msgstr "Aggiungi un percorso o URL — oppure \"> un comando\" (> etichetta = comando)"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:51
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:52
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:108
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:111
 msgid "Add a related folder"
 msgstr "Aggiungi una cartella correlata"
 
@@ -284,7 +284,7 @@ msgstr "Entrambi"
 msgid "Branch"
 msgstr "Branch"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:144
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:139
 #: libs/shell-ui/src/app/SessionPanel.tsx:1000
 msgid "Browse folder"
 msgstr "Sfoglia cartella"
@@ -1214,7 +1214,7 @@ msgstr "Sposta su"
 msgid "needs attention"
 msgstr "richiede attenzione"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1706
+#: libs/shell-ui/src/app/SessionPanel.tsx:1707
 msgid "Needs you"
 msgstr "Ti aspetta"
 
@@ -1230,7 +1230,7 @@ msgstr "Nuovo commento"
 msgid "New name for {name}"
 msgstr "Nuovo nome per {name}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2619
+#: libs/shell-ui/src/app/SessionPanel.tsx:2620
 msgid "New session"
 msgstr "Nuova sessione"
 
@@ -1238,7 +1238,7 @@ msgstr "Nuova sessione"
 msgid "New session button"
 msgstr "Pulsante nuova sessione"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2743
+#: libs/shell-ui/src/app/SessionPanel.tsx:2744
 msgid "New session in folder…"
 msgstr "Nuova sessione nella cartella…"
 
@@ -1461,7 +1461,7 @@ msgstr "Apri"
 msgid "Open {title}"
 msgstr "Apri {title}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2723
+#: libs/shell-ui/src/app/SessionPanel.tsx:2724
 msgid "Open a saved workspace set file"
 msgstr "Apri un file di set di workspace salvato"
 
@@ -1516,15 +1516,15 @@ msgstr "Apri cartella dei log…"
 msgid "Open preview in a tab"
 msgstr "Apri l'anteprima in una scheda"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:131
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:126
 msgid "Open sub-shell here"
 msgstr "Apri una sotto-shell qui"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2731
+#: libs/shell-ui/src/app/SessionPanel.tsx:2732
 msgid "Open workspace set from file…"
 msgstr "Apri set di workspace da file…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2393
+#: libs/shell-ui/src/app/SessionPanel.tsx:2394
 msgid "Open…"
 msgstr "Apri…"
 
@@ -1582,7 +1582,7 @@ msgstr "permessi:"
 msgid "phones and browsers signed in as the same account can attach"
 msgstr "telefoni e browser con lo stesso account possono collegarsi"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2738
+#: libs/shell-ui/src/app/SessionPanel.tsx:2739
 msgid "Pick a folder — the new session starts in it"
 msgstr "Scegli una cartella — la nuova sessione si avvia lì"
 
@@ -1682,13 +1682,18 @@ msgstr "Aggiornati di recente"
 msgid "Refresh"
 msgstr "Aggiorna"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:87
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:68
 msgid "Related folder actions"
 msgstr "Azioni della cartella correlata"
 
+#. placeholder {0}: folder.path
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:52
+msgid "Related folder: {0}"
+msgstr "Cartella correlata: {0}"
+
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:41
-msgid "Related folders"
-msgstr "Cartelle correlate"
+#~ msgid "Related folders"
+#~ msgstr "Cartelle correlate"
 
 #: libs/shell-ui/src/app/PreviewView.tsx:132
 #: libs/shell-ui/src/app/PreviewView.tsx:133
@@ -1736,7 +1741,7 @@ msgstr "Accesso remoto"
 #~ msgid "Remote control"
 #~ msgstr "Controllo remoto"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:112
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:93
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:471
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:248
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:248
@@ -1747,7 +1752,7 @@ msgstr "Rimuovi"
 msgid "Remove icon"
 msgstr "Rimuovi icona"
 
-#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:157
+#: libs/shell-ui/src/app/RelatedFoldersSection.tsx:152
 msgid "Remove related folder"
 msgstr "Rimuovi cartella correlata"
 
@@ -1759,7 +1764,7 @@ msgstr "Rimuovi worktree"
 msgid "Rename {name}"
 msgstr "Rinomina {name}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1646
+#: libs/shell-ui/src/app/SessionPanel.tsx:1647
 msgid "Rename session"
 msgstr "Rinomina sessione"
 
@@ -1878,7 +1883,7 @@ msgid "Run the login in a shell, then check again."
 msgstr "Esegui l'accesso in una shell, poi controlla di nuovo."
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:64
-#: libs/shell-ui/src/app/SessionPanel.tsx:2682
+#: libs/shell-ui/src/app/SessionPanel.tsx:2683
 msgid "Running"
 msgstr "Attive"
 
@@ -1894,7 +1899,7 @@ msgstr "in sandbox — nessun permesso (nessun accesso a shell, file o terminale
 msgid "Save"
 msgstr "Salva"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2389
+#: libs/shell-ui/src/app/SessionPanel.tsx:2390
 msgid "Save workspace set"
 msgstr "Salva set di workspace"
 
@@ -1959,8 +1964,8 @@ msgstr "Indirizzo del server"
 #~ msgid "Server URL"
 #~ msgstr "URL del server"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1682
-#: libs/shell-ui/src/app/SessionPanel.tsx:1684
+#: libs/shell-ui/src/app/SessionPanel.tsx:1683
+#: libs/shell-ui/src/app/SessionPanel.tsx:1685
 msgid "Session actions"
 msgstr "Azioni sessione"
 
@@ -1993,7 +1998,7 @@ msgid "Session: {0}"
 msgstr "Sessione: {0}"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:285
-#: libs/shell-ui/src/app/SessionPanel.tsx:2677
+#: libs/shell-ui/src/app/SessionPanel.tsx:2678
 msgid "Sessions"
 msgstr "Sessioni"
 
@@ -2037,7 +2042,7 @@ msgstr "Shell"
 msgid "Shell font"
 msgstr "Font della shell"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2421
+#: libs/shell-ui/src/app/SessionPanel.tsx:2422
 msgid "Show all sessions"
 msgstr "Mostra tutte le sessioni"
 
@@ -2051,7 +2056,7 @@ msgstr "Mostra il codice"
 msgid "Show diagram"
 msgstr "Mostra il diagramma"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2421
+#: libs/shell-ui/src/app/SessionPanel.tsx:2422
 msgid "Show only sessions that need you"
 msgstr "Mostra solo le sessioni che ti aspettano"
 
