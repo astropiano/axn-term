@@ -26,13 +26,23 @@ Once running, the existing agent plugins take over — `devin`/`claude` match
 idle-attention flags, and session resume. The workflow plugin only owns
 state transitions and the launch of a state's named actions.
 
-Actions are **offered, never orchestrated**: there is no `needs:`/DAG, no
-retries/artifacts/`when:` — a named action is a button available while in a
-state, not a pipeline job. If something is a phase with its own handoff,
-model it as a state, not an action. The one exception is `auto: true`: an
-auto action is the state's "on-enter" hook and fires every time the state is
-entered (start, `axn-workflow move`, board chevrons, an agent's
-`axn-workflow-state[<token>]:` marker).
+Actions are **offered, not orchestrated**: a named action is a button
+available while in a state — there is still no `needs:`/DAG, no artifacts,
+no fan-out. If something is a phase with its own handoff, model it as a
+state, not an action. The pipeline layer sits *between* states, not inside
+them:
+
+- `auto: true` — the state's "on-enter" hook; fires every time the state is
+  entered (start, `axn-workflow move`, board chevrons, an agent's
+  `axn-workflow-state[<token>]:` marker, a `when:` edge).
+- `when:` on a transition edge — a check/var-gated edge that *fires itself*
+  the moment its condition holds and refuses interactive and agent-driven
+  moves until it does. This is what turns a declared flow into a
+  self-driving pipeline: a check result or a var marker lands, the
+  satisfied edge moves the session on, the entered state's `auto` actions
+  fire, and the loop repeats. A loop guard caps consecutive auto-moves.
+- `retry`/`timeout`/`on-fail` on command actions — failure becomes routing
+  (retry the step, or route to a state), not a dead badge.
 
 ## Configuration (plugins.yaml)
 
@@ -52,6 +62,9 @@ dev-workflow:
       transitions:                 # optional allowlist; absent = free movement
         plan: [plan-review]        # only restricts listed source states —
         plan-review: [plan, implement]  # unlisted states (implement…) move freely
+        qa:                        # an edge may carry a when: gate — it
+          - { to: done, when: { check: qa } }            # self-advances when met
+          - { to: fix,  when: { check: qa, status: failed } }
       card:                         # optional kanban-card content
         fields: [summary, ticket, vars, navigation, actions]
       steps:                       # per state: a map of named actions
@@ -68,6 +81,9 @@ dev-workflow:
           spec-lint:
             command: "sh .ci/spec-lint.sh"   # exit code → check result
             run-in: headless
+            retry: 1               # relaunch once on failure (default: 0)
+            timeout: 120           # s stuck 'running' → failed (default: none)
+            on-fail: fix           # route to this state when retries run out
             description: "Lint the spec files"   # leads the Run button's tooltip
         plan-review: {}            # no actions → human approval gate
         implement:
@@ -104,6 +120,67 @@ itself: it renders in the banner next to the workflow/state title in a
 lighter tone, ellipsized when long, full text on hover. A
 description-only step (`plan-review: { description: "…" }`) is a
 documented human gate — same as `{}`, but self-explanatory.
+
+In a named-actions map, `on-fail`, `retry` and `timeout` also work as
+*state-level defaults*: reserved keys on the step map apply to every
+action of that state that doesn't set its own.
+
+## Gated transitions (`when:`)
+
+An entry in a `transitions` list is either a bare target name or
+`{ to: <state>, when: <condition> }`. The condition is an AND of:
+
+```yaml
+when:
+  check: qa           # a command action's check — bare name resolves
+                      # against the edge's source state; `state:name`
+                      # references another state's check
+  status: failed      # expected check status (default: ok)
+  var: verdict        # a workflow var — camelized like declared keys
+  equals: approve     # …expected value (default: merely set/non-empty)
+```
+
+A `when:` edge does two jobs at once:
+
+- **Gate** — interactive moves (`axn-workflow move`, chevrons,
+  drag-and-drop, context menu) to its target are refused until the
+  condition holds (`requires check 'qa' = ok` explains why); several edges
+  to one target satisfy disjunctively, and an unconditioned edge to the
+  same target leaves the move free. Agent-driven moves (state marker,
+  tracking file) stay exempt from the `transitions` allowlist but are
+  *not* exempt from `when:` — a move onto a `when:`-gated target with the
+  condition unmet is refused with a warning attention flag. That makes the
+  gate unbypassable by the agent itself.
+- **Trigger** — the plugin re-evaluates the current state's `when:` edges
+  after every check result, every var change, and on every state entry;
+  the first satisfied edge moves the session on by itself and the entered
+  state's `auto` actions fire — a sequential pipeline that runs itself.
+  Auto-moves log their reason; a guard caps them at 12 consecutive hops
+  before flagging a likely loop. Edges without `when:` never fire on
+  their own.
+
+A state entered through a `when:` edge treats the move as final — if the
+edge moved the session on, the *skipped* state's auto actions don't run.
+
+## Failure handling on actions
+
+Three optional fields shape what a failed command check does next — they
+apply to `command` actions (agent actions record no implicit check):
+
+- `retry: <n>` — on `failed`, relaunch the action up to `n` more times;
+  the check keeps an `attempts` count. A retry's re-run records `running`
+  again, so `when:` edges waiting on `failed` can't fire mid-retry.
+- `timeout: <seconds>` — a check that sits `running` past the limit is
+  recorded `failed` (with `timed out after <n>s`); the process itself is
+  not killed — the badge and the gates just stop waiting for it.
+- `on-fail: <state>` — once `retry` is exhausted, the session moves to
+  this state (an auto-move, same as a `when:` edge — the tracking file is
+  updated and the entered state's `auto` actions fire).
+
+Both are then followed by `when:`-edge evaluation, so `on-fail` and a
+`when: {status: failed}` edge are two ways to write the same route —
+prefer `on-fail` for the per-action failure route and `when:` for gates
+that combine checks and vars.
 
 ## Agent personas
 
@@ -275,8 +352,11 @@ extension picks the encoding — `.json` → JSON, anything else (`.yaml`,
 `{workflow, state, updated, history: [{state, at}]}` to it through
 `backend.readFile`/`writeFile`/`statPath`.
 
-Two agent-driven move channels exist (neither is gated by `transitions`,
-which constrain interactive moves only):
+Two agent-driven move channels exist. Neither is gated by the
+`transitions` allowlist (that constrains interactive moves only), but a
+`when:` on the target edge *does* gate them — a move onto a gated target
+with its condition unmet is refused with a warning attention flag and the
+state stays put (see [Gated transitions](#gated-transitions-when)):
 
 - **File write** — with `tracking.file` configured, an agent flips the
   `state:` field and the change is picked up via the shell-output debounce,
@@ -358,9 +438,15 @@ Per action, `run-in` selects where it runs:
 ### Check results
 
 A `command` action's exit status is recorded in the session binding under
-`checks['<state>:<name>'] = { status, rc?, at, message? }` with
-`status: running | ok | failed | done` — **informational only**, checks
-never gate transitions. The capture channel depends on `run-in`:
+`checks['<state>:<name>'] = { status, rc?, at, message?, attempts? }` with
+`status: running | ok | failed | done`. Results drive the pipeline: a
+`when:` edge can gate and self-advance on them, `retry`/`on-fail` react to
+`failed`, and `timeout` turns a stale `running` into `failed` (see
+[Gated transitions](#gated-transitions-when) and
+[Failure handling](#failure-handling-on-actions)). A check landing for a
+state the session already left is still recorded (cross-state references
+can read it) but its retry/on-fail are not relaunched. The capture
+channel depends on `run-in`:
 
 - `shell` — the typed line gets a trailer
   `; rc=$?; printf '\naxn-workflow-check[%s]: %s:%s %d\n' <token> <state> <name> "$rc"`;
@@ -449,8 +535,9 @@ arbitrary prompt text survives `sh -c` quoting.
   process.
   Cards whose session vanished without an `onClose` (state import, replaced
   PTY) are pruned automatically by the always-mounted rail. Cards also move
-  via drag-and-drop onto another column — only `transitions`-allowed targets
-  accept the drop (allowed targets highlight dashed, disallowed dim). The
+  via drag-and-drop onto another column — only `transitions`-allowed,
+  `when:`-satisfied targets accept the drop (allowed targets highlight
+  dashed, disallowed or unmet-gate targets dim). The
   shared `IconButton` (`libs/shell-ui/src/app/IconButton.tsx`, sizes
   `sm`/`md`/`lg`) covers the session header and banner action buttons.
 

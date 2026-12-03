@@ -63,8 +63,16 @@ import type {
  * an ordered list of states and per-state `steps` — a map of named actions
  * (or a single anonymous action via the flat sugar form). An action either
  * launches an agent (devin/claude/vibe/any command template) or runs a plain
- * command whose exit code is recorded as a check result — informational
- * only, never gating.
+ * command whose exit code is recorded as a check result.
+ *
+ * Check results are no longer purely informational: a `transitions` entry
+ * may carry `when:` — a gate on a check result or a var. The gate applies
+ * to every move channel (interactive, marker, tracking file) AND makes the
+ * edge self-driving: when the condition comes true the session moves on
+ * its own. That is what turns a workflow into an agent pipeline:
+ * `auto: true` steps run on entry, checks/vars route the flow, human-gate
+ * states pause it. Actions may also declare `retry`, `timeout` and
+ * `on-fail` for failure handling.
  *
  * The state of record lives in the session's pluginState (persisted in
  * state.json, restored on reload). `tracking.file` is an OPTIONAL
@@ -145,6 +153,25 @@ export interface WorkflowAction {
    * the same vars.
    */
   command?: string;
+  /**
+   * Command actions only: re-run automatically when the check lands
+   * `failed` — `retry: 2` = up to 3 launches total. The relaunch goes
+   * through the same eligibility rules as the Run button, so a `shell`
+   * retry waits for a free prompt (or does not fire).
+   */
+  retry?: number;
+  /**
+   * Command actions only: seconds the check may stay `running` before it
+   * is recorded `failed` (the process itself is not killed). Retried and
+   * `on-fail`-routed like any other failure.
+   */
+  timeout?: number;
+  /**
+   * Command actions only: state to move to when the check ends `failed`
+   * after retries — the declarative way to route failures. The move is an
+   * auto-advance: not gated by `transitions`, counted by the loop cap.
+   */
+  onFail?: string;
 }
 
 /** Recorded outcome of a command action's last run. */
@@ -156,6 +183,8 @@ export interface ActionCheck {
   at: number;
   /** Short failure detail (stderr for headless runs). */
   message?: string;
+  /** Launch attempt that produced this record (absent = first). */
+  attempts?: number;
 }
 
 /**
@@ -187,6 +216,34 @@ export interface MrCondition {
   role?: MrRole[];
 }
 
+/**
+ * Gate on a transition edge — every listed clause must hold. Checks
+ * reference the current state by bare name (`check: lint` → `<state>:lint`)
+ * or another state explicitly (`check: qa:lint`); vars are camelized like
+ * everywhere else.
+ */
+export interface TransitionCondition {
+  /** Check name — `<name>` (current state) or `<state>:<name>`. */
+  check?: string;
+  /** Required check status (default 'ok'). */
+  status?: ActionCheck['status'];
+  /** Workflow var — must be non-empty, or exactly `equals` when given. */
+  var?: string;
+  equals?: string;
+}
+
+/**
+ * One allowed transition target. A `when` edge is a real gate: it refuses
+ * interactive moves while unmet, refuses agent-driven moves (marker/file)
+ * while unmet, and auto-advances the session the moment its condition
+ * becomes true. Edges without `when` behave as before — interactive
+ * allowlist only, never self-driving.
+ */
+export interface TransitionEdge {
+  to: string;
+  when?: TransitionCondition;
+}
+
 export interface WorkflowDef {
   id: string;
   title: string;
@@ -204,8 +261,12 @@ export interface WorkflowDef {
   start: string;
   /** Declared input variables (see WorkflowVarSpec). */
   vars?: WorkflowVarSpec[];
-  /** Optional allowlist: state -> states it may move to. Absent = free movement. */
-  transitions?: Record<string, string[]>;
+  /**
+   * Optional allowlist: state -> states it may move to. Entries are state
+   * names or `{ to, when }` edges (see TransitionEdge). Absent = free
+   * movement.
+   */
+  transitions?: Record<string, TransitionEdge[]>;
   /**
    * Which clone an MR review hangs its worktree off. `first` (default): the
    * best clone of the MR's project from repo discovery — the axn-dev
@@ -285,7 +346,8 @@ export interface BindingState {
   history?: { state: string; at: number }[];
   /**
    * Last check result per command action, keyed `${state}:${name}`.
-   * Informational only — checks never gate transitions.
+   * `transitions` `when:` gates read these — a landing check can refuse a
+   * move or trigger an auto-advance.
    */
   checks?: Record<string, ActionCheck>;
   /** Declared-var values for this binding (incl. kind-derived companions). */
@@ -332,6 +394,9 @@ function camelKey(k: string): string {
  * rather than a map of named actions — their presence selects the flat form,
  * so action names must not collide with them.
  */
+// Secondary keys `retry`/`timeout`/`on-fail` are deliberately NOT here:
+// they never pick the flat form on their own (a named-actions map may
+// carry them as state-level defaults — see parseWorkflows).
 const ACTION_SPEC_KEYS = new Set(['agent', 'command', 'prompt', 'promptFile', 'runIn', 'auto']);
 
 /**
@@ -357,8 +422,46 @@ function parseActionSpec(raw: unknown): Omit<WorkflowAction, 'name'> | undefined
     promptFile: typeof s.promptFile === 'string' ? s.promptFile : undefined,
     command: typeof s.command === 'string' ? s.command : undefined,
     description: typeof s.description === 'string' ? s.description : undefined,
+    retry:
+      typeof s.retry === 'number' && s.retry > 0 ? Math.floor(s.retry) : undefined,
+    timeout:
+      typeof s.timeout === 'number' && s.timeout > 0 ? s.timeout : undefined,
+    onFail: typeof s.onFail === 'string' && s.onFail ? s.onFail : undefined,
   };
   return action.agent || action.command ? action : undefined;
+}
+
+const CHECK_STATUSES = new Set<ActionCheck['status']>(['running', 'ok', 'failed', 'done']);
+
+/**
+ * `when: { check: lint, status: failed }` / `{ var: verdict, equals: approve }`.
+ * Both clauses may combine (AND). An empty/unknown `when` is dropped, not
+ * defaulted — a mistyped condition must not silently widen to a free edge.
+ */
+function parseTransitionCondition(raw: unknown): TransitionCondition | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const s = camelKeys(raw);
+  const cond: TransitionCondition = {};
+  if (typeof s.check === 'string' && s.check.trim()) {
+    cond.check = s.check.trim();
+    cond.status = CHECK_STATUSES.has(s.status as ActionCheck['status'])
+      ? (s.status as ActionCheck['status'])
+      : undefined;
+  }
+  if (typeof s.var === 'string' && s.var.trim()) {
+    cond.var = camelKey(s.var.trim());
+    if (typeof s.equals === 'string') cond.equals = s.equals;
+  }
+  return cond.check || cond.var ? cond : undefined;
+}
+
+/** A `transitions` list entry: a bare state name or `{ to: <state>, when: {…} }`. */
+function parseTransitionEdge(raw: unknown): TransitionEdge | undefined {
+  if (typeof raw === 'string') return raw.trim() ? { to: raw.trim() } : undefined;
+  const s = camelKeys(raw);
+  return typeof s.to === 'string' && s.to.trim()
+    ? { to: s.to.trim(), when: parseTransitionCondition(s.when) }
+    : undefined;
 }
 
 function varSpecOf(key: string, raw: unknown): WorkflowVarSpec {
@@ -437,12 +540,15 @@ export function parseWorkflows(settings: unknown): WorkflowDef[] {
     const tracking = camelKeys(w.tracking);
     const trackingFile =
       typeof tracking.file === 'string' && tracking.file ? tracking.file : undefined;
-    const transitions: Record<string, string[]> = {};
+    const transitions: Record<string, TransitionEdge[]> = {};
     const transitionsRaw = (w.transitions ?? {}) as Record<string, unknown>;
     for (const [from, to] of Object.entries(transitionsRaw)) {
-      transitions[from] = Array.isArray(to)
-        ? (to as unknown[]).filter((s): s is string => typeof s === 'string')
-        : [];
+      // A listed state with an empty list is *locked* — `transitions: {a: []}`
+      // means 'a' may go nowhere — so the entry survives even when every
+      // edge parsed out.
+      transitions[from] = (Array.isArray(to) ? to : [])
+        .map((e) => parseTransitionEdge(e))
+        .filter((e): e is TransitionEdge => e !== undefined);
     }
     const cardRaw = w.card;
     const cardValues =
@@ -475,6 +581,9 @@ export function parseWorkflows(settings: unknown): WorkflowDef[] {
           if (a.description) descriptions[state] = a.description;
         }
       } else if (sv && typeof sv === 'object' && !Array.isArray(sv)) {
+        // `on-fail`/`retry`/`timeout` at state level are defaults for every
+        // action of the state — reserved keys, like `description`.
+        const stepDefaults: Pick<WorkflowAction, 'onFail' | 'retry' | 'timeout'> = {};
         for (const [name, av] of Object.entries(sv as Record<string, unknown>)) {
           // `description` is reserved: it describes the state itself, so a
           // bare-string value never parses as a command action of that name.
@@ -482,8 +591,22 @@ export function parseWorkflows(settings: unknown): WorkflowDef[] {
             if (typeof av === 'string' && av) descriptions[state] = av;
             continue;
           }
+          const ck = camelKey(name);
+          if (ck === 'onFail' && typeof av === 'string' && av) {
+            stepDefaults.onFail = av;
+            continue;
+          }
+          if ((ck === 'retry' || ck === 'timeout') && typeof av === 'number' && av > 0) {
+            stepDefaults[ck] = ck === 'retry' ? Math.floor(av) : av;
+            continue;
+          }
           const a = parseActionSpec(av);
           if (a) actions.push({ name, ...a });
+        }
+        for (const a of actions) {
+          a.onFail ??= stepDefaults.onFail;
+          a.retry ??= stepDefaults.retry;
+          a.timeout ??= stepDefaults.timeout;
         }
       }
       if (actions.length > 0) steps[state] = actions;
@@ -829,6 +952,9 @@ function showState(
   rec: WorkflowStateRecord,
   opts?: { freshEntry?: boolean },
 ): void {
+  // A committed move releases the auto-advance guard — the in-flight flag
+  // only covers the async gap between evaluateGates and this render.
+  autoMoving.delete(ctx.session.id);
   const bound = bindingOf(ctx);
   const patch: BindingState = {
     workflow: def.id,
@@ -844,17 +970,20 @@ function showState(
     patch.checks = Object.fromEntries(
       Object.entries(bindingOf(ctx).checks ?? {}).filter(([k]) => !k.startsWith(prefix)),
     );
+    // The discarded checks' pending timeouts die with them.
+    clearCheckTimers(ctx.session.id, `${rec.state}:`);
   }
   writeBinding(ctx, patch);
   const idx = def.states.indexOf(rec.state);
   const prev = idx > 0 ? def.states[idx - 1] : undefined;
   const next = idx >= 0 && idx < def.states.length - 1 ? def.states[idx + 1] : undefined;
-  const prevOk = prev !== undefined && transitionAllowed(def, rec.state, prev);
-  const nextOk = next !== undefined && transitionAllowed(def, rec.state, next);
-  const actions = def.steps[rec.state] ?? [];
   // on freshEntry the just-filtered patch is the truth — the ctx snapshot may
   // still carry the discarded results
   const checks = patch.checks ?? bindingOf(ctx).checks ?? {};
+  const evalCtx = { checks, vars: bindingOf(ctx).vars };
+  const prevOk = prev !== undefined && transitionAllowed(def, rec.state, prev, evalCtx);
+  const nextOk = next !== undefined && transitionAllowed(def, rec.state, next, evalCtx);
+  const actions = def.steps[rec.state] ?? [];
   const proc = ctx.getSession().process;
   lastRunKey.set(ctx.session.id, affordanceKey(ctx, def, rec.state, checks));
   ctx.setBanner({
@@ -895,6 +1024,9 @@ function showState(
       : undefined,
   });
   mirrorInstance(ctx, def, rec);
+  // A fresh entry re-evaluates `when:` edges — vars set while in the
+  // previous state (or a cross-state check reference) can chain moves.
+  if (opts?.freshEntry) evaluateGates(ctx, def);
 }
 
 /** Re-render the banner without touching the state — e.g. a check result landed. */
@@ -912,6 +1044,8 @@ function refreshBanner(ctx: Ctx, def: WorkflowDef): void {
 /**
  * Persist a command action's result and refresh the banner badge. Reads the
  * live binding so two checks resolving back-to-back can't clobber each other.
+ * `running` arms the action's `timeout`; every resolved check then drives
+ * the pipeline — retry/on-fail first, `when:` edges after.
  */
 function recordCheck(
   ctx: Ctx,
@@ -920,10 +1054,19 @@ function recordCheck(
   name: string,
   check: ActionCheck,
 ): void {
+  dropCheckTimer(checkTimerKey(ctx.session.id, state, name));
   const checks = { ...(bindingOf(ctx).checks ?? {}) };
-  checks[checkKey(state, name)] = check;
+  const key = checkKey(state, name);
+  // Resolution records from exec/marker/sub-shell channels don't carry
+  // `attempts` — keep the count a `running` retry record set, or the retry
+  // budget would reset to 1 and loop forever.
+  checks[key] = { ...check, attempts: check.attempts ?? checks[key]?.attempts };
   writeBinding(ctx, { checks });
   refreshBanner(ctx, def);
+  if (check.status === 'running') armCheckTimeout(ctx, def, state, name);
+  void afterCheck(ctx, def, state, name, checks[key]).catch((e) =>
+    axnLog('warn', 'dev-workflow', `afterCheck '${state}:${name}' failed: ${String(e)}`),
+  );
 }
 
 /**
@@ -943,6 +1086,9 @@ function setVar(ctx: Ctx, def: WorkflowDef, key: string, value: string): void {
     instances[ctx.session.id] = { ...inst, vars };
     ctx.updateAppState({ instances });
   }
+  // A var landing can satisfy a `when:` edge — e.g. an agent reporting
+  // `axn-workflow-var: verdict approve` with `when: {var: verdict, equals: approve}`.
+  evaluateGates(ctx, def);
 }
 
 function clearBinding(ctx: Ctx): void {
@@ -959,6 +1105,9 @@ function clearBinding(ctx: Ctx): void {
   ctx.setAttention(null);
   unmirrorInstance(ctx);
   lastRunKey.delete(ctx.session.id);
+  autoMoving.delete(ctx.session.id);
+  autoMoveCount.delete(ctx.session.id);
+  clearCheckTimers(ctx.session.id);
 }
 
 // ---------------------------------------------------------------------------
@@ -1548,13 +1697,15 @@ export { bracketedPaste };
  * process. Command actions record a `running` check first and resolve it to
  * ok/failed via the exit-code channel for their run-in (output marker for
  * shell, exec result for headless, subshell-exited for sub-shell).
+ * Returns whether the launch actually happened — the `retry` path turns a
+ * refused relaunch back into a failed check.
  */
 async function runAction(
   ctx: Ctx,
   def: WorkflowDef,
   state: string,
   action: WorkflowAction,
-): Promise<void> {
+): Promise<boolean> {
   const mode = action.runIn ?? 'shell';
   // A launcher's refusal (an unreadable instructions file) throws —
   // surface it on the session instead of
@@ -1565,7 +1716,7 @@ async function runAction(
     axnLog('warn', 'dev-workflow', `action '${action.name}' could not build its command: ${msg}`);
     return undefined;
   });
-  if (!cmd) return;
+  if (!cmd) return false;
   const cwd = (await ctx.getCwd().catch(() => null)) ?? ctx.getSession().cwd;
   // workflow vars ride the process env: `MR=… axn_state=… <cmd>` — applies to
   // the launched command only (`A=1 cmd; trailer` binds to `cmd`)
@@ -1595,7 +1746,7 @@ async function runAction(
         });
       }
     }
-    return;
+    return tabId != null;
   }
   if (mode === 'headless') {
     if (action.command) {
@@ -1618,7 +1769,7 @@ async function runAction(
         }
         axnLog('warn', 'dev-workflow', `headless action '${action.name}' failed: ${String(e)}`);
       });
-    return;
+    return true;
   }
   // `axn-*` commands are pure command-line dispatch — they never type into
   // the PTY, so the foreign-process/free-prompt gate doesn't apply to them
@@ -1629,16 +1780,15 @@ async function runAction(
   const info = actionRunInfo(action, process, state);
   if (!isAxn && info.kind === 'blocked') {
     axnLog('warn', 'dev-workflow', `run '${action.name}' refused: ${info.tip}`);
-    return;
+    return false;
   }
   if (!isAxn && info.kind === 'prompt') {
     const prompt = await actionPrompt(ctx, action, await actionVars(ctx, def, action, state));
     if (!prompt) {
       axnLog('warn', 'dev-workflow', `run '${action.name}': no prompt to send to '${process}'`);
-      return;
+      return false;
     }
-    await ctx.writeToSession(`${bracketedPaste(prompt)}\r`).catch(() => {});
-    return;
+    return ctx.writeToSession(`${bracketedPaste(prompt)}\r`).then(() => true).catch(() => false);
   }
   try {
     // `axn-*` hidden/plugin commands are intercepted at the input line, so a
@@ -1654,7 +1804,7 @@ async function runAction(
         if (action.command) {
           recordCheck(ctx, def, state, action.name, { status: 'done', at: Date.now() });
         }
-        return;
+        return true;
       }
       if (typeof resolved === 'string') line = resolved;
     }
@@ -1662,8 +1812,10 @@ async function runAction(
     if (action.command) {
       recordCheck(ctx, def, state, action.name, { status: 'running', at: Date.now() });
     }
+    return true;
   } catch {
     // backend write failed — no marker will arrive either
+    return false;
   }
 }
 
@@ -1683,18 +1835,263 @@ function findAction(
 // ---------------------------------------------------------------------------
 
 /**
- * Whether moving `from` → `to` is valid: `to` must be a declared state, and
- * when `transitions` is declared and lists the current state, `to` must be
- * in that list (a state absent from `transitions` allows any move).
+ * What `when:` conditions evaluate against — the binding's checks and vars.
+ * Callers without a live binding pass `{}` (gated edges then read as unmet).
+ */
+export interface TransitionEval {
+  checks?: Record<string, ActionCheck>;
+  vars?: Record<string, string>;
+}
+
+/** Whether every clause of a `when` condition holds right now. */
+export function conditionMet(
+  when: TransitionCondition,
+  state: string,
+  evalCtx: TransitionEval,
+): boolean {
+  if (when.check) {
+    const key = when.check.includes(':') ? when.check : checkKey(state, when.check);
+    const want = when.status ?? 'ok';
+    if (evalCtx.checks?.[key]?.status !== want) return false;
+  }
+  if (when.var) {
+    const v = evalCtx.vars?.[when.var];
+    const ok = when.equals !== undefined ? v === when.equals : !!(v ?? '').trim();
+    if (!ok) return false;
+  }
+  return true;
+}
+
+/** Human-readable form of a `when` — used in gate-refusal messages. */
+export function conditionText(when: TransitionCondition): string {
+  const parts: string[] = [];
+  if (when.check) parts.push(`check '${when.check}' = ${when.status ?? 'ok'}`);
+  if (when.var) {
+    parts.push(
+      when.equals !== undefined ? `var '${when.var}' = '${when.equals}'` : `var '${when.var}' set`,
+    );
+  }
+  return parts.join(' and ') || 'condition';
+}
+
+/**
+ * Reason a move is refused, or undefined when allowed: `to` must be a
+ * declared state; when `transitions` lists `from`, `to` must appear; and a
+ * `when` edge's condition must hold against `evalCtx`. Several edges may
+ * share a target — one satisfied (or unconditioned) edge is enough.
+ */
+export function transitionBlock(
+  def: WorkflowDef,
+  from: string | undefined,
+  to: string,
+  evalCtx?: TransitionEval,
+): string | undefined {
+  if (!def.states.includes(to)) return `unknown state '${to}'`;
+  const edges = from ? def.transitions?.[from] : undefined;
+  if (!edges) return undefined;
+  const candidates = edges.filter((e) => e.to === to);
+  if (candidates.length === 0) return `not allowed by '${def.id}' transitions`;
+  const unmet = candidates.find(
+    (e) => e.when && !conditionMet(e.when, from!, evalCtx ?? {}),
+  );
+  if (unmet && candidates.every((e) => e.when && !conditionMet(e.when, from!, evalCtx ?? {}))) {
+    return `requires ${conditionText(unmet.when!)}`;
+  }
+  return undefined;
+}
+
+/**
+ * Whether moving `from` → `to` is valid interactively. Edges with `when:`
+ * additionally require their condition to hold against `evalCtx` (the
+ * binding's checks/vars); without an evalCtx a gated edge reads as unmet.
  */
 export function transitionAllowed(
   def: WorkflowDef,
   from: string | undefined,
   to: string,
+  evalCtx?: TransitionEval,
 ): boolean {
-  if (!def.states.includes(to)) return false;
-  if (from && def.transitions?.[from] && !def.transitions[from].includes(to)) return false;
-  return true;
+  return transitionBlock(def, from, to, evalCtx) === undefined;
+}
+
+/**
+ * The `when`-only gate for agent-driven moves (state marker, tracking
+ * file): the `transitions` allowlist deliberately does not apply to them,
+ * but a declared `when:` on the edge does — that is what makes the gate
+ * unbypassable by the agent. Edges without `when` stay advisory here.
+ */
+function gateBlock(
+  def: WorkflowDef,
+  from: string | undefined,
+  to: string,
+  evalCtx: TransitionEval,
+): string | undefined {
+  if (!from || !def.states.includes(to)) return undefined;
+  const edges = (def.transitions?.[from] ?? []).filter((e) => e.to === to);
+  if (edges.length === 0 || edges.some((e) => !e.when)) return undefined;
+  const unmet = edges.filter((e) => e.when && !conditionMet(e.when, from, evalCtx));
+  return unmet.length === edges.length ? `requires ${conditionText(edges[0].when!)}` : undefined;
+}
+
+/** Sessions with an auto-advance move in flight — re-entrancy guard. */
+const autoMoving = new Set<string>();
+/**
+ * Consecutive auto-advances per session — the loop guard. A misconfigured
+ * pair of var-gated edges (`a → b when x`, `b → a when y`) would otherwise
+ * ping-pong forever. Reset by any non-auto transition.
+ */
+const autoMoveCount = new Map<string, number>();
+const AUTO_MOVE_CAP = 12;
+
+/**
+ * A self-driving move (`when:` edge or `on-fail` route) to `to` — not
+ * gated by `transitions`, counted by the loop cap. `reason` goes to the
+ * log so auto-advances stay explainable.
+ */
+function autoMoveTo(ctx: Ctx, def: WorkflowDef, to: string, reason: string): void {
+  const count = (autoMoveCount.get(ctx.session.id) ?? 0) + 1;
+  if (count > AUTO_MOVE_CAP) {
+    autoMoveCount.delete(ctx.session.id);
+    ctx.setAttention({
+      level: 'warning',
+      message: `'${def.id}' auto-advanced ${AUTO_MOVE_CAP} times without a manual move — check its transitions for a loop`,
+    });
+    axnLog('warn', 'dev-workflow', `${ctx.session.id}: auto-advance loop suspected in '${def.id}'`);
+    return;
+  }
+  autoMoveCount.set(ctx.session.id, count);
+  autoMoving.add(ctx.session.id);
+  axnLog('info', 'dev-workflow', `${ctx.session.id}: ${def.id} → ${to} (auto: ${reason})`);
+  void transitionTo(ctx, def, to, { auto: true }).then((res) => {
+    // showState clears the in-flight flag on success; on error nothing
+    // rendered, so release it here.
+    if (res.error) {
+      autoMoving.delete(ctx.session.id);
+      ctx.setAttention({ level: 'warning', message: res.error });
+    }
+  });
+}
+
+/**
+ * Evaluate the current state's `when:` edges; move to the first satisfied
+ * one. Called after a check lands, after a var changes, and on every state
+ * entry — the self-driving part of the pipeline: edges without `when`
+ * never fire on their own.
+ */
+function evaluateGates(ctx: Ctx, def: WorkflowDef): void {
+  const bound = bindingOf(ctx);
+  if (bound.workflow !== def.id || !bound.state) return;
+  if (autoMoving.has(ctx.session.id)) return;
+  const evalCtx = { checks: bound.checks, vars: bound.vars };
+  const edge = (def.transitions?.[bound.state] ?? []).find(
+    (e) =>
+      e.when &&
+      e.to !== bound.state &&
+      def.states.includes(e.to) &&
+      conditionMet(e.when, bound.state!, evalCtx),
+  );
+  if (edge) autoMoveTo(ctx, def, edge.to, conditionText(edge.when!));
+}
+
+/**
+ * Command-check timeout bookkeeping: `sessionId:state:name` → timer armed
+ * when a check goes `running` for an action declaring `timeout`. Cleared
+ * by the next recordCheck for the same key, by the state's freshEntry
+ * sweep, and on close.
+ */
+const checkTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+const checkTimerKey = (sessionId: string, state: string, name: string) =>
+  `${sessionId}::${checkKey(state, name)}`;
+
+function dropCheckTimer(key: string): void {
+  const t = checkTimers.get(key);
+  if (t !== undefined) {
+    clearTimeout(t);
+    checkTimers.delete(key);
+  }
+}
+
+/** `statePrefix` like `qa:` clears every timer of that state; omitted = all of the session. */
+function clearCheckTimers(sessionId: string, statePrefix = ''): void {
+  const p = `${sessionId}::${statePrefix}`;
+  for (const key of [...checkTimers.keys()]) if (key.startsWith(p)) dropCheckTimer(key);
+}
+
+/**
+ * Arm the action's `timeout` on a `running` check. On expiry the check is
+ * recorded `failed` — the process is not killed, only the bookkeeping
+ * stops waiting (retry/on-fail/`when: {status: failed}` then apply).
+ */
+function armCheckTimeout(ctx: Ctx, def: WorkflowDef, state: string, name: string): void {
+  const action = findAction(def, state, name);
+  const secs = action?.timeout;
+  if (!secs) return;
+  const key = checkTimerKey(ctx.session.id, state, name);
+  checkTimers.set(
+    key,
+    setTimeout(() => {
+      checkTimers.delete(key);
+      const cur = bindingOf(ctx).checks?.[checkKey(state, name)];
+      if (cur?.status !== 'running') return;
+      recordCheck(ctx, def, state, name, {
+        status: 'failed',
+        at: Date.now(),
+        attempts: cur.attempts,
+        message: `timed out after ${secs}s`,
+      });
+    }, secs * 1000),
+  );
+}
+
+/**
+ * Post-check pipeline behaviour: on `failed`, `retry` relaunches the
+ * action (up to `retry` extra attempts) and `on-fail` routes to its
+ * declared state; then `when:` edges get their say. A retry's re-run
+ * records `running` first so a `when: {status: failed}` edge can't fire
+ * while the retry is still in flight.
+ */
+async function afterCheck(
+  ctx: Ctx,
+  def: WorkflowDef,
+  state: string,
+  name: string,
+  check: ActionCheck,
+): Promise<void> {
+  // A check reported for a state the session already left gets recorded but
+  // its retry/on-fail belong to that state — relaunching them now would run
+  // stale work. `when:` edges still see it (cross-state check references).
+  if (check.status === 'failed' && bindingOf(ctx).state === state) {
+    const action = findAction(def, state, name);
+    const attempts = check.attempts ?? 1;
+    if (action?.command && attempts <= (action.retry ?? 0)) {
+      recordCheck(ctx, def, state, name, {
+        status: 'running',
+        at: Date.now(),
+        attempts: attempts + 1,
+      });
+      if (!(await runAction(ctx, def, state, action))) {
+        recordCheck(ctx, def, state, name, {
+          status: 'failed',
+          at: Date.now(),
+          attempts: attempts + 1,
+          message: `retry ${attempts + 1} could not launch`,
+        });
+      }
+      return;
+    }
+    if (
+      action?.onFail &&
+      def.states.includes(action.onFail) &&
+      action.onFail !== bindingOf(ctx).state
+    ) {
+      if (!autoMoving.has(ctx.session.id)) {
+        autoMoveTo(ctx, def, action.onFail, `on-fail of '${state}:${name}'`);
+      }
+      return;
+    }
+  }
+  evaluateGates(ctx, def);
 }
 
 interface TransitionResult {
@@ -1714,17 +2111,28 @@ async function transitionTo(
   ctx: Ctx,
   def: WorkflowDef,
   target: string,
-  opts?: { waitForPrompt?: boolean },
+  opts?: { waitForPrompt?: boolean; auto?: boolean },
 ): Promise<TransitionResult> {
   if (!def.states.includes(target)) {
     return { error: `unknown state '${target}' for workflow '${def.id}'` };
   }
-  const from = bindingOf(ctx).state;
+  const bound = bindingOf(ctx);
+  const from = bound.state;
   if (target === from) {
     return { error: `already in state '${target}'` };
   }
-  if (!transitionAllowed(def, from, target)) {
-    return { error: `transition '${from}' → '${target}' not allowed by '${def.id}'` };
+  // Auto-advances (`when:` edge fired / `on-fail` route) are the gate's own
+  // machinery — they are not re-gated by `transitions`. A manual move
+  // breaks the auto-advance chain: reset the loop counter.
+  if (!opts?.auto) {
+    const blocked = transitionBlock(def, from, target, {
+      checks: bound.checks,
+      vars: bound.vars,
+    });
+    if (blocked) {
+      return { error: `transition '${from}' → '${target}' ${blocked}` };
+    }
+    autoMoveCount.delete(ctx.session.id);
   }
   const now = Date.now();
   const existing = (await readRecord(ctx, def)).record;
@@ -1741,7 +2149,11 @@ async function transitionTo(
   }
   showState(ctx, def, rec, { freshEntry: true });
   axnLog('info', 'dev-workflow', `${ctx.session.id}: ${def.id} → ${target}`);
-  runAutoActions(ctx, def, target, opts?.waitForPrompt === true);
+  // A `when:` edge satisfied on entry already moved the session on —
+  // firing this state's actions under the new state would run stale work.
+  if (bindingOf(ctx).state === target) {
+    runAutoActions(ctx, def, target, opts?.waitForPrompt === true);
+  }
   return { record: rec };
 }
 
@@ -1766,8 +2178,25 @@ async function reconcile(ctx: Ctx): Promise<void> {
     }
     ctx.setAttention(null);
     if (record && record.state !== bound.state) {
-      if (def.states.includes(record.state)) showState(ctx, def, record, { freshEntry: true });
-      else ctx.setAttention({ level: 'warning', message: `'${def.id}' file holds unknown state '${record.state}'` });
+      const gated = gateBlock(def, bound.state, record.state, {
+        checks: bound.checks,
+        vars: bound.vars,
+      });
+      if (gated) {
+        ctx.setAttention({
+          level: 'warning',
+          message: `'${def.id}' file move to '${record.state}' refused — ${gated}`,
+        });
+      } else if (def.states.includes(record.state)) {
+        showState(ctx, def, record, { freshEntry: true });
+        // Same as the state marker: an agent-driven entry fires the entered
+        // state's `auto` actions (skipped when a `when:` edge moved us on).
+        if (bindingOf(ctx).state === record.state) {
+          runAutoActions(ctx, def, record.state, false);
+        }
+      } else {
+        ctx.setAttention({ level: 'warning', message: `'${def.id}' file holds unknown state '${record.state}'` });
+      }
     }
     return;
   }
@@ -1914,7 +2343,22 @@ function scanMarkers(ctx: Ctx, def: WorkflowDef, text: string): boolean {
     const sm = marked(STATE_MARKER.exec(line));
     if (sm) {
       const target = sm[2];
-      if (!def.states.includes(target) || target === bindingOf(ctx).state) continue;
+      const boundNow = bindingOf(ctx);
+      if (!def.states.includes(target) || target === boundNow.state) continue;
+      // A declared `when:` on the edge gates agent moves too — the agent
+      // can't jump a gate by printing the marker early.
+      const gated = gateBlock(def, boundNow.state, target, {
+        checks: boundNow.checks,
+        vars: boundNow.vars,
+      });
+      if (gated) {
+        axnLog('info', 'dev-workflow', `${id}: marker move to '${target}' refused — ${gated}`);
+        ctx.setAttention({
+          level: 'warning',
+          message: `workflow move to '${target}' refused — ${gated}`,
+        });
+        continue;
+      }
       const now = Date.now();
       const rec: WorkflowStateRecord = {
         workflow: def.id,
@@ -1929,8 +2373,9 @@ function scanMarkers(ctx: Ctx, def: WorkflowDef, text: string): boolean {
       showState(ctx, def, rec, { freshEntry: true });
       axnLog('info', 'dev-workflow', `${id}: ${def.id} → ${target} (output marker)`);
       // Agent-driven transition — an entry like any other, so the entered
-      // state's `auto` actions fire (e.g. axn-focus back to the shell).
-      runAutoActions(ctx, def, target, false);
+      // state's `auto` actions fire (e.g. axn-focus back to the shell) —
+      // unless an entry-time `when:` edge already moved the session on.
+      if (bindingOf(ctx).state === target) runAutoActions(ctx, def, target, false);
       return true;
     }
     const cm = marked(CHECK_MARKER.exec(line));
@@ -3064,11 +3509,21 @@ function DevWorkflowView({
             <div className="flex items-stretch gap-2 overflow-x-auto pb-1">
               {def.states.map((state) => {
                 const overKey = `${def.id}:${state}`;
+                const dragChecks = drag
+                  ? (
+                      (sessionApi(drag.sessionId)?.pluginState as BindingState | undefined)
+                        ?.checks ?? {}
+                    )
+                  : {};
+                const dragVars = drag ? (instances[drag.sessionId]?.vars ?? {}) : {};
                 const canDrop =
                   drag !== null &&
                   drag.workflow === def.id &&
                   drag.from !== state &&
-                  transitionAllowed(def, drag.from, state);
+                  transitionAllowed(def, drag.from, state, {
+                    checks: dragChecks,
+                    vars: dragVars,
+                  });
                 // The column the card is dragged from stays untouched: WebKit
                 // cancels a drag whose source gets restyled (opacity makes a
                 // new compositing layer) while `dragstart` is still running.
@@ -3141,19 +3596,20 @@ function DevWorkflowView({
                         const api = sessionApi(sessionId);
                         if (api) clearBinding(api);
                       };
-                      const prev = idx > 0 ? def.states[idx - 1] : undefined;
-                      const next = idx < def.states.length - 1 ? def.states[idx + 1] : undefined;
-                      const canPrev =
-                        prev !== undefined && transitionAllowed(def, inst.state, prev);
-                      const canNext =
-                        next !== undefined && transitionAllowed(def, inst.state, next);
-                      const actions = live ? (def.steps[inst.state] ?? []) : [];
                       const checks = live
                         ? (
                             (sessionApi(sessionId)?.pluginState as BindingState | undefined)
                               ?.checks ?? {}
                           )
                         : {};
+                      const prev = idx > 0 ? def.states[idx - 1] : undefined;
+                      const next = idx < def.states.length - 1 ? def.states[idx + 1] : undefined;
+                      const evalCtx = { checks, vars: inst.vars };
+                      const canPrev =
+                        prev !== undefined && transitionAllowed(def, inst.state, prev, evalCtx);
+                      const canNext =
+                        next !== undefined && transitionAllowed(def, inst.state, next, evalCtx);
+                      const actions = live ? (def.steps[inst.state] ?? []) : [];
                       return (
                         <div
                           key={sessionId}
@@ -3695,7 +4151,14 @@ export const devWorkflowPlugin: SessionViewPlugin = {
         },
       })),
       ...def.states
-        .filter((s) => s !== bound.state && transitionAllowed(def, bound.state, s))
+        .filter(
+          (s) =>
+            s !== bound.state &&
+            transitionAllowed(def, bound.state, s, {
+              checks: bound.checks,
+              vars: bound.vars,
+            }),
+        )
         .map((s) => ({
           label: `Workflow ${def.id} → ${s}`,
           onClick: () => menuMove(ctx, def, s),
@@ -3850,6 +4313,9 @@ export const devWorkflowPlugin: SessionViewPlugin = {
     markerTails.delete(ctx.session.id);
     uncommitted.delete(ctx.session.id);
     lastRunKey.delete(ctx.session.id);
+    autoMoving.delete(ctx.session.id);
+    autoMoveCount.delete(ctx.session.id);
+    clearCheckTimers(ctx.session.id);
     for (const [tabId, p] of pendingChecks) {
       if (p.sessionId === ctx.session.id) pendingChecks.delete(tabId);
     }

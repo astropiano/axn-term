@@ -42,7 +42,10 @@ import {
   parseMrCondition,
   mrWorkspace,
   startMrReview,
+  conditionMet,
+  conditionText,
   transitionAllowed,
+  transitionBlock,
   varChipFor,
   type BindingState,
   type WorkflowAction,
@@ -485,6 +488,114 @@ describe('transitionAllowed', () => {
     expect(def.steps['plan-review']).toMatchObject([
       { name: 'default', command: 'echo hi', runIn: 'shell' },
     ]);
+  });
+
+  it('parses { to, when } edges alongside bare state names', () => {
+    const [def] = parseWorkflows({
+      workflows: {
+        w: {
+          states: ['qa', 'fix', 'done', 'park'],
+          transitions: {
+            qa: [
+              { to: 'done', when: { check: 'lint' } },
+              { to: 'fix', when: { check: 'lint', status: 'failed' } },
+              'park',
+            ],
+          },
+        },
+      },
+    });
+    expect(def.transitions?.qa).toEqual([
+      { to: 'done', when: { check: 'lint', status: undefined, var: undefined, equals: undefined } },
+      { to: 'fix', when: { check: 'lint', status: 'failed', var: undefined, equals: undefined } },
+      { to: 'park', when: undefined },
+    ]);
+  });
+
+  it('keeps a listed-but-empty transitions entry locked', () => {
+    const [def] = parseWorkflows({
+      workflows: { w: { states: ['a', 'b'], transitions: { a: [] } } },
+    });
+    expect(def.transitions?.a).toEqual([]);
+    expect(transitionAllowed(def, 'a', 'b')).toBe(false);
+  });
+
+  it('gates a when: edge on the check result', () => {
+    const [def] = parseWorkflows({
+      workflows: {
+        w: {
+          states: ['qa', 'done'],
+          transitions: { qa: [{ to: 'done', when: { check: 'lint' } }] },
+        },
+      },
+    });
+    expect(transitionAllowed(def, 'qa', 'done')).toBe(false);
+    expect(
+      transitionAllowed(def, 'qa', 'done', {
+        checks: { 'qa:lint': { status: 'failed', at: 1 } },
+      }),
+    ).toBe(false);
+    expect(
+      transitionAllowed(def, 'qa', 'done', {
+        checks: { 'qa:lint': { status: 'ok', at: 1 } },
+      }),
+    ).toBe(true);
+    expect(transitionBlock(def, 'qa', 'done', {})).toMatch(/requires check 'lint' = ok/);
+  });
+
+  it('lets an unconditioned edge to the same target through', () => {
+    const [def] = parseWorkflows({
+      workflows: {
+        w: {
+          states: ['qa', 'done'],
+          transitions: { qa: [{ to: 'done', when: { check: 'lint' } }, 'done'] },
+        },
+      },
+    });
+    expect(transitionAllowed(def, 'qa', 'done')).toBe(true);
+  });
+});
+
+describe('conditionMet / conditionText', () => {
+  it('resolves a bare check name against the current state', () => {
+    const checks = { 'qa:lint': { status: 'ok' as const, at: 1 } };
+    expect(conditionMet({ check: 'lint' }, 'qa', { checks })).toBe(true);
+    expect(conditionMet({ check: 'lint' }, 'build', { checks })).toBe(false);
+  });
+
+  it('honours explicit <state>:<name> checks and status', () => {
+    const checks = { 'qa:lint': { status: 'failed' as const, at: 1 } };
+    expect(conditionMet({ check: 'qa:lint', status: 'failed' }, 'build', { checks })).toBe(true);
+    expect(conditionMet({ check: 'qa:lint' }, 'build', { checks })).toBe(false);
+  });
+
+  it('evaluates var presence and equals — when.var arrives camelized from the parser', () => {
+    const [def] = parseWorkflows({
+      workflows: {
+        w: {
+          states: ['s', 't'],
+          transitions: { s: [{ to: 't', when: { var: 'mr-url' } }] },
+        },
+      },
+    });
+    expect(def.transitions?.s[0].when?.var).toBe('mrUrl');
+    const vars = { verdict: 'approve', mrUrl: 'x' };
+    expect(conditionMet({ var: 'verdict' }, 's', { vars })).toBe(true);
+    expect(conditionMet({ var: 'verdict', equals: 'approve' }, 's', { vars })).toBe(true);
+    expect(conditionMet({ var: 'verdict', equals: 'reject' }, 's', { vars })).toBe(false);
+    expect(conditionMet({ var: 'mrUrl' }, 's', { vars })).toBe(true);
+    expect(conditionMet({ var: 'missing' }, 's', { vars })).toBe(false);
+  });
+
+  it('combines check + var clauses (AND) and renders readable text', () => {
+    const evalCtx = {
+      checks: { 's:a': { status: 'ok' as const, at: 1 } },
+      vars: { v: 'go' },
+    };
+    const cond = { check: 'a', var: 'v', equals: 'go' };
+    expect(conditionMet(cond, 's', evalCtx)).toBe(true);
+    expect(conditionMet({ ...cond, equals: 'no' }, 's', evalCtx)).toBe(false);
+    expect(conditionText(cond)).toBe("check 'a' = ok and var 'v' = 'go'");
   });
 });
 
@@ -1151,6 +1262,208 @@ describe('commands', () => {
       expect(
         shellLine({ name: 'x', agent: { cli: 'devin' } }, 's', 'devin -- hi', 'tok'),
       ).toBe('devin -- hi');
+    });
+  });
+
+  describe('pipeline — when: gates, retry, on-fail, timeout', () => {
+    const gitExec = async (c: string) => (c.includes('rev-parse') ? '/repo\n' : '');
+    const stateOf = (h: Harness) =>
+      (h.stateStore['dev-workflow'] as BindingState).state;
+    const checksOf = (h: Harness) =>
+      (h.stateStore['dev-workflow'] as BindingState).checks ?? {};
+    const PIPE = {
+      workflows: {
+        pipe: {
+          states: ['qa', 'fix', 'done'],
+          start: 'qa',
+          transitions: {
+            qa: [
+              { to: 'done', when: { check: 'lint' } },
+              { to: 'fix', when: { check: 'lint', status: 'failed' } },
+            ],
+          },
+          steps: {
+            qa: { lint: { command: 'make lint', 'run-in': 'headless' } },
+          },
+        },
+      },
+    };
+
+    it('auto-advances to the satisfied when: edge when a check lands', async () => {
+      const h = makeCtx({ session: makeSession({ id: 's-p1' }), settings: PIPE, execImpl: gitExec });
+      await wf('start').run?.(h.ctx, 'pipe', 'x');
+      expect(stateOf(h)).toBe('qa');
+      devWorkflowPlugin.onOutput?.(h.ctx, `axn-workflow-check[${TOKEN}]: lint 0\n`);
+      await vi.waitFor(() => expect(stateOf(h)).toBe('done'));
+    });
+
+    it('routes a failed check to its failed-status edge', async () => {
+      const h = makeCtx({ session: makeSession({ id: 's-p2' }), settings: PIPE, execImpl: gitExec });
+      await wf('start').run?.(h.ctx, 'pipe', 'x');
+      devWorkflowPlugin.onOutput?.(h.ctx, `axn-workflow-check[${TOKEN}]: lint 1\n`);
+      await vi.waitFor(() => expect(stateOf(h)).toBe('fix'));
+    });
+
+    it('auto-advances on a var-gated edge when the var marker lands', async () => {
+      const h = makeCtx({
+        session: makeSession({ id: 's-p3' }),
+        execImpl: gitExec,
+        settings: {
+          workflows: {
+            pipe: {
+              states: ['review', 'merge', 'rework'],
+              start: 'review',
+              transitions: {
+                review: [
+                  { to: 'merge', when: { var: 'verdict', equals: 'approve' } },
+                  { to: 'rework', when: { var: 'verdict', equals: 'reject' } },
+                ],
+              },
+            },
+          },
+        },
+      });
+      await wf('start').run?.(h.ctx, 'pipe', 'x');
+      devWorkflowPlugin.onOutput?.(h.ctx, `axn-workflow-var[${TOKEN}]: verdict reject\n`);
+      await vi.waitFor(() => expect(stateOf(h)).toBe('rework'));
+    });
+
+    it('auto-advances on axn-workflow set too', async () => {
+      const h = makeCtx({
+        session: makeSession({ id: 's-p4' }),
+        execImpl: gitExec,
+        settings: {
+          workflows: {
+            pipe: {
+              states: ['review', 'merge'],
+              start: 'review',
+              vars: { verdict: 'Verdict' },
+              transitions: { review: [{ to: 'merge', when: { var: 'verdict', equals: 'approve' } }] },
+            },
+          },
+        },
+      });
+      await wf('start').run?.(h.ctx, 'pipe', 'x');
+      await wf('set').run?.(h.ctx, 'verdict approve', 'x');
+      await vi.waitFor(() => expect(stateOf(h)).toBe('merge'));
+    });
+
+    it('refuses a marker move while the when: edge is unmet', async () => {
+      const h = makeCtx({ session: makeSession({ id: 's-p5' }), settings: PIPE, execImpl: gitExec });
+      await wf('start').run?.(h.ctx, 'pipe', 'x');
+      devWorkflowPlugin.onOutput?.(h.ctx, `axn-workflow-state[${TOKEN}]: done\n`);
+      expect(stateOf(h)).toBe('qa');
+      expect(h.attention.at(-1)).toMatchObject({ level: 'warning' });
+    });
+
+    it('refuses an interactive move while the when: edge is unmet', async () => {
+      const h = makeCtx({ settings: PIPE, execImpl: gitExec });
+      await wf('start').run?.(h.ctx, 'pipe', 'x');
+      const out = await wf('move').run?.(h.ctx, 'done', 'x');
+      expect(out).toMatch(/requires check .*lint.*= ok/);
+      expect(stateOf(h)).toBe('qa');
+    });
+
+    it('retries a failing command action, then stops after the retry budget', async () => {
+      const h = makeCtx({
+        session: makeSession({ id: 's-p6' }),
+        execImpl: async (c) =>
+          c.includes('rev-parse') ? '/repo\n' : Promise.reject(new Error('boom')),
+        settings: {
+          workflows: {
+            pipe: {
+              states: ['qa', 'done'],
+              start: 'qa',
+              steps: { qa: { lint: { command: 'make lint', 'run-in': 'headless', retry: 1 } } },
+            },
+          },
+        },
+      });
+      await wf('start').run?.(h.ctx, 'pipe', 'x');
+      await wf('run').run?.(h.ctx, 'lint', 'x');
+      // initial attempt + 1 retry = 2 exec calls for the command itself
+      await vi.waitFor(() =>
+        expect(h.execCalls.filter((c) => c.command.includes('make lint'))).toHaveLength(2),
+      );
+      await vi.waitFor(() =>
+        expect(checksOf(h)['qa:lint']).toMatchObject({ status: 'failed', attempts: 2 }),
+      );
+    });
+
+    it('moves to the on-fail state once retries are exhausted', async () => {
+      const h = makeCtx({
+        session: makeSession({ id: 's-p7' }),
+        execImpl: async (c) =>
+          c.includes('rev-parse') ? '/repo\n' : Promise.reject(new Error('boom')),
+        settings: {
+          workflows: {
+            pipe: {
+              states: ['qa', 'fix'],
+              start: 'qa',
+              steps: {
+                qa: {
+                  'on-fail': 'fix',
+                  lint: { command: 'make lint', 'run-in': 'headless' },
+                },
+              },
+            },
+          },
+        },
+      });
+      await wf('start').run?.(h.ctx, 'pipe', 'x');
+      await wf('run').run?.(h.ctx, 'lint', 'x');
+      await vi.waitFor(() => expect(stateOf(h)).toBe('fix'));
+    });
+
+    it('parses retry/timeout/on-fail on actions and as state-level defaults', () => {
+      const [def] = parseWorkflows({
+        workflows: {
+          w: {
+            states: ['qa', 'fix'],
+            steps: {
+              qa: {
+                'on-fail': 'fix',
+                retry: 2,
+                lint: { command: 'a', 'run-in': 'headless' },
+                test: { command: 'b', 'run-in': 'headless', 'on-fail': 'qa', timeout: 5 },
+              },
+            },
+          },
+        },
+      });
+      expect(def.steps.qa.find((a) => a.name === 'lint')).toMatchObject({
+        onFail: 'fix',
+        retry: 2,
+      });
+      expect(def.steps.qa.find((a) => a.name === 'test')).toMatchObject({
+        onFail: 'qa',
+        retry: 2,
+        timeout: 5,
+      });
+    });
+
+    it('marks a stuck running check failed after its timeout', async () => {
+      const h = makeCtx({
+        session: makeSession({ id: 's-p8' }),
+        execImpl: async (c) =>
+          c.includes('rev-parse') ? '/repo\n' : new Promise<string>(() => {}),
+        settings: {
+          workflows: {
+            pipe: {
+              states: ['qa'],
+              start: 'qa',
+              steps: { qa: { lint: { command: 'make lint', 'run-in': 'headless', timeout: 0.05 } } },
+            },
+          },
+        },
+      });
+      await wf('start').run?.(h.ctx, 'pipe', 'x');
+      await wf('run').run?.(h.ctx, 'lint', 'x');
+      await vi.waitFor(() => expect(checksOf(h)['qa:lint']?.status).toBe('running'));
+      await vi.waitFor(() =>
+        expect(checksOf(h)['qa:lint']?.message).toMatch(/timed out after 0.05s/),
+      );
+      expect(checksOf(h)['qa:lint']?.status).toBe('failed');
     });
   });
 
