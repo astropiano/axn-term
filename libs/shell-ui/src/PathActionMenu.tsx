@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Copy, ExternalLink, Eye, FolderOpen, FolderSearch, Image as ImageIcon, Pencil } from 'lucide-react';
 import { decodeImageRgba, imageMimeFor, isVideoPath, videoMimeFor } from './imageMime';
+import { pathTargetActions } from './app/textTargets';
+import type { TargetAction } from './app/textTargets';
 import { revealLabel as defaultRevealLabel } from './platform';
 import { useShellServices } from './services';
 import { menuItemClass, menuDividerClass } from './ContextMenu';
@@ -214,10 +216,26 @@ export function PathActionMenu({
   const openDir = onOpenDir ?? services.openDirectory;
   const reveal = services.revealPath;
   const revealText = services.revealLabel ?? defaultRevealLabel;
+  const [pluginActions, setPluginActions] = useState<TargetAction[]>([]);
 
   useEffect(() => {
     setFileKind(null);
   }, [resolvedPath]);
+
+  // Plugin-contributed actions (git-inspect's "Show changes", …) — async:
+  // a probe like `git status` is an exec call, so the rows settle in after
+  // the card opens.
+  useEffect(() => {
+    setPluginActions([]);
+    if (copyOnly || isUrl) return;
+    let live = true;
+    void pathTargetActions({ resolvedPath, isDir }, sessionId).then((actions) => {
+      if (live) setPluginActions(actions);
+    });
+    return () => {
+      live = false;
+    };
+  }, [resolvedPath, isDir, sessionId, copyOnly, isUrl]);
 
   const actions = copyOnly ? (
     <button
@@ -280,6 +298,21 @@ export function PathActionMenu({
           <Trans>Preview</Trans>
         </button>
       )}
+      {pluginActions.map((a) => (
+        <button
+          key={a.id}
+          type="button"
+          data-tip={a.tip}
+          className={itemClass}
+          onClick={() => {
+            onDismiss?.();
+            void a.run();
+          }}
+        >
+          {a.icon}
+          {a.label}
+        </button>
+      ))}
       {!isUrl && reveal && (
         <button
           type="button"

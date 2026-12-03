@@ -815,6 +815,24 @@ export function GitInspectView({
     [sel, loadCommitDiff],
   );
 
+  // "Show changes" deep link (a path action on a file's hover menu): once the
+  // worktree status is known, preselect that file's diff — unstaged first, a
+  // partially staged file lands on its working-copy side. The field is
+  // one-shot, cleared whether or not the file still has changes.
+  useEffect(() => {
+    const want = tab.selectFile;
+    if (!want || !status) return;
+    const areas = ['unstaged', 'staged', 'conflicted', 'untracked'] as const;
+    for (const area of areas) {
+      const f = status[area].find((x) => x.path === want || x.oldPath === want);
+      if (f) {
+        selectWorktreeFile(f, area);
+        break;
+      }
+    }
+    onUpdateTab?.({ selectFile: undefined });
+  }, [status, tab.selectFile, selectWorktreeFile, onUpdateTab]);
+
   // -- git actions -----------------------------------------------------------
 
   const runOp = useCallback(

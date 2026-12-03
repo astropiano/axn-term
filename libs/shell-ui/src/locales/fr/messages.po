@@ -87,7 +87,7 @@ msgid "{n} files"
 msgstr "{n} fichiers"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:140
-#: libs/shell-ui/src/app/ShellApp.tsx:3519
+#: libs/shell-ui/src/app/ShellApp.tsx:3537
 msgid "{name} · diagram {n}"
 msgstr "{name} · diagramme {n}"
 
@@ -249,7 +249,7 @@ msgstr "axn-term a rencontré une erreur inattendue"
 msgid "Back to the session"
 msgstr "Retour à la session"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:87
+#: libs/shell-ui/src/PathActionMenu.tsx:89
 msgid "Binary file"
 msgstr "Fichier binaire"
 
@@ -422,9 +422,9 @@ msgstr "Fermer la session"
 msgid "Close session?"
 msgstr "Fermer la session ?"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3410
-#: libs/shell-ui/src/app/ShellApp.tsx:3528
-#: libs/shell-ui/src/app/ShellApp.tsx:3529
+#: libs/shell-ui/src/app/ShellApp.tsx:3428
+#: libs/shell-ui/src/app/ShellApp.tsx:3546
+#: libs/shell-ui/src/app/ShellApp.tsx:3547
 msgid "Close tab"
 msgstr "Fermer l'onglet"
 
@@ -518,8 +518,8 @@ msgstr "Copié"
 #: libs/shell-ui/src/app/preview-plugins/image.tsx:75
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:206
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:207
-#: libs/shell-ui/src/PathActionMenu.tsx:232
-#: libs/shell-ui/src/PathActionMenu.tsx:321
+#: libs/shell-ui/src/PathActionMenu.tsx:250
+#: libs/shell-ui/src/PathActionMenu.tsx:354
 msgid "Copy"
 msgstr "Copier"
 
@@ -534,7 +534,7 @@ msgid "Copy command"
 msgstr "Copier la commande"
 
 #: libs/shell-ui/src/app/preview-plugins/image.tsx:71
-#: libs/shell-ui/src/PathActionMenu.tsx:317
+#: libs/shell-ui/src/PathActionMenu.tsx:350
 msgid "Copy image to clipboard"
 msgstr "Copier l'image dans le presse-papiers"
 
@@ -553,19 +553,19 @@ msgstr "Copier le lien"
 msgid "Copy path"
 msgstr "Copier le chemin"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:301
-#: libs/shell-ui/src/PathActionMenu.tsx:305
+#: libs/shell-ui/src/PathActionMenu.tsx:334
+#: libs/shell-ui/src/PathActionMenu.tsx:338
 msgid "Copy Path"
 msgstr "Copier le chemin"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:228
+#: libs/shell-ui/src/PathActionMenu.tsx:246
 msgid "Copy selection"
 msgstr "Copier la sélection"
 
 #: libs/shell-ui/src/app/TargetCard.tsx:92
 #: libs/shell-ui/src/app/TargetCard.tsx:96
-#: libs/shell-ui/src/PathActionMenu.tsx:301
-#: libs/shell-ui/src/PathActionMenu.tsx:305
+#: libs/shell-ui/src/PathActionMenu.tsx:334
+#: libs/shell-ui/src/PathActionMenu.tsx:338
 msgid "Copy URL"
 msgstr "Copier l'URL"
 
@@ -662,7 +662,7 @@ msgstr "Workflows de dev"
 msgid "Diagram {n} is no longer in {doc}."
 msgstr "Le diagramme {n} n'est plus dans {doc}."
 
-#: libs/shell-ui/src/PathActionMenu.tsx:43
+#: libs/shell-ui/src/PathActionMenu.tsx:45
 msgid "Directory"
 msgstr "Répertoire"
 
@@ -707,7 +707,7 @@ msgstr "Dupliquer la session"
 msgid "Each view gets its own rail item. Give a URL, or a command that prints one when the view opens (for addresses carrying a token — it is never saved)."
 msgstr "Chaque vue a son propre élément dans la barre. Indiquez une URL, ou une commande qui en affiche une à l’ouverture (pour les adresses avec jeton — elle n’est jamais enregistrée)."
 
-#: libs/shell-ui/src/PathActionMenu.tsx:273
+#: libs/shell-ui/src/PathActionMenu.tsx:291
 msgid "Edit"
 msgstr "Modifier"
 
@@ -933,7 +933,7 @@ msgstr "GitLab utilise votre connexion glab. Lancez glab auth login."
 msgid "Hide empty"
 msgstr "Masquer les vides"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2853
+#: libs/shell-ui/src/app/ShellApp.tsx:2871
 msgid "Hide sessions"
 msgstr "Masquer les sessions"
 
@@ -1109,7 +1109,7 @@ msgstr "chargement…"
 
 #: libs/shell-ui/src/app/preview-plugins/diagram.tsx:85
 #: libs/shell-ui/src/app/preview-plugins/video.tsx:44
-#: libs/shell-ui/src/PathActionMenu.tsx:142
+#: libs/shell-ui/src/PathActionMenu.tsx:144
 msgid "Loading…"
 msgstr "Chargement…"
 
@@ -1441,8 +1441,8 @@ msgstr "uniquement cet appareil, aucune session affichée"
 
 #: libs/shell-ui/src/app/AppContextMenu.tsx:148
 #: libs/shell-ui/src/app/FilePickerModal.tsx:250
-#: libs/shell-ui/src/PathActionMenu.tsx:246
-#: libs/shell-ui/src/PathActionMenu.tsx:259
+#: libs/shell-ui/src/PathActionMenu.tsx:264
+#: libs/shell-ui/src/PathActionMenu.tsx:277
 msgid "Open"
 msgstr "Ouvrir"
 
@@ -1502,9 +1502,13 @@ msgstr "Ouvrir le lien"
 msgid "Open log folder…"
 msgstr "Ouvrir le dossier des journaux…"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:132
+#: libs/shell-ui/src/PathActionMenu.tsx:134
 msgid "Open preview in a tab"
 msgstr "Ouvrir l'aperçu dans un onglet"
+
+#: libs/shell-ui/src/app/session-plugins/gitInspect.tsx:32
+msgid "Open the diff in the repo inspect view"
+msgstr "Ouvrir le diff dans la vue d'inspection du dépôt"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:2656
 msgid "Open workspace set from file…"
@@ -1583,11 +1587,11 @@ msgstr "/ pour activer. Qualificatifs : assignee:@me, label:, repo:, type:, stat
 #: libs/shell-ui/src/app/FontPicker.tsx:246
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:451
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:452
-#: libs/shell-ui/src/PathActionMenu.tsx:280
+#: libs/shell-ui/src/PathActionMenu.tsx:298
 msgid "Preview"
 msgstr "Aperçu"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:49
+#: libs/shell-ui/src/PathActionMenu.tsx:51
 msgid "Preview unavailable"
 msgstr "Aperçu indisponible"
 
@@ -1993,7 +1997,7 @@ msgid "Set the Jira URL, account email, project keys and an API token in the jir
 msgstr "Renseignez l'URL Jira, l'e-mail du compte, les clés de projet et un jeton d'API dans la section jira de Réglages → Plugins."
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3142
+#: libs/shell-ui/src/app/ShellApp.tsx:3160
 msgid "Settings"
 msgstr "Réglages"
 
@@ -2014,6 +2018,10 @@ msgstr "Police du shell"
 msgid "Show all sessions"
 msgstr "Afficher toutes les sessions"
 
+#: libs/shell-ui/src/app/session-plugins/gitInspect.tsx:31
+msgid "Show changes"
+msgstr "Afficher les modifications"
+
 #: libs/shell-ui/src/app/preview-plugins/html.tsx:272
 #: libs/shell-ui/src/app/preview-plugins/html.tsx:273
 msgid "Show code"
@@ -2033,7 +2041,7 @@ msgstr "Afficher uniquement les sessions qui vous attendent"
 msgid "Show scenarios from linked worktrees"
 msgstr "Afficher les scénarios des worktrees liés"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2853
+#: libs/shell-ui/src/app/ShellApp.tsx:2871
 msgid "Show sessions"
 msgstr "Afficher les sessions"
 
@@ -2307,8 +2315,8 @@ msgstr "Saisir dans la session"
 msgid "UI zoom"
 msgstr "Zoom de l'UI"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:72
-#: libs/shell-ui/src/PathActionMenu.tsx:97
+#: libs/shell-ui/src/PathActionMenu.tsx:74
+#: libs/shell-ui/src/PathActionMenu.tsx:99
 msgid "Unable to read file"
 msgstr "Impossible de lire le fichier"
 

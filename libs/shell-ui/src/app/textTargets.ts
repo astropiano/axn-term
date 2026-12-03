@@ -80,6 +80,14 @@ export interface TargetHost {
   scan(text: string): TargetMatch[];
   fromUrl(url: string): TextTarget | undefined;
   actions(target: TextTarget, originSessionId?: string): TargetAction[];
+  /**
+   * Plugin actions for a file/dir path (`PathActionMenu`) — async: probes
+   * like a git status are exec calls.
+   */
+  pathActions(
+    path: { resolvedPath: string; isDir: boolean },
+    originSessionId?: string,
+  ): Promise<TargetAction[]>;
 }
 
 let host: TargetHost | undefined;
@@ -103,6 +111,14 @@ export function textTargetFromUrl(url: string): TextTarget | undefined {
 
 export function textTargetActions(target: TextTarget, originSessionId?: string): TargetAction[] {
   return host?.actions(target, originSessionId) ?? [];
+}
+
+/** Plugin actions for a file/dir path — resolves each plugin's `pathActions`. */
+export function pathTargetActions(
+  path: { resolvedPath: string; isDir: boolean },
+  originSessionId?: string,
+): Promise<TargetAction[]> {
+  return host?.pathActions(path, originSessionId) ?? Promise.resolve([]);
 }
 
 /** Identity of a target, for "same card already open" checks. */
@@ -183,6 +199,35 @@ export function createTargetHost(deps: TargetHostDeps): TargetHost {
               sessions: deps.sessions(),
               selectSession: deps.selectSession,
             }),
+          );
+        } catch {
+          /* a broken provider contributes nothing */
+        }
+      }
+      return out;
+    },
+    async pathActions(path, originSessionId) {
+      const origin = originSessionId ?? deps.selectedSessionId();
+      const out: TargetAction[] = [];
+      for (const p of deps.plugins()) {
+        if (!p.pathActions) continue;
+        const api: TargetActionContext['api'] = (sessionId) => {
+          const sessions = deps.sessions();
+          const s =
+            sessions.find((x) => x.id === (sessionId ?? origin)) ??
+            (sessionId ? undefined : sessions[0]);
+          return s ? deps.buildApi(s, p) : undefined;
+        };
+        try {
+          out.push(
+            ...(await p.pathActions(path, {
+              pluginSettings: settingsOf(p),
+              settings: deps.settings(),
+              originSessionId: origin,
+              api,
+              sessions: deps.sessions(),
+              selectSession: deps.selectSession,
+            })),
           );
         } catch {
           /* a broken provider contributes nothing */

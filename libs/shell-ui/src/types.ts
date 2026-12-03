@@ -220,6 +220,12 @@ export interface EditorTab {
    */
   base?: string;
   /**
+   * For kind 'git': repo-relative path preselected in the worktree status
+   * (a "Show changes" deep link from a file's hover menu) — the view
+   * selects it once status loads and clears the field.
+   */
+  selectFile?: string;
+  /**
    * For kind 'git': anchored review comments on the diff — re-anchored by
    * content on each refresh (`app/diffComments.ts`), sent to an agent tab
    * as a review prompt.
