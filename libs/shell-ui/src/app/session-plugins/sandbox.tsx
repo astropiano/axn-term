@@ -304,7 +304,7 @@ class PluginSandbox {
       `<!doctype html><meta charset="utf-8">` +
       `<meta http-equiv="Content-Security-Policy" ` +
       `content="default-src 'unsafe-inline' https: data: blob:; ` +
-      `script-src 'unsafe-inline' https: blob:">` +
+      `script-src 'unsafe-inline' blob:">` +
       `<style>:root{${vars}}html,body{margin:0;padding:0;background:var(--bg);` +
       `color:var(--text-primary);font-family:-apple-system,BlinkMacSystemFont,sans-serif;` +
       `font-size:12px;line-height:1.4}*{box-sizing:border-box}</style>` +

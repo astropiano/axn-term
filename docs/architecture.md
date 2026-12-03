@@ -145,8 +145,12 @@ The Rust side owns everything a browser can't do:
 - `~/.axn-term/` — `state.json` (windows/workspaces/sessions/tabs),
   `config.yaml` (settings, live-reloaded), `plugins.yaml`, `kv.json`.
   Desktop file/config access goes through dedicated Tauri commands, not
-  the fs plugin; `$HOME` is the fs scope, widened at runtime by
-  `fileAccessRoots`.
+  the fs plugin; fs-plugin writes are limited to the app's own dirs plus
+  the user's `fileAccessRoots` (see docs/state-and-config.md). Exec-type
+  commands (`plugin_exec`, `acp_spawn`, PTY spawn/write, `git_exec`,
+  `remote_fetch`, scope wideners) are granted only by
+  `capabilities/exec.json` to the app windows on the local origin — the
+  app ACL manifest in `build.rs` makes every command need a grant.
 - `axn-term-hmr` keeps `~/.axn-term-hmr` and never writes `state.json` —
   dev work can't corrupt the real app's state.
 - Product identity: `axn-term` / `dev.axn-term.axn-term` ships; the dev

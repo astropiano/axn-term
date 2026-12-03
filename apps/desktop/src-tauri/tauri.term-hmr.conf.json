@@ -10,6 +10,8 @@
     "security": {
       "capabilities": [
         "default",
+        "exec",
+        "dev-settings",
         "dev-hmr"
       ]
     }

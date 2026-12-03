@@ -1,0 +1,24 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "exec",
+  "description": "Exec-type and scope-widening app commands (PTY spawn/write, plugin_exec, acp, git_exec, remote_fetch, allow_file_roots, allow_frame_origin): only the app's own windows on the local origin. No remote URLs; iframes cannot reach them (Tauri checks the calling frame's Origin and injects the invoke key into the main frame only).",
+  "local": true,
+  "windows": [
+    "main",
+    "w-*",
+    "settings"
+  ],
+  "permissions": [
+    "allow-create-session",
+    "allow-write-session",
+    "allow-write-when-raw",
+    "allow-create-subshell",
+    "allow-plugin-exec",
+    "allow-acp-spawn",
+    "allow-acp-write",
+    "allow-git-exec",
+    "allow-remote-fetch",
+    "allow-allow-file-roots",
+    "allow-allow-frame-origin"
+  ]
+}
