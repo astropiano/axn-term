@@ -967,7 +967,11 @@ function SessionPrs({ ctx }: { ctx: SessionViewContext & PluginApi }) {
     apiFor: (id) => (id === ctx.session.id ? ctx : undefined),
     selectSession: () => {},
   };
+  return <SessionPrList prs={prs} env={env} />;
+}
 
+/** The PR rows of the session card; a related folder's pass no `env` (no row actions). */
+function SessionPrList({ prs, env }: { prs: SessionPr[]; env?: MrRowEnv }) {
   return (
     <div className="mb-2">
       <div className="flex flex-col gap-1 text-[11px]">
@@ -994,10 +998,12 @@ function SessionPrs({ ctx }: { ctx: SessionViewContext & PluginApi }) {
                 >
                   {pr.reference} {pr.title}
                 </a>
-                <PrActions
-                  pr={{ iid: pr.number, reference: pr.reference, title: pr.title, url: pr.url }}
-                  env={env}
-                />
+                {env && (
+                  <PrActions
+                    pr={{ iid: pr.number, reference: pr.reference, title: pr.title, url: pr.url }}
+                    env={env}
+                  />
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {pr.draft && (
@@ -1600,6 +1606,40 @@ export const ghPrPlugin: SessionViewPlugin = {
         // `showInHeader` is the legacy key so existing plugins.yaml values apply.
         if ((settings?.showInPanel ?? settings?.showInHeader) === false) return null;
         return <SessionPrs ctx={ctx} />;
+      },
+    },
+  ],
+  relatedFolderFields: [
+    {
+      id: 'pr',
+      label: 'GitHub pull request',
+      kind: 'inline',
+      value: ({ folder, folderState }) => {
+        const prs = (folderState as { prs?: SessionPr[] } | undefined)?.prs ?? [];
+        if (prs.length === 0) return null;
+        return (
+          <SessionMrChip
+            forge="GitHub"
+            icon={<GitPullRequest className="h-2.5 w-2.5" />}
+            items={prs.map((p) => ({ ...p, pipeline: p.checks, changesRequested: p.reviewDecision === 'changes_requested' }))}
+            label={folder.name}
+          />
+        );
+      },
+      tip: ({ folderState }) => {
+        const prs = (folderState as { prs?: SessionPr[] } | undefined)?.prs ?? [];
+        return prs.length ? `${prs[0].reference}: open pull request — ${prs[0].title}` : null;
+      },
+      search: ({ folderState }) =>
+        ((folderState as { prs?: SessionPr[] } | undefined)?.prs ?? []).flatMap((p) => [p.reference, p.title]),
+    },
+    {
+      id: 'prs',
+      label: 'GitHub pull requests',
+      kind: 'block',
+      value: ({ folderState }) => {
+        const prs = (folderState as { prs?: SessionPr[] } | undefined)?.prs ?? [];
+        return prs.length ? <SessionPrList prs={prs} /> : null;
       },
     },
   ],

@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   CORE_FIELDS,
+  DEFAULT_RELATED_FOLDER_CARD,
   DEFAULT_SESSION_CARD,
   parseCardLayout,
+  parseRelatedFolderCard,
   resolveCardLayout,
   type FieldMeta,
   type ResolvedCardLayout,
 } from './sessionCardLayout';
 
+// The related-folder elements have their own tests below.
 const fields: FieldMeta[] = [
-  ...CORE_FIELDS,
+  ...CORE_FIELDS.filter((f) => !f.id.startsWith('core.related')),
   { id: 'git-status.branch', label: 'Git branch', kind: 'inline', zone: 'title' },
   { id: 'jira.tickets', label: 'Jira tickets', kind: 'inline', zone: 'always' },
   { id: 'git-status.repo', label: 'Git repository', kind: 'block', zone: 'selected' },
@@ -89,5 +92,28 @@ describe('parseCardLayout', () => {
       hidden: [],
     });
     expect(parseCardLayout('nope')).toBeUndefined();
+  });
+});
+
+describe('related folders on the card', () => {
+  it('places the chips in the title row and the section on the selected card by default', () => {
+    const r = resolveCardLayout(undefined, [...CORE_FIELDS, { id: 'gh-pr.pr', label: 'PR', kind: 'inline', zone: 'title' }]);
+    expect(r.title).toEqual(['core.name', 'gh-pr.pr', 'core.relatedChips', 'core.status']);
+    expect(r.selected).toContainEqual(['core.related']);
+  });
+
+  it('can be hidden or moved like any element', () => {
+    const r = resolveCardLayout({ always: [['core.related']], hidden: ['core.relatedChips'] }, CORE_FIELDS);
+    expect(r.always[0]).toEqual(['core.related']);
+    expect(flat(r)).not.toContain('core.relatedChips');
+  });
+
+  it('reads relatedFolderCard, defaulting each unset part', () => {
+    expect(parseRelatedFolderCard(undefined)).toEqual(DEFAULT_RELATED_FOLDER_CARD);
+    expect(parseRelatedFolderCard({ panel: [] })).toEqual({ title: DEFAULT_RELATED_FOLDER_CARD.title, panel: [] });
+    expect(parseRelatedFolderCard({ title: ['glab-mr.mr', 4], panel: ['glab-mr.mrs'] })).toEqual({
+      title: ['glab-mr.mr'],
+      panel: [['glab-mr.mrs']],
+    });
   });
 });

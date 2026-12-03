@@ -622,6 +622,48 @@ export interface SessionField {
   search?: (ctx: SessionViewContext & PluginApi) => string | string[] | null;
 }
 
+/** A related folder that exists, as handed to `relatedFolderFields`. */
+export interface RelatedFolder {
+  /** Absolute path, as stored in `ShellSession.relatedFolders`. */
+  path: string;
+  /** Short label — the folder's basename. */
+  name: string;
+  /** The folder's git checkout, when it is one. */
+  repo?: RepoInfo;
+}
+
+/** What a related-folder field is rendered with: the folder and the plugin's state for it. */
+export interface RelatedFolderFieldContext {
+  session: ShellSession;
+  folder: RelatedFolder;
+  pluginSettings: unknown;
+  /** The plugin's state for this folder: `pluginState.related[folder.path]`. */
+  folderState: unknown;
+}
+
+/**
+ * Information a plugin offers for a session's related folder — the
+ * related-folders capability (`SessionViewPlugin.relatedFolderFields`).
+ * Same contract as a `SessionField`, evaluated once per related folder; the
+ * `relatedFolderCard` setting places it: `title` fields join the session's
+ * title row (dashed, so they read as "a related folder's"), `panel` rows
+ * render under each folder in the card's related-folders section.
+ */
+export interface RelatedFolderField {
+  id: string;
+  label: string;
+  kind: 'inline' | 'block';
+  value: (ctx: RelatedFolderFieldContext) => ReactNode;
+  tip?: (ctx: RelatedFolderFieldContext) => string | string[] | null;
+  search?: (ctx: RelatedFolderFieldContext) => string | string[] | null;
+}
+
+/** The plugin's state for one related folder (`pluginState.related[path]`). */
+export function relatedFolderState(pluginState: unknown, path: string): unknown {
+  const related = (pluginState as { related?: Record<string, unknown> } | undefined)?.related;
+  return related?.[path];
+}
+
 /**
  * Hooks of the pre-field card API, still honoured on external `.mjs`
  * plugins through `pluginSessionFields` (`renderRow` → a title field,
@@ -945,6 +987,13 @@ export interface SessionViewPlugin {
    * declare (`pluginSessionFields` adapts them).
    */
   sessionFields?: SessionField[];
+  /**
+   * The related-folders capability: information this plugin shows for each
+   * of a session's related folders (see `RelatedFolderField`). Plugins that
+   * leave it out never render for a related folder — git status stays the
+   * session's own.
+   */
+  relatedFolderFields?: RelatedFolderField[];
   onClose?: (ctx: SessionViewContext & PluginApi) => void | Promise<void>;
   /**
    * A sub-shell tab PTY owned by this session exited — `tabId` is the tab/PTY

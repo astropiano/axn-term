@@ -6,7 +6,10 @@ import { Plus, Save, FolderOpen, FolderCog, FolderPlus, Search, Bot, ChevronRigh
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useSessionBackend, useShellPlatform, useShellServices } from '../services';
 import { pluginSessionFields } from './session-plugins/plugin';
-import { CORE_FIELDS, parseCardLayout, resolveCardLayout, type FieldMeta } from './sessionCardLayout';
+import { CORE_FIELDS, parseCardLayout, parseRelatedFolderCard, resolveCardLayout, type FieldMeta } from './sessionCardLayout';
+import { missingRelatedFolders, readRelatedFolders, removeRelatedFolder } from './relatedFolders';
+import { RelatedFoldersSection } from './RelatedFoldersSection';
+import { relatedFolderState, type RelatedFolder, type RelatedFolderField } from './session-plugins/plugin';
 import { matchesTerms, placedFieldIds, searchLayout, sessionSearchTerms } from './sessionSearch';
 import { useSettings } from '../SettingsProvider';
 import { fontStackAvailable } from '../themes';
@@ -1334,6 +1337,42 @@ export function SessionItem({
   }
   const layout = resolveCardLayout(parseCardLayout(settings.sessionCard), fieldMetas);
 
+  // Related folders: plugins with the related-folders capability provide
+  // fields per folder; the `relatedFolderCard` setting places them.
+  const relatedFolders = readRelatedFolders(session);
+  const relatedMissing = missingRelatedFolders(session);
+  const relatedLayout = parseRelatedFolderCard(
+    (settings as { relatedFolderCard?: unknown }).relatedFolderCard,
+  );
+  const relatedFields = new Map<string, { plugin: SessionViewPlugin; field: RelatedFolderField }>();
+  for (const plugin of plugins) {
+    for (const field of plugin.relatedFolderFields ?? []) {
+      relatedFields.set(`${plugin.id}.${field.id}`, { plugin, field });
+    }
+  }
+  const relatedValue = (id: string, folder: RelatedFolder): ReactNode => {
+    const hit = relatedFields.get(id);
+    if (!hit) return null;
+    const { plugin, field } = hit;
+    const ctx = {
+      session,
+      folder,
+      pluginSettings: pluginSettings[plugin.settingsKey ?? plugin.id],
+      folderState: relatedFolderState((session.pluginState ?? {})[plugin.stateKey ?? plugin.id], folder.path),
+    };
+    try {
+      const node = field.value(ctx);
+      if (node === null || node === undefined || node === false) return null;
+      const tip = field.tip?.(ctx);
+      if (tip) rowTips.push(...(Array.isArray(tip) ? tip : [tip]).map((l) => `${folder.name}: ${l}`));
+      return node;
+    } catch {
+      return null;
+    }
+  };
+
+  // Tips of plugin fields actually shown, for the card tooltip.
+  const rowTips: string[] = [];
   const coreValue = (id: string): ReactNode => {
     switch (id) {
       case 'core.name':
@@ -1444,12 +1483,48 @@ export function SessionItem({
             </div>
           )
         );
+      case 'core.relatedChips': {
+        const chips = relatedFolders.flatMap((folder) =>
+          relatedLayout.title.map((fid) => ({ key: `${folder.path}|${fid}`, node: relatedValue(fid, folder) })),
+        );
+        const shown = chips.filter((c) => c.node !== null);
+        return shown.length > 0 ? (
+          <span className="axn-related contents">
+            {shown.map((c) => (
+              <Fragment key={c.key}>{c.node}</Fragment>
+            ))}
+          </span>
+        ) : null;
+      }
+      case 'core.related':
+        return relatedFolders.length > 0 || relatedMissing.length > 0 ? (
+          <RelatedFoldersSection
+            folders={relatedFolders}
+            missing={relatedMissing}
+            rowsFor={(folder) =>
+              relatedLayout.panel
+                .map((row, i) => {
+                  const parts = row.map((fid) => relatedValue(fid, folder)).filter((n) => n !== null);
+                  return parts.length > 0 ? (
+                    <div key={i} className="flex flex-wrap items-center gap-1">
+                      {parts.map((n, j) => (
+                        <Fragment key={j}>{n}</Fragment>
+                      ))}
+                    </div>
+                  ) : null;
+                })
+                .filter((n) => n !== null)
+            }
+            onOpenSubShell={(folder) => onOpenSubShell(session.id, undefined, folder.path, folder.name)}
+            onBrowse={(folder) => onOpenBrowser(session.id, folder.path)}
+            onRemove={(path) => updateSession(session.id, { relatedFolders: removeRelatedFolder(session, path) })}
+          />
+        ) : null;
       default:
         return null;
     }
   };
-  // Tips of plugin fields actually shown, for the card tooltip.
-  const rowTips: string[] = [];
+  // (rowTips is declared before coreValue: related-folder fields add to it.)
   const valueOf = (id: string): ReactNode => {
     if (id.startsWith('core.')) return coreValue(id);
     const field = pluginFieldValues.get(id);

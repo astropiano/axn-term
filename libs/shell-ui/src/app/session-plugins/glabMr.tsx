@@ -327,15 +327,18 @@ export function SessionMrChip({
   forge,
   icon,
   items,
+  label,
 }: {
   forge: 'GitLab' | 'GitHub';
   icon: ReactNode;
   items: Array<MrStatusFacts & { reference: string; title: string; url: string }>;
+  /** A related folder's name: the tooltip says whose MR it is. */
+  label?: string;
 }) {
   const verdicts = items.map((m) => ({ m, v: mrStatusTone(m) }));
   const tone = worstTone(verdicts.map((x) => x.v.tone));
   const tip = [
-    forge,
+    label ? `${forge} · related folder ${label}` : forge,
     ...verdicts.map(({ m, v }) => `${m.reference} ${m.title}\n  ${v.reasons.join(' · ')}`),
   ].join('\n');
   const first = items[0];
@@ -1322,7 +1325,15 @@ function SessionMrs({ ctx }: { ctx: SessionViewContext & PluginApi }) {
     apiFor: (id) => (id === ctx.session.id ? ctx : undefined),
     selectSession: () => {},
   };
+  return <SessionMrList mrs={mrs} env={env} />;
+}
 
+/**
+ * The MR rows of the session card — the session's own (`env` drives the row
+ * actions) or a related folder's (no `env`: the actions act on the session's
+ * own checkout, so they stay off).
+ */
+export function SessionMrList({ mrs, env }: { mrs: SessionMr[]; env?: MrRowEnv }) {
   return (
     <div className="mb-2">
       <div className="flex flex-col gap-1 text-[11px]">
@@ -1340,7 +1351,7 @@ function SessionMrs({ ctx }: { ctx: SessionViewContext & PluginApi }) {
                 >
                   {mr.reference} {mr.title}
                 </a>
-                <MrActions mr={mr} env={env} />
+                {env && <MrActions mr={mr} env={env} />}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {mr.draft && (
@@ -1893,6 +1904,33 @@ export const glabMrPlugin: SessionViewPlugin = {
         // `showInHeader` is the legacy key so existing plugins.yaml values apply.
         if ((settings?.showInPanel ?? settings?.showInHeader) === false) return null;
         return <SessionMrs ctx={ctx} />;
+      },
+    },
+  ],
+  relatedFolderFields: [
+    {
+      id: 'mr',
+      label: 'GitLab merge request',
+      kind: 'inline',
+      value: ({ folder, folderState }) => {
+        const mrs = (folderState as { mrs?: SessionMr[] } | undefined)?.mrs ?? [];
+        if (mrs.length === 0) return null;
+        return <SessionMrChip forge="GitLab" icon={<GitMerge className="h-2.5 w-2.5" />} items={mrs} label={folder.name} />;
+      },
+      tip: ({ folderState }) => {
+        const mrs = (folderState as { mrs?: SessionMr[] } | undefined)?.mrs ?? [];
+        return mrs.length ? `${mrs[0].reference}: open merge request — ${mrs[0].title}` : null;
+      },
+      search: ({ folderState }) =>
+        ((folderState as { mrs?: SessionMr[] } | undefined)?.mrs ?? []).flatMap((m) => [m.reference, m.title]),
+    },
+    {
+      id: 'mrs',
+      label: 'GitLab merge requests',
+      kind: 'block',
+      value: ({ folderState }) => {
+        const mrs = (folderState as { mrs?: SessionMr[] } | undefined)?.mrs ?? [];
+        return mrs.length ? <SessionMrList mrs={mrs} /> : null;
       },
     },
   ],

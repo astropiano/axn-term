@@ -51,6 +51,8 @@ export const CORE_FIELDS: FieldMeta[] = [
   { id: 'core.process', label: 'Process', kind: 'inline', zone: 'selected' },
   { id: 'core.tasks', label: 'Task list', kind: 'block', zone: 'selected' },
   { id: 'core.progress', label: 'Progress bar', kind: 'block', zone: 'selected' },
+  { id: 'core.relatedChips', label: 'Related folders (title chips)', kind: 'inline', zone: 'title' },
+  { id: 'core.related', label: 'Related folders', kind: 'block', zone: 'selected' },
 ];
 
 /**
@@ -65,6 +67,7 @@ export const DEFAULT_SESSION_CARD: ResolvedCardLayout = {
     'git-status.branch',
     'glab-mr.mr',
     'gh-pr.pr',
+    'core.relatedChips',
     'vibe.attention',
     'worktrees.worktree',
     'agents.persona',
@@ -76,6 +79,7 @@ export const DEFAULT_SESSION_CARD: ResolvedCardLayout = {
     ['git-status.repo'],
     ['glab-mr.mrs'],
     ['gh-pr.prs'],
+    ['core.related'],
     ['scratchpad.currentDrafts'],
     ['devin.panel'],
     ['claude.resume'],
@@ -174,4 +178,29 @@ export function resolveCardLayout(
     else selected.push([f.id]);
   }
   return { title, always, selected };
+}
+
+/**
+ * The `relatedFolderCard` setting (config.yaml): which related-folder fields
+ * (`<pluginId>.<fieldId>` of `relatedFolderFields`) show where.
+ *  - `title` — inline fields added to the session's title row, per folder
+ *  - `panel` — rows under each folder in the `core.related` section
+ */
+export interface RelatedFolderCardLayout {
+  title?: string[];
+  panel?: string[][];
+}
+
+export const DEFAULT_RELATED_FOLDER_CARD: Required<RelatedFolderCardLayout> = {
+  title: ['glab-mr.mr', 'gh-pr.pr'],
+  panel: [['glab-mr.mrs'], ['gh-pr.prs']],
+};
+
+/** Normalize a raw `relatedFolderCard` value; unset parts take the default. */
+export function parseRelatedFolderCard(raw: unknown): Required<RelatedFolderCardLayout> {
+  const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  return {
+    title: r.title !== undefined ? ids(r.title) : DEFAULT_RELATED_FOLDER_CARD.title,
+    panel: r.panel !== undefined ? rows(r.panel) : DEFAULT_RELATED_FOLDER_CARD.panel,
+  };
 }
