@@ -673,7 +673,9 @@ function DevinTasks({ ctx }: { ctx: SessionViewContext & PluginApi }) {
   const tasks = getDevinState(ctx).tasks ?? [];
   const { completed } = useMemo(() => computeTaskState(tasks), [tasks]);
 
-  if (tasks.length === 0) return null;
+  // Tasks are bound to the devin process — a list parsed (or persisted) while
+  // another agent owns the terminal must not render on its card.
+  if (!isDevinSession(ctx.getSession()) || tasks.length === 0) return null;
 
   return (
     <div className="mb-2">
@@ -953,11 +955,13 @@ export const devinPlugin: SessionViewPlugin = {
     // Only refresh the remembered task list when devin reports an update
     // (e.g. '⏺ Updated todo list (4 items)'). Otherwise the list stays as it
     // is — output scrolling or process changes must not make it disappear.
-    const markerFound = TASK_UPDATE_MARKER.test(text);
+    // onOutput fires for every enabled plugin on every session, so parsing is
+    // only allowed while devin is this session's foreground process.
+    const markerFound = isActive && TASK_UPDATE_MARKER.test(text);
     if (markerFound) {
       taskParsePending.set(ctx.session.id, TASK_PARSE_CHUNKS);
     }
-    const pending = taskParsePending.get(ctx.session.id) ?? 0;
+    const pending = isActive ? (taskParsePending.get(ctx.session.id) ?? 0) : 0;
     if (pending > 0) {
       taskParsePending.set(ctx.session.id, pending - 1);
       const tasks = parseDevinTasks(output);

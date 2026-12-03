@@ -468,7 +468,9 @@ function VibeTasks({ ctx }: { ctx: SessionViewContext & PluginApi }): ReactNode 
   const tasks = getVibeState(ctx).tasks ?? [];
   const { completed } = useMemo(() => computeTaskState(tasks), [tasks]);
 
-  if (tasks.length === 0) return null;
+  // Tasks are bound to the vibe process — a list parsed (or persisted) while
+  // another agent owns the terminal must not render on its card.
+  if (!isVibeSession(ctx.getSession()) || tasks.length === 0) return null;
 
   return (
     <div className="mb-2">
@@ -705,11 +707,15 @@ export const vibePlugin: SessionViewPlugin = {
       }
     }
 
-    const markerFound = TASK_UPDATE_MARKER.test(text);
+    // onOutput fires for every enabled plugin on every session — task parsing
+    // is only allowed while vibe is this session's foreground process, or
+    // another agent's "updated todo list" marker would feed its output to
+    // vibe's parser (phantom task list + stolen progress/status).
+    const markerFound = isActive && TASK_UPDATE_MARKER.test(text);
     if (markerFound) {
       taskParsePending.set(ctx.session.id, TASK_PARSE_CHUNKS);
     }
-    const pending = taskParsePending.get(ctx.session.id) ?? 0;
+    const pending = isActive ? (taskParsePending.get(ctx.session.id) ?? 0) : 0;
     if (pending > 0) {
       taskParsePending.set(ctx.session.id, pending - 1);
       const tasks = parseVibeTasks(output);
