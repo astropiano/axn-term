@@ -4,3 +4,4 @@ export * from './browserServices';
 export * from './serverDiscovery';
 export * from './knownServer';
 export * from './deviceAuth';
+export * from './wsAuth';

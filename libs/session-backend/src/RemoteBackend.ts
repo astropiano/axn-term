@@ -1,5 +1,6 @@
 import { RamphastosSession, RamphastosStream } from 'ramphastos-client';
 import { answerControl } from './types.ts';
+import { withWebSocketProtocols, wsTarget } from './wsAuth.ts';
 import { listRemoteSessions, scopeSessionId, type RemoteSessionInfo } from './remoteScope.ts';
 import type {
   ControlCommandHandler,
@@ -321,11 +322,13 @@ export class RemoteBackend implements SessionBackend {
 
   private async openSession(gen: number): Promise<RamphastosSession> {
     const token = await this.opts.getToken?.();
-    let url = this.opts.url;
-    // Browsers can't set WS headers — the gateway authorizes via the
-    // access_token query param; the token also rides hello.auth for
-    // endpoints that authorize at the envelope level.
-    if (token) url += `${url.includes('?') ? '&' : '?'}access_token=${encodeURIComponent(token)}`;
+    // Browsers can't set WS headers — through the gateway (webSocketOnly)
+    // the upgrade carries the token as the `bearer.<jwt>` subprotocol, never
+    // in the URL. A session host reached directly does not authenticate the
+    // upgrade (and selects no subprotocol), so it gets none. The token also
+    // rides hello.auth for endpoints that authorize at the envelope level.
+    const target = this.opts.webSocketOnly ? wsTarget(this.opts.url, token) : { url: this.opts.url };
+    const url = target.url;
     // Discovery is server-side truth for "which mode am I": the account's
     // mirrored desktops always refresh the picker list — even when this
     // attach is pinned (chooseSession can switch live). An unpinned
@@ -354,13 +357,13 @@ export class RemoteBackend implements SessionBackend {
         'no mirrored sessions for this account — is the desktop remote-enabled and signed in?',
       );
     }
-    const session = await RamphastosSession.connect(url, {
+    const session = await withWebSocketProtocols(target.protocols, () => RamphastosSession.connect(url, {
       auth: token,
       role: this.opts.role ?? 'controller',
       // Tenant-scoped: viewers attach to their own account's namespace.
       sessionId: scopeSessionId(sessionId, token),
       webSocketOnly: this.opts.webSocketOnly,
-    });
+    }));
     if (gen !== this.connectGen) {
       // chooseSession/disconnect ran meanwhile — don't leak this one.
       void session.disconnect().catch(() => {});

@@ -32,7 +32,7 @@ export interface RemoteAuthorityOptions {
    * endpoint or a session-host `/ramphastos` for testing.
    */
   url: string;
-  /** Bearer/token for hello.auth + the access_token query param. */
+  /** Bearer/token for hello.auth (never put in the hub URL). */
   getToken?: () => Promise<string | undefined> | string | undefined;
   /**
    * Stable session id the authority pins — remote clients attach to it.
@@ -142,8 +142,10 @@ export class RemoteAuthority {
     this.stopped = false;
 
     const token = await this.opts.getToken?.();
-    let url = this.opts.url;
-    if (token) url += `${url.includes('?') ? '&' : '?'}access_token=${encodeURIComponent(token)}`;
+    // The authority only ever talks to the /remote hub, which authorizes the
+    // hello envelope (`auth`), not the upgrade — so the token stays out of
+    // the URL and no subprotocol is offered (older gateways select none).
+    const url = this.opts.url;
 
     let authority: RamphastosAuthority;
     try {
