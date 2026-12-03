@@ -239,7 +239,7 @@ export function createHiddenCommandInput(
       data === '\t' &&
       mode === 'full' &&
       lineBuffer !== null &&
-      /^\s*axn-\S*(\s+\S*)?$/.test(lineBuffer)
+      /^\s*axn-\S*(\s+\S*)*$/.test(lineBuffer)
     ) {
       const line = lineBuffer;
       void deps.onCompleteInput?.(line).then((candidates) => {

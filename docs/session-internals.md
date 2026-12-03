@@ -58,7 +58,14 @@ helpers live in `app/shellCommandSupport.ts`.
   (`app/relatedFolders.ts`): `add` stat's the path against the PTY's live
   cwd and takes only a directory; `remove` also matches a gone folder as
   typed; bare `axn-relate` lists them. Completion offers the subcommands,
-  then directories (`add`) or the stored folders (`remove`).
+  then directories (`add`) or the stored folders (`remove`). It is also a
+  real executable: every PTY's `PATH` ends with `$AXN_TERM_STATE_DIR/bin`,
+  where the host writes one `sh` shim per `COMMAND_SHIMS` entry
+  (`pty.rs`) that forwards to `axn-term session command`. A line the
+  interceptor lost track of (an arrow key, an accepted zsh autosuggestion,
+  history recall) still runs instead of failing with `command not found`.
+  Only commands answering with a message qualify — the control socket does
+  not run a replacement command line.
 - `axn-broadcast [-t|--to <session>] <line>` — write a line + Enter to every
   session in the per-window broadcast set (`app/broadcastSet.ts`;
   `axn-broadcast-add`/`-rm`/`clear`, `axn-broadcasts` lists it; menu toggle +
