@@ -70,11 +70,11 @@ msgstr "{days} d geleden"
 msgid "{h}h ago"
 msgstr "{h} u geleden"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1804
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1808
 msgid "{hiddenCount, plural, one {# merge request is hidden by the filters — show} other {# merge requests are hidden by the filters — show}}"
 msgstr "{hiddenCount, plural, one {# merge request is verborgen door de filters — tonen} other {# merge requests zijn verborgen door de filters — tonen}}"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1463
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1467
 msgid "{hiddenCount, plural, one {# pull request is hidden by the filters — show} other {# pull requests are hidden by the filters — show}}"
 msgstr "{hiddenCount, plural, one {# pull request is verborgen door de filters — tonen} other {# pull requests zijn verborgen door de filters — tonen}}"
 
@@ -213,8 +213,8 @@ msgstr "Aan mij toewijzen"
 msgid "Assigned"
 msgstr "Toegewezen"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1520
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1852
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1524
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1856
 msgid "Assigned to me / authored without assignee"
 msgstr "Aan mij toegewezen / aangemaakt zonder toewijzing"
 
@@ -404,10 +404,10 @@ msgstr "Klembordschrijfacties van programma's"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:834
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:377
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:377
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1447
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1448
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1788
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1789
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1451
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1452
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1792
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1793
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:200
@@ -848,7 +848,7 @@ msgstr "Containers filteren…"
 msgid "Filter drafts…"
 msgstr "Concepten filteren…"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1727
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1731
 msgid "Filter merge requests…"
 msgstr "Merge requests filteren…"
 
@@ -856,7 +856,7 @@ msgstr "Merge requests filteren…"
 msgid "Filter plugins…"
 msgstr "Plugins filteren…"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1386
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1390
 msgid "Filter pull requests…"
 msgstr "Pull requests filteren…"
 
@@ -946,17 +946,17 @@ msgid "GitLab uses your glab login. Run glab auth login."
 msgstr "GitLab gebruikt je glab-login. Voer glab auth login uit."
 
 #. placeholder {0}: session.name
-#: libs/shell-ui/src/app/session-plugins/MrActionColumn.tsx:77
+#: libs/shell-ui/src/app/session-plugins/MrActionColumn.tsx:124
 msgid "Go to session {0}"
 msgstr "Naar sessie {0}"
 
 #. placeholder {0}: session.name
-#: libs/shell-ui/src/app/session-plugins/MrActionColumn.tsx:77
+#: libs/shell-ui/src/app/session-plugins/MrActionColumn.tsx:124
 msgid "Go to session {0} — related folder {folder}"
 msgstr "Naar sessie {0} — gerelateerde map {folder}"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1406
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1747
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1410
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1751
 msgid "Hide drafts"
 msgstr "Concepten verbergen"
 
@@ -964,11 +964,11 @@ msgstr "Concepten verbergen"
 msgid "Hide empty"
 msgstr "Lege verbergen"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1755
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1759
 msgid "Hide merge requests with no activity for {staleDays} days"
 msgstr "Merge requests zonder activiteit gedurende {staleDays} dagen verbergen"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1414
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1418
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "Pull requests zonder activiteit gedurende {staleDays} dagen verbergen"
 
@@ -1198,8 +1198,8 @@ msgstr "Vermeldingen"
 msgid "Merge"
 msgstr "Merge"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1443
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1715
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1444
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1719
 msgid "Merge requests"
 msgstr "Merge-requests"
 
@@ -1664,8 +1664,8 @@ msgstr "Publiceren"
 #~ msgid "Publishing \\u2014 connected"
 #~ msgstr "Gepubliceerd \\u2014 verbonden"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1107
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1374
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1108
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1378
 msgid "Pull requests"
 msgstr "Pull requests"
 
@@ -1698,10 +1698,10 @@ msgstr "Recent bijgewerkt"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:825
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:372
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:373
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1438
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1439
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1779
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1780
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1442
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1443
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1783
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1784
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:253
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:380
 msgid "Refresh"
@@ -1859,8 +1859,8 @@ msgstr "Opnieuw verbinden…"
 msgid "Review"
 msgstr "Review"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1530
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1862
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1534
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1866
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:26
 msgid "Review requested"
 msgstr "Review aangevraagd"
@@ -2063,24 +2063,24 @@ msgstr "Code tonen"
 msgid "Show diagram"
 msgstr "Diagram tonen"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1406
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1747
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1410
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1751
 msgid "Show drafts"
 msgstr "Concepten tonen"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1800
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1804
 msgid "Show drafts and inactive merge requests"
 msgstr "Concepten en inactieve merge requests tonen"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1459
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1463
 msgid "Show drafts and inactive pull requests"
 msgstr "Concepten en inactieve pull requests tonen"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1755
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1759
 msgid "Show inactive merge requests"
 msgstr "Inactieve merge requests tonen"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1414
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1418
 msgid "Show inactive pull requests"
 msgstr "Inactieve pull requests tonen"
 
@@ -2133,18 +2133,18 @@ msgstr "Ingelogd als {0}"
 msgid "Sort"
 msgstr "Sorteren"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1392
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1733
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1396
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1737
 msgid "Sort: attention first"
 msgstr "Sorteren: aandacht eerst"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1394
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1735
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1398
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1739
 msgid "Sort: newest first"
 msgstr "Sorteren: nieuwste eerst"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1395
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1736
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1399
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1740
 msgid "Sort: oldest first"
 msgstr "Sorteren: oudste eerst"
 

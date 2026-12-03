@@ -1,5 +1,6 @@
 import { useLingui } from '@lingui/react/macro';
 import { SquareTerminal } from 'lucide-react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 import type { ShellSession } from '../../types';
 import { mrActionProviders, type MrRef, type MrRowEnv } from './mrActions';
 
@@ -48,6 +49,47 @@ export function sessionsForMr(sessions: ShellSession[], url: string): MrSessionL
   return [...own, ...related];
 }
 
+const COLUMN_SELECTOR = '[data-mr-action-column]';
+/** The CSS variable carrying the widest column's width to every column. */
+const COLUMN_WIDTH_VAR = '--mr-action-col-w';
+
+/**
+ * One width for every action column under the returned ref's element: the
+ * widest column's natural width (its longest button, capped by the column's
+ * own `max-w`). Columns read `--mr-action-col-w`; without it they size to
+ * their content, which is what gets measured. Re-measured when anything
+ * below changes — rows come and go, and the workflow buttons arrive late.
+ */
+export function useSharedActionColumnWidth<T extends HTMLElement>(): RefObject<T | null> {
+  const ref = useRef<T | null>(null);
+  useLayoutEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const measure = () => {
+      root.style.removeProperty(COLUMN_WIDTH_VAR);
+      let widest = 0;
+      for (const col of root.querySelectorAll<HTMLElement>(COLUMN_SELECTOR)) {
+        widest = Math.max(widest, col.offsetWidth);
+      }
+      if (widest > 0) root.style.setProperty(COLUMN_WIDTH_VAR, `${widest}px`);
+    };
+    measure();
+    let frame = 0;
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    };
+    // attributes are not observed: setting the variable must not retrigger
+    const observer = new MutationObserver(schedule);
+    observer.observe(root, { childList: true, subtree: true, characterData: true });
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+  return ref;
+}
+
 const columnButton =
   'flex min-w-0 items-center gap-1 rounded border px-1 py-px text-left text-[11px] transition';
 
@@ -64,7 +106,12 @@ export function MrActionColumn({ mr, env }: { mr: MrRef; env: MrRowEnv }) {
   const links = sessionsForMr(env.sessions, mr.url);
   if (providers.length === 0 && links.length === 0) return null;
   return (
-    <span className="flex max-w-44 shrink-0 flex-col items-stretch gap-0.5 pt-0.5" data-testid="mr-action-column">
+    <span
+      className="flex max-w-44 shrink-0 flex-col items-stretch gap-0.5 pt-0.5"
+      style={{ width: `var(${COLUMN_WIDTH_VAR}, max-content)` }}
+      data-mr-action-column=""
+      data-testid="mr-action-column"
+    >
       {links.map(({ session, folder }) => (
         <button
           key={session.id}

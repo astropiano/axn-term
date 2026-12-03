@@ -214,9 +214,12 @@ describe('forgeCliCommand', () => {
 });
 
 describe('forgeRailMode', () => {
-  it('hides the rail without the CLI and before the first result', () => {
+  it('hides the rail without the CLI', () => {
     expect(forgeRailMode({ failure: 'missing' })).toBe('hidden');
-    expect(forgeRailMode({})).toBe('hidden');
+  });
+
+  it('is there from the start: a loading item before the first result', () => {
+    expect(forgeRailMode({})).toBe('loading');
   });
 
   it('shows a muted sign-in hint, a red error, or the counters', () => {
