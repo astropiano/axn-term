@@ -46,6 +46,7 @@ import {
   type MrRef,
   type MrRowEnv,
 } from './mrActions';
+import { MrActionColumn } from './MrActionColumn';
 import { CardChips } from './cardEnrichers';
 import { MrDescription } from './mrDescription';
 import { shellQuote } from '../../shellQuote';
@@ -1246,7 +1247,7 @@ function PrRow({ pr, badge, env, showDescription = true }: { showDescription?: b
         <CardChips subject={{ mr: pr }} className="mt-0.5" />
         {showDescription && pr.description && <MrDescription markdown={pr.description} />}
       </div>
-      <PrActions pr={pr} env={env} />
+      <MrActionColumn mr={pr} env={env} />
     </div>
   );
 }

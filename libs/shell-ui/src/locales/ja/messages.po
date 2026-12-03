@@ -70,11 +70,11 @@ msgstr "{days}日前"
 msgid "{h}h ago"
 msgstr "{h}時間前"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1803
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1804
 msgid "{hiddenCount, plural, one {# merge request is hidden by the filters — show} other {# merge requests are hidden by the filters — show}}"
 msgstr "{hiddenCount, plural, other {# 件のマージリクエストがフィルターで非表示になっています — 表示}}"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1462
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1463
 msgid "{hiddenCount, plural, one {# pull request is hidden by the filters — show} other {# pull requests are hidden by the filters — show}}"
 msgstr "{hiddenCount, plural, other {# 件のプルリクエストがフィルターで非表示になっています — 表示}}"
 
@@ -213,8 +213,8 @@ msgstr "自分に割り当て"
 msgid "Assigned"
 msgstr "割り当て"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1519
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1851
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1520
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1852
 msgid "Assigned to me / authored without assignee"
 msgstr "自分に割り当て / 担当者なしで作成"
 
@@ -404,10 +404,10 @@ msgstr "プログラムからのクリップボード書き込み"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:834
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:377
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:377
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1446
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1447
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1787
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1448
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1788
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1789
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:200
@@ -848,7 +848,7 @@ msgstr "コンテナーを絞り込み…"
 msgid "Filter drafts…"
 msgstr "下書きを絞り込み…"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1726
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1727
 msgid "Filter merge requests…"
 msgstr "マージリクエストをフィルター…"
 
@@ -856,7 +856,7 @@ msgstr "マージリクエストをフィルター…"
 msgid "Filter plugins…"
 msgstr "プラグインを絞り込む…"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1385
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1386
 msgid "Filter pull requests…"
 msgstr "プルリクエストをフィルター…"
 
@@ -945,8 +945,18 @@ msgstr "GitHub は gh のログインを使います。gh auth login を実行�
 msgid "GitLab uses your glab login. Run glab auth login."
 msgstr "GitLab は glab のログインを使います。glab auth login を実行してください。"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1405
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1746
+#. placeholder {0}: session.name
+#: libs/shell-ui/src/app/session-plugins/MrActionColumn.tsx:77
+msgid "Go to session {0}"
+msgstr "セッション {0} へ移動"
+
+#. placeholder {0}: session.name
+#: libs/shell-ui/src/app/session-plugins/MrActionColumn.tsx:77
+msgid "Go to session {0} — related folder {folder}"
+msgstr "セッション {0} へ移動 — 関連フォルダ {folder}"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1406
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1747
 msgid "Hide drafts"
 msgstr "下書きを非表示"
 
@@ -954,11 +964,11 @@ msgstr "下書きを非表示"
 msgid "Hide empty"
 msgstr "空を隠す"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1754
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1755
 msgid "Hide merge requests with no activity for {staleDays} days"
 msgstr "{staleDays} 日間アクティビティのないマージリクエストを非表示"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1413
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1414
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "{staleDays} 日間アクティビティのないプルリクエストを非表示"
 
@@ -1188,8 +1198,8 @@ msgstr "メンション"
 msgid "Merge"
 msgstr "マージ"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1442
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1714
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1443
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1715
 msgid "Merge requests"
 msgstr "マージリクエスト"
 
@@ -1654,8 +1664,8 @@ msgstr "公開"
 #~ msgid "Publishing \\u2014 connected"
 #~ msgstr "\\u516c\\u958b\\u4e2d \\u2014 \\u63a5\\u7d9a\\u6e08\\u307f"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1106
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1373
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1107
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1374
 msgid "Pull requests"
 msgstr "プルリクエスト"
 
@@ -1688,10 +1698,10 @@ msgstr "最近の更新順"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:825
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:372
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:373
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1437
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1438
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1778
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1439
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1779
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1780
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:253
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:380
 msgid "Refresh"
@@ -1849,8 +1859,8 @@ msgstr "…"
 msgid "Review"
 msgstr "レビュー"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1529
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1861
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1530
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1862
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:26
 msgid "Review requested"
 msgstr "レビュー依頼"
@@ -2053,24 +2063,24 @@ msgstr "コードを表示"
 msgid "Show diagram"
 msgstr "図を表示"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1405
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1746
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1406
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1747
 msgid "Show drafts"
 msgstr "下書きを表示"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1799
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1800
 msgid "Show drafts and inactive merge requests"
 msgstr "下書きと非アクティブなマージリクエストを表示"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1458
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1459
 msgid "Show drafts and inactive pull requests"
 msgstr "下書きと非アクティブなプルリクエストを表示"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1754
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1755
 msgid "Show inactive merge requests"
 msgstr "非アクティブなマージリクエストを表示"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1413
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1414
 msgid "Show inactive pull requests"
 msgstr "非アクティブなプルリクエストを表示"
 
@@ -2123,18 +2133,18 @@ msgstr "{0} としてサインイン中"
 msgid "Sort"
 msgstr "並び替え"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1391
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1732
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1392
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1733
 msgid "Sort: attention first"
 msgstr "並び替え: 要対応優先"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1393
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1734
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1394
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1735
 msgid "Sort: newest first"
 msgstr "並び替え: 新しい順"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1394
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1735
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1395
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1736
 msgid "Sort: oldest first"
 msgstr "並び替え: 古い順"
 

@@ -39,6 +39,7 @@ import {
   type MrRef,
   type MrRowEnv,
 } from './mrActions';
+import { MrActionColumn } from './MrActionColumn';
 import { CardChips, NAMED_CHIP_COLORS } from './cardEnrichers';
 import { MrStatusChip, worstTone, type MrTone } from './mrStatus';
 import {
@@ -1587,7 +1588,7 @@ function MrRow({ mr, badge, env, showDescription = true }: { showDescription?: b
         <CardChips subject={{ mr }} className="mt-0.5" />
         {showDescription && mr.description && <MrDescription markdown={mr.description} />}
       </div>
-      <MrActions mr={mr} env={env} />
+      <MrActionColumn mr={mr} env={env} />
     </div>
   );
 }

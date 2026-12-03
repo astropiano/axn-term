@@ -70,11 +70,11 @@ msgstr "{days}일 전"
 msgid "{h}h ago"
 msgstr "{h}시간 전"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1803
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1804
 msgid "{hiddenCount, plural, one {# merge request is hidden by the filters — show} other {# merge requests are hidden by the filters — show}}"
 msgstr "{hiddenCount, plural, other {#개의 병합 요청이 필터에 숨겨져 있습니다 — 표시}}"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1462
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1463
 msgid "{hiddenCount, plural, one {# pull request is hidden by the filters — show} other {# pull requests are hidden by the filters — show}}"
 msgstr "{hiddenCount, plural, other {#개의 풀 리퀘스트가 필터에 숨겨져 있습니다 — 표시}}"
 
@@ -213,8 +213,8 @@ msgstr "나에게 할당"
 msgid "Assigned"
 msgstr "할당됨"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1519
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1851
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1520
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1852
 msgid "Assigned to me / authored without assignee"
 msgstr "나에게 할당됨 / 담당자 없이 작성됨"
 
@@ -404,10 +404,10 @@ msgstr "프로그램의 클립보드 쓰기"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:834
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:377
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:377
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1446
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1447
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1787
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1448
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1788
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1789
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:200
@@ -848,7 +848,7 @@ msgstr "컨테이너 필터…"
 msgid "Filter drafts…"
 msgstr "초안 필터…"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1726
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1727
 msgid "Filter merge requests…"
 msgstr "병합 요청 필터…"
 
@@ -856,7 +856,7 @@ msgstr "병합 요청 필터…"
 msgid "Filter plugins…"
 msgstr "플러그인 필터…"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1385
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1386
 msgid "Filter pull requests…"
 msgstr "풀 리퀘스트 필터…"
 
@@ -945,8 +945,18 @@ msgstr "GitHub는 gh 로그인을 사용합니다. gh auth login을 실행하고
 msgid "GitLab uses your glab login. Run glab auth login."
 msgstr "GitLab은 glab 로그인을 사용합니다. glab auth login을 실행하세요."
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1405
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1746
+#. placeholder {0}: session.name
+#: libs/shell-ui/src/app/session-plugins/MrActionColumn.tsx:77
+msgid "Go to session {0}"
+msgstr "세션 {0}(으)로 이동"
+
+#. placeholder {0}: session.name
+#: libs/shell-ui/src/app/session-plugins/MrActionColumn.tsx:77
+msgid "Go to session {0} — related folder {folder}"
+msgstr "세션 {0}(으)로 이동 — 관련 폴더 {folder}"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1406
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1747
 msgid "Hide drafts"
 msgstr "초안 숨기기"
 
@@ -954,11 +964,11 @@ msgstr "초안 숨기기"
 msgid "Hide empty"
 msgstr "빈 항목 숨기기"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1754
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1755
 msgid "Hide merge requests with no activity for {staleDays} days"
 msgstr "{staleDays}일 동안 활동이 없는 병합 요청 숨기기"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1413
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1414
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "{staleDays}일 동안 활동이 없는 풀 리퀘스트 숨기기"
 
@@ -1188,8 +1198,8 @@ msgstr "멘션"
 msgid "Merge"
 msgstr "병합"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1442
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1714
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1443
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1715
 msgid "Merge requests"
 msgstr "머지 요청"
 
@@ -1656,8 +1666,8 @@ msgstr "게시"
 #~ msgid "Publishing \\u2014 connected"
 #~ msgstr "\\uac8c\\uc2dc \\uc911 \\u2014 \\uc5f0\\uacb0\\ub428"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1106
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1373
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1107
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1374
 msgid "Pull requests"
 msgstr "풀 리퀘스트"
 
@@ -1690,10 +1700,10 @@ msgstr "최근 업데이트됨"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:825
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:372
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:373
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1437
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1438
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1778
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1439
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1779
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1780
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:253
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:380
 msgid "Refresh"
@@ -1851,8 +1861,8 @@ msgstr "재시도 중…"
 msgid "Review"
 msgstr "리뷰"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1529
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1861
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1530
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1862
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:26
 msgid "Review requested"
 msgstr "리뷰 요청됨"
@@ -2055,24 +2065,24 @@ msgstr "코드 보기"
 msgid "Show diagram"
 msgstr "다이어그램 보기"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1405
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1746
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1406
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1747
 msgid "Show drafts"
 msgstr "초안 표시"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1799
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1800
 msgid "Show drafts and inactive merge requests"
 msgstr "초안 및 비활성 병합 요청 표시"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1458
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1459
 msgid "Show drafts and inactive pull requests"
 msgstr "초안 및 비활성 풀 리퀘스트 표시"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1754
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1755
 msgid "Show inactive merge requests"
 msgstr "비활성 병합 요청 표시"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1413
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1414
 msgid "Show inactive pull requests"
 msgstr "비활성 풀 리퀘스트 표시"
 
@@ -2125,18 +2135,18 @@ msgstr "{0}(으)로 로그인됨"
 msgid "Sort"
 msgstr "정렬"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1391
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1732
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1392
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1733
 msgid "Sort: attention first"
 msgstr "정렬: 주의 필요 우선"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1393
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1734
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1394
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1735
 msgid "Sort: newest first"
 msgstr "정렬: 최신순"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1394
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1735
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1395
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1736
 msgid "Sort: oldest first"
 msgstr "정렬: 오래된순"
 
