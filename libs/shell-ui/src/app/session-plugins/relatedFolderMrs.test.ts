@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RepoInfo, ShellSession } from '../../types';
-import { glabMrPlugin } from './glabMr';
+import { syncSessionMrs } from './glabMr';
+import { bindAppRuntime } from '../appRuntime';
 import { ghPrPlugin } from './ghPr';
 import { FORGE_REFRESH_SLOTS, patchChangesState, runForgeRefresh } from './forge';
 
@@ -68,62 +69,109 @@ const settle = async () => {
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-describe('glab-mr related folders', () => {
-  it('fetches each existing related folder’s branch into related[path]', async () => {
-    const s = session('git@gitlab.example.com:g/own.git');
-    const { ctx, updates } = ctxFor(s, async (cmd, cwd) => {
-      if (/mr list/.test(cmd) && !/--merged/.test(cmd)) {
-        return cwd === DOCS
-          ? JSON.stringify([{ iid: 7, title: 'docs', web_url: 'https://gitlab.example.com/g/docs/-/merge_requests/7' }])
-          : '[]';
-      }
-      if (/--merged/.test(cmd)) return '[]';
-      throw new Error('no detail');
+describe('glab-mr: one batched lookup by branch', () => {
+  const GITLAB = 'git@gitlab.example.com:g/own.git';
+  const openMr = (iid: number, branch: string) => ({
+    iid: String(iid), reference: `!${iid}`, title: `mr ${iid}`, webUrl: `https://gitlab.example.com/g/own/-/merge_requests/${iid}`,
+    sourceBranch: branch, targetBranch: 'main', project: { fullPath: 'g/own' }, resolvableDiscussionsCount: 0, resolvedDiscussionsCount: 0,
+  });
+  const reply = (p0: unknown) => JSON.stringify({ data: { p0 } });
+
+  /** A session whose plugin state really updates, so a second sync sees the first. */
+  function live(id: string, remote = GITLAB, extra: Partial<ShellSession> = {}) {
+    const s: ShellSession = { ...session(remote, extra), id };
+    const writes: Record<string, unknown>[] = [];
+    const api = {
+      session: s,
+      getSession: () => s,
+      exec: vi.fn(async (cmd: string, cwd?: string) => runtimeExec(cmd, cwd)),
+      updatePluginState: (patch: Record<string, unknown>) => {
+        writes.push(patch);
+        s.pluginState = { ...s.pluginState, 'glab-mr': { ...(s.pluginState?.['glab-mr'] as object), ...patch } };
+      },
+    };
+    return { s, api, writes };
+  }
+
+  let runtimeExec: (cmd: string, cwd?: string) => Promise<string>;
+  beforeEach(() => {
+    vi.useRealTimers();
+    runtimeExec = async () => '{}';
+    bindAppRuntime({ exec: (cmd: string) => runtimeExec(cmd), statPath: async () => null, resolveSessionId: () => null } as never);
+  });
+  afterEach(() => bindAppRuntime(null));
+
+  const sync = (sessions: ReturnType<typeof live>[]) =>
+    syncSessionMrs({
+      sessions: sessions.map((x) => x.s),
+      sessionApi: (id) => sessions.find((x) => x.s.id === id)?.api as never,
     });
-    glabMrPlugin.onSessionOpen!(ctx as never);
-    await settle();
-    const last = updates.at(-1)!;
-    expect(last.mrs).toEqual([]);
-    expect(Object.keys(last.related as object)).toEqual([DOCS]);
-    expect((last.related as Record<string, { mrs: Array<{ iid: number }> }>)[DOCS].mrs.map((m) => m.iid)).toEqual([7]);
-    // the gone folder is never asked about
-    expect(ctx.exec.mock.calls.some(([, cwd]) => cwd === GONE)).toBe(false);
+  const branchQueries = (x: ReturnType<typeof live>) => 0 + x.api.exec.mock.calls.length;
+
+  it('asks once for every session’s branches and hands each its MRs, related folders included', async () => {
+    const a = live('s-batch-a');
+    const b = live('s-batch-b', GITLAB, { repo: repo('/w/b', 'feat/b', GITLAB), relatedFolders: [], relatedFolderInfo: {} });
+    const queries: string[] = [];
+    runtimeExec = async (cmd) => {
+      queries.push(cmd);
+      return reply({ open: { nodes: [openMr(1, 'feat/own'), openMr(7, 'feat/docs'), openMr(9, 'feat/b')] }, merged: { nodes: [] } });
+    };
+    await sync([a, b]);
+    expect(queries).toHaveLength(1);
+    expect(queries[0]).toContain('"g/own"');
+    for (const branch of ['feat/own', 'feat/docs', 'feat/b']) expect(queries[0]).toContain(JSON.stringify(branch));
+    // the gone related folder is never part of it
+    expect(queries[0]).not.toContain('gone');
+    const stateA = a.s.pluginState!['glab-mr'] as { mrs: { iid: number }[]; related: Record<string, { mrs: { iid: number }[] }> };
+    expect(stateA.mrs.map((m) => m.iid)).toEqual([1]);
+    expect(stateA.related[DOCS].mrs.map((m) => m.iid)).toEqual([7]);
+    expect((b.s.pluginState!['glab-mr'] as { mrs: { iid: number }[] }).mrs.map((m) => m.iid)).toEqual([9]);
+    expect(branchQueries(a)).toBe(0); // the sessions themselves ran nothing
   });
 
-  it('keeps a related folder’s merged MR when no open one exists', async () => {
-    const s = session('git@gitlab.example.com:g/own.git', { id: 's-merged' });
-    const { ctx, updates } = ctxFor(s, async (cmd, cwd) => {
-      if (/--merged/.test(cmd)) {
-        return cwd === DOCS
-          ? JSON.stringify([
-              { iid: 810, title: 'docs', web_url: 'https://gitlab.example.com/g/docs/-/merge_requests/810', sha: 'abc', merged_at: '2026-12-03T13:12:12Z' },
-            ])
-          : '[]';
-      }
-      if (/mr list/.test(cmd)) return '[]';
-      if (/merge-base --is-ancestor/.test(cmd)) return cwd === DOCS ? 'ancestor 1\nafter 0\ndirty 0\nuntracked 0' : 'ancestor 0';
-      throw new Error('no detail');
-    });
-    glabMrPlugin.onSessionOpen!(ctx as never);
-    await settle();
-    const related = updates.at(-1)!.related as Record<string, { mrs: unknown[]; merged: { reference: string; url: string } | null }>;
-    expect(related[DOCS].mrs).toEqual([]);
-    expect(related[DOCS].merged).toMatchObject({ reference: '!810', url: 'https://gitlab.example.com/g/docs/-/merge_requests/810' });
-    // the merged chip renders for the folder
-    const field = glabMrPlugin.relatedFolderFields!.find((f) => f.id === 'mr')!;
-    const folder = { path: DOCS, name: 'docs' };
-    expect(field.tip!({ folder, folderState: related[DOCS] } as never)).toMatch(/^!810: merged/);
-    expect(field.value({ folder, folderState: related[DOCS] } as never)).not.toBeNull();
+  it('writes nothing when a later sync finds the same MRs', async () => {
+    const a = live('s-noop');
+    runtimeExec = async () => reply({ open: { nodes: [openMr(1, 'feat/own')] }, merged: { nodes: [] } });
+    await sync([a]);
+    expect(a.writes).toHaveLength(1);
+    await sync([a]);
+    expect(a.writes).toHaveLength(1);
   });
 
-  it('leaves a GitHub related folder to gh-pr', async () => {
-    const s = session('git@gitlab.example.com:g/own.git', {
-      relatedFolderInfo: { [DOCS]: { exists: true, repo: repo(DOCS, 'feat/docs', 'git@github.com:o/docs.git') } },
-    });
-    const { ctx } = ctxFor(s, async () => '[]');
-    glabMrPlugin.onSessionOpen!(ctx as never);
-    await settle();
-    expect(ctx.exec.mock.calls.some(([, cwd]) => cwd === DOCS)).toBe(false);
+  it('keeps a branch’s merged MR when no open one exists and HEAD continues it', async () => {
+    const a = live('s-merged', GITLAB, { relatedFolders: [], relatedFolderInfo: {} });
+    runtimeExec = async () =>
+      reply({
+        open: { nodes: [] },
+        merged: { nodes: [{ iid: '810', reference: '!810', title: 'done', webUrl: 'https://gitlab.example.com/g/own/-/merge_requests/810', sourceBranch: 'feat/own', mergedAt: '2026-12-03T13:12:12Z', diffRefs: { headSha: 'abc' } }] },
+      });
+    a.api.exec.mockImplementation(async (cmd: string) => (/merge-base/.test(cmd) ? 'ancestor 1\nafter 0\ndirty 0\nuntracked 0' : ''));
+    await sync([a]);
+    const st = a.s.pluginState!['glab-mr'] as { mrs: unknown[]; merged: { reference: string } | null };
+    expect(st.mrs).toEqual([]);
+    expect(st.merged?.reference).toBe('!810');
+    expect(a.api.exec.mock.calls[0][1]).toBe(OWN); // probed in the checkout
+  });
+
+  it('leaves GitHub checkouts to gh-pr', async () => {
+    const a = live('s-gh', 'git@github.com:o/own.git');
+    const queries: string[] = [];
+    runtimeExec = async (cmd) => (queries.push(cmd), '{}');
+    await sync([a]);
+    expect(queries).toHaveLength(0);
+    expect(a.writes).toHaveLength(0);
+  });
+
+  it('keeps the previous state when the lookup fails', async () => {
+    const a = live('s-fail', GITLAB, { relatedFolders: [], relatedFolderInfo: {} });
+    runtimeExec = async () => reply({ open: { nodes: [openMr(1, 'feat/own')] }, merged: { nodes: [] } });
+    await sync([a]);
+    runtimeExec = async () => {
+      throw new Error('dial tcp: i/o timeout');
+    };
+    await sync([a]);
+    expect((a.s.pluginState!['glab-mr'] as { mrs: { iid: number }[] }).mrs.map((m) => m.iid)).toEqual([1]);
+    expect(a.writes).toHaveLength(1);
   });
 });
 

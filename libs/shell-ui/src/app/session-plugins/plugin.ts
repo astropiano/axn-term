@@ -12,6 +12,7 @@ import { setSessionRestoring } from '../restoring';
 import { axnLog } from '../log';
 import { activeView, onViewChanged, openView, removeView, selectView } from '../viewHost';
 import type { TargetAction, TargetActionContext, TextTarget, TextTargetReader } from '../textTargets';
+import { branchIdentifiers } from '../sessionBranches';
 
 export interface SessionViewContext {
   session: ShellSession;
@@ -23,6 +24,14 @@ export interface SessionIdentifier {
   value: string;
   source: string;
   label?: string;
+  /**
+   * What `value` is: `ticket` (a Jira/forge key — also when absent, for the
+   * plugins that predate kinds) or `branch` (published by the core for every
+   * checkout a session works in, see `app/sessionBranches.ts`).
+   */
+  kind?: 'ticket' | 'branch' | (string & {});
+  /** Where a `branch` lives: `root`, `remote` and `folder` (empty = the session's own). */
+  data?: Record<string, string>;
 }
 
 export interface SessionIdentifierContext {
@@ -52,8 +61,12 @@ export interface PluginAppCommandContext extends PluginViewApi {
 }
 
 export interface PluginApi extends PluginViewApi {
-  /** Identifiers published by all enabled plugins for this session. */
-  getSessionIdentifiers: () => SessionIdentifier[];
+  /**
+   * Identifiers published for this session by the other enabled plugins and
+   * the core. Without `kind`: the ticket identifiers (kind `ticket` or
+   * absent), as before; with `kind`: those of that kind.
+   */
+  getSessionIdentifiers: (kind?: string) => SessionIdentifier[];
   writeToSession: (data: string) => Promise<void>;
   updatePluginState: (patch: unknown) => void;
   pluginState: unknown;
@@ -1210,7 +1223,10 @@ export function createPluginApi(
           return [];
         }
       });
-  const getSessionIdentifiers = (): SessionIdentifier[] => queryIdentifiers(plugin.id);
+  const getSessionIdentifiers = (kind?: string): SessionIdentifier[] => {
+    const all = [...queryIdentifiers(plugin.id), ...branchIdentifiers(live())];
+    return kind ? all.filter((i) => i.kind === kind) : all.filter((i) => !i.kind || i.kind === 'ticket');
+  };
   const writeToSession = async (data: string) => {
     await deps.backend.write(ptyId, data);
   };

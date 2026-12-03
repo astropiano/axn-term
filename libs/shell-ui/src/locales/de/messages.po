@@ -224,7 +224,7 @@ msgid "Assigned"
 msgstr "Zugewiesen"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1465
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1797
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1897
 msgid "Assigned to me / authored without assignee"
 msgstr "Mir zugewiesen / von mir erstellt ohne Zuweisung"
 
@@ -417,8 +417,8 @@ msgstr "Zwischenablage-Schreibzugriffe von Programmen"
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1407
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1408
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1748
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1749
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1848
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1849
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:200
@@ -1178,8 +1178,8 @@ msgstr "Erwähnungen"
 msgid "Merge"
 msgstr "Merge"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1485
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1712
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1585
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1812
 msgid "Merge requests"
 msgstr "Merge Requests"
 
@@ -1684,8 +1684,8 @@ msgstr "Zuletzt aktualisiert"
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:372
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1398
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1399
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1739
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1740
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1839
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1840
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:253
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:380
 msgid "Refresh"
@@ -1862,7 +1862,7 @@ msgid "Review"
 msgstr "Review"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1474
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1806
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1906
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:26
 msgid "Review requested"
 msgstr "Review angefordert"
