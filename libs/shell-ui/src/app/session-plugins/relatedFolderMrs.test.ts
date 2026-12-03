@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RepoInfo, ShellSession } from '../../types';
 import { glabMrPlugin } from './glabMr';
 import { ghPrPlugin } from './ghPr';
+import { FORGE_REFRESH_SLOTS, patchChangesState, runForgeRefresh } from './forge';
 
 /**
  * glab-mr / gh-pr fetch the MRs/PRs of each related folder's branch into
@@ -143,5 +144,41 @@ describe('gh-pr related folders', () => {
     const last = updates.at(-1)!;
     expect((last.related as Record<string, { prs: Array<{ number: number }> }>)[DOCS].prs.map((p) => p.number)).toEqual([9]);
     expect(ctx.exec.mock.calls.some(([, cwd]) => cwd === GONE)).toBe(false);
+  });
+});
+
+describe('bounded per-session refreshes', () => {
+  it('runs at most FORGE_REFRESH_SLOTS at once, and one per key', async () => {
+    vi.useRealTimers();
+    let running = 0;
+    let peak = 0;
+    const gates: Array<() => void> = [];
+    const task = () =>
+      new Promise<void>((resolve) => {
+        running += 1;
+        peak = Math.max(peak, running);
+        gates.push(() => {
+          running -= 1;
+          resolve();
+        });
+      });
+    const all = Array.from({ length: 8 }, (_, i) => runForgeRefresh(`k${i}`, task));
+    // the same key while queued or running: no second task
+    const dup = runForgeRefresh('k0', task);
+    expect(dup).toBe(all[0]);
+    await Promise.resolve();
+    expect(running).toBe(FORGE_REFRESH_SLOTS);
+    while (gates.length) {
+      gates.shift()!();
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    await Promise.all(all);
+    expect(peak).toBe(FORGE_REFRESH_SLOTS);
+  });
+
+  it('only writes a patch that changes something', () => {
+    expect(patchChangesState({ mrs: [], merged: null }, { mrs: [], merged: null })).toBe(false);
+    expect(patchChangesState({ mrs: [{ iid: 1 }] }, { mrs: [] })).toBe(true);
+    expect(patchChangesState({ related: {} }, undefined)).toBe(true);
   });
 });

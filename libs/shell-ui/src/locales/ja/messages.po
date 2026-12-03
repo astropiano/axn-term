@@ -223,8 +223,8 @@ msgstr "自分に割り当て"
 msgid "Assigned"
 msgstr "割り当て"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1461
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1793
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1465
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1797
 msgid "Assigned to me / authored without assignee"
 msgstr "自分に割り当て / 担当者なしで作成"
 
@@ -415,10 +415,10 @@ msgstr "プログラムからのクリップボード書き込み"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:849
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1403
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1404
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1744
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1745
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1407
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1408
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1748
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1749
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:200
@@ -1178,8 +1178,8 @@ msgstr "メンション"
 msgid "Merge"
 msgstr "マージ"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1481
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1708
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1485
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1712
 msgid "Merge requests"
 msgstr "マージリクエスト"
 
@@ -1648,8 +1648,8 @@ msgstr "公開"
 #~ msgid "Publishing \\u2014 connected"
 #~ msgstr "\\u516c\\u958b\\u4e2d \\u2014 \\u63a5\\u7d9a\\u6e08\\u307f"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1134
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1367
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1138
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1371
 msgid "Pull requests"
 msgstr "プルリクエスト"
 
@@ -1682,10 +1682,10 @@ msgstr "最近の更新順"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:840
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:371
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:372
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1394
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1395
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1735
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1736
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1398
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1399
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1739
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1740
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:253
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:380
 msgid "Refresh"
@@ -1861,8 +1861,8 @@ msgstr "…"
 msgid "Review"
 msgstr "レビュー"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1470
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1802
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1474
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1806
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:26
 msgid "Review requested"
 msgstr "レビュー依頼"

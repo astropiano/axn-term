@@ -223,8 +223,8 @@ msgstr "分配给我"
 msgid "Assigned"
 msgstr "已分配"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1461
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1793
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1465
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1797
 msgid "Assigned to me / authored without assignee"
 msgstr "分配给我 / 无受理人由我创建"
 
@@ -415,10 +415,10 @@ msgstr "程序写入剪贴板"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:849
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1403
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1404
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1744
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1745
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1407
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1408
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1748
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1749
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:200
@@ -1178,8 +1178,8 @@ msgstr "提及"
 msgid "Merge"
 msgstr "合并"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1481
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1708
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1485
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1712
 msgid "Merge requests"
 msgstr "合并请求"
 
@@ -1648,8 +1648,8 @@ msgstr "发布"
 #~ msgid "Publishing \\u2014 connected"
 #~ msgstr "\\u5df2\\u53d1\\u5e03 \\u2014 \\u5df2\\u8fde\\u63a5"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1134
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1367
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1138
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1371
 msgid "Pull requests"
 msgstr "拉取请求"
 
@@ -1682,10 +1682,10 @@ msgstr "最近更新"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:840
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:371
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:372
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1394
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1395
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1735
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1736
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1398
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1399
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1739
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1740
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:253
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:380
 msgid "Refresh"
@@ -1861,8 +1861,8 @@ msgstr "…"
 msgid "Review"
 msgstr "评审"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1470
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1802
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1474
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1806
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:26
 msgid "Review requested"
 msgstr "请求审阅"

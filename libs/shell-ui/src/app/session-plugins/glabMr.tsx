@@ -61,6 +61,8 @@ import {
   forgeHost,
   forgeOfRemote,
   forgeRailMode,
+  patchChangesState,
+  runForgeRefresh,
   repoRootsSetting,
   splitByRole,
   type CliFailure,
@@ -610,7 +612,9 @@ async function refreshSessionMrs(ctx: SessionViewContext & PluginApi) {
   }
   if (Object.keys(related).length > 0 || Object.keys(state?.related ?? {}).length > 0) patch.related = related;
 
-  if (Object.keys(patch).length > 0) ctx.updatePluginState(patch);
+  if (patchChangesState(patch, ctx.getSession().pluginState?.[glabMrPlugin.id] as Record<string, unknown> | undefined)) {
+    ctx.updatePluginState(patch);
+  }
 }
 
 /** The branch's merged MR when no open one exists and HEAD continues it. */
@@ -664,7 +668,7 @@ function scheduleSessionRefresh(
         const merged = (ctx.pluginState as { merged?: SessionMerged | null } | undefined)?.merged;
         const moved = !!merged && merged.sig !== repoSig(session.repo);
         if (key !== sessionLastKey.get(id) || stale || moved) {
-          void refreshSessionMrs(ctx);
+          void runForgeRefresh(`glab-mr:${id}`, () => refreshSessionMrs(ctx));
         }
       },
       immediate ? 0 : MR_REFRESH_DELAY_MS,

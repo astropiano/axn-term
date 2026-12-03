@@ -223,8 +223,8 @@ msgstr "나에게 할당"
 msgid "Assigned"
 msgstr "할당됨"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1461
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1793
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1465
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1797
 msgid "Assigned to me / authored without assignee"
 msgstr "나에게 할당됨 / 담당자 없이 작성됨"
 
@@ -415,10 +415,10 @@ msgstr "프로그램의 클립보드 쓰기"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:849
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1403
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1404
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1744
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1745
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1407
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1408
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1748
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1749
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:200
@@ -1178,8 +1178,8 @@ msgstr "멘션"
 msgid "Merge"
 msgstr "병합"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1481
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1708
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1485
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1712
 msgid "Merge requests"
 msgstr "머지 요청"
 
@@ -1650,8 +1650,8 @@ msgstr "게시"
 #~ msgid "Publishing \\u2014 connected"
 #~ msgstr "\\uac8c\\uc2dc \\uc911 \\u2014 \\uc5f0\\uacb0\\ub428"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1134
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1367
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1138
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1371
 msgid "Pull requests"
 msgstr "풀 리퀘스트"
 
@@ -1684,10 +1684,10 @@ msgstr "최근 업데이트됨"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:840
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:371
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:372
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1394
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1395
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1735
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1736
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1398
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1399
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1739
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1740
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:253
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:380
 msgid "Refresh"
@@ -1863,8 +1863,8 @@ msgstr "재시도 중…"
 msgid "Review"
 msgstr "리뷰"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1470
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1802
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1474
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1806
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:26
 msgid "Review requested"
 msgstr "리뷰 요청됨"
