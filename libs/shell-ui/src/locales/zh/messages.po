@@ -876,6 +876,10 @@ msgstr "适应视图"
 msgid "Fit to view (0)"
 msgstr "适应视图 (0)"
 
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:361
+msgid "Fit width"
+msgstr "适应宽度"
+
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:44
 msgid "Fix the path or open the session in your home folder."
 msgstr "修正路径，或在主文件夹中打开会话。"
@@ -928,6 +932,11 @@ msgstr "GitHub 使用你的 gh 登录。运行 gh auth login，项目看板还�
 #: libs/shell-ui/src/app/session-plugins/glabIssues.tsx:135
 msgid "GitLab uses your glab login. Run glab auth login."
 msgstr "GitLab 使用你的 glab 登录。运行 glab auth login。"
+
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:331
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:332
+msgid "Go to page"
+msgstr "跳转到页面"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:484
 msgid "Hide empty"
@@ -1269,6 +1278,10 @@ msgstr "此窗口中的新工作区“{name}”"
 msgid "New worktree session"
 msgstr "新建 worktree 会话"
 
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:338
+msgid "Next page"
+msgstr "下一页"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:648
 #~ msgid "No board was found for the Jira project keys in your jira settings."
 #~ msgstr "未找到与 jira 设置中 Jira 项目键对应的看板。"
@@ -1590,6 +1603,10 @@ msgstr "预览"
 #: libs/shell-ui/src/PathActionMenu.tsx:49
 msgid "Preview unavailable"
 msgstr "预览不可用"
+
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:315
+msgid "Previous page"
+msgstr "上一页"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:34
 msgid "Priority"
@@ -2401,6 +2418,7 @@ msgstr "worktree 已移除 — 分支 {0} 已保留"
 msgid "Your thread"
 msgstr "你的讨论"
 
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:354
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:193
 msgid "Zoom in"
 msgstr "放大"
@@ -2409,6 +2427,7 @@ msgstr "放大"
 msgid "Zoom in (+)"
 msgstr "放大 (+)"
 
+#: libs/shell-ui/src/app/preview-plugins/pdf.tsx:346
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:182
 msgid "Zoom out"
 msgstr "缩小"
