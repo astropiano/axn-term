@@ -254,18 +254,43 @@ Preview tabs (`editors[].kind === 'preview'`, `app/PreviewView.tsx`) are
 rendered by `FilePreviewPlugin`s (`preview-plugins/`): `id`, `title`,
 `settingsKey`, `defaultEnabled`, `matches(path)`, `render(ctx)` where ctx is
 `{ path, resolvedPath, cwd, readFile()/readBytes()/readSibling(rel),
-pluginSettings, isVisible }`. `render` returns a ReactNode; a string is
+pluginSettings, isVisible, openPreview? }` (`openPreview(path)` opens another
+preview tab next to this one; absent where the host cannot open tabs). `render` returns a ReactNode; a string is
 DOMPurify-sanitized HTML (the form external plugins use).
 `resolveFilePreviewPlugin` picks the first enabled match; `text` is
 registered last as fallback.
 
 Built-ins: `svg`, `image` (raster, plus a Copy button putting the image on
-the clipboard via `services.copyImage`), `markdown`, `asciidoc`, `mermaid`,
-`text`. marked/asciidoctor/mermaid/dompurify lazy-load via `import()`.
+the clipboard via `services.copyImage`), `video` (webm/mp4/m4v/mov/ogv in a
+zoomable player with controls; which codecs play is up to the webview —
+WebKit has no Ogg), `markdown`, `asciidoc`, `mermaid`,
+`diagram` (one diagram of a document, see below), `text`. marked/asciidoctor/mermaid/dompurify lazy-load via `import()`.
 `preview-plugins/html.tsx` post-processes markup: `code.language-mermaid`
 blocks render as diagrams (mermaid fences in markdown,
 `[source,mermaid]`/`[mermaid]` in asciidoc) and relative `img[src]` rewrite
 to blob URLs. Mermaid follows theme light/dark; `securityLevel: 'strict'`.
+
+Reading width: `.axn-prose` caps the text column; plugins marked `prose`
+(markdown, asciidoc) and string-returning plugins get a full-width toggle in
+the preview header, stored as `previewWidth: readable | full` in config.yaml
+(one setting for every preview).
+
+Pictures on their own: hovering a rendered diagram or a local image in a
+document shows a small toolbar (`HtmlPreview`): diagrams get "Show code"
+(swaps the picture for its mermaid source in place — the source `<pre>`
+stays hidden in the `.axn-mermaid` holder) and, like local images, "open in
+its own tab" (only when `ctx.openPreview` exists). Mermaid's root-`<svg>`
+`<title>` is moved to `aria-label` after rendering (`untitleSvg`), since
+WebKit showed it as a native tooltip over the whole diagram. Images open as their file's preview tab;
+diagrams as the `diagram` plugin's tab, path `<document>#axn-diagram=<n>`
+(`preview-plugins/diagramRef.ts` — n = position among the document's
+mermaid blocks, which `diagram.tsx` re-derives by re-rendering the document,
+so the tab follows edits; the tab strip labels it `doc.md · diagram n`). The
+image, svg, mermaid and diagram views share `ZoomPane`
+(`preview-plugins/ZoomPane.tsx`): fitted to the tab until the user zooms,
+then ⌘/Ctrl + wheel or pinch zooms around the pointer, drag pans, `+`/`-`/
+`0` while focused, and a corner control offers −, 1:1 (the percentage), +
+and fit.
 
 External `.mjs` plugins attach a `preview` capability to their default
 export: `{ extensions: ['foo'] | match(path), title?, render(ctx) }` —
@@ -287,10 +312,12 @@ lifecycle code. Example: `plugins/axn-dev-scenarios.mjs`.
 `index.html`) run in `sandbox="allow-scripts"` iframes — opaque origin, no
 app DOM/storage/Tauri. The frames are `srcdoc` documents and inherit the
 shipped webview's CSP (`tauri.conf.json` `app.security.csp`), so it must
-stay a superset of their own policy (`sandbox.tsx::frameDoc` — inline +
-`https:` scripts); `dangerousDisableAssetCspModification` keeps Tauri from
+stay a superset of their own policy (`sandbox.tsx::frameDoc` — inline and
+`blob:` scripts); `dangerousDisableAssetCspModification` keeps Tauri from
 appending per-script hashes, which would disable `'unsafe-inline'` for
-those frames. The only channel is the postMessage contract in
+those frames. Remote (`https:`) scripts are not allowed — bundle
+everything into `plugin.mjs` / `index.html` (styles, images, fonts and
+`fetch` may still use `https:`). The only channel is the postMessage contract in
 `libs/plugin-sdk`: `contract.ts` wire format (`{ axn: 'plugin-v1' }`,
 `AXN_PLUGIN_API_VERSION`), `api.ts` public types, `hooks.ts` the agent-hook
 contract, `shim.js` the client inlined as `window.axn` (injected — plugin
@@ -457,7 +484,10 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   counters); gh `is:pr is:open` searches sized under the 500k-node limit.
   `*.hostname` overrides `api --hostname`. Shared `forge.ts` helpers:
   `forgeOfRemote` keeps each plugin to its forge, `forgeCliCommand` gates on
-  `command -v`, `classifyCliError` → `forgeRailMode` (hidden while CLI
+  `command -v` and stops the CLI after `FORGE_CLI_TIMEOUT_SECONDS` (60 s; gh/glab
+  have no deadline of their own and wait forever on a dead connection, which
+  kept the single-flight overview refresh hung) — TERM, then KILL 2 s later,
+  sweeping any children the CLI spawned with it —, `classifyCliError` → `forgeRailMode` (hidden while CLI
   missing, muted when signed out, red triangle only for real errors),
   `shellQuote` for all args. `*.repo-roots` adds clone folders to `repoDirs`
   providers; MR rows carry `mrActions` providers (dev-workflow's review
@@ -496,17 +526,48 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   keys from MR/PR titles → branch → name → cwd basename
   (`sessionTicketKeys`); also a `ticketSources.ts` source for dev-workflow
   backlog queries.
-- **tracker** (opt-in) — one rail view over the trackers a developer works
-  in, through a generic `TrackerProvider` (`tracker/model.ts`: boards,
-  to-dos, item detail, move/transition/comment/assign — absent methods hide
-  their UI). Providers: **GitHub** (`gh`: Projects v2 as boards, the
-  `github-status-field` single-select options as columns, notifications as
-  the inbox, issues/PRs with close/reopen), **GitLab** (`glab api`: issue
-  boards of the `gitlab-boards` projects/groups — Open, one column per list
-  label, Closed; a move swaps list labels or changes state; to-dos as the
-  inbox) and **Jira** (the jira section's login: agile boards with their
-  column→status mapping, a drop runs the workflow transition into the target
-  column; "assigned to me, not done" as the inbox). Views: Inbox (reason
+- **gh-issues** / **glab-issues** (opt-in) — GitHub / GitLab issues
+  through `gh` / `glab` (`forgeIssues.tsx` factory, one adapter per CLI):
+  repo-scoped issue numbers a session works on (branch `123-slug`,
+  `issue-123`, `#123` in MR/PR titles, name), a card enricher and a
+  `ticketSources.ts` source (`<id>.status` / `<id>.statusCategory`, see
+  below), hoverable issue URLs and `proj#123` refs, session card fields,
+  and the forge's tracker view. Settings: `hostname` (GHES / self-hosted);
+  gh-issues `status-field` (default `Status`) and `projects`; glab-issues
+  `boards`, `status-labels` and `status-scope` (default `workflow`).
+  **Status** is Jira-level: GitHub takes the issue's Projects v2
+  `status-field` value (first project with a value, or one of `projects`
+  — `owner/number`, number or title), category from the option's name and
+  position (`optionCategory`: done-ish names done, todo-ish new, else the
+  first option new, the last done, between in progress); without the
+  `read:project` scope the query falls back to the project-less one.
+  GitLab takes a `status-labels` label (category by name, else position
+  in the list) or a `status-scope` scoped label (`workflow::In review` →
+  `In review`, category by name, else in progress). Closed issues and
+  issues without one are `closed` (done) / `opened` (new). Ticket searches
+  page to the end: GitHub GraphQL search with a cursor (100 per page, the
+  API's 1,000-result cap), GitLab REST `page`/`per_page=100` until a short
+  page. The GitLab filter is one shell-quoted argument.
+- **Tracker views** (gh-issues, glab-issues, jira) —
+  each issue plugin owns a rail item (badge = its unread to-dos: GitHub
+  notifications, GitLab to-dos, Jira work assigned to you — polled every
+  2 min while the view is closed) and a view over one tracker, built from
+  the shared `tracker/` library (not a plugin): the generic
+  `TrackerProvider` (`tracker/model.ts`: boards, to-dos, item detail,
+  move/transition/comment/assign — absent methods hide their UI), the
+  store and IndexedDB snapshots, board/list/inbox/drawer components and
+  `tracker/plugin.tsx` (`TrackerRail`, `TrackerPluginView` — rail and
+  poller eager, the view body a lazy chunk). Providers: **GitHub**
+  (`tracker/github.ts`, `gh`: Projects v2 as boards, the `status-field`
+  single-select options as columns, notifications as the inbox,
+  issues/PRs with close/reopen), **GitLab** (`tracker/gitlab.ts`, `glab
+  api`: issue boards of the `boards` projects/groups — Open, one column
+  per list label, Closed; a move swaps list labels or changes state;
+  to-dos as the inbox) and **Jira** (`tracker/jira.ts`, the jira
+  section's login: agile boards with their column→status mapping, a drop
+  runs the workflow transition into the target column; "assigned to me,
+  not done" as the inbox). Each view's empty state explains its own
+  setup. Views: Inbox (reason
   filters, mark done), Board (drag between columns, optimistic with revert),
   and an issue drawer (markdown body, comments, comment composer, state
   changes, assign me, Start worktree via the worktrees plugin, sessions
@@ -532,10 +593,18 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   review decision, checks/pipeline, conflicts, diff size, milestone/fix
   version, linked PRs or parent, priority, due date, weight, estimate) and
   how many older comments live only in the browser.
-  Settings: `github`, `github-host`, `github-status-field`, `gitlab`,
-  `gitlab-host`, `gitlab-boards`, `jira`. Stories: `plugins/Tracker` (real
-  providers against canned CLI output, `tracker/storyFixtures.ts`); live
-  read-only check: `TRACKER_LIVE=1 pnpm exec vitest run tracker.live`.
+  Board selection, layout, sort, Hide empty and collapsed lanes persist
+  per plugin (its app state). **Deprecated `tracker:` section**: the
+  retired `tracker` plugin's keys still load — `github-host` →
+  `gh-issues.hostname`, `github-status-field` → `gh-issues.status-field`,
+  `gitlab-host` → `glab-issues.hostname`, `gitlab-boards` →
+  `glab-issues.boards`, and `tracker.enabled` with `github` / `gitlab` /
+  `jira` not false turns on gh-issues / glab-issues / jira (jira only
+  with a `base-url`) — each only while the new key is unset
+  (`migrateLegacyTracker` in `pluginSettings.ts`). Stories: `plugins/Issue
+  trackers` (each plugin's view against canned CLI output,
+  `tracker/storyFixtures.ts`); live read-only check: `TRACKER_LIVE=1 pnpm
+  exec vitest run tracker.live`.
 - **git-status** / **git-inspect** — git-status (titled `git`) reports
   repo/branch fields; git-inspect (`dependsOn git-status`) owns entry points
   only: `repoMenuItems` rows + `axn-git [ref]` → `ctx.openTab({ path, kind:

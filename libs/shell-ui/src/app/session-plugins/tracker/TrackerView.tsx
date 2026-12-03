@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t } from '@lingui/core/macro';
 import { CheckCheck, ExternalLink, FolderGit2, Inbox, KanbanSquare, List, RefreshCw, Search, Shapes, Tag, User, UserCheck, X } from 'lucide-react';
 import { fieldClass, ghostButtonClass, quietButtonClass, secondaryButtonClass } from '../../chromeStyles';
@@ -34,16 +34,16 @@ import {
 import { Segmented } from './parts';
 import { invalidate, load, patch, peek, useResource } from './store';
 import { sessionItemKeys } from './sessions';
-import { enabledProviders, todosKey, todosLoader } from './todos';
+import { todosKey, todosLoader } from './todos';
 
-export { enabledProviders, todosKey, todosLoader, unreadTodos } from './todos';
+export { todosKey, todosLoader, unreadTodos } from './todos';
 
 export type TrackerMode = 'inbox' | 'board';
 
+/** A tracker plugin's view state (persisted per plugin). */
 export interface TrackerAppState {
-  provider?: string;
   mode?: TrackerMode;
-  /** Last board per provider. */
+  /** Last board per provider id. */
   boards?: Record<string, string>;
   /** Board shown as lanes or as a grouped list. */
   layout?: 'board' | 'list';
@@ -67,24 +67,41 @@ export function worktreeKey(item: TrackerItem): string {
   return m ? `${item.kind === 'pull' ? 'mr' : 'issue'}-${m[1]}` : item.ref;
 }
 
-export function TrackerView({
-  appState,
-  updateAppState,
-  sessions,
-  selectedSessionId,
-  selectSession,
-  close,
-}: {
+export interface TrackerViewProps {
+  /** The tracker this view shows (one per plugin: gh-issues, glab-issues, jira). */
+  provider: TrackerProvider;
+  /** Header title (the plugin's name). */
+  title: string;
+  /** Header icon (the plugin's icon). */
+  icon?: ReactNode;
+  /** Empty state while the provider is not set up: what to configure. */
+  setupHint: string;
+  /** Empty state when the provider lists no boards: how to get one. */
+  boardsHint: string;
   appState: TrackerAppState;
   updateAppState: (patch: Record<string, unknown>) => void;
   sessions: ShellSession[];
   selectedSessionId?: string;
   selectSession: (id: string) => void;
   close: () => void;
-}) {
+}
+
+export function TrackerView({
+  provider: scoped,
+  title,
+  icon,
+  setupHint,
+  boardsHint,
+  appState,
+  updateAppState,
+  sessions,
+  selectedSessionId,
+  selectSession,
+  close,
+}: TrackerViewProps) {
   const { pluginSettings: settings } = usePluginSettings();
-  const providers = enabledProviders(settings);
-  const provider = providers.find((p) => p.id === appState.provider) ?? providers[0];
+  const provider = scoped.enabled(settings) ? scoped : undefined;
+  const headerIcon = icon ?? <KanbanSquare />;
   const sk = provider?.settingsKey?.(settings) ?? '';
   const supportsBoard = !!provider?.listBoards;
   const supportsInbox = !!provider?.listTodos;
@@ -178,7 +195,7 @@ export function TrackerView({
   if (!provider) {
     return (
       <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
-        <PanelHeader icon={<KanbanSquare />} title={t`Tracker`}>
+        <PanelHeader icon={headerIcon} title={title}>
           <PanelHeaderSpacer />
           <PanelHeaderButton title={t`Close`} onClick={close}>
             <X className="h-3.5 w-3.5" />
@@ -186,21 +203,14 @@ export function TrackerView({
         </PanelHeader>
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
           <KanbanSquare className="h-6 w-6 text-[var(--text-tertiary)]" />
-          <p className="text-[13px] font-medium text-[var(--text-primary)]">{t`No tracker is connected`}</p>
-          <p className="max-w-sm text-xs leading-relaxed text-[var(--text-secondary)]">
-            {t`Turn on GitHub or GitLab in the tracker section of Settings → Plugins (they use your gh / glab login), or set up the Jira plugin.`}
-          </p>
+          <p className="text-[13px] font-medium text-[var(--text-primary)]">{t`${scoped.name} is not set up`}</p>
+          <p className="max-w-sm text-xs leading-relaxed text-[var(--text-secondary)]">{setupHint}</p>
         </div>
       </div>
     );
   }
 
   const setMode = (m: TrackerMode) => updateAppState({ mode: m });
-  const setProvider = (id: string) => {
-    setSelected(undefined);
-    setFilter('');
-    updateAppState({ provider: id });
-  };
   const setBoard = (id: string) => {
     setSelected(undefined);
     updateAppState({ boards: { ...(appState.boards ?? {}), [provider.id]: id } });
@@ -341,15 +351,7 @@ export function TrackerView({
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
-      <PanelHeader icon={<KanbanSquare />} title={t`Tracker`}>
-        {providers.length > 1 && (
-          <Segmented
-            ariaLabel={t`Tracker`}
-            value={provider.id}
-            onChange={setProvider}
-            options={providers.map((p) => ({ value: p.id, label: p.name }))}
-          />
-        )}
+      <PanelHeader icon={headerIcon} title={title}>
         {supportsInbox && supportsBoard && (
           <Segmented
             ariaLabel={t`View`}
@@ -568,7 +570,7 @@ export function TrackerView({
                 />
               )
             ) : boards.data && boards.data.length === 0 ? (
-              <EmptyBoards provider={provider} />
+              <EmptyBoards hint={boardsHint} />
             ) : listError ? null : layout === 'list' ? (
               <ListSkeleton />
             ) : (
@@ -640,13 +642,7 @@ export function TrackerView({
   );
 }
 
-function EmptyBoards({ provider }: { provider: TrackerProvider }) {
-  const hint =
-    provider.id === 'gitlab'
-      ? t`List the projects or groups whose boards you want under gitlab-boards in the tracker settings.`
-      : provider.id === 'jira'
-        ? t`No board was found for the Jira project keys in your jira settings.`
-        : t`Create a project on GitHub — its Status field becomes the board's columns.`;
+function EmptyBoards({ hint }: { hint: string }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
       <KanbanSquare className="h-6 w-6 text-[var(--text-tertiary)]" />

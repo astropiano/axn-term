@@ -64,9 +64,10 @@ helpers live in `app/shellCommandSupport.ts`.
   directly.
 - `axn-tell <session> <message>` — agent↔agent messaging: delivers
   `[axn-tell from "<sender>"] <message>` typed into the target (sender name
-  comes from the session, can't be spoofed). Shell foreground → prefixed
-  `# ` so it lands in scrollback instead of erroring; other foregrounds get
-  the raw envelope.
+  comes from the session, can't be spoofed). C0/C1 controls and DEL are
+  stripped; only a non-shell foreground gets it. A shell or unknown
+  foreground is refused — its line editor would act on control keys and
+  zsh runs `;`/`$(…)` even in a `#` comment (issue #100).
 
 Tab on an `axn-*` line completes command names, workspace names for
 `axn-session-mv`, and paths for `axn-edit`/`axn-browse`/`axn-session`/

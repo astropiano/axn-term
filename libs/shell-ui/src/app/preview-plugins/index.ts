@@ -3,9 +3,11 @@ import { registerFilePreviewPlugin, extensionMatcher } from './plugin';
 import type { FilePreviewContext, FilePreviewPlugin } from './plugin';
 import { imagePreviewPlugin } from './image';
 import { svgPreviewPlugin } from './svg';
+import { videoPreviewPlugin } from './video';
 import { markdownPreviewPlugin } from './markdown';
 import { asciidocPreviewPlugin } from './asciidoc';
 import { mermaidPreviewPlugin } from './mermaid';
+import { diagramPreviewPlugin } from './diagram';
 import { textPreviewPlugin } from './text';
 import { axnLog } from '../log';
 
@@ -20,9 +22,11 @@ export { imageMimeFor } from './image';
 export const builtinFilePreviewPlugins: FilePreviewPlugin[] = [
   svgPreviewPlugin,
   imagePreviewPlugin,
+  videoPreviewPlugin,
   markdownPreviewPlugin,
   asciidocPreviewPlugin,
   mermaidPreviewPlugin,
+  diagramPreviewPlugin,
   textPreviewPlugin,
 ];
 

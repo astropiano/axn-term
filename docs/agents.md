@@ -115,9 +115,10 @@ program use `axn-term session …` above:
   `--to` line goes verbatim — it is a transport, not a message.
 - `axn-tell <session> <message>` — message another session (agent↔agent):
   delivers `[axn-tell from "<your session name>"] <message>` as input to
-  the target. If the target's foreground is a shell it arrives as a `#`
-  comment (scrollback/history) instead of erroring as a command; an agent
-  TUI gets the plain envelope as its next prompt. From inside a session:
+  the target. Only an agent TUI (any non-shell foreground) receives it, as
+  its next prompt, with all control characters stripped. A target sitting
+  at a shell prompt is refused (`is at a shell prompt, not an agent —
+  message not delivered`) — typed text could run there as a command. From inside a session:
   `"$AXN_TERM_CLI" session command "axn-tell <name> <message>"`.
 - `axn-session-up/down`, `axn-workspace-up/down` — reorder sessions/workspaces.
 - `axn-focus [tab]` — bring a session view to the front: bare or `shell`

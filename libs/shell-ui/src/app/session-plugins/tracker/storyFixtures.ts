@@ -293,9 +293,11 @@ export function trackerStoryExec(command: string): Promise<string> {
   return Promise.reject(new Error(`no fixture for: ${command.slice(0, 120)}`));
 }
 
-export const TRACKER_STORY_PLUGINS_YAML = `tracker:
+export const TRACKER_STORY_PLUGINS_YAML = `gh-issues:
   enabled: true
-  gitlab-boards: acme/platform/api
+glab-issues:
+  enabled: true
+  boards: acme/platform/api
 jira:
   enabled: true
   base-url: https://acme.atlassian.net

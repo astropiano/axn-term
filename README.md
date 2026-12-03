@@ -106,6 +106,9 @@ Everything about working *on* axn-term — the `axn-dev` CLI, the `flows/`
 end-to-end tests you should run to verify changes, and the `axn-term-hmr`
 hot-reload dev build — lives in [docs/development.md](docs/development.md).
 The component map is in [docs/architecture.md](docs/architecture.md).
+Self-hosting the online stack (gateway, Keycloak, session hosts) in
+production: [docs/deployment.md](docs/deployment.md) — the
+`scenarios/axn-term-online` stack is for development only.
 
 ### Linux Wayland startup
 

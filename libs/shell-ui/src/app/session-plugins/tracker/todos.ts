@@ -1,27 +1,19 @@
 import type { PluginSettings } from '../../pluginSettings';
-import { trackerProviders, type TodoEntry, type TrackerProvider } from './model';
+import type { TodoEntry, TrackerProvider } from './model';
 import { peek } from './store';
 
-// Rail-side helpers (badge + pollers). Kept out of TrackerView.tsx so the
+// Rail-side helpers (badge + poller). Kept out of TrackerView.tsx so a
 // plugin's eager entry does not pull the view body (boards, drawer, dnd-kit).
-
-export function enabledProviders(settings: PluginSettings): TrackerProvider[] {
-  return trackerProviders().filter((p) => p.enabled(settings));
-}
 
 export const todosKey = (p: TrackerProvider) => `todos:${p.id}`;
 
 /** The todos loader the rail badge and the inbox share. */
 export const todosLoader = (p: TrackerProvider, settings: PluginSettings) => () => p.listTodos!(settings);
 
-/** Unread to-dos across providers — the rail badge. */
-export function unreadTodos(settings: PluginSettings): number {
-  let n = 0;
-  for (const p of enabledProviders(settings)) {
-    if (!p.listTodos) continue;
-    const res = peek<TodoEntry[]>(todosKey(p));
-    if (res.sk !== (p.settingsKey?.(settings) ?? '')) continue;
-    n += (res.data ?? []).filter((x) => x.unread).length;
-  }
-  return n;
+/** Unread to-dos of `provider` — its plugin's rail badge. */
+export function unreadTodos(provider: TrackerProvider, settings: PluginSettings): number {
+  if (!provider.listTodos || !provider.enabled(settings)) return 0;
+  const res = peek<TodoEntry[]>(todosKey(provider));
+  if (res.sk !== (provider.settingsKey?.(settings) ?? '')) return 0;
+  return (res.data ?? []).filter((x) => x.unread).length;
 }

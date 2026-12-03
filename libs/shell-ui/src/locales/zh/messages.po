@@ -23,14 +23,19 @@ msgstr "{0} 条更早的评论 — 在浏览器中打开"
 msgid "{0} found — enable this plugin?"
 msgstr "检测到 {0} — 要启用此插件吗？"
 
+#. placeholder {0}: scoped.name
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:206
+msgid "{0} is not set up"
+msgstr "{0} 尚未设置"
+
 #. placeholder {0}: adapter.forgeName
 #: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:565
 #: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:603
-msgid "{0} issues"
-msgstr "{0} 议题"
+#~ msgid "{0} issues"
+#~ msgstr "{0} 议题"
 
 #. placeholder {0}: board.data.items.length.toLocaleString()
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:465
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:467
 msgid "{0} items"
 msgstr "{0} 项"
 
@@ -81,7 +86,12 @@ msgstr "{min} 分钟前"
 msgid "{n} files"
 msgstr "{n} 个文件"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/index.tsx:58
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:140
+#: libs/shell-ui/src/app/ShellApp.tsx:3519
+msgid "{name} · diagram {n}"
+msgstr "{name} · 图 {n}"
+
+#: libs/shell-ui/src/app/session-plugins/tracker/plugin.tsx:58
 msgid "{unread} unread to-dos"
 msgstr "{unread} 条未读待办"
 
@@ -106,6 +116,10 @@ msgstr "有会话正在处理"
 #: libs/shell-ui/src/app/SettingsModal.tsx:647
 #~ msgid "Account"
 #~ msgstr "账户"
+
+#: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:189
+msgid "Actual size"
+msgstr "实际大小"
 
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:510
 msgid "Add a path or URL — or '> a command'  (> label = cmd)"
@@ -133,11 +147,11 @@ msgstr "添加视图"
 msgid "Advanced"
 msgstr "高级"
 
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:60
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:68
 msgid "agent"
 msgstr "智能体"
 
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:50
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:58
 msgid "Agent"
 msgstr "智能体"
 
@@ -150,7 +164,7 @@ msgid "Agents"
 msgstr "代理"
 
 #: libs/shell-ui/src/app/session-plugins/TagFilter.tsx:66
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:502
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:504
 msgid "All"
 msgstr "全部"
 
@@ -187,7 +201,7 @@ msgid "Assign me"
 msgstr "分配给我"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:28
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:504
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:506
 msgid "Assigned"
 msgstr "已分配"
 
@@ -196,7 +210,7 @@ msgstr "已分配"
 msgid "Assigned to me / authored without assignee"
 msgstr "分配给我 / 无受理人由我创建"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:417
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:419
 msgid "Assignee"
 msgstr "负责人"
 
@@ -235,7 +249,7 @@ msgstr "axn-term 遇到了意外错误"
 msgid "Back to the session"
 msgstr "返回会话"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:82
+#: libs/shell-ui/src/PathActionMenu.tsx:87
 msgid "Binary file"
 msgstr "二进制文件"
 
@@ -243,13 +257,13 @@ msgstr "二进制文件"
 msgid "Blocked"
 msgstr "已阻止"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:360
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:391
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:403
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:362
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:393
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:405
 msgid "Board"
 msgstr "看板"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:475
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:477
 msgid "Board order"
 msgstr "看板顺序"
 
@@ -334,7 +348,7 @@ msgstr "CI 动态"
 msgid "Clean up old drafts…"
 msgstr "清理旧草稿…"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:446
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:448
 msgid "Clear"
 msgstr "清除"
 
@@ -382,18 +396,14 @@ msgstr "程序写入剪贴板"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:849
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
-#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:607
-#: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:608
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1358
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1359
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1689
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1690
-#: libs/shell-ui/src/app/session-plugins/jira.tsx:747
-#: libs/shell-ui/src/app/session-plugins/jira.tsx:748
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:183
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:381
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:200
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:383
 #: libs/shell-ui/src/app/SessionPanel.tsx:864
 #: libs/shell-ui/src/app/SettingsModal.tsx:170
 msgid "Close"
@@ -412,9 +422,9 @@ msgstr "关闭会话"
 msgid "Close session?"
 msgstr "关闭会话？"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3409
-#: libs/shell-ui/src/app/ShellApp.tsx:3527
+#: libs/shell-ui/src/app/ShellApp.tsx:3410
 #: libs/shell-ui/src/app/ShellApp.tsx:3528
+#: libs/shell-ui/src/app/ShellApp.tsx:3529
 msgid "Close tab"
 msgstr "关闭标签页"
 
@@ -505,11 +515,11 @@ msgstr "已复制"
 #: libs/shell-ui/src/app/AppContextMenu.tsx:162
 #: libs/shell-ui/src/app/AppContextMenu.tsx:184
 #: libs/shell-ui/src/app/AppContextMenu.tsx:198
-#: libs/shell-ui/src/app/preview-plugins/image.tsx:65
+#: libs/shell-ui/src/app/preview-plugins/image.tsx:75
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:206
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:207
-#: libs/shell-ui/src/PathActionMenu.tsx:215
-#: libs/shell-ui/src/PathActionMenu.tsx:304
+#: libs/shell-ui/src/PathActionMenu.tsx:232
+#: libs/shell-ui/src/PathActionMenu.tsx:321
 msgid "Copy"
 msgstr "复制"
 
@@ -523,8 +533,8 @@ msgstr "复制分支名"
 msgid "Copy command"
 msgstr "复制命令"
 
-#: libs/shell-ui/src/app/preview-plugins/image.tsx:61
-#: libs/shell-ui/src/PathActionMenu.tsx:300
+#: libs/shell-ui/src/app/preview-plugins/image.tsx:71
+#: libs/shell-ui/src/PathActionMenu.tsx:317
 msgid "Copy image to clipboard"
 msgstr "复制图像到剪贴板"
 
@@ -543,19 +553,19 @@ msgstr "复制链接"
 msgid "Copy path"
 msgstr "复制路径"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:284
-#: libs/shell-ui/src/PathActionMenu.tsx:288
+#: libs/shell-ui/src/PathActionMenu.tsx:301
+#: libs/shell-ui/src/PathActionMenu.tsx:305
 msgid "Copy Path"
 msgstr "复制路径"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:211
+#: libs/shell-ui/src/PathActionMenu.tsx:228
 msgid "Copy selection"
 msgstr "复制所选内容"
 
 #: libs/shell-ui/src/app/TargetCard.tsx:92
 #: libs/shell-ui/src/app/TargetCard.tsx:96
-#: libs/shell-ui/src/PathActionMenu.tsx:284
-#: libs/shell-ui/src/PathActionMenu.tsx:288
+#: libs/shell-ui/src/PathActionMenu.tsx:301
+#: libs/shell-ui/src/PathActionMenu.tsx:305
 msgid "Copy URL"
 msgstr "复制 URL"
 
@@ -573,8 +583,12 @@ msgid "Could not start agent command \"{command}\"."
 msgstr "无法启动智能体命令“{command}”。"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:649
-msgid "Create a project on GitHub — its Status field becomes the board's columns."
-msgstr "在 GitHub 上创建一个项目 — 它的 Status 字段会成为看板的列。"
+#~ msgid "Create a project on GitHub — its Status field becomes the board's columns."
+#~ msgstr "在 GitHub 上创建一个项目 — 它的 Status 字段会成为看板的列。"
+
+#: libs/shell-ui/src/app/session-plugins/ghIssues.tsx:166
+msgid "Create a project on GitHub — its status field becomes the board's columns. Pick the field under status-field in the gh-issues settings."
+msgstr "在 GitHub 上创建一个项目——它的状态字段会成为看板的列。在 gh-issues 设置的 status-field 中选择该字段。"
 
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx:542
 msgid "Create or reuse this ticket's worktree and open a session in it"
@@ -644,7 +658,11 @@ msgstr "删除工作区“{0}”？"
 msgid "Dev workflows"
 msgstr "开发工作流"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:42
+#: libs/shell-ui/src/app/preview-plugins/diagram.tsx:77
+msgid "Diagram {n} is no longer in {doc}."
+msgstr "{doc} 中已没有图 {n}。"
+
+#: libs/shell-ui/src/PathActionMenu.tsx:43
 msgid "Directory"
 msgstr "目录"
 
@@ -652,8 +670,8 @@ msgstr "目录"
 msgid "disabled"
 msgstr "已禁用"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:525
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:525
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:527
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:527
 #: libs/shell-ui/src/app/ShellApp.tsx:357
 msgid "Dismiss"
 msgstr "忽略"
@@ -689,7 +707,7 @@ msgstr "复制会话"
 msgid "Each view gets its own rail item. Give a URL, or a command that prints one when the view opens (for addresses carrying a token — it is never saved)."
 msgstr "每个视图在侧栏中都有自己的项目。请填写 URL，或填写在打开时输出 URL 的命令（用于带令牌的地址——不会被保存）。"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:256
+#: libs/shell-ui/src/PathActionMenu.tsx:273
 msgid "Edit"
 msgstr "编辑"
 
@@ -725,7 +743,7 @@ msgstr "启用 Devin 任务解析器"
 msgid "Enable remote — show the Remote console in the rail"
 msgstr " — "
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:323
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:333
 msgid "Enable the worktrees plugin and open a session to start a worktree."
 msgstr "启用 worktrees 插件并打开一个会话以开始 worktree。"
 
@@ -798,11 +816,11 @@ msgstr "文件预览"
 msgid "File previews"
 msgstr "文件预览"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:373
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:375
 msgid "Filter"
 msgstr "筛选"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:372
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:374
 msgid "Filter — try label:bug is:pr"
 msgstr "筛选 — 例如 label:bug is:pr"
 
@@ -838,7 +856,7 @@ msgstr "筛选会话…"
 msgid "Filter settings…"
 msgstr "筛选设置…"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:372
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:374
 msgid "Filter to-dos"
 msgstr "筛选待办"
 
@@ -849,6 +867,14 @@ msgstr "筛选…"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:288
 #~ msgid "first ones shown"
 #~ msgstr "仅显示前面部分"
+
+#: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:201
+msgid "Fit to view"
+msgstr "适应视图"
+
+#: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:200
+msgid "Fit to view (0)"
+msgstr "适应视图 (0)"
 
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:44
 msgid "Fix the path or open the session in your home folder."
@@ -886,11 +912,24 @@ msgstr "忘记"
 msgid "Found in the remote of an open session"
 msgstr "来自某个已打开会话的远程仓库"
 
+#: libs/shell-ui/src/app/PreviewView.tsx:121
+#: libs/shell-ui/src/app/PreviewView.tsx:122
+msgid "Full width"
+msgstr "全宽"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:119
 msgid "General"
 msgstr "常规"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:482
+#: libs/shell-ui/src/app/session-plugins/ghIssues.tsx:164
+msgid "GitHub uses your gh login. Run gh auth login, and gh auth refresh -s read:project for project boards."
+msgstr "GitHub 使用你的 gh 登录。运行 gh auth login，项目看板还需运行 gh auth refresh -s read:project。"
+
+#: libs/shell-ui/src/app/session-plugins/glabIssues.tsx:135
+msgid "GitLab uses your glab login. Run glab auth login."
+msgstr "GitLab 使用你的 glab 登录。运行 glab auth login。"
+
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:484
 msgid "Hide empty"
 msgstr "隐藏空列"
 
@@ -930,11 +969,11 @@ msgstr "已导入。"
 msgid "in progress"
 msgstr "进行中"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:359
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:361
 msgid "Inbox"
 msgstr "收件箱"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:498
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:500
 msgid "Inbox filter"
 msgstr "收件箱筛选"
 
@@ -971,15 +1010,16 @@ msgstr "Issue 详情"
 #~ msgid "items"
 #~ msgstr "项"
 
+#: libs/shell-ui/src/app/session-plugins/jira.tsx:700
 #: libs/shell-ui/src/app/session-plugins/jira.tsx:709
 msgid "Jira"
 msgstr "Jira"
 
 #: libs/shell-ui/src/app/session-plugins/jira.tsx:743
-msgid "Jira tickets"
-msgstr "Jira 工单"
+#~ msgid "Jira tickets"
+#~ msgstr "Jira 工单"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:425
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:427
 msgid "Label"
 msgstr "标签"
 
@@ -995,11 +1035,11 @@ msgstr "标签"
 msgid "Language"
 msgstr "语言"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:399
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:401
 msgid "Layout"
 msgstr "布局"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:477
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:479
 msgid "Least recently updated"
 msgstr "最早更新"
 
@@ -1031,13 +1071,17 @@ msgstr "行高"
 msgid "Linked"
 msgstr "关联"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:404
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:406
 msgid "List"
 msgstr "列表"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:646
-msgid "List the projects or groups whose boards you want under gitlab-boards in the tracker settings."
-msgstr "在 tracker 设置的 gitlab-boards 中列出要显示看板的项目或群组。"
+#~ msgid "List the projects or groups whose boards you want under gitlab-boards in the tracker settings."
+#~ msgstr "在 tracker 设置的 gitlab-boards 中列出要显示看板的项目或群组。"
+
+#: libs/shell-ui/src/app/session-plugins/glabIssues.tsx:137
+msgid "List the projects or groups whose issue boards you want under boards in the glab-issues settings."
+msgstr "在 glab-issues 设置的 boards 中列出要显示其议题看板的项目或群组。"
 
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:777
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:778
@@ -1050,12 +1094,12 @@ msgstr "列表视图"
 
 #. placeholder {0}: board.data.items.length.toLocaleString()
 #. placeholder {1}: boardTotal.toLocaleString()
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:461
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:463
 msgid "Loading {0} of {1}"
 msgstr "正在加载 {0} / {1}"
 
 #. placeholder {0}: board.data.items.length.toLocaleString()
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:462
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:464
 msgid "Loading {0}…"
 msgstr "正在加载 {0}…"
 
@@ -1063,7 +1107,9 @@ msgstr "正在加载 {0}…"
 msgid "loading…"
 msgstr "加载中…"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:125
+#: libs/shell-ui/src/app/preview-plugins/diagram.tsx:85
+#: libs/shell-ui/src/app/preview-plugins/video.tsx:44
+#: libs/shell-ui/src/PathActionMenu.tsx:142
 msgid "Loading…"
 msgstr "加载中…"
 
@@ -1088,11 +1134,11 @@ msgstr "将可执行文件名或插件 ID 映射到 Lucide 图标（如 Bot、Sq
 #~ msgstr "将可执行文件名映射到 Lucide 图标（如 Bot、SquareTerminal）或 SVG 标签。"
 
 #. placeholder {0}: inboxShown(todos.data ?? [], inboxFilter, filter).length
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:514
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:516
 msgid "Mark {0} done?"
 msgstr "将 {0} 项标记为完成?"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:515
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:517
 msgid "Mark all done"
 msgstr "全部标记完成"
 
@@ -1105,7 +1151,7 @@ msgstr "标为完成"
 msgid "Mentioned"
 msgstr "被提及"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:505
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:507
 msgid "Mentions"
 msgstr "提及"
 
@@ -1122,7 +1168,7 @@ msgstr "合并请求"
 msgid "Milestone"
 msgstr "里程碑"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:410
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:412
 msgid "Mine"
 msgstr "我的"
 
@@ -1224,10 +1270,14 @@ msgid "New worktree session"
 msgstr "新建 worktree 会话"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:648
-msgid "No board was found for the Jira project keys in your jira settings."
-msgstr "未找到与 jira 设置中 Jira 项目键对应的看板。"
+#~ msgid "No board was found for the Jira project keys in your jira settings."
+#~ msgstr "未找到与 jira 设置中 Jira 项目键对应的看板。"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:653
+#: libs/shell-ui/src/app/session-plugins/jira.tsx:712
+msgid "No board was found for the project keys in your jira settings."
+msgstr "未找到与 jira 设置中项目键对应的看板。"
+
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:649
 msgid "No boards yet"
 msgstr "还没有看板"
 
@@ -1243,7 +1293,7 @@ msgstr "没有描述。"
 msgid "No icons configured — every session shows the default terminal icon."
 msgstr "未配置图标 — 每个会话都显示默认终端图标。"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:429
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:431
 msgid "No label"
 msgstr "无标签"
 
@@ -1259,10 +1309,14 @@ msgstr "无匹配项。"
 msgid "No matching font"
 msgstr "没有匹配的字体"
 
+#: libs/shell-ui/src/app/PreviewView.tsx:146
+msgid "No preview available for this file."
+msgstr "此文件没有可用的预览。"
+
 #. placeholder {0}: adapter.forgeName
 #: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:617
-msgid "No session carries a {0} issue."
-msgstr "没有会话关联 {0} 议题。"
+#~ msgid "No session carries a {0} issue."
+#~ msgstr "没有会话关联 {0} 议题。"
 
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:49
 msgid "No sessions inside."
@@ -1293,8 +1347,8 @@ msgid "No to-do matches this filter."
 msgstr "没有符合此筛选的待办。"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:189
-msgid "No tracker is connected"
-msgstr "未连接任何 tracker"
+#~ msgid "No tracker is connected"
+#~ msgstr "未连接任何 tracker"
 
 #: libs/shell-ui/src/WorkspacePicker.tsx:51
 msgid "no workspaces"
@@ -1349,7 +1403,7 @@ msgstr "没有符合筛选的内容"
 msgid "now"
 msgstr "刚刚"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:478
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:480
 msgid "Number"
 msgstr "编号"
 
@@ -1387,8 +1441,8 @@ msgstr "，"
 
 #: libs/shell-ui/src/app/AppContextMenu.tsx:148
 #: libs/shell-ui/src/app/FilePickerModal.tsx:250
-#: libs/shell-ui/src/PathActionMenu.tsx:229
-#: libs/shell-ui/src/PathActionMenu.tsx:242
+#: libs/shell-ui/src/PathActionMenu.tsx:246
+#: libs/shell-ui/src/PathActionMenu.tsx:259
 msgid "Open"
 msgstr "打开"
 
@@ -1401,13 +1455,23 @@ msgstr "打开{title}"
 msgid "Open a saved workspace set file"
 msgstr "打开已保存的工作区集文件"
 
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:285
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:286
+msgid "Open diagram in its own tab"
+msgstr "在单独的标签页中打开图"
+
 #: libs/shell-ui/src/app/FilePickerModal.tsx:146
 msgid "Open file"
 msgstr "打开文件"
 
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:285
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:286
+msgid "Open image in its own tab"
+msgstr "在单独的标签页中打开图片"
+
 #. placeholder {0}: provider.name
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:488
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:489
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:490
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:491
 msgid "Open in {0}"
 msgstr "在 {0} 中打开"
 
@@ -1438,7 +1502,7 @@ msgstr "打开链接"
 msgid "Open log folder…"
 msgstr "打开日志文件夹…"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:115
+#: libs/shell-ui/src/PathActionMenu.tsx:132
 msgid "Open preview in a tab"
 msgstr "在标签页中打开预览"
 
@@ -1459,7 +1523,7 @@ msgstr "打开…"
 msgid "or a command printing the URL, e.g. launchpad url mr"
 msgstr "或输出 URL 的命令，例如 launchpad url mr"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:506
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:508
 msgid "Other"
 msgstr "其他"
 
@@ -1512,18 +1576,18 @@ msgstr "选择文件夹 — 新会话在其中启动"
 msgid "Plugins"
 msgstr "插件"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:375
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:377
 msgid "Press / to focus. Qualifiers: assignee:@me, label:, repo:, type:, status:, is:open|closed|pr|issue — prefix - to exclude."
 msgstr "按 / 聚焦。限定符：assignee:@me、label:、repo:、type:、status:、is:open|closed|pr|issue — 前缀 - 表示排除。"
 
 #: libs/shell-ui/src/app/FontPicker.tsx:246
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:451
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:452
-#: libs/shell-ui/src/PathActionMenu.tsx:263
+#: libs/shell-ui/src/PathActionMenu.tsx:280
 msgid "Preview"
 msgstr "预览"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:48
+#: libs/shell-ui/src/PathActionMenu.tsx:49
 msgid "Preview unavailable"
 msgstr "预览不可用"
 
@@ -1578,11 +1642,16 @@ msgstr "边栏项"
 msgid "RAM usage"
 msgstr "内存使用"
 
+#: libs/shell-ui/src/app/PreviewView.tsx:121
+#: libs/shell-ui/src/app/PreviewView.tsx:122
+msgid "Readable width"
+msgstr "阅读宽度"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:69
 msgid "Ready to merge"
 msgstr "可合并"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:476
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:478
 msgid "Recently updated"
 msgstr "最近更新"
 
@@ -1595,10 +1664,12 @@ msgstr "最近更新"
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1680
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1681
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:253
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:378
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:380
 msgid "Refresh"
 msgstr "刷新"
 
+#: libs/shell-ui/src/app/PreviewView.tsx:132
+#: libs/shell-ui/src/app/PreviewView.tsx:133
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:164
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:164
 msgid "Reload"
@@ -1677,7 +1748,7 @@ msgstr "重命名…"
 msgid "Render session summaries (set via axn-session-summary)"
 msgstr "显示会话摘要（通过 axn-session-summary 设置）"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:434
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:436
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx:411
 msgid "Repository"
 msgstr "仓库"
@@ -1732,8 +1803,8 @@ msgstr "恢复视口"
 
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:198
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:372
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:525
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:525
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:527
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:527
 msgid "Retry"
 msgstr "重试"
 
@@ -1767,7 +1838,7 @@ msgstr "需要评审"
 msgid "Review worktree changes"
 msgstr "检查 worktree 更改"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:503
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:505
 msgid "Reviews"
 msgstr "评审"
 
@@ -1800,7 +1871,7 @@ msgstr "保存"
 msgid "Save workspace set"
 msgstr "保存工作区集"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:455
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:457
 msgid "Saved copy · refreshing"
 msgstr "已保存的副本 · 正在刷新"
 
@@ -1917,8 +1988,12 @@ msgstr "将会话目录设为默认文件夹"
 msgid "Set default folder…"
 msgstr "设置默认文件夹…"
 
+#: libs/shell-ui/src/app/session-plugins/jira.tsx:711
+msgid "Set the Jira URL, account email, project keys and an API token in the jira section of Settings → Plugins."
+msgstr "在 设置 → 插件 的 jira 部分填写 Jira URL、账户邮箱、项目键和 API 令牌。"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3141
+#: libs/shell-ui/src/app/ShellApp.tsx:3142
 msgid "Settings"
 msgstr "设置"
 
@@ -1926,8 +2001,8 @@ msgstr "设置"
 #~ msgid "shell"
 #~ msgstr "shell"
 
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:50
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:60
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:58
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:68
 msgid "Shell"
 msgstr "Shell"
 
@@ -1938,6 +2013,16 @@ msgstr "Shell 字体"
 #: libs/shell-ui/src/app/SessionPanel.tsx:2346
 msgid "Show all sessions"
 msgstr "显示所有会话"
+
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:272
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:273
+msgid "Show code"
+msgstr "显示代码"
+
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:272
+#: libs/shell-ui/src/app/preview-plugins/html.tsx:273
+msgid "Show diagram"
+msgstr "显示图"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:2346
 msgid "Show only sessions that need you"
@@ -1984,7 +2069,7 @@ msgstr "已登录"
 msgid "Signed in as {0}"
 msgstr "已登录为 {0}"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:470
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:472
 msgid "Sort"
 msgstr "排序"
 
@@ -2165,6 +2250,10 @@ msgstr "此插件未声明任何设置。"
 msgid "This text is longer than three lines — it will be shortened in the session list."
 msgstr "此文本超过三行——在会话列表中将被截短显示。"
 
+#: libs/shell-ui/src/app/preview-plugins/video.tsx:62
+msgid "This video format cannot be played here."
+msgstr "此视频格式无法在此播放。"
+
 #: libs/shell-ui/src/app/ErrorBoundary.tsx:63
 msgid "This view hit an unexpected error"
 msgstr "此视图遇到了意外错误"
@@ -2178,7 +2267,7 @@ msgid "This window"
 msgstr "此窗口"
 
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:246
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:479
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:481
 msgid "Title"
 msgstr "标题"
 
@@ -2190,19 +2279,19 @@ msgstr "待完成"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:181
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:344
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:347
-msgid "Tracker"
-msgstr "Tracker"
+#~ msgid "Tracker"
+#~ msgstr "Tracker"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:985
 msgid "Turn into workspace"
 msgstr "转换为工作区"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:191
-msgid "Turn on GitHub or GitLab in the tracker section of Settings → Plugins (they use your gh / glab login), or set up the Jira plugin."
-msgstr "在 设置 → 插件 的 tracker 部分启用 GitHub 或 GitLab(使用你的 gh / glab 登录),或配置 Jira 插件。"
+#~ msgid "Turn on GitHub or GitLab in the tracker section of Settings → Plugins (they use your gh / glab login), or set up the Jira plugin."
+#~ msgstr "在 设置 → 插件 的 tracker 部分启用 GitHub 或 GitLab(使用你的 gh / glab 登录),或配置 Jira 插件。"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:276
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:442
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:444
 msgid "Type"
 msgstr "类型"
 
@@ -2218,8 +2307,8 @@ msgstr "输入到会话"
 msgid "UI zoom"
 msgstr "界面缩放"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:67
-#: libs/shell-ui/src/PathActionMenu.tsx:92
+#: libs/shell-ui/src/PathActionMenu.tsx:72
+#: libs/shell-ui/src/PathActionMenu.tsx:97
 msgid "Unable to read file"
 msgstr "无法读取文件"
 
@@ -2227,7 +2316,7 @@ msgstr "无法读取文件"
 msgid "Unassign me"
 msgstr "取消分配"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:421
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:423
 msgid "Unassigned"
 msgstr "未分配"
 
@@ -2265,7 +2354,7 @@ msgstr "\\u7528\\u6237\\u4ee4\\u724c"
 #~ msgid "User token (optional)"
 #~ msgstr "\\u7528\\u6237\\u4ee4\\u724c\\uff08\\u53ef\\u9009\\uff09"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:355
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:357
 msgid "View"
 msgstr "视图"
 
@@ -2311,3 +2400,19 @@ msgstr "worktree 已移除 — 分支 {0} 已保留"
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:38
 msgid "Your thread"
 msgstr "你的讨论"
+
+#: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:193
+msgid "Zoom in"
+msgstr "放大"
+
+#: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:193
+msgid "Zoom in (+)"
+msgstr "放大 (+)"
+
+#: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:182
+msgid "Zoom out"
+msgstr "缩小"
+
+#: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:182
+msgid "Zoom out (−)"
+msgstr "缩小 (−)"

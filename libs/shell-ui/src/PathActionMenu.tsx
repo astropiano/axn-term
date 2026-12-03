@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Copy, ExternalLink, Eye, FolderOpen, FolderSearch, Image as ImageIcon, Pencil } from 'lucide-react';
-import { decodeImageRgba, imageMimeFor } from './imageMime';
+import { decodeImageRgba, imageMimeFor, isVideoPath, videoMimeFor } from './imageMime';
 import { revealLabel as defaultRevealLabel } from './platform';
 import { useShellServices } from './services';
 import { menuItemClass, menuDividerClass } from './ContextMenu';
 
-export type HoverFileKind = 'dir' | 'image' | 'text' | 'binary' | 'unreadable';
+export type HoverFileKind = 'dir' | 'image' | 'video' | 'text' | 'binary' | 'unreadable';
 
 const PREVIEW_LINES = 40;
 const PREVIEW_MAX_CHARS = 8000;
@@ -36,6 +36,7 @@ export function FileHoverPreview({
   const { fileReader } = useShellServices();
   const [preview, setPreview] = useState<string | null>(null);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (isDir) {
@@ -49,7 +50,8 @@ export function FileHoverPreview({
       onKindChange?.('unreadable');
       return;
     }
-    if (IMAGE_EXT.test(resolvedPath) && reader.readBytes) {
+    const isVideo = isVideoPath(resolvedPath);
+    if ((isVideo || IMAGE_EXT.test(resolvedPath)) && reader.readBytes) {
       let live = true;
       let objectUrl: string | null = null;
       reader
@@ -57,10 +59,13 @@ export function FileHoverPreview({
         .then((bytes) => {
           if (!live) return;
           objectUrl = URL.createObjectURL(
-            new Blob([bytes as BlobPart], { type: imageMimeFor(resolvedPath) }),
+            new Blob([bytes as BlobPart], {
+              type: isVideo ? videoMimeFor(resolvedPath) : imageMimeFor(resolvedPath),
+            }),
           );
-          setImageUrl(objectUrl);
-          onKindChange?.('image');
+          if (isVideo) setVideoUrl(objectUrl);
+          else setImageUrl(objectUrl);
+          onKindChange?.(isVideo ? 'video' : 'image');
         })
         .catch(() => {
           if (live) {
@@ -98,10 +103,22 @@ export function FileHoverPreview({
     };
   }, [resolvedPath, isDir, sessionId, onKindChange, fileReader, t]);
 
-  if (imageUrl) {
-    const img = (
+  if (imageUrl || videoUrl) {
+    const img = videoUrl ? (
+      // A silent loop, like an animated image; the preview tab has the player.
+      <video
+        src={videoUrl}
+        muted
+        autoPlay
+        loop
+        playsInline
+        aria-label={resolvedPath}
+        style={{ maxWidth: IMAGE_PREVIEW_MAX_WIDTH, maxHeight: IMAGE_PREVIEW_MAX_HEIGHT }}
+        className="rounded"
+      />
+    ) : (
       <img
-        src={imageUrl}
+        src={imageUrl!}
         alt={resolvedPath}
         style={{ maxWidth: IMAGE_PREVIEW_MAX_WIDTH, maxHeight: IMAGE_PREVIEW_MAX_HEIGHT }}
         className="rounded"

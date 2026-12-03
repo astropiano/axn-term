@@ -1,6 +1,5 @@
 import type { PluginSettings } from '../../pluginSettings';
 import { shellQuote } from '../../../shellQuote';
-import { forgeHost } from '../forge';
 import { parseJson, runCli } from './exec';
 import type {
   Board,
@@ -16,7 +15,7 @@ import type {
   TrackerProvider,
   TrackerUser,
 } from './model';
-import { splitList, trackerSection } from './settings';
+import { gitlabSettings } from './settings';
 
 /**
  * GitLab through `glab api`: issue boards of the configured projects/groups
@@ -34,7 +33,7 @@ const ISSUE_MAX = 50_000;
 const CLOSED_DAYS = 30;
 
 export function gitlabHost(settings: PluginSettings): string {
-  return forgeHost(trackerSection(settings).gitlabHost) ?? 'gitlab.com';
+  return gitlabSettings(settings).host;
 }
 
 const hostArg = (host: string) => (host !== 'gitlab.com' ? ` --hostname ${shellQuote(host)}` : '');
@@ -336,12 +335,12 @@ export const gitlabProvider: TrackerProvider = {
   id: 'gitlab',
   name: 'GitLab',
   logo: 'Gitlab',
-  enabled: (settings) => trackerSection(settings).gitlab !== false,
-  settingsKey: (settings) => `${gitlabHost(settings)}|${splitList(trackerSection(settings).gitlabBoards).join(',')}`,
+  enabled: () => true,
+  settingsKey: (settings) => `${gitlabHost(settings)}|${gitlabSettings(settings).boards.join(',')}`,
 
   async listBoards(settings) {
     const host = gitlabHost(settings);
-    const paths = splitList(trackerSection(settings).gitlabBoards);
+    const paths = gitlabSettings(settings).boards;
     const out: BoardRef[] = [];
     for (const path of paths) {
       // A path is a project or a group; try the project first.

@@ -189,25 +189,6 @@ export interface TrackerProvider {
   assignMe?(key: string, assign: boolean, settings: PluginSettings): Promise<void>;
 }
 
-const providers = new Map<string, TrackerProvider>();
-
-export function registerTrackerProvider(p: TrackerProvider): void {
-  providers.set(p.id, p);
-}
-
-export function trackerProviders(): TrackerProvider[] {
-  return [...providers.values()];
-}
-
-export function trackerProvider(id: string): TrackerProvider | undefined {
-  return providers.get(id);
-}
-
-/** Test hook. */
-export function resetTrackerProviders(): void {
-  providers.clear();
-}
-
 /** Columns in order with their items, unplaced items under `fallback` (or dropped). */
 export function boardColumns(board: Board): { column: BoardColumn; items: TrackerItem[] }[] {
   const byColumn = new Map(board.columns.map((c) => [c.id, [] as TrackerItem[]]));

@@ -239,7 +239,7 @@ describe('github', () => {
 
   it('honours a GHES host', async () => {
     const calls = stubExec([[/graphql/, '{"data":{"viewer":{}}}']]);
-    await githubProvider.listBoards!({ tracker: { githubHost: 'ghe.corp.io' } });
+    await githubProvider.listBoards!({ 'gh-issues': { hostname: 'ghe.corp.io' } });
     expect(calls[0]).toContain("--hostname 'ghe.corp.io'");
   });
 });
@@ -333,7 +333,7 @@ describe('gitlab', () => {
       [/projects\/team\/boards/, () => { throw new Error('404 Not Found'); }],
       [/groups\/team\/boards/, JSON.stringify([{ id: 3, name: 'Team board', group: { web_url: 'https://gitlab.com/groups/team' } }])],
     ]);
-    const refs = await gitlabProvider.listBoards!({ tracker: { gitlabBoards: 'team' } });
+    const refs = await gitlabProvider.listBoards!({ 'glab-issues': { boards: 'team' } });
     expect(refs).toEqual([{ id: 'group:team:3', title: 'Team board', scope: 'team', url: 'https://gitlab.com/groups/team/-/boards/3' }]);
     expect(calls).toHaveLength(2);
   });
@@ -389,7 +389,6 @@ describe('jira', () => {
   it('is enabled only with a working jira config', () => {
     expect(jiraProvider.enabled({})).toBe(false);
     expect(jiraProvider.enabled(settings)).toBe(true);
-    expect(jiraProvider.enabled({ ...settings, tracker: { jira: false } })).toBe(false);
   });
 
   it('runs the transition that lands in the target column', async () => {

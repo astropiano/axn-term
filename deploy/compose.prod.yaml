@@ -1,0 +1,280 @@
+name: axn-term
+
+# Production template for the axn-term online stack. See
+# docs/deployment.md for the full guide. Usage (from the repo root):
+#
+#   cp deploy/.env.example deploy/.env   # fill in every required value
+#   docker compose --env-file deploy/.env -f deploy/compose.prod.yaml config
+#   docker compose --env-file deploy/.env -f deploy/compose.prod.yaml up -d
+#
+# Differences from the dev scenario (scenarios/axn-term-online, dev-only):
+#   - Keycloak runs `start` (prod mode) on PostgreSQL, hostname pinned, TLS
+#     terminated by Caddy; no default credentials anywhere — every secret
+#     is `${VAR:?}` and compose refuses to start while one is unset.
+#   - The gateway runs as its image's unprivileged user with
+#     ASPNETCORE_ENVIRONMENT=Production and never sees the Docker socket:
+#     it reaches the Docker API through docker-socket-proxy, which only
+#     allows the container + volume endpoints the gateway calls.
+#   - Session hosts live on their own `sessions` network (egress allowed)
+#     that holds only the session hosts and the gateway. Keycloak, its
+#     database, Caddy and the socket proxy are not on it, and the gateway
+#     listens only on its fixed `edge` address, so a user shell cannot
+#     reach the gateway's port, Keycloak (incl. its management port 9000)
+#     or the Docker API.
+#   - Caddy serves the prebuilt web frontend; no node dev server.
+#
+# Networks:
+#   edge      caddy, keycloak, gateway (fixed IP)  — public-facing tier
+#   kc-db     keycloak, postgres                   — internal
+#   docker    gateway, docker-proxy                — internal
+#   sessions  gateway, session hosts               — egress allowed
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+  restart: unless-stopped
+
+services:
+  postgres:
+    <<: *hardening
+    image: docker.io/library/postgres:17.6-alpine
+    # The entrypoint drops to the `postgres` user after fixing the data
+    # dir's ownership; it needs these caps for that step only.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KC_DB_PASSWORD:?set KC_DB_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [kc-db]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "keycloak", "-d", "keycloak"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  keycloak:
+    <<: *hardening
+    image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.0.8}
+    # Prod mode. --import-realm only creates the realm when it is missing
+    # (an existing realm is never overwritten). The realm file has no users.
+    command: ["start", "--import-realm"]
+    environment:
+      # Single node: no clustering/multicast discovery.
+      KC_CACHE: local
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD:?set KC_DB_PASSWORD}
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HOSTNAME: https://${AXN_HOSTNAME:?set AXN_HOSTNAME}/auth
+      # TLS ends at Caddy; Keycloak trusts its X-Forwarded-* headers and
+      # listens on plain HTTP inside the edge network only.
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      # First-start admin only — replace with a real admin account and
+      # remove it (docs/deployment.md).
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:?set KC_BOOTSTRAP_ADMIN_USERNAME}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?set KC_BOOTSTRAP_ADMIN_PASSWORD}
+    volumes:
+      # `z`: SELinux hosts relabel the bind (ignored elsewhere).
+      - ./keycloak:/opt/keycloak/data/import:ro,z
+    networks: [edge, kc-db]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && echo -e 'GET /auth/health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && cat <&3 | grep -q '200 OK'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  # One-shot: adds the public origin to the web client's redirect URIs /
+  # web origins and creates the mobile client (same script as dev).
+  keycloak-init:
+    image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.0.8}
+    restart: "no"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    entrypoint: ["/bin/bash", "/init/allow-origins.sh"]
+    environment:
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080/auth
+      KEYCLOAK_REALM: axn-term
+      KEYCLOAK_CLIENT_ID: axn-term
+      KEYCLOAK_ADMIN: ${KC_BOOTSTRAP_ADMIN_USERNAME:?set KC_BOOTSTRAP_ADMIN_USERNAME}
+      KEYCLOAK_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?set KC_BOOTSTRAP_ADMIN_PASSWORD}
+      AXN_ALLOWED_ORIGINS: https://${AXN_HOSTNAME:?set AXN_HOSTNAME},https://localhost,${AXN_EXTRA_ORIGINS:-}
+    volumes:
+      - ../scenarios/axn-term-online/keycloak-init:/init:ro,z
+    networks: [edge]
+    depends_on:
+      keycloak:
+        condition: service_healthy
+
+  # Docker API filter: the gateway's only path to the engine. Allowed
+  # (docker-socket-proxy sections): CONTAINERS (create / inspect / start /
+  # wait / delete) and VOLUMES (inspect / create) — exactly what
+  # apps/gateway/SessionHostContainerService.cs calls — plus POST/DELETE
+  # for the writes among them. Everything else (images, networks, exec,
+  # build, swarm, system, …) answers 403. The proxy itself needs the
+  # socket, so it keeps root inside its container; it has no published
+  # port, a read-only root fs and sits on an internal network.
+  docker-proxy:
+    image: docker.io/tecnativa/docker-socket-proxy:v0.4.2@sha256:1f3a6f303320723d199d2316a3e82b2e2685d86c275d5e3deeaf182573b47476
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true", "label=disable"]
+    read_only: true
+    tmpfs: [/run, /tmp]
+    environment:
+      CONTAINERS: 1
+      VOLUMES: 1
+      POST: 1
+      DELETE: 1
+      # Explicitly off (defaults of the image, restated for review).
+      IMAGES: 0
+      NETWORKS: 0
+      EXEC: 0
+      BUILD: 0
+      SYSTEM: 0
+      INFO: 0
+      ALLOW_START: 1
+      ALLOW_STOP: 0
+      ALLOW_RESTARTS: 0
+    volumes:
+      - ${DOCKER_SOCK:?set DOCKER_SOCK (the docker/podman API socket)}:/var/run/docker.sock:ro
+    networks: [docker]
+
+  gateway:
+    <<: *hardening
+    image: axn-term-gateway:${AXN_IMAGE_TAG:-latest}
+    build:
+      context: ..
+      dockerfile: apps/gateway/Dockerfile
+    read_only: true
+    tmpfs: [/tmp, /home/app]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      # Bind to the edge address only: reachable by Caddy, not from the
+      # sessions network the gateway shares with user shells.
+      ASPNETCORE_URLS: http://${AXN_GATEWAY_EDGE_IP:-172.31.250.10}:8080
+      DOCKER_HOST: tcp://docker-proxy:2375
+      Authentication__Authority: http://keycloak:8080/auth/realms/axn-term
+      Authentication__ValidIssuer: https://${AXN_HOSTNAME:?set AXN_HOSTNAME}/auth/realms/axn-term
+      Authentication__JwksUri: http://keycloak:8080/auth/realms/axn-term/protocol/openid-connect/certs
+      Authentication__ClientId: axn-term
+      RemoteAuthority__AllowAnonymous: "false"
+      RemoteAuthority__ClientIds: axn-term,axn-term-desktop,axn-term-mobile
+      Hub__RemoteEnabled: ${HUB_REMOTE_ENABLED:-true}
+      Hub__CloudEnabled: ${HUB_CLOUD_ENABLED:-true}
+      Discovery__Name: ${AXN_HOSTNAME:?set AXN_HOSTNAME}
+      Discovery__StateDir: /var/lib/axn-term-gateway
+      Discovery__Endpoints__0__Label: public
+      Discovery__Endpoints__0__Gateway: https://${AXN_HOSTNAME:?set AXN_HOSTNAME}/gw
+      Discovery__Endpoints__0__Issuer: https://${AXN_HOSTNAME:?set AXN_HOSTNAME}/auth/realms/axn-term
+      Discovery__Clients__Desktop: axn-term-desktop
+      Discovery__Clients__Mobile: axn-term-mobile
+      SESSION_HOST_IMAGE: axn-term-host:${AXN_IMAGE_TAG:-latest}
+      SESSION_HOST_NETWORK: axn-term-sessions
+      SESSION_HOST_PORT: "7682"
+      SESSION_HOST_PREFIX: axn-term-host
+      # Session hosts run as PUID:PGID (non-root) by default. DIND /
+      # PRIVILEGED / a 0:0 user need a VM runtime (kata) — see
+      # docs/session-hosts.md before changing any of these.
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      SESSION_HOST_RUNTIME: ${SESSION_HOST_RUNTIME:-}
+      SESSION_HOST_USER: ${SESSION_HOST_USER:-}
+      SESSION_HOST_HOME_VOLUME: ${SESSION_HOST_HOME_VOLUME:-}
+      SESSION_HOST_MEMORY: ${SESSION_HOST_MEMORY:-}
+      SESSION_HOST_PIDS: ${SESSION_HOST_PIDS:-}
+      SESSION_HOST_CPUS: ${SESSION_HOST_CPUS:-}
+      DATA_MOUNT: ${DATA_MOUNT:-}
+      PTY_CWD: ${DATA_MOUNT:-/tmp}
+      SESSION_HOST_HOME: ${DATA_MOUNT:-/tmp}
+      AXN_STATE_DIR: ${DATA_MOUNT:-/tmp}/.axn-term
+    volumes:
+      - gateway-data:/var/lib/axn-term-gateway
+    networks:
+      edge:
+        ipv4_address: ${AXN_GATEWAY_EDGE_IP:-172.31.250.10}
+      docker: {}
+      sessions: {}
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      docker-proxy:
+        condition: service_started
+    # No curl in the image: bash /dev/tcp against /healthz.
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/${AXN_GATEWAY_EDGE_IP:-172.31.250.10}/8080 && printf 'GET /healthz HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # Image the gateway spawns per user (built here, never started by compose).
+  session-host:
+    image: axn-term-host:${AXN_IMAGE_TAG:-latest}
+    build:
+      context: ../scenarios/axn-term-online/session-host
+      additional_contexts:
+        axn-term: ..
+        libraries: ..
+    scale: 0
+    networks: [sessions]
+
+  caddy:
+    image: docker.io/library/caddy:2.10.2-alpine
+    restart: unless-stopped
+    user: ${AXN_RUN_UID:-1000}:${AXN_RUN_UID:-1000}
+    # The caddy binary carries a file capability (cap_net_bind_service);
+    # with no-new-privileges or an empty bounding set exec would fail, so
+    # keep just that one capability (it listens on 8080/8443 anyway).
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    read_only: true
+    tmpfs: [/tmp, /config]
+    ports:
+      - "80:8080"
+      - "443:8443"
+      - "443:8443/udp"
+    environment:
+      AXN_HOSTNAME: ${AXN_HOSTNAME:?set AXN_HOSTNAME}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
+      AXN_ADMIN_CIDRS: ${AXN_ADMIN_CIDRS:-192.0.2.1/32}
+      AXN_GATEWAY_UPSTREAM: ${AXN_GATEWAY_EDGE_IP:-172.31.250.10}:8080
+      XDG_DATA_HOME: /data
+      XDG_CONFIG_HOME: /config
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - ${AXN_WEB_DIST:?set AXN_WEB_DIST (built web frontend)}:/srv/web:ro
+      # Must exist and be owned by AXN_RUN_UID (docs/deployment.md).
+      - ${AXN_CADDY_DATA:?set AXN_CADDY_DATA}:/data
+    networks: [edge]
+    depends_on:
+      - gateway
+      - keycloak
+
+networks:
+  edge:
+    name: axn-term-edge
+    ipam:
+      config:
+        - subnet: ${AXN_EDGE_SUBNET:-172.31.250.0/24}
+  kc-db:
+    name: axn-term-kc-db
+    internal: true
+  docker:
+    name: axn-term-docker
+    internal: true
+  # Session hosts + gateway. Not internal: shells need egress.
+  sessions:
+    name: axn-term-sessions
+
+volumes:
+  postgres-data:
+  gateway-data:

@@ -1,6 +1,5 @@
 import type { PluginSettings } from '../../pluginSettings';
 import { shellQuote } from '../../../shellQuote';
-import { forgeHost } from '../forge';
 import { parseJson, runCli } from './exec';
 import type {
   Board,
@@ -17,13 +16,15 @@ import type {
   TrackerProvider,
   TrackerUser,
 } from './model';
-import { trackerSection } from './settings';
+import { githubSettings, optionCategory } from './settings';
+
+export { optionCategory };
 
 /**
  * GitHub through `gh`: Projects v2 as boards (columns = the options of the
  * project's single-select status field), notifications as the inbox, and
  * issues/PRs in detail with close/reopen, comment and assign-me. gh carries
- * its own login; `github-host` covers GHES.
+ * its own login; the gh-issues `hostname` covers GHES.
  */
 
 export const NO_STATUS = '__none';
@@ -32,7 +33,7 @@ const ITEM_PAGE = 100;
 const ITEM_MAX = 50_000;
 
 export function githubHost(settings: PluginSettings): string {
-  return forgeHost(trackerSection(settings).githubHost) ?? 'github.com';
+  return githubSettings(settings).host;
 }
 
 const hostArg = (host: string) => (host !== 'github.com' ? ` --hostname ${shellQuote(host)}` : '');
@@ -153,15 +154,6 @@ export function contentToItem(host: string, c: RawContent | null | undefined, it
   };
 }
 
-/** A status option name → the category its column stands for. */
-export function optionCategory(name: string, index: number, count: number): StateCategory {
-  const n = name.toLowerCase();
-  if (/done|closed|complete|shipped|merged|released|resolved/.test(n)) return 'done';
-  if (/todo|to do|backlog|new|triage|inbox|icebox|ready/.test(n)) return 'new';
-  if (index === 0) return 'new';
-  if (index === count - 1 && count > 1) return 'done';
-  return 'indeterminate';
-}
 
 const OPTION_COLORS: Record<string, string> = {
   GRAY: '#8b949e',
@@ -475,8 +467,8 @@ export const githubProvider: TrackerProvider = {
   id: 'github',
   name: 'GitHub',
   logo: 'Github',
-  enabled: (settings) => trackerSection(settings).github !== false,
-  settingsKey: (settings) => `${githubHost(settings)}|${trackerSection(settings).githubStatusField ?? ''}`,
+  enabled: () => true,
+  settingsKey: (settings) => `${githubHost(settings)}|${githubSettings(settings).statusField}`,
 
   async listBoards(settings) {
     const host = githubHost(settings);
@@ -492,7 +484,7 @@ export const githubProvider: TrackerProvider = {
 
   async loadBoard(ref, settings, onProgress) {
     const host = githubHost(settings);
-    const field = String(trackerSection(settings).githubStatusField || 'Status');
+    const field = githubSettings(settings).statusField;
     const pages: RawBoardPage[] = [];
     let after: string | undefined;
     do {

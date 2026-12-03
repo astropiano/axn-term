@@ -101,3 +101,34 @@ it('renders copy-only variant without preview divider', async () => {
   const divider = container?.querySelector('.border-b');
   expect(divider).toBeNull();
 });
+
+it('shows a hovered video as a silent looping thumbnail, without Edit', async () => {
+  const readBytes = vi.fn().mockResolvedValue(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3]));
+  const readText = vi.fn();
+  const createObjectURL = vi.fn().mockReturnValue('blob:clip');
+  const revoke = URL.revokeObjectURL;
+  URL.createObjectURL = createObjectURL;
+  URL.revokeObjectURL = vi.fn();
+  try {
+    await act(async () => {
+      root!.render(
+        <I18nProvider i18n={i18n}>
+          <ShellServicesProvider services={mockServices} fileReader={() => ({ readText, readBytes })}>
+            <PathActionMenu resolvedPath="/rec/demo.webm" isDir={false} variant="inline" onPreview={vi.fn()} />
+          </ShellServicesProvider>
+        </I18nProvider>,
+      );
+    });
+    const video = container!.querySelector('video')!;
+    expect(video.getAttribute('src')).toBe('blob:clip');
+    expect(video.muted).toBe(true);
+    expect(video.loop).toBe(true);
+    expect((createObjectURL.mock.calls[0][0] as Blob).type).toBe('video/webm');
+    expect(readText).not.toHaveBeenCalled();
+    expect(container!.textContent).not.toContain('Edit');
+    // The thumbnail opens the preview tab, like an image's.
+    expect(video.closest('button')).not.toBeNull();
+  } finally {
+    URL.revokeObjectURL = revoke;
+  }
+});

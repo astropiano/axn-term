@@ -13,12 +13,8 @@ import {
   type CardEnrichment,
   type CardSubject,
 } from './cardEnrichers';
-import { Ticket as TicketIcon, X } from 'lucide-react';
-import { ghostButtonClass } from '../chromeStyles';
-import { PanelHeader } from '../PanelHeader';
-import { RailItem } from '../RailItem';
 import { PluginIcon } from '../SessionPanel';
-import { sessionDisplayName, type ShellSession } from '../../types';
+import type { ShellSession } from '../../types';
 import type {
   PluginApi,
   SessionIdentifier,
@@ -28,14 +24,16 @@ import type {
 } from './plugin';
 import { registerTicketSource, type Ticket } from './ticketSources';
 import type { TextTargetReader, TicketTarget } from '../textTargets';
+import { jiraProvider } from './tracker/jira';
+import { TrackerPluginView, TrackerRail } from './tracker/plugin';
 
 /**
  * Jira plugin — links sessions, cards and terminal text to Jira Cloud
  * issues: a card enricher (issue key in an MR title, branch, workflow var,
  * session name or cwd → status chip + `jira.*` fields), a ticket source
  * (JQL search for dev-workflow's backlog), hoverable keys and browse URLs,
- * session card fields, and a rail/view grouping sessions under their
- * ticket.
+ * session card fields, and the Jira tracker view (agile boards, assigned
+ * work as the inbox, issue drawer — the shared `tracker/` library).
  *
  * Requests run through the app runtime's `exec` (`sh -c` on the desktop or
  * the session host), so the plugin works on remote backends too and dodges
@@ -688,122 +686,6 @@ export function sessionsTicketKeys(
   return sessionTicketGroups(sessions, projectKeys, getIdentifiers).map((g) => g.key);
 }
 
-function JiraRail({
-  sessions,
-  pluginSettings,
-  viewActive,
-  toggleView,
-}: {
-  sessions: ShellSession[];
-  pluginSettings: unknown;
-  viewActive: boolean;
-  toggleView: () => void;
-}) {
-  const result = jiraConfig(pluginSettings as PluginSettingsSection | undefined);
-  const keys = result.ok ? sessionsTicketKeys(sessions, result.config.projectKeys) : [];
-  const enriched = useEnrichedKeys('jira', keys);
-  // Keys Jira answered without are not real tickets (see SessionTickets).
-  const count = keys.filter((key) => enriched[key] !== null).length;
-  return (
-    <RailItem
-      title={t`Jira`}
-      status={count > 0 ? `${count} ticket${count === 1 ? '' : 's'} in active sessions` : undefined}
-      onClick={toggleView}
-      active={viewActive}
-      badge={count > 0 ? count : undefined}
-      badgeTone="accent"
-    >
-      <PluginIcon plugin={jiraPlugin} />
-    </RailItem>
-  );
-}
-
-function JiraView({
-  sessions,
-  pluginSettings,
-  selectedSessionId,
-  selectSession,
-  close,
-}: {
-  sessions: ShellSession[];
-  pluginSettings: unknown;
-  selectedSessionId?: string;
-  selectSession: (sessionId: string) => void;
-  close: () => void;
-}) {
-  const result = jiraConfig(pluginSettings as PluginSettingsSection | undefined);
-  const groups = result.ok ? sessionTicketGroups(sessions, result.config.projectKeys) : [];
-  const enriched = useEnrichedKeys(
-    'jira',
-    groups.map((g) => g.key),
-  );
-  const visible = groups.filter((g) => enriched[g.key] !== null);
-  return (
-    <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
-      <PanelHeader icon={<TicketIcon />} title={t`Jira tickets`}>
-        <button
-          type="button"
-          onClick={close}
-          data-tip={t`Close`}
-          aria-label={t`Close`}
-          className={ghostButtonClass}
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
-      </PanelHeader>
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
-        {!result.ok ? (
-          <p className="text-xs text-[var(--text-secondary)]">
-            Jira is not set up: {result.reason}. Configure it in Settings → Plugins.
-          </p>
-        ) : visible.length === 0 ? (
-          <p className="text-xs text-[var(--text-secondary)]">No session carries a Jira ticket.</p>
-        ) : (
-          visible.map(({ key, sessions: list }) => {
-            const e = enriched[key];
-            const chip = e?.chips?.[0] ?? { label: key, tone: 'neutral' as const };
-            return (
-              <section
-                key={key}
-                className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--elevated)]"
-              >
-                <div className="flex min-w-0 items-center gap-2 px-3 py-2">
-                  <ChipView chip={chip} />
-                  <span className="min-w-0 truncate text-xs text-[var(--text-primary)]">
-                    {e?.fields?.['jira.summary']}
-                  </span>
-                </div>
-                <ul className="border-t border-[var(--border)] py-1">
-                  {list.map((s) => (
-                    <li key={s.id}>
-                      <button
-                        type="button"
-                        onClick={() => selectSession(s.id)}
-                        className={`flex w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors duration-[var(--dur-1)] hover:bg-[var(--fill-1)] ${
-                          s.id === selectedSessionId
-                            ? 'text-[var(--accent)]'
-                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        <span className="min-w-0 truncate">{sessionDisplayName(s)}</span>
-                        {s.repo?.branch ? (
-                          <span className="min-w-0 truncate text-[var(--text-tertiary)]">
-                            {s.repo.branch}
-                          </span>
-                        ) : null}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })
-        )}
-      </div>
-    </div>
-  );
-}
-
 export const jiraPlugin: SessionViewPlugin = {
   id: 'jira',
   title: 'Jira',
@@ -812,18 +694,25 @@ export const jiraPlugin: SessionViewPlugin = {
   defaultEnabled: false,
   sessionIdentifiers: jiraIdentifiers,
   textTargets: jiraTextTargets,
-  renderRail: ({ sessions, pluginSettings, viewActive, toggleView }) => (
-    <JiraRail
-      sessions={sessions}
-      pluginSettings={pluginSettings}
+  renderRail: ({ viewActive, toggleView }) => (
+    <TrackerRail
+      provider={jiraProvider}
+      title={t`Jira`}
+      icon={<PluginIcon plugin={jiraPlugin} />}
       viewActive={viewActive}
       toggleView={toggleView}
     />
   ),
-  renderView: ({ sessions, pluginSettings, selectedSessionId, selectSession, close }) => (
-    <JiraView
+  renderView: ({ appState, updateAppState, sessions, selectedSessionId, selectSession, close }) => (
+    <TrackerPluginView
+      provider={jiraProvider}
+      title={t`Jira`}
+      icon={<PluginIcon plugin={jiraPlugin} />}
+      setupHint={t`Set the Jira URL, account email, project keys and an API token in the jira section of Settings → Plugins.`}
+      boardsHint={t`No board was found for the project keys in your jira settings.`}
+      appState={appState}
+      updateAppState={updateAppState}
       sessions={sessions}
-      pluginSettings={pluginSettings}
       selectedSessionId={selectedSessionId}
       selectSession={selectSession}
       close={close}

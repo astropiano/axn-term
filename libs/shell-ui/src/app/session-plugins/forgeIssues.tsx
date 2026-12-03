@@ -1,15 +1,11 @@
-import { t } from '@lingui/core/macro';
-import { X } from 'lucide-react';
 import { appRuntime } from '../appRuntime';
 import { axnLog } from '../log';
 import type { PluginSettings, PluginSettingsSection } from '../pluginSettings';
-import { ghostButtonClass } from '../chromeStyles';
-import { PanelHeader } from '../PanelHeader';
-import { RailItem } from '../RailItem';
 import { PluginIcon } from '../SessionPanel';
-import { sessionDisplayName, type ShellSession } from '../../types';
+import type { ShellSession } from '../../types';
 import type {
   PluginApi,
+  PluginSettingField,
   SessionIdentifier,
   SessionIdentifierContext,
   SessionViewContext,
@@ -28,6 +24,8 @@ import {
   parseRemote,
 } from './forge';
 import { sessionMrTitles } from './jira';
+import type { TrackerProvider } from './tracker/model';
+import { TrackerPluginView, TrackerRail } from './tracker/plugin';
 
 /**
  * Forge issue plugins — the gh-issues / glab-issues counterpart of the jira
@@ -35,8 +33,13 @@ import { sessionMrTitles } from './jira';
  * token: a card enricher (`owner/repo#123` or a repo-scoped `#123` in an MR
  * title, branch, workflow var or session), a ticket source for
  * dev-workflow's backlog, hoverable issue URLs and `proj#123` references,
- * session card fields, and a rail/view grouping sessions under their
- * issues.
+ * session card fields, and the forge's tracker view (boards, inbox, issue
+ * drawer — the shared `tracker/` library) behind a rail item whose badge is
+ * the unread notifications / to-dos.
+ *
+ * Statuses are Jira-level: an issue's `status` is its GitHub project status
+ * field value or its GitLab board-list / scoped label when it has one, and
+ * `opened`/`closed` otherwise; `statusCategory` follows (see the adapters).
  *
  * Where jira keys are global (`AIACC-123`), forge issue numbers are
  * repo-scoped — so every key here carries its project, mrKey-style:
@@ -64,6 +67,10 @@ export interface ForgeIssue {
   project: string;
   title: string;
   state: 'opened' | 'closed';
+  /** Workflow status: project status / board label when known, else `state`. */
+  status: string;
+  /** `new` | `indeterminate` | `done`. */
+  statusCategory: string;
   url: string;
   assignees: string[];
   labels: string[];
@@ -246,6 +253,13 @@ export function sessionIssueCandidates(src: SessionIssueSources): IssueCandidate
 // The per-CLI adapter — commands and parsers for one forge
 // ---------------------------------------------------------------------------
 
+export interface IssueParseContext {
+  host: string;
+  project: string;
+  /** The plugin's settings section (status field, status labels …). */
+  section?: PluginSettingsSection;
+}
+
 export interface ForgeIssueAdapter {
   /** Plugin id: 'gh-issues' | 'glab-issues'. */
   id: string;
@@ -256,6 +270,16 @@ export interface ForgeIssueAdapter {
   /** The forge's default host — `host` args fall back to it. */
   defaultHost: string;
   logo: string;
+  /** The forge's tracker (boards, inbox, detail) shown in the plugin's view. */
+  tracker: TrackerProvider;
+  /** Empty-state text while the tracker is not usable (translated at call time). */
+  setupHint(): string;
+  /** Empty-state text when no board is listed (translated at call time). */
+  boardsHint(): string;
+  /** Settings beyond `hostname` (status field, boards …). */
+  extraSettings: PluginSettingField[];
+  /** Search pages fetched at most (the forge's own result cap, or a runaway guard). */
+  maxSearchPages: number;
   /**
    * `sh` command describing issue `iid` of the repo a command runs in —
    * exec'd in the session's repo root (`gh issue view N --json …`,
@@ -267,16 +291,23 @@ export interface ForgeIssueAdapter {
    * no checkout needed (`gh issue view N -R o/r`, `glab api
    * projects/<enc>/issues/N`). `host` is the configured/known forge host.
    */
-  projectIssueCommand(project: string, iid: number, host?: string): string;
+  projectIssueCommand(project: string, iid: number, host?: string, section?: PluginSettingsSection): string;
   /**
-   * `sh` command listing issues for the ticket-source query — app-level,
-   * no cwd (a GraphQL search / a REST issues filter).
+   * `sh` command listing one page of issues for the ticket-source query —
+   * app-level, no cwd (a GraphQL search / a REST issues filter). `cursor`
+   * is the previous page's `next` (undefined: the first page).
    */
-  searchCommand(query: string, host?: string): string;
+  searchCommand(query: string, host?: string, cursor?: string, section?: PluginSettingsSection): string;
   /** A `sessionIssueCommand`/`projectIssueCommand` result → the issue. */
-  parseIssue(out: string, ctx: { host: string; project: string }): ForgeIssue | undefined;
-  /** A `searchCommand` result → issues (`host` is the queried host — responses don't carry it). */
-  parseSearch(out: string, ctx: { host: string }): ForgeIssue[];
+  parseIssue(out: string, ctx: IssueParseContext): ForgeIssue | undefined;
+  /**
+   * A `searchCommand` result → issues and the next page's cursor (`host`
+   * is the queried host — responses don't carry it).
+   */
+  parseSearch(
+    out: string,
+    ctx: Omit<IssueParseContext, 'project'> & { cursor?: string },
+  ): { issues: ForgeIssue[]; next?: string };
   /** True when the failure message says the issue does not exist (vs. a network/auth problem). */
   isNotFound(message: string): boolean;
 }
@@ -326,7 +357,7 @@ function issueChip(adapter: ForgeIssueAdapter, issue: ForgeIssue, full = false):
   const tip = [
     [issue.project, issue.title].filter(Boolean).join(' · ') || undefined,
     [
-      issue.state,
+      issue.status,
       issue.assignees.length ? `@${issue.assignees.join(', @')}` : '',
       issue.labels.join(', '),
     ]
@@ -336,10 +367,10 @@ function issueChip(adapter: ForgeIssueAdapter, issue: ForgeIssue, full = false):
     .filter(Boolean)
     .join('\n');
   return {
-    label: full ? `${short} · ${issue.state}` : short,
+    label: full ? `${short} · ${issue.status}` : short,
     tip,
     href: issue.url,
-    tone: TONE_BY_CATEGORY[stateCategory(issue.state)] ?? 'neutral',
+    tone: TONE_BY_CATEGORY[issue.statusCategory] ?? 'neutral',
     target: issueTarget(adapter, issue),
   };
 }
@@ -353,8 +384,9 @@ function issueEnrichment(adapter: ForgeIssueAdapter, issue: ForgeIssue): CardEnr
       [`${ns}.iid`]: String(issue.iid),
       [`${ns}.project`]: issue.project,
       [`${ns}.summary`]: issue.title,
-      [`${ns}.status`]: issue.state,
-      [`${ns}.statusCategory`]: stateCategory(issue.state),
+      [`${ns}.status`]: issue.status,
+      [`${ns}.statusCategory`]: issue.statusCategory,
+      [`${ns}.state`]: issue.state,
       [`${ns}.assignee`]: issue.assignees.join(', '),
       [`${ns}.labels`]: issue.labels.join(', '),
       [`${ns}.url`]: issue.url,
@@ -362,18 +394,46 @@ function issueEnrichment(adapter: ForgeIssueAdapter, issue: ForgeIssue): CardEnr
   };
 }
 
-function issueTicket(issue: ForgeIssue): Ticket {
-  const category = stateCategory(issue.state);
+const COLOR_BY_CATEGORY: Record<string, string> = { new: 'gray', indeterminate: 'yellow', done: 'green' };
+
+export function issueTicket(issue: ForgeIssue): Ticket {
   return {
     key: issue.key,
     summary: issue.title,
-    status: issue.state,
-    statusCategory: category,
+    status: issue.status,
+    statusCategory: issue.statusCategory,
     url: issue.url,
     assignee: issue.assignees[0],
     type: issue.labels.join(', ') || undefined,
-    color: category === 'done' ? 'green' : 'gray',
+    color: COLOR_BY_CATEGORY[issue.statusCategory] ?? 'gray',
   };
+}
+
+/** A forge's open/closed state as a status: the fallback when no board says more. */
+export function stateStatus(state: ForgeIssue['state']): Pick<ForgeIssue, 'status' | 'statusCategory'> {
+  return { status: state, statusCategory: stateCategory(state) };
+}
+
+/**
+ * Every page of a ticket-source search, `maxPages` at most: `run` executes
+ * one page's command, the adapter parses it and names the next cursor.
+ */
+export async function searchAllPages(
+  adapter: Pick<ForgeIssueAdapter, 'searchCommand' | 'parseSearch' | 'maxSearchPages'>,
+  query: string,
+  host: string,
+  section: PluginSettingsSection | undefined,
+  run: (command: string) => Promise<string>,
+): Promise<ForgeIssue[]> {
+  const out = new Map<string, ForgeIssue>();
+  let cursor: string | undefined;
+  for (let page = 0; page < adapter.maxSearchPages; page++) {
+    const res = adapter.parseSearch(await run(adapter.searchCommand(query, host, cursor, section)), { host, section, cursor });
+    for (const issue of res.issues) out.set(issue.key, issue);
+    if (!res.next || res.next === cursor) break;
+    cursor = res.next;
+  }
+  return [...out.values()];
 }
 
 // ---------------------------------------------------------------------------
@@ -450,6 +510,11 @@ export function createForgeIssuePlugin(adapter: ForgeIssueAdapter): SessionViewP
   const pluginEnabled = (settings: PluginSettings): boolean =>
     (settings[adapter.id] as { enabled?: unknown } | undefined)?.enabled === true;
   const hostnameOf = (s: unknown) => forgeHost(settingsOf(s)?.hostname);
+  /** Everything a fetched status depends on: host + the status settings. */
+  const statusKey = (settings: PluginSettings) => {
+    const s = settingsOf(settings[adapter.id]) ?? {};
+    return JSON.stringify([hostnameOf(s) ?? '', ...adapter.extraSettings.map((f) => s[f.key] ?? '')]);
+  };
 
   /** The session's issues with everything we know: repo-verified locals + project-scoped refs. */
   async function refreshSessionIssues(ctx: SessionViewContext & PluginApi): Promise<void> {
@@ -482,16 +547,17 @@ export function createForgeIssuePlugin(adapter: ForgeIssueAdapter): SessionViewP
     const settle = (issue: ForgeIssue | undefined) => {
       if (issue) issues.set(issue.key, issue);
     };
+    const section = settingsOf(ctx.pluginSettings);
     if (root) {
       for (const iid of candidates.local.slice(0, 5)) {
+        const host = loc?.host ?? hostname ?? adapter.defaultHost;
         try {
-          const out = await ctx.exec(adapter.sessionIssueCommand(iid), root);
-          settle(
-            adapter.parseIssue(out, {
-              host: loc?.host ?? hostname ?? adapter.defaultHost,
-              project: loc?.path ?? '',
-            }),
+          // A known remote names the project: the same (status-rich) lookup as anywhere else.
+          const out = await ctx.exec(
+            loc?.path ? adapter.projectIssueCommand(loc.path, iid, host, section) : adapter.sessionIssueCommand(iid),
+            root,
           );
+          settle(adapter.parseIssue(out, { host, project: loc?.path ?? '', section }));
         } catch {
           // not an issue (or the CLI cannot reach the repo) — drop it
         }
@@ -501,10 +567,10 @@ export function createForgeIssuePlugin(adapter: ForgeIssueAdapter): SessionViewP
       const refHost = ref.host ?? loc?.host ?? hostname;
       try {
         const out = await ctx.exec(
-          adapter.projectIssueCommand(ref.project, ref.iid, refHost),
+          adapter.projectIssueCommand(ref.project, ref.iid, refHost, section),
           root,
         );
-        settle(adapter.parseIssue(out, { host: refHost ?? adapter.defaultHost, project: ref.project }));
+        settle(adapter.parseIssue(out, { host: refHost ?? adapter.defaultHost, project: ref.project, section }));
       } catch {
         // unreachable project or no such issue — drop it
       }
@@ -546,119 +612,6 @@ export function createForgeIssuePlugin(adapter: ForgeIssueAdapter): SessionViewP
     sessionIssues(ctx.session, adapter.id);
 
   // ---------------------------------------------------------------------
-  // Rail + view — sessions grouped under their issues
-  // ---------------------------------------------------------------------
-
-  function IssueRail({
-    sessions,
-    viewActive,
-    toggleView,
-  }: {
-    sessions: ShellSession[];
-    viewActive: boolean;
-    toggleView: () => void;
-  }) {
-    const keys = new Set<string>();
-    for (const s of sessions) for (const i of sessionIssues(s, adapter.id)) keys.add(i.key);
-    return (
-      <RailItem
-        title={t`${adapter.forgeName} issues`}
-        status={
-          keys.size > 0
-            ? `${keys.size} issue${keys.size === 1 ? '' : 's'} in active sessions`
-            : undefined
-        }
-        onClick={toggleView}
-        active={viewActive}
-        badge={keys.size > 0 ? keys.size : undefined}
-        badgeTone="accent"
-      >
-        <PluginIcon plugin={plugin} />
-      </RailItem>
-    );
-  }
-
-  function IssueView({
-    sessions,
-    selectedSessionId,
-    selectSession,
-    close,
-  }: {
-    sessions: ShellSession[];
-    selectedSessionId?: string;
-    selectSession: (sessionId: string) => void;
-    close: () => void;
-  }) {
-    const groups = new Map<string, { issue: ForgeIssue; sessions: ShellSession[] }>();
-    for (const s of sessions) {
-      for (const issue of sessionIssues(s, adapter.id)) {
-        const g = groups.get(issue.key) ?? { issue, sessions: [] };
-        g.sessions.push(s);
-        groups.set(issue.key, g);
-      }
-    }
-    const visible = [...groups.values()];
-    return (
-      <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
-        <PanelHeader icon={<PluginIcon plugin={plugin} />} title={t`${adapter.forgeName} issues`}>
-          <button
-            type="button"
-            onClick={close}
-            data-tip={t`Close`}
-            aria-label={t`Close`}
-            className={ghostButtonClass}
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </PanelHeader>
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
-          {visible.length === 0 ? (
-            <p className="text-xs text-[var(--text-secondary)]">
-              {t`No session carries a ${adapter.forgeName} issue.`}
-            </p>
-          ) : (
-            visible.map(({ issue, sessions: list }) => (
-              <section
-                key={issue.key}
-                className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--elevated)]"
-              >
-                <div className="flex min-w-0 items-center gap-2 px-3 py-2">
-                  <ChipView chip={issueChip(adapter, issue, true)} />
-                  <span className="min-w-0 truncate text-xs text-[var(--text-primary)]">
-                    {issue.title}
-                  </span>
-                </div>
-                <ul className="border-t border-[var(--border)] py-1">
-                  {list.map((s) => (
-                    <li key={s.id}>
-                      <button
-                        type="button"
-                        onClick={() => selectSession(s.id)}
-                        className={`flex w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors duration-[var(--dur-1)] hover:bg-[var(--fill-1)] ${
-                          s.id === selectedSessionId
-                            ? 'text-[var(--accent)]'
-                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        <span className="min-w-0 truncate">{sessionDisplayName(s)}</span>
-                        {s.repo?.branch ? (
-                          <span className="min-w-0 truncate text-[var(--text-tertiary)]">
-                            {s.repo.branch}
-                          </span>
-                        ) : null}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  // ---------------------------------------------------------------------
   // Text targets — issue URLs and full `proj#123` refs
   // ---------------------------------------------------------------------
 
@@ -670,6 +623,7 @@ export function createForgeIssuePlugin(adapter: ForgeIssueAdapter): SessionViewP
       project: parts?.project ?? '',
       title: '',
       state: 'opened',
+      ...stateStatus('opened'),
       url: parts ? issueWebUrl(adapter.forge, parts.host, parts.project, parts.iid) : '',
       assignees: [],
       labels: [],
@@ -709,18 +663,19 @@ export function createForgeIssuePlugin(adapter: ForgeIssueAdapter): SessionViewP
     id: adapter.id,
     enabled: pluginEnabled,
     match: (subject, settings) => matchIssueSubject(subject, adapter, settings[adapter.id]?.hostname),
-    enrich: async (keys) => {
+    enrich: async (keys, settings) => {
       const rt = appRuntime();
       if (!rt) return {};
+      const section = settingsOf(settings?.[adapter.id]);
       const out: Record<string, CardEnrichment> = {};
       for (const key of keys) {
         const parts = parseIssueKey(key);
         if (!parts) continue;
         try {
           const raw = await rt.exec(
-            adapter.projectIssueCommand(parts.project, parts.iid, parts.host),
+            adapter.projectIssueCommand(parts.project, parts.iid, parts.host, section),
           );
-          const issue = adapter.parseIssue(raw, parts);
+          const issue = adapter.parseIssue(raw, { ...parts, section });
           if (issue) out[key] = issueEnrichment(adapter, issue);
         } catch (e) {
           const msg = String(e instanceof Error ? e.message : e);
@@ -731,7 +686,7 @@ export function createForgeIssuePlugin(adapter: ForgeIssueAdapter): SessionViewP
       }
       return out;
     },
-    settingsKey: (settings) => hostnameOf(settings[adapter.id]) ?? '',
+    settingsKey: (settings) => statusKey(settings),
   });
 
   registerTicketSource({
@@ -741,10 +696,10 @@ export function createForgeIssuePlugin(adapter: ForgeIssueAdapter): SessionViewP
       const rt = appRuntime();
       if (!rt) return [];
       const host = hostnameOf(settings[adapter.id]) ?? adapter.defaultHost;
-      const out = await rt.exec(adapter.searchCommand(query, host));
-      return adapter.parseSearch(out, { host }).map(issueTicket);
+      const issues = await searchAllPages(adapter, query, host, settingsOf(settings[adapter.id]), (cmd) => rt.exec(cmd));
+      return issues.map(issueTicket);
     },
-    settingsKey: (settings) => hostnameOf(settings[adapter.id]) ?? '',
+    settingsKey: (settings) => statusKey(settings),
   });
 
   // ---------------------------------------------------------------------
@@ -795,18 +750,31 @@ export function createForgeIssuePlugin(adapter: ForgeIssueAdapter): SessionViewP
         kind: 'inline',
         zone: 'always',
         search: (ctx) =>
-          sessionFieldValues(ctx).flatMap((i) => [`#${i.iid}`, i.key, i.title, i.state]),
+          sessionFieldValues(ctx).flatMap((i) => [`#${i.iid}`, i.key, i.title, i.status]),
         value: (ctx) => {
           const issues = sessionFieldValues(ctx);
           return issues.length ? <IssueChips issues={issues} full /> : null;
         },
       },
     ],
-    renderRail: ({ sessions, viewActive, toggleView }) => (
-      <IssueRail sessions={sessions} viewActive={viewActive} toggleView={toggleView} />
+    renderRail: ({ viewActive, toggleView }) => (
+      <TrackerRail
+        provider={adapter.tracker}
+        title={plugin.title}
+        icon={<PluginIcon plugin={plugin} />}
+        viewActive={viewActive}
+        toggleView={toggleView}
+      />
     ),
-    renderView: ({ sessions, selectedSessionId, selectSession, close }) => (
-      <IssueView
+    renderView: ({ appState, updateAppState, sessions, selectedSessionId, selectSession, close }) => (
+      <TrackerPluginView
+        provider={adapter.tracker}
+        title={plugin.title}
+        icon={<PluginIcon plugin={plugin} />}
+        setupHint={adapter.setupHint()}
+        boardsHint={adapter.boardsHint()}
+        appState={appState}
+        updateAppState={updateAppState}
         sessions={sessions}
         selectedSessionId={selectedSessionId}
         selectSession={selectSession}
@@ -823,6 +791,7 @@ export function createForgeIssuePlugin(adapter: ForgeIssueAdapter): SessionViewP
             : `Overrides the ${adapter.cli} api --hostname default (self-hosted GitLab).`,
         type: 'string',
       },
+      ...adapter.extraSettings,
     ],
   };
   return plugin;

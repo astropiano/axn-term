@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { extensionMatcher } from './plugin';
 import type { FilePreviewContext, FilePreviewPlugin } from './plugin';
-import { HtmlPreview } from './html';
+import { sanitizePreviewHtml } from './html';
+import { SvgZoom } from './ZoomPane';
 
 function SvgPreview({ ctx }: { ctx: FilePreviewContext }) {
   const [html, setHtml] = useState<string | null>(null);
@@ -28,13 +29,16 @@ function SvgPreview({ ctx }: { ctx: FilePreviewContext }) {
   if (html === null) {
     return <div className="p-4 text-xs text-[var(--text-secondary)]">Loading…</div>;
   }
-  // Inlined (sanitized) so the SVG scales with the container instead of being
+  // Inlined (sanitized) so the SVG scales with the zoom instead of being
   // rasterized like a bitmap image.
-  return (
-    <div className="axn-svg-preview flex h-full items-center justify-center p-4">
-      <HtmlPreview html={html} ctx={ctx} />
-    </div>
-  );
+  return <SvgFileZoom html={html} />;
+}
+
+function SvgFileZoom({ html }: { html: string }) {
+  const fill = useCallback((el: HTMLElement) => {
+    el.innerHTML = sanitizePreviewHtml(html);
+  }, [html]);
+  return <SvgZoom fill={fill} />;
 }
 
 export const svgPreviewPlugin: FilePreviewPlugin = {

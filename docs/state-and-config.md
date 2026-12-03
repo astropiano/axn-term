@@ -6,17 +6,24 @@ access splits on read vs write: reads (`readFile`/`readBytes`/`listDir`/
 `fs_read_text`/`fs_read_bytes`/`fs_read_dir`/`fs_exists` commands
 (`std::fs`, `~` + cwd resolution) — a terminal can `cat` anything anyway,
 so scoping reads only produced `forbidden path` errors for previews and
-browsed paths outside `$HOME`. Writes (`writeFile`/`mkdir`) plus `watch`
-stay on `tauri-plugin-fs` scoped to `$HOME` as an accident rail, widened
-at runtime by `fileAccessRoots` in config.yaml (`allow_file_roots`;
-grants are additive until restart). Roots are canonicalized
-(`files.rs::file_access_root`): `..`, filesystem roots, ancestors of
-`$HOME` and system dirs (`/etc`, `/usr`, …) are refused. Writes deny
-`~/.ssh`, `~/.gnupg`, shell startup files, autostart dirs (LaunchAgents,
-`~/.config/autostart`, `~/.config/systemd`) and git internals
-(`~/.gitconfig`, `~/.config/git`, `**/.git/**` — a writable
-`core.hooksPath` or hook is RCE; git ops go through the PTY) — keep the
-two deny lists in `default.json` and its `dev-hmr.json` mirror equal.
+browsed paths outside `$HOME`. Writes (`writeFile`/`mkdir`) stay on `tauri-plugin-fs` as an
+allowlist (#101): the capability grants no static write scope; writable are
+only the app's own dirs (granted at startup in `lib.rs`: `~/.axn-term`,
+the agent-event dirs and the agent hook files), dialog-picked files and the
+user's `fileAccessRoots` from config.yaml (`allow_file_roots`; grants are
+additive until restart). Roots are canonicalized
+(`files.rs::file_access_root`): `..`, filesystem roots, `$HOME` itself and
+its ancestors, hidden dirs in `$HOME` (`~/.config`, `~/.local`, …),
+`~/bin`, `~/Library`, `~/AppData` and system dirs (`/etc`, `/usr`, …) are
+refused — name project folders (`~/code`). On top, the write/mkdir deny
+list in `capabilities/default.json` beats every grant: `~/.ssh`,
+`~/.gnupg`, shell startup files, `~/.config/**` (autostart, systemd,
+environment.d, fish, git), `~/.local/**` (`bin`, `.desktop` files),
+`~/bin`, LaunchAgents, the Windows Startup folder, `**/*.desktop`
+and git internals (`~/.gitconfig`, `**/.git/**` — a writable
+`core.hooksPath` or hook is RCE; git ops go through the PTY). `watch` and
+`readTextFile` keep `$HOME` + its top level. `dev-hmr.json` mirrors
+`default.json` + `exec.json` (enforced by `tests/window_capabilities.rs`).
 `tauri.conf.json` sets `plugins.fs.requireLiteralLeadingDot: false` —
 the Unix default makes `*`/`**` never match dot components, so `.env`,
 `~/.config`, `~/.axn-term` would all be `forbidden path` errors.

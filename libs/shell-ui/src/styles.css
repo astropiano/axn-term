@@ -503,6 +503,19 @@ svg.lucide {
   max-height: 100%;
 }
 
+/* Full-width preview mode (`previewWidth: full`). */
+.axn-preview-wide .axn-prose {
+  max-width: none;
+}
+
+/* An SVG inside a ZoomPane fills the box the pane sized for it. */
+.axn-zoom-svg svg {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+}
+
 /* Anchored diff comments — Monaco line markers in the git-inspect diff. */
 .axn-cm {
   width: 3px !important;

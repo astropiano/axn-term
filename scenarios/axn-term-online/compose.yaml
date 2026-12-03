@@ -1,5 +1,11 @@
 name: axn-term-online
 
+# DEVELOPMENT ONLY — do not expose this stack. It runs Keycloak in
+# `start-dev` with admin/admin and demo users, the gateway as root with
+# ASPNETCORE_ENVIRONMENT=Development on the raw Docker socket (full host
+# control), and session hosts on the same network as Keycloak. For a
+# production deployment use deploy/compose.prod.yaml (docs/deployment.md).
+
 # axn-term online scenario — remote shell sessions through the server.
 #   - keycloak is a dedicated Keycloak for this stack.
 #   - shell serves the xterm.js web frontend (apps/web).
@@ -152,6 +158,8 @@ services:
         libraries: ${AXN_LIBS_ROOT:-../../..}
       dockerfile: apps/gateway/Dockerfile
     image: axn-term-gateway:latest
+    # DEV ONLY: the image runs as an unprivileged user; root here so it can
+    # open the raw (rootful or rootless podman) socket mounted below.
     user: "0:0"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
@@ -165,6 +173,14 @@ services:
       # address is configured, same as the discovery endpoints.
       - Authentication__ValidIssuers=http://localhost:${AXN_PLAIN_PORT:-18097}/auth/realms/${KEYCLOAK_REALM:-axn-term}${AXN_LAN_NAME:+,https://${AXN_LAN_NAME}:${SCENARIO_PORT:-8092}/auth/realms/${KEYCLOAK_REALM:-axn-term}}${AXN_LAN_IP:+,https://${AXN_LAN_IP}:${SCENARIO_PORT:-8092}/auth/realms/${KEYCLOAK_REALM:-axn-term}}${AXN_TAILNET_URL:+,${AXN_TAILNET_URL}/auth/realms/${KEYCLOAK_REALM:-axn-term}}
       - Authentication__JwksUri=http://keycloak:8082/auth/realms/${KEYCLOAK_REALM:-axn-term}/protocol/openid-connect/certs
+      # Dev only: Keycloak is reached over plain http inside the compose
+      # network. Production keeps the default (HTTPS required).
+      - Authentication__RequireHttpsMetadata=false
+      # Caddy terminates TLS and sets X-Forwarded-Proto/Prefix; honour those
+      # only from the compose network (private ranges — podman/docker pick
+      # the subnet). The gateway has no published port, so nothing outside
+      # the network reaches it directly.
+      - ForwardedHeaders__KnownNetworks=${GATEWAY_TRUSTED_NETWORKS:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
       # Only tokens issued to the web client (azp) open shells.
       - Authentication__ClientId=${KEYCLOAK_CLIENT_ID:-axn-term}
       - SESSION_HOST_IMAGE=axn-term-host
@@ -177,6 +193,10 @@ services:
       # same sub on another device can attach). AllowAnonymous lets anyone
       # claim any session — set REMOTE_AUTHORITY_ANON=true only for local dev.
       - RemoteAuthority__AllowAnonymous=${REMOTE_AUTHORITY_ANON:-false}
+      # Browser origins for CORS + WebSocket upgrades (docs/session-hosts.md):
+      # this deployment's web origins plus the desktop (Tauri) and mobile
+      # (Capacitor) webviews. Same-origin and Origin-less clients always pass.
+      - Cors__AllowedOrigins=${AXN_PUBLIC_URL:-${AXN_SCHEME:-http}://axn-term.${AXN_DOMAIN:-localhost}:${SCENARIO_PORT:-8092}},https://${AXN_LAN_NAME:-localhost}:${SCENARIO_PORT:-8092},https://${AXN_LAN_IP:-localhost}:${SCENARIO_PORT:-8092},${AXN_TAILNET_URL:-},http://localhost:*,http://*.localhost:*,https://*.localhost:*,tauri://localhost,http://tauri.localhost,https://tauri.localhost,https://localhost,capacitor://localhost,${AXN_EXTRA_ORIGINS:-}
       # Clients whose tokens may say hello (azp): the web viewer, the mobile app and the
       # desktop's device-flow client.
       - RemoteAuthority__ClientIds=${KEYCLOAK_CLIENT_ID:-axn-term},${REMOTE_AUTH_CLIENT_ID:-axn-term-desktop},${MOBILE_AUTH_CLIENT_ID:-axn-term-mobile}
