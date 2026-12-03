@@ -6,6 +6,7 @@ import { parseSessionSummary, SESSION_SUMMARY_MAX, type SessionCommandResult } f
 import { broadcastSet } from './broadcastSet';
 import { echoReply } from '../shellQuote';
 import { createWaitForSessionOutput } from './session-plugins/plugin';
+import { addRelatedFolder, removeRelatedFolder } from './relatedFolders';
 import {
   AXN_BROADCAST_FLAGS,
   AXN_SESSION_FLAGS,
@@ -134,6 +135,58 @@ function sendLine(deps: BuiltinDeps, targets: ShellSession[], text: string): Ses
     void deps.backend.write(ptyIdOf(t), `${text}\r`);
   }
   return undefined;
+}
+
+/** `axn-relate`'s subcommands. */
+const RELATE_SUBCOMMANDS = ['add', 'remove'] as const;
+
+/**
+ * `axn-relate add|remove [path]` — the session's related folders; no path
+ * means the shell's current folder. `add` takes only an existing directory
+ * (resolved to its absolute path); `remove` also takes a folder that is
+ * gone. Bare `axn-relate` lists them (`!` marks a folder that is gone).
+ */
+async function runRelate({ deps, session, originPty }: BuiltinCtx, argRaw: string | undefined): Promise<SessionCommandResult> {
+  const toks = shellTokens(argRaw ?? '').map(unquote);
+  const [sub, target, ...extra] = toks;
+  const live = deps.sessionsRef.current.find((s) => s.id === session.id) ?? session;
+  if (!sub) {
+    const list = live.relatedFolders ?? [];
+    if (list.length === 0) return echoReply('axn-relate: no related folders — axn-relate add [path]');
+    const info = live.relatedFolderInfo ?? {};
+    return echoReply(list.map((p) => `${info[p]?.exists === false ? '!' : ' '} ${p}`).join('\n'));
+  }
+  if (!(RELATE_SUBCOMMANDS as readonly string[]).includes(sub) || extra.length > 0) {
+    return echoReply('usage: axn-relate [add|remove] [path]  (no path: the current folder)');
+  }
+  const liveCwd = (await deps.backend.getCwd?.(originPty).catch(() => null)) ?? live.cwd ?? '/';
+  const stat = (await deps.backend.statPath?.(originPty, liveCwd, target ?? '.').catch(() => null)) ?? null;
+  if (sub === 'add') {
+    if (!stat?.isDir) return echoReply(`axn-relate: not a folder: ${target ?? liveCwd}`);
+    const next = addRelatedFolder(live, stat.path);
+    if (next === (live.relatedFolders ?? [])) {
+      return echoReply(
+        stat.path === live.cwd
+          ? 'axn-relate: that is the session\'s own folder'
+          : `axn-relate: already related: ${stat.path}`,
+      );
+    }
+    deps.updateSession(session.id, {
+      relatedFolders: next,
+      relatedFolderInfo: { ...live.relatedFolderInfo, [stat.path]: { exists: true } },
+    });
+    return echoReply(`axn-relate: added ${stat.path}`);
+  }
+  // remove: a gone folder cannot be stat'ed — match the stored path as typed too.
+  const list = live.relatedFolders ?? [];
+  const typed = target?.replace(/(.)\/+$/, '$1');
+  const path = [stat?.path, typed, typed && !typed.startsWith('/') ? `${liveCwd.replace(/\/+$/, '')}/${typed}` : undefined]
+    .find((p): p is string => !!p && list.includes(p));
+  if (!path) return echoReply(`axn-relate: not a related folder: ${target ?? liveCwd}`);
+  const info = { ...live.relatedFolderInfo };
+  delete info[path];
+  deps.updateSession(session.id, { relatedFolders: removeRelatedFolder(live, path), relatedFolderInfo: info });
+  return echoReply(`axn-relate: removed ${path}`);
 }
 
 export const BUILTIN_COMMANDS: BuiltinCommand[] = [
@@ -637,6 +690,25 @@ export const BUILTIN_COMMANDS: BuiltinCommand[] = [
     },
     completeArg: ({ deps }, rest, lineHead) =>
       completeSessionName(deps.sessionsRef.current, rest, lineHead),
+  },
+  {
+    name: 'axn-relate',
+    takesArg: true,
+    run: (ctx, arg) => runRelate(ctx, arg),
+    completeArg: (ctx, rest, lineHead) => {
+      const m = /^(\S*)(\s+)?(.*)$/.exec(rest)!;
+      const [, sub, space, pathPart] = m;
+      if (!space) {
+        return RELATE_SUBCOMMANDS.filter((c) => c.startsWith(sub)).map((c) => `${lineHead}${c} `);
+      }
+      const head = `${lineHead}${sub}${space}`;
+      if (sub === 'add') return completePath(ctx, pathPart, head, false);
+      if (sub === 'remove') {
+        const live = ctx.deps.sessionsRef.current.find((s) => s.id === ctx.session.id) ?? ctx.session;
+        return (live.relatedFolders ?? []).filter((p) => p.startsWith(pathPart)).map((p) => `${head}${p}`);
+      }
+      return [];
+    },
   },
   {
     name: 'axn-broadcast-clear',

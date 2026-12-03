@@ -54,6 +54,11 @@ helpers live in `app/shellCommandSupport.ts`.
   terminal, else first tab matching 1-based index, kind (`git`, `editor`,
   `shell`, `preview`, `browser`), id prefix, or label/path basename. Also
   selects the session and dismisses a covering plugin view.
+- `axn-relate add|remove [path]` — the session's `relatedFolders`
+  (`app/relatedFolders.ts`): `add` stat's the path against the PTY's live
+  cwd and takes only a directory; `remove` also matches a gone folder as
+  typed; bare `axn-relate` lists them. Completion offers the subcommands,
+  then directories (`add`) or the stored folders (`remove`).
 - `axn-broadcast [-t|--to <session>] <line>` — write a line + Enter to every
   session in the per-window broadcast set (`app/broadcastSet.ts`;
   `axn-broadcast-add`/`-rm`/`clear`, `axn-broadcasts` lists it; menu toggle +

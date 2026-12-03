@@ -338,7 +338,7 @@ export interface ShellSession {
    * `readRelatedFolders`, never directly: it drops the ones that are gone.
    */
   relatedFolders?: string[];
-  /** Runtime: what `readRelatedFolders` found for each related folder. Not saved. */
+  /** What the last check found for each related folder (re-checked, like `repo`; no eager save). */
   relatedFolderInfo?: Record<string, RelatedFolderInfo>;
   editors?: EditorTab[];
   activeTab?: string;
