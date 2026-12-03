@@ -60,6 +60,18 @@ export function addRelatedFolder(session: ShellSession, path: string): string[] 
   return [...list, p];
 }
 
+/**
+ * The session patch that relates `dir` — a folder just picked from a
+ * listing, so it is marked existing until the check loop reads its repo.
+ * Null when it is already related, the session's own folder, or not absolute.
+ */
+export function relateFolderPatch(session: ShellSession, dir: string): Partial<ShellSession> | null {
+  const next = addRelatedFolder(session, dir);
+  if (next === (session.relatedFolders ?? [])) return null;
+  const path = next[next.length - 1];
+  return { relatedFolders: next, relatedFolderInfo: { ...session.relatedFolderInfo, [path]: { exists: true } } };
+}
+
 export function removeRelatedFolder(session: ShellSession, path: string): string[] {
   return (session.relatedFolders ?? []).filter((p) => p !== path);
 }

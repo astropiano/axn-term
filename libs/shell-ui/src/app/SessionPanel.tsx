@@ -7,7 +7,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { useSessionBackend, useShellPlatform, useShellServices } from '../services';
 import { pluginSessionFields } from './session-plugins/plugin';
 import { CORE_FIELDS, parseCardLayout, parseRelatedFolderCard, resolveCardLayout, type FieldMeta } from './sessionCardLayout';
-import { missingRelatedFolders, readRelatedFolders, removeRelatedFolder } from './relatedFolders';
+import { missingRelatedFolders, readRelatedFolders, relateFolderPatch, removeRelatedFolder } from './relatedFolders';
 import { RelatedFoldersSection } from './RelatedFoldersSection';
 import { relatedFolderState, type RelatedFolder, type RelatedFolderField } from './session-plugins/plugin';
 import { matchesTerms, placedFieldIds, searchLayout, sessionSearchTerms } from './sessionSearch';
@@ -768,6 +768,8 @@ interface SessionContextMenuProps {
   onMoveToNewWindow?: () => void;
   onSubShell: () => void;
   onBrowse: () => void;
+  /** Picks a folder to relate to the session; absent where no picker exists. */
+  onAddRelatedFolder?: () => void;
   onIde: () => void;
   /** Copies the shell's live working directory; absent where it can't be read. */
   onCopyPath?: () => void;
@@ -790,6 +792,7 @@ function SessionContextMenu({
   onMoveToNewWindow,
   onSubShell,
   onBrowse,
+  onAddRelatedFolder,
   onIde,
   onCopyPath,
   onCloseSession,
@@ -999,6 +1002,19 @@ function SessionContextMenu({
         <FolderOpen className="h-3.5 w-3.5 shrink-0" />
         <Trans>Browse folder</Trans>
       </button>
+      {onAddRelatedFolder && (
+        <button
+          type="button"
+          onClick={() => {
+            onAddRelatedFolder();
+            onClose();
+          }}
+          className={itemClass}
+        >
+          <FolderPlus className="h-3.5 w-3.5 shrink-0" />
+          <Trans>Add related folder…</Trans>
+        </button>
+      )}
       <button
         type="button"
         onClick={() => {
@@ -1224,6 +1240,28 @@ export function SessionItem({
   const broadcastActive = useBroadcastSet().length > 1;
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPos, setMenuPos] = useState<MenuPosition>({ x: 0, y: 0 });
+  // "Add related folder…": the native folder dialog, else the in-app picker
+  // over the session backend (web).
+  const [relatedPickOpen, setRelatedPickOpen] = useState(false);
+  const relateFolder = (dir: string) => {
+    const patch = relateFolderPatch(session, dir);
+    if (patch) updateSession(session.id, patch);
+  };
+  const pickRelatedFolder =
+    platform.pickDirectory || backend.listDir
+      ? () => {
+          if (platform.pickDirectory) {
+            void platform
+              .pickDirectory()
+              .then((dir) => {
+                if (dir) relateFolder(dir);
+              })
+              .catch(() => {});
+          } else {
+            setRelatedPickOpen(true);
+          }
+        }
+      : undefined;
   // Summary editor modal — `summaryWidth` snapshots the row's width so the
   // modal's editing column wraps exactly like the panel's clamped render.
   const [summaryEdit, setSummaryEdit] = useState(false);
@@ -1519,6 +1557,7 @@ export function SessionItem({
             onOpenSubShell={(folder) => onOpenSubShell(session.id, undefined, folder.path, folder.name)}
             onBrowse={(folder) => onOpenBrowser(session.id, folder.path)}
             onRemove={(path) => updateSession(session.id, { relatedFolders: removeRelatedFolder(session, path) })}
+            onAdd={pickRelatedFolder}
           />
         ) : null;
       default:
@@ -1804,6 +1843,7 @@ export function SessionItem({
           onMoveToNewWindow={onMoveToNewWindow}
           onCloseSession={onCloseSession}
           onSubShell={() => onOpenSubShell(session.id)}
+          onAddRelatedFolder={pickRelatedFolder}
           onTurnIntoWorkspace={
             // Only offered when the session actually has sub-shell tabs.
             (session.editors ?? []).some((e) => e.kind === 'shell')
@@ -1843,6 +1883,17 @@ export function SessionItem({
               onOpenIde(session.id, cwd);
             })();
           }}
+        />
+      )}
+      {relatedPickOpen && (
+        <FilePickerModal
+          mode="dir"
+          sessionId={ptyIdOf(session)}
+          onPick={(dir) => {
+            relateFolder(dir);
+            setRelatedPickOpen(false);
+          }}
+          onCancel={() => setRelatedPickOpen(false)}
         />
       )}
       {summaryEdit && (

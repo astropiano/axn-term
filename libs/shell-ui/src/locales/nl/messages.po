@@ -19,7 +19,7 @@ msgid "{0} earlier comments — open in browser"
 msgstr "{0} eerdere reacties — openen in browser"
 
 #. placeholder {0}: found.join(', ')
-#: libs/shell-ui/src/app/ShellApp.tsx:353
+#: libs/shell-ui/src/app/ShellApp.tsx:355
 msgid "{0} found — enable this plugin?"
 msgstr "{0} gevonden — deze plugin inschakelen?"
 
@@ -46,7 +46,7 @@ msgid "{0} running {1} will be terminated"
 msgstr "{0} actieve {1} worden beëindigd"
 
 #. placeholder {0}: bulkIds!.length
-#: libs/shell-ui/src/app/SessionPanel.tsx:895
+#: libs/shell-ui/src/app/SessionPanel.tsx:898
 msgid "{0} sessions selected"
 msgstr "{0} sessies geselecteerd"
 
@@ -54,7 +54,7 @@ msgstr "{0} sessies geselecteerd"
 msgid "{agent} is running in the main checkout — isolate it in a worktree?"
 msgstr "{agent} draait in de hoofd-checkout — isoleren in een worktree?"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2435
+#: libs/shell-ui/src/app/SessionPanel.tsx:2486
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount} wachtend"
 
@@ -87,7 +87,7 @@ msgid "{n} files"
 msgstr "{n} bestanden"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:140
-#: libs/shell-ui/src/app/ShellApp.tsx:3519
+#: libs/shell-ui/src/app/ShellApp.tsx:3527
 msgid "{name} · diagram {n}"
 msgstr "{name} · diagram {n}"
 
@@ -100,7 +100,7 @@ msgid "{unread} unread to-dos"
 msgstr "{unread} ongelezen to-do’s"
 
 #. placeholder {0}: session.process
-#: libs/shell-ui/src/app/SessionPanel.tsx:846
+#: libs/shell-ui/src/app/SessionPanel.tsx:849
 msgid "<0>{0}</0> is still running — it will be terminated."
 msgstr "<0>{0}</0> is nog actief — het wordt beëindigd."
 
@@ -134,10 +134,19 @@ msgstr "Pad of URL toevoegen — of '> een commando' (> label = commando)"
 msgid "Add a related folder"
 msgstr "Gerelateerde map toevoegen"
 
+#: libs/shell-ui/src/app/BrowserView.tsx:821
+#: libs/shell-ui/src/app/BrowserView.tsx:866
+msgid "Add as related folder"
+msgstr "Toevoegen als gerelateerde map"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:1293
 #: libs/shell-ui/src/app/SettingsModal.tsx:1295
 msgid "Add icon"
 msgstr "Icoon toevoegen"
+
+#: libs/shell-ui/src/app/SessionPanel.tsx:1015
+msgid "Add related folder…"
+msgstr "Gerelateerde map toevoegen…"
 
 #: libs/shell-ui/src/app/TagModal.tsx:178
 msgid "Add tag “{typed}”"
@@ -214,8 +223,8 @@ msgstr "Aan mij toewijzen"
 msgid "Assigned"
 msgstr "Toegewezen"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1422
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1749
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1455
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1787
 msgid "Assigned to me / authored without assignee"
 msgstr "Aan mij toegewezen / aangemaakt zonder toewijzing"
 
@@ -285,7 +294,7 @@ msgid "Branch"
 msgstr "Branch"
 
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:139
-#: libs/shell-ui/src/app/SessionPanel.tsx:1000
+#: libs/shell-ui/src/app/SessionPanel.tsx:1003
 msgid "Browse folder"
 msgstr "Map bladeren"
 
@@ -300,7 +309,7 @@ msgstr "Ingebouwd lettertype"
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:367
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:368
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:120
-#: libs/shell-ui/src/app/SessionPanel.tsx:857
+#: libs/shell-ui/src/app/SessionPanel.tsx:860
 #: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:68
 #: libs/shell-ui/src/app/SettingsModal.tsx:1279
 #: libs/shell-ui/src/app/TagModal.tsx:185
@@ -406,35 +415,35 @@ msgstr "Klembordschrijfacties van programma's"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:849
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1364
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1365
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1700
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1701
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1397
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1398
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1738
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1739
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:200
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:383
-#: libs/shell-ui/src/app/SessionPanel.tsx:867
+#: libs/shell-ui/src/app/SessionPanel.tsx:870
 #: libs/shell-ui/src/app/SettingsModal.tsx:170
 msgid "Close"
 msgstr "Sluiten"
 
 #. placeholder {0}: bulkIds!.length
-#: libs/shell-ui/src/app/SessionPanel.tsx:923
+#: libs/shell-ui/src/app/SessionPanel.tsx:926
 msgid "Close {0} sessions"
 msgstr "{0} sessies sluiten"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1093
+#: libs/shell-ui/src/app/SessionPanel.tsx:1109
 msgid "Close session"
 msgstr "Sessie sluiten"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:843
+#: libs/shell-ui/src/app/SessionPanel.tsx:846
 msgid "Close session?"
 msgstr "Sessie sluiten?"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3410
-#: libs/shell-ui/src/app/ShellApp.tsx:3528
-#: libs/shell-ui/src/app/ShellApp.tsx:3529
+#: libs/shell-ui/src/app/ShellApp.tsx:3418
+#: libs/shell-ui/src/app/ShellApp.tsx:3536
+#: libs/shell-ui/src/app/ShellApp.tsx:3537
 msgid "Close tab"
 msgstr "Tabblad sluiten"
 
@@ -559,7 +568,7 @@ msgstr "Sleutel kopiëren"
 msgid "Copy link"
 msgstr "Link kopiëren"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1024
+#: libs/shell-ui/src/app/SessionPanel.tsx:1040
 msgid "Copy path"
 msgstr "Pad kopiëren"
 
@@ -682,7 +691,7 @@ msgstr "uitgeschakeld"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:527
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:527
-#: libs/shell-ui/src/app/ShellApp.tsx:357
+#: libs/shell-ui/src/app/ShellApp.tsx:359
 msgid "Dismiss"
 msgstr "Negeren"
 
@@ -709,7 +718,7 @@ msgstr "Hier neerzetten om van {0} naar {state} te verplaatsen"
 msgid "Due"
 msgstr "Deadline"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:965
+#: libs/shell-ui/src/app/SessionPanel.tsx:968
 msgid "Duplicate session"
 msgstr "Sessie dupliceren"
 
@@ -725,7 +734,7 @@ msgstr "Bewerken"
 msgid "Edit icon"
 msgstr "Icoon bewerken"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:954
+#: libs/shell-ui/src/app/SessionPanel.tsx:957
 msgid "Edit summary…"
 msgstr "Samenvatting bewerken…"
 
@@ -737,7 +746,7 @@ msgstr "leeg"
 msgid "Empty"
 msgstr "Leeg"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:356
+#: libs/shell-ui/src/app/ShellApp.tsx:358
 msgid "Enable"
 msgstr "Inschakelen"
 
@@ -797,7 +806,7 @@ msgstr "Exporteren…"
 msgid "Exported."
 msgstr "Geëxporteerd."
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:938
+#: libs/shell-ui/src/app/SessionPanel.tsx:941
 msgid "F2 · double-click"
 msgstr "F2 · dubbelklik"
 
@@ -814,7 +823,7 @@ msgstr "mislukt"
 msgid "Failing"
 msgstr "Mislukt"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:936
+#: libs/shell-ui/src/app/SessionPanel.tsx:939
 msgid "Faster: F2 on the selected session, or double-click its name"
 msgstr "Sneller: F2 op de geselecteerde sessie of dubbelklik op de naam"
 
@@ -943,7 +952,7 @@ msgstr "GitLab gebruikt je glab-login. Voer glab auth login uit."
 msgid "Hide empty"
 msgstr "Lege verbergen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2853
+#: libs/shell-ui/src/app/ShellApp.tsx:2856
 msgid "Hide sessions"
 msgstr "Sessies verbergen"
 
@@ -959,7 +968,7 @@ msgstr "Hub-URL"
 msgid "Icon"
 msgstr "Pictogram"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1011
+#: libs/shell-ui/src/app/SessionPanel.tsx:1027
 msgid "IDE view"
 msgstr "IDE-weergave"
 
@@ -1169,8 +1178,8 @@ msgstr "Vermeldingen"
 msgid "Merge"
 msgstr "Merge"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1437
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1664
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1475
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1702
 msgid "Merge requests"
 msgstr "Merge-requests"
 
@@ -1198,11 +1207,11 @@ msgstr "Hierheen verplaatsen"
 msgid "Move to"
 msgstr "Verplaatsen naar"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1073
+#: libs/shell-ui/src/app/SessionPanel.tsx:1089
 msgid "Move to new window"
 msgstr "Naar nieuw venster verplaatsen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1057
+#: libs/shell-ui/src/app/SessionPanel.tsx:1073
 msgid "Move to workspace…"
 msgstr "Naar workspace verplaatsen…"
 
@@ -1214,7 +1223,7 @@ msgstr "Omhoog verplaatsen"
 msgid "needs attention"
 msgstr "vraagt aandacht"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1713
+#: libs/shell-ui/src/app/SessionPanel.tsx:1752
 msgid "Needs you"
 msgstr "Wacht op jou"
 
@@ -1230,7 +1239,7 @@ msgstr "Nieuwe reactie"
 msgid "New name for {name}"
 msgstr "Nieuwe naam voor {name}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2626
+#: libs/shell-ui/src/app/SessionPanel.tsx:2677
 msgid "New session"
 msgstr "Nieuwe sessie"
 
@@ -1238,7 +1247,7 @@ msgstr "Nieuwe sessie"
 msgid "New session button"
 msgstr "Knop nieuwe sessie"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2750
+#: libs/shell-ui/src/app/SessionPanel.tsx:2801
 msgid "New session in folder…"
 msgstr "Nieuwe sessie in map…"
 
@@ -1256,7 +1265,7 @@ msgstr "Nieuwe sessie met agent…"
 msgid "New sessions in “{0}” start in this folder. Leave empty for your home directory."
 msgstr "Nieuwe sessies in „{0}“ starten in deze map. Leeg laten voor je homemap."
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:976
+#: libs/shell-ui/src/app/SessionPanel.tsx:979
 msgid "New sub-shell"
 msgstr "Nieuwe subshell"
 
@@ -1461,7 +1470,7 @@ msgstr "Openen"
 msgid "Open {title}"
 msgstr "{title} openen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2730
+#: libs/shell-ui/src/app/SessionPanel.tsx:2781
 msgid "Open a saved workspace set file"
 msgstr "Opgeslagen workspace-setbestand openen"
 
@@ -1520,11 +1529,11 @@ msgstr "Voorbeeld in een tabblad openen"
 msgid "Open sub-shell here"
 msgstr "Sub-shell hier openen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2738
+#: libs/shell-ui/src/app/SessionPanel.tsx:2789
 msgid "Open workspace set from file…"
 msgstr "Workspace-set uit bestand openen…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2400
+#: libs/shell-ui/src/app/SessionPanel.tsx:2451
 msgid "Open…"
 msgstr "Openen…"
 
@@ -1582,7 +1591,7 @@ msgstr "machtigingen:"
 msgid "phones and browsers signed in as the same account can attach"
 msgstr "telefoons en browsers met hetzelfde account kunnen meekijken"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2745
+#: libs/shell-ui/src/app/SessionPanel.tsx:2796
 msgid "Pick a folder — the new session starts in it"
 msgstr "Kies een map — de nieuwe sessie start daarin"
 
@@ -1639,8 +1648,8 @@ msgstr "Publiceren"
 #~ msgid "Publishing \\u2014 connected"
 #~ msgstr "Gepubliceerd \\u2014 verbonden"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1095
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1328
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1128
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1361
 msgid "Pull requests"
 msgstr "Pull requests"
 
@@ -1673,10 +1682,10 @@ msgstr "Recent bijgewerkt"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:840
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:371
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:372
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1355
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1356
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1691
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1692
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1388
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1389
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1729
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1730
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:253
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:380
 msgid "Refresh"
@@ -1764,7 +1773,7 @@ msgstr "Worktree verwijderen"
 msgid "Rename {name}"
 msgstr "{name} hernoemen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1650
+#: libs/shell-ui/src/app/SessionPanel.tsx:1689
 msgid "Rename session"
 msgstr "Sessie hernoemen"
 
@@ -1772,7 +1781,7 @@ msgstr "Sessie hernoemen"
 msgid "Rename workspace…"
 msgstr "Werkruimte hernoemen…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:933
+#: libs/shell-ui/src/app/SessionPanel.tsx:936
 msgid "Rename…"
 msgstr "Hernoemen…"
 
@@ -1800,8 +1809,8 @@ msgstr "Kleur van {tag} resetten"
 msgid "Reset to derived colour ({0})"
 msgstr "Terug naar afgeleide kleur ({0})"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:901
-#: libs/shell-ui/src/app/SessionPanel.tsx:902
+#: libs/shell-ui/src/app/SessionPanel.tsx:904
+#: libs/shell-ui/src/app/SessionPanel.tsx:905
 msgid "Reset to process name"
 msgstr "Terugzetten naar procesnaam"
 
@@ -1852,8 +1861,8 @@ msgstr "Opnieuw verbinden…"
 msgid "Review"
 msgstr "Review"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1431
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1758
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1464
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1796
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:26
 msgid "Review requested"
 msgstr "Review aangevraagd"
@@ -1883,7 +1892,7 @@ msgid "Run the login in a shell, then check again."
 msgstr "Voer de aanmelding uit in een shell en controleer daarna opnieuw."
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:64
-#: libs/shell-ui/src/app/SessionPanel.tsx:2689
+#: libs/shell-ui/src/app/SessionPanel.tsx:2740
 msgid "Running"
 msgstr "Actief"
 
@@ -1899,7 +1908,7 @@ msgstr "gesandboxt — geen machtigingen (geen shell-, bestands- of terminaltoeg
 msgid "Save"
 msgstr "Opslaan"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2396
+#: libs/shell-ui/src/app/SessionPanel.tsx:2447
 msgid "Save workspace set"
 msgstr "Workspace-set opslaan"
 
@@ -1964,8 +1973,8 @@ msgstr "Serveradres"
 #~ msgid "Server URL"
 #~ msgstr "Server-URL"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1686
-#: libs/shell-ui/src/app/SessionPanel.tsx:1688
+#: libs/shell-ui/src/app/SessionPanel.tsx:1725
+#: libs/shell-ui/src/app/SessionPanel.tsx:1727
 msgid "Session actions"
 msgstr "Sessieacties"
 
@@ -1998,7 +2007,7 @@ msgid "Session: {0}"
 msgstr "Sessie: {0}"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:285
-#: libs/shell-ui/src/app/SessionPanel.tsx:2684
+#: libs/shell-ui/src/app/SessionPanel.tsx:2735
 msgid "Sessions"
 msgstr "Sessies"
 
@@ -2025,7 +2034,7 @@ msgid "Set the Jira URL, account email, project keys and an API token in the jir
 msgstr "Stel de Jira-URL, het account-e-mailadres, de projectsleutels en een API-token in onder de jira-sectie van Instellingen → Plugins."
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3142
+#: libs/shell-ui/src/app/ShellApp.tsx:3150
 msgid "Settings"
 msgstr "Instellingen"
 
@@ -2042,7 +2051,7 @@ msgstr "Shell"
 msgid "Shell font"
 msgstr "Shell-lettertype"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2428
+#: libs/shell-ui/src/app/SessionPanel.tsx:2479
 msgid "Show all sessions"
 msgstr "Alle sessies tonen"
 
@@ -2056,7 +2065,7 @@ msgstr "Code tonen"
 msgid "Show diagram"
 msgstr "Diagram tonen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2428
+#: libs/shell-ui/src/app/SessionPanel.tsx:2479
 msgid "Show only sessions that need you"
 msgstr "Alleen sessies tonen die op jou wachten"
 
@@ -2065,7 +2074,7 @@ msgstr "Alleen sessies tonen die op jou wachten"
 msgid "Show scenarios from linked worktrees"
 msgstr "Scenario's uit gekoppelde worktrees tonen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2853
+#: libs/shell-ui/src/app/ShellApp.tsx:2856
 msgid "Show sessions"
 msgstr "Sessies tonen"
 
@@ -2314,7 +2323,7 @@ msgstr "te doen"
 #~ msgid "Tracker"
 #~ msgstr "Tracker"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:988
+#: libs/shell-ui/src/app/SessionPanel.tsx:991
 msgid "Turn into workspace"
 msgstr "Omzetten in werkruimte"
 

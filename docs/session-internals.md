@@ -66,6 +66,13 @@ helpers live in `app/shellCommandSupport.ts`.
   history recall) still runs instead of failing with `command not found`.
   Only commands answering with a message qualify — the control socket does
   not run a replacement command line.
+  The same list is edited from the UI: the session menu's "Add related
+  folder…" (folder dialog, or `FilePickerModal` on the web), the file
+  browser's "Add as related folder" on a folder or its background, and the
+  related-folders section's add row and per-folder remove — all through
+  `relateFolderPatch`/`removeRelatedFolder`. `useRelatedFolderChecks`
+  re-stats the folders and reads their repos on change and every 30 s
+  (`relatedFolderInfo`, runtime state).
 - `axn-broadcast [-t|--to <session>] <line>` — write a line + Enter to every
   session in the per-window broadcast set (`app/broadcastSet.ts`;
   `axn-broadcast-add`/`-rm`/`clear`, `axn-broadcasts` lists it; menu toggle +

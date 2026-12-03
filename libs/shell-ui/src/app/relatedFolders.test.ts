@@ -6,6 +6,7 @@ import {
   missingRelatedFolders,
   normalizeRelatedPath,
   readRelatedFolders,
+  relateFolderPatch,
   removeRelatedFolder,
 } from './relatedFolders';
 
@@ -52,5 +53,22 @@ describe('related folders', () => {
     expect(addRelatedFolder(s, '/w/main')).toEqual(['/w/docs']);
     expect(removeRelatedFolder(s, '/w/docs')).toEqual([]);
     expect(normalizeRelatedPath('  /a/b//  ')).toBe('/a/b');
+  });
+});
+
+describe('relateFolderPatch', () => {
+  it('adds a picked folder, normalized, and marks it existing', () => {
+    const s = session({ cwd: '/w/own', relatedFolders: ['/w/a'], relatedFolderInfo: { '/w/a': { exists: false } } });
+    expect(relateFolderPatch(s, '/w/b/')).toEqual({
+      relatedFolders: ['/w/a', '/w/b'],
+      relatedFolderInfo: { '/w/a': { exists: false }, '/w/b': { exists: true } },
+    });
+  });
+
+  it('is null for a folder already related, the own folder, or a relative path', () => {
+    const s = session({ cwd: '/w/own', relatedFolders: ['/w/a'] });
+    expect(relateFolderPatch(s, '/w/a')).toBeNull();
+    expect(relateFolderPatch(s, '/w/own')).toBeNull();
+    expect(relateFolderPatch(s, 'rel')).toBeNull();
   });
 });
