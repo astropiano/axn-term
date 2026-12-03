@@ -3,7 +3,7 @@ msgstr ""
 "Language: fr\n"
 
 #. placeholder {0}: hiddenRunning.length
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:864
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:849
 msgid "{0, plural, one {# running scenario is hidden by the worktree filter — show worktrees} other {# running scenarios are hidden by the worktree filter — show worktrees}}"
 msgstr "{0, plural, one {# scénario en cours est masqué par le filtre de worktrees — afficher les worktrees} other {# scénarios en cours sont masqués par le filtre de worktrees — afficher les worktrees}}"
 
@@ -69,6 +69,14 @@ msgstr "il y a {days} j"
 #: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:22
 msgid "{h}h ago"
 msgstr "il y a {h} h"
+
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1962
+msgid "{hiddenCount, plural, one {# merge request is hidden by the filters — show} other {# merge requests are hidden by the filters — show}}"
+msgstr "{hiddenCount, plural, one {# demande de fusion est masquée par les filtres — afficher} other {# demandes de fusion sont masquées par les filtres — afficher}}"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1511
+msgid "{hiddenCount, plural, one {# pull request is hidden by the filters — show} other {# pull requests are hidden by the filters — show}}"
+msgstr "{hiddenCount, plural, one {# demande de tirage est masquée par les filtres — afficher} other {# demandes de tirage sont masquées par les filtres — afficher}}"
 
 #: libs/shell-ui/src/app/session-plugins/TagColorInput.tsx:72
 msgid "{label} (hex)"
@@ -223,8 +231,8 @@ msgstr "M'assigner"
 msgid "Assigned"
 msgstr "Assigné"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1465
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1897
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1568
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2010
 msgid "Assigned to me / authored without assignee"
 msgstr "Assignées à moi / créées sans assigné"
 
@@ -411,14 +419,14 @@ msgstr "Écritures du presse-papiers par les programmes"
 
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:494
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:495
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:848
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:849
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1407
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1408
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1848
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1849
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:833
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:834
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:377
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:377
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1495
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1496
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1946
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1947
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:200
@@ -697,7 +705,7 @@ msgstr "Ignorer"
 
 #: libs/shell-ui/src/app/session-plugins/docker.tsx:574
 #: libs/shell-ui/src/app/session-plugins/docker.tsx:589
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:340
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:341
 msgid "Docker"
 msgstr "Docker"
 
@@ -851,7 +859,7 @@ msgstr "Filtrer par tag : {tag}"
 #~ msgid "Filter cards"
 #~ msgstr "Filtrer les cartes"
 
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:345
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:346
 msgid "Filter containers…"
 msgstr "Filtrer les conteneurs…"
 
@@ -859,11 +867,19 @@ msgstr "Filtrer les conteneurs…"
 msgid "Filter drafts…"
 msgstr "Filtrer les brouillons…"
 
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1885
+msgid "Filter merge requests…"
+msgstr "Filtrer les demandes de fusion…"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:873
 msgid "Filter plugins…"
 msgstr "Filtrer les plugins…"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:771
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1434
+msgid "Filter pull requests…"
+msgstr "Filtrer les demandes de tirage…"
+
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:756
 msgid "Filter scenarios…"
 msgstr "Filtrer les scénarios…"
 
@@ -957,9 +973,22 @@ msgstr "GitLab utilise votre connexion glab. Lancez glab auth login."
 msgid "Go to page"
 msgstr "Aller à la page"
 
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1454
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1905
+msgid "Hide drafts"
+msgstr "Masquer les brouillons"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:484
 msgid "Hide empty"
 msgstr "Masquer les vides"
+
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1913
+msgid "Hide merge requests with no activity for {staleDays} days"
+msgstr "Masquer les demandes de fusion sans activité depuis {staleDays} jours"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1462
+msgid "Hide pull requests with no activity for {staleDays} days"
+msgstr "Masquer les demandes de tirage sans activité depuis {staleDays} jours"
 
 #: libs/shell-ui/src/app/ShellApp.tsx:2874
 msgid "Hide sessions"
@@ -1111,8 +1140,8 @@ msgstr "Liste"
 msgid "List the projects or groups whose issue boards you want under boards in the glab-issues settings."
 msgstr "Indiquez les projets ou groupes dont vous voulez les tableaux d'issues sous boards dans les réglages glab-issues."
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:777
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:778
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:762
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:763
 msgid "List view"
 msgstr "Vue liste"
 
@@ -1187,8 +1216,8 @@ msgstr "Mentions"
 msgid "Merge"
 msgstr "Fusion"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1585
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1812
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1601
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1873
 msgid "Merge requests"
 msgstr "Merge requests"
 
@@ -1459,11 +1488,11 @@ msgstr "Sur le même Wi-Fi, l'app axn-term trouve ce bureau toute seule. Ailleur
 msgid "Only from the focused terminal"
 msgstr "Uniquement depuis le terminal actif"
 
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:351
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:352
 msgid "Only list running containers"
 msgstr "N'afficher que les conteneurs en cours"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:803
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:788
 msgid "Only list running scenarios"
 msgstr "N'afficher que les scénarios en cours"
 
@@ -1669,8 +1698,8 @@ msgstr "Publication"
 #~ msgid "Publishing \\u2014 connected"
 #~ msgstr "Publi\\u00e9 \\u2014 connect\\u00e9"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1138
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1371
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1155
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1422
 msgid "Pull requests"
 msgstr "Pull requests"
 
@@ -1699,14 +1728,14 @@ msgstr "Prête à fusionner"
 msgid "Recently updated"
 msgstr "Mis à jour récemment"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:839
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:840
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:371
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:824
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:825
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:372
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1398
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1399
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1839
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1840
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:373
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1486
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1487
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1937
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1938
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:253
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:380
 msgid "Refresh"
@@ -1882,8 +1911,8 @@ msgstr "Nouvelle tentative…"
 msgid "Review"
 msgstr "Revue"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1474
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1906
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1578
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2020
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:26
 msgid "Review requested"
 msgstr "Revue demandée"
@@ -2090,12 +2119,33 @@ msgstr "Afficher le code"
 msgid "Show diagram"
 msgstr "Afficher le diagramme"
 
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1454
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1905
+msgid "Show drafts"
+msgstr "Afficher les brouillons"
+
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1958
+msgid "Show drafts and inactive merge requests"
+msgstr "Afficher les brouillons et les demandes de fusion inactives"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1507
+msgid "Show drafts and inactive pull requests"
+msgstr "Afficher les brouillons et les demandes de tirage inactives"
+
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1913
+msgid "Show inactive merge requests"
+msgstr "Afficher les demandes de fusion inactives"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1462
+msgid "Show inactive pull requests"
+msgstr "Afficher les demandes de tirage inactives"
+
 #: libs/shell-ui/src/app/SessionPanel.tsx:2478
 msgid "Show only sessions that need you"
 msgstr "Afficher uniquement les sessions qui vous attendent"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:815
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:860
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:800
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:845
 msgid "Show scenarios from linked worktrees"
 msgstr "Afficher les scénarios des worktrees liés"
 
@@ -2107,7 +2157,7 @@ msgstr "Afficher les sessions"
 msgid "Show this plugin's status as an accordion in the session panel, or keep only its rail icon."
 msgstr "Afficher l'état de ce plugin en accordéon dans le panneau des sessions, ou ne garder que son icône dans le rail."
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:816
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:801
 msgid "Show worktree scenarios"
 msgstr "Afficher les scénarios de worktree"
 
@@ -2138,6 +2188,21 @@ msgstr "Connecté en tant que {0}"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:472
 msgid "Sort"
 msgstr "Tri"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1440
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1891
+msgid "Sort: attention first"
+msgstr "Tri : priorité d'abord"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1442
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1893
+msgid "Sort: newest first"
+msgstr "Tri : plus récentes d'abord"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1443
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1894
+msgid "Sort: oldest first"
+msgstr "Tri : plus anciennes d'abord"
 
 #. placeholder {0}: target.key
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx:410
@@ -2227,8 +2292,8 @@ msgstr "Tag plus utilisé — cliquer pour effacer"
 msgid "Tag session"
 msgstr "Taguer la session"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:790
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:791
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:775
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:776
 msgid "Tag tree view"
 msgstr "Vue arborescence des tags"
 

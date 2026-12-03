@@ -3,7 +3,7 @@ msgstr ""
 "Language: zh\n"
 
 #. placeholder {0}: hiddenRunning.length
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:864
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:849
 msgid "{0, plural, one {# running scenario is hidden by the worktree filter — show worktrees} other {# running scenarios are hidden by the worktree filter — show worktrees}}"
 msgstr "{0, plural, other {# 个正在运行的场景被工作树过滤器隐藏 — 显示工作树}}"
 
@@ -69,6 +69,14 @@ msgstr "{days} 天前"
 #: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:22
 msgid "{h}h ago"
 msgstr "{h} 小时前"
+
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1962
+msgid "{hiddenCount, plural, one {# merge request is hidden by the filters — show} other {# merge requests are hidden by the filters — show}}"
+msgstr "{hiddenCount, plural, other {# 个合并请求被筛选器隐藏 — 显示}}"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1511
+msgid "{hiddenCount, plural, one {# pull request is hidden by the filters — show} other {# pull requests are hidden by the filters — show}}"
+msgstr "{hiddenCount, plural, other {# 个拉取请求被筛选器隐藏 — 显示}}"
 
 #: libs/shell-ui/src/app/session-plugins/TagColorInput.tsx:72
 msgid "{label} (hex)"
@@ -223,8 +231,8 @@ msgstr "分配给我"
 msgid "Assigned"
 msgstr "已分配"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1465
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1897
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1568
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2010
 msgid "Assigned to me / authored without assignee"
 msgstr "分配给我 / 无受理人由我创建"
 
@@ -411,14 +419,14 @@ msgstr "程序写入剪贴板"
 
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:494
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:495
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:848
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:849
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:376
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1407
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1408
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1848
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1849
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:833
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:834
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:377
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:377
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1495
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1496
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1946
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1947
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:200
@@ -697,7 +705,7 @@ msgstr "忽略"
 
 #: libs/shell-ui/src/app/session-plugins/docker.tsx:574
 #: libs/shell-ui/src/app/session-plugins/docker.tsx:589
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:340
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:341
 msgid "Docker"
 msgstr "Docker"
 
@@ -851,7 +859,7 @@ msgstr "按标签筛选：{tag}"
 #~ msgid "Filter cards"
 #~ msgstr "筛选卡片"
 
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:345
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:346
 msgid "Filter containers…"
 msgstr "筛选容器…"
 
@@ -859,11 +867,19 @@ msgstr "筛选容器…"
 msgid "Filter drafts…"
 msgstr "筛选草稿…"
 
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1885
+msgid "Filter merge requests…"
+msgstr "筛选合并请求…"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:873
 msgid "Filter plugins…"
 msgstr "筛选插件…"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:771
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1434
+msgid "Filter pull requests…"
+msgstr "筛选拉取请求…"
+
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:756
 msgid "Filter scenarios…"
 msgstr "筛选场景…"
 
@@ -957,9 +973,22 @@ msgstr "GitLab 使用你的 glab 登录。运行 glab auth login。"
 msgid "Go to page"
 msgstr "跳转到页面"
 
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1454
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1905
+msgid "Hide drafts"
+msgstr "隐藏草稿"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:484
 msgid "Hide empty"
 msgstr "隐藏空列"
+
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1913
+msgid "Hide merge requests with no activity for {staleDays} days"
+msgstr "隐藏 {staleDays} 天无活动的合并请求"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1462
+msgid "Hide pull requests with no activity for {staleDays} days"
+msgstr "隐藏 {staleDays} 天无活动的拉取请求"
 
 #: libs/shell-ui/src/app/ShellApp.tsx:2874
 msgid "Hide sessions"
@@ -1111,8 +1140,8 @@ msgstr "列表"
 msgid "List the projects or groups whose issue boards you want under boards in the glab-issues settings."
 msgstr "在 glab-issues 设置的 boards 中列出要显示其议题看板的项目或群组。"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:777
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:778
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:762
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:763
 msgid "List view"
 msgstr "列表视图"
 
@@ -1187,8 +1216,8 @@ msgstr "提及"
 msgid "Merge"
 msgstr "合并"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1585
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1812
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1601
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1873
 msgid "Merge requests"
 msgstr "合并请求"
 
@@ -1459,11 +1488,11 @@ msgstr "在同一 Wi-Fi 下，axn-term 应用会自动找到这台电脑。在�
 msgid "Only from the focused terminal"
 msgstr "仅限获得焦点的终端"
 
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:351
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:352
 msgid "Only list running containers"
 msgstr "仅显示运行中的容器"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:803
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:788
 msgid "Only list running scenarios"
 msgstr "仅显示运行中的场景"
 
@@ -1669,8 +1698,8 @@ msgstr "发布"
 #~ msgid "Publishing \\u2014 connected"
 #~ msgstr "\\u5df2\\u53d1\\u5e03 \\u2014 \\u5df2\\u8fde\\u63a5"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1138
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1371
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1155
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1422
 msgid "Pull requests"
 msgstr "拉取请求"
 
@@ -1699,14 +1728,14 @@ msgstr "可合并"
 msgid "Recently updated"
 msgstr "最近更新"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:839
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:840
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:371
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:824
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:825
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:372
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1398
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1399
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1839
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1840
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:373
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1486
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1487
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1937
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1938
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:253
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:380
 msgid "Refresh"
@@ -1882,8 +1911,8 @@ msgstr "…"
 msgid "Review"
 msgstr "评审"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1474
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1906
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1578
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2020
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:26
 msgid "Review requested"
 msgstr "请求审阅"
@@ -2090,12 +2119,33 @@ msgstr "显示代码"
 msgid "Show diagram"
 msgstr "显示图"
 
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1454
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1905
+msgid "Show drafts"
+msgstr "显示草稿"
+
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1958
+msgid "Show drafts and inactive merge requests"
+msgstr "显示草稿和非活动的合并请求"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1507
+msgid "Show drafts and inactive pull requests"
+msgstr "显示草稿和非活动的拉取请求"
+
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1913
+msgid "Show inactive merge requests"
+msgstr "显示非活动的合并请求"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1462
+msgid "Show inactive pull requests"
+msgstr "显示非活动的拉取请求"
+
 #: libs/shell-ui/src/app/SessionPanel.tsx:2478
 msgid "Show only sessions that need you"
 msgstr "仅显示需要处理的会话"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:815
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:860
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:800
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:845
 msgid "Show scenarios from linked worktrees"
 msgstr "显示链接工作树的场景"
 
@@ -2107,7 +2157,7 @@ msgstr "显示会话"
 msgid "Show this plugin's status as an accordion in the session panel, or keep only its rail icon."
 msgstr "将此插件的状态以折叠面板显示在会话面板中，或仅保留其侧栏图标。"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:816
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:801
 msgid "Show worktree scenarios"
 msgstr "显示工作树场景"
 
@@ -2138,6 +2188,21 @@ msgstr "已登录为 {0}"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:472
 msgid "Sort"
 msgstr "排序"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1440
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1891
+msgid "Sort: attention first"
+msgstr "排序：优先需关注"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1442
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1893
+msgid "Sort: newest first"
+msgstr "排序：最新优先"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1443
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1894
+msgid "Sort: oldest first"
+msgstr "排序：最早优先"
 
 #. placeholder {0}: target.key
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx:410
@@ -2227,8 +2292,8 @@ msgstr "标签已不再使用 — 点击清除"
 msgid "Tag session"
 msgstr "为会话添加标签"
 
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:790
-#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:791
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:775
+#: libs/shell-ui/src/app/session-plugins/axnDev.tsx:776
 msgid "Tag tree view"
 msgstr "标签树视图"
 
