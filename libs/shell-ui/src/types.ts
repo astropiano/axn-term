@@ -270,6 +270,12 @@ export interface PluginTabSet {
   activeTab?: string;
 }
 
+/** A related folder as checked on disk; `repo` when it is a git checkout. */
+export interface RelatedFolderInfo {
+  exists: boolean;
+  repo?: RepoInfo;
+}
+
 export interface ShellSession {
   id: string;
   workspaceId: string;
@@ -326,6 +332,14 @@ export interface ShellSession {
   agentInput?: string;
   process?: string;
   repo?: RepoInfo;
+  /**
+   * Folders related to this session (another checkout, a sibling MR's
+   * worktree) — absolute paths, saved with the session. Read them through
+   * `readRelatedFolders`, never directly: it drops the ones that are gone.
+   */
+  relatedFolders?: string[];
+  /** What the last check found for each related folder (re-checked, like `repo`; no eager save). */
+  relatedFolderInfo?: Record<string, RelatedFolderInfo>;
   editors?: EditorTab[];
   activeTab?: string;
   pluginState?: Record<string, unknown>;

@@ -129,6 +129,8 @@ import { ptyIdOf } from '../types';
 import { CloseConfirmModal } from './CloseConfirmModal';
 import { TabContextMenu } from './TabContextMenu';
 import { useSessionCommands } from './useSessionCommands';
+import { useRelatedFolderChecks } from './useRelatedFolderChecks';
+import { relateFolderPatch } from './relatedFolders';
 import { SessionTabStrip, tabFileLabel } from './SessionTabStrip';
 import { tabStripTabClasses } from './tabStyles';
 import { TabStrip } from './TabStrip';
@@ -1704,6 +1706,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
     tearOffSession: canTearOff ? tearOffSession : undefined,
     selectSession: goToSession,
   });
+  useRelatedFolderChecks(sessions, backend, updateSession);
 
   // Sessions whose PTY just spawned, waiting for plugin settings to load
   // before their onSessionOpen hooks may run.
@@ -2897,6 +2900,11 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
                         onOpenFile={(path) => openEditor(session.id, path)}
                         onPreviewFile={(path) => openPreview(session.id, path)}
                         onIdeRequest={(dirPath) => openIde(session.id, dirPath)}
+                        onAddRelatedFolder={(dirPath) => {
+                          const live = sessionsRef.current.find((x) => x.id === session.id) ?? session;
+                          const patch = relateFolderPatch(live, dirPath);
+                          if (patch) updateSession(session.id, patch);
+                        }}
                       />
                     ) : ed.kind === 'preview' ? (
                       <PreviewView

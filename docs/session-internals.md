@@ -54,6 +54,25 @@ helpers live in `app/shellCommandSupport.ts`.
   terminal, else first tab matching 1-based index, kind (`git`, `editor`,
   `shell`, `preview`, `browser`), id prefix, or label/path basename. Also
   selects the session and dismisses a covering plugin view.
+- `axn-relate add|remove [path]` — the session's `relatedFolders`
+  (`app/relatedFolders.ts`): `add` stat's the path against the PTY's live
+  cwd and takes only a directory; `remove` also matches a gone folder as
+  typed; bare `axn-relate` lists them. Completion offers the subcommands,
+  then directories (`add`) or the stored folders (`remove`). It is also a
+  real executable: every PTY's `PATH` ends with `$AXN_TERM_STATE_DIR/bin`,
+  where the host writes one `sh` shim per `COMMAND_SHIMS` entry
+  (`pty.rs`) that forwards to `axn-term session command`. A line the
+  interceptor lost track of (an arrow key, an accepted zsh autosuggestion,
+  history recall) still runs instead of failing with `command not found`.
+  Only commands answering with a message qualify — the control socket does
+  not run a replacement command line.
+  The same list is edited from the UI: the session menu's "Add related
+  folder…" (folder dialog, or `FilePickerModal` on the web), the file
+  browser's "Add as related folder" on a folder or its background, and the
+  related-folders section's add row and per-folder remove — all through
+  `relateFolderPatch`/`removeRelatedFolder`. `useRelatedFolderChecks`
+  re-stats the folders and reads their repos on change and every 30 s
+  (`relatedFolderInfo`, runtime state).
 - `axn-broadcast [-t|--to <session>] <line>` — write a line + Enter to every
   session in the per-window broadcast set (`app/broadcastSet.ts`;
   `axn-broadcast-add`/`-rm`/`clear`, `axn-broadcasts` lists it; menu toggle +
