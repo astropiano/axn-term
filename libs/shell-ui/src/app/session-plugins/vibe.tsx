@@ -468,6 +468,9 @@ function VibeTasks({ ctx }: { ctx: SessionViewContext & PluginApi }): ReactNode 
   const tasks = getVibeState(ctx).tasks ?? [];
   const { completed } = useMemo(() => computeTaskState(tasks), [tasks]);
 
+  // Tasks belong to the vibe process — a stale list must not render under
+  // another foreground program.
+  if (!isVibeSession(ctx.getSession())) return null;
   if (tasks.length === 0) return null;
 
   return (
@@ -705,9 +708,16 @@ export const vibePlugin: SessionViewPlugin = {
       }
     }
 
-    const markerFound = TASK_UPDATE_MARKER.test(text);
-    if (markerFound) {
-      taskParsePending.set(ctx.session.id, TASK_PARSE_CHUNKS);
+    // Task parsing is bound to the vibe process: another agent's "updated
+    // todo list" (devin's todo block uses the same symbols) must not feed
+    // vibe's list — that is how two task lists ended up on one card.
+    if (!isActive) {
+      taskParsePending.delete(ctx.session.id);
+    } else {
+      const markerFound = TASK_UPDATE_MARKER.test(text);
+      if (markerFound) {
+        taskParsePending.set(ctx.session.id, TASK_PARSE_CHUNKS);
+      }
     }
     const pending = taskParsePending.get(ctx.session.id) ?? 0;
     if (pending > 0) {
