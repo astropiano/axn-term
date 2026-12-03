@@ -95,7 +95,7 @@ msgid "{n} files"
 msgstr "{n} bestanden"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:140
-#: libs/shell-ui/src/app/ShellApp.tsx:3519
+#: libs/shell-ui/src/app/ShellApp.tsx:3537
 msgid "{name} · diagram {n}"
 msgstr "{name} · diagram {n}"
 
@@ -430,9 +430,9 @@ msgstr "Sessie sluiten"
 msgid "Close session?"
 msgstr "Sessie sluiten?"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3410
-#: libs/shell-ui/src/app/ShellApp.tsx:3528
-#: libs/shell-ui/src/app/ShellApp.tsx:3529
+#: libs/shell-ui/src/app/ShellApp.tsx:3428
+#: libs/shell-ui/src/app/ShellApp.tsx:3546
+#: libs/shell-ui/src/app/ShellApp.tsx:3547
 msgid "Close tab"
 msgstr "Tabblad sluiten"
 
@@ -972,7 +972,7 @@ msgstr "Merge requests zonder activiteit gedurende {staleDays} dagen verbergen"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "Pull requests zonder activiteit gedurende {staleDays} dagen verbergen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2853
+#: libs/shell-ui/src/app/ShellApp.tsx:2871
 msgid "Hide sessions"
 msgstr "Sessies verbergen"
 
@@ -2032,7 +2032,7 @@ msgid "Set the Jira URL, account email, project keys and an API token in the jir
 msgstr "Stel de Jira-URL, het account-e-mailadres, de projectsleutels en een API-token in onder de jira-sectie van Instellingen → Plugins."
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3142
+#: libs/shell-ui/src/app/ShellApp.tsx:3160
 msgid "Settings"
 msgstr "Instellingen"
 
@@ -2093,7 +2093,7 @@ msgstr "Alleen sessies tonen die op jou wachten"
 msgid "Show scenarios from linked worktrees"
 msgstr "Scenario's uit gekoppelde worktrees tonen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2853
+#: libs/shell-ui/src/app/ShellApp.tsx:2871
 msgid "Show sessions"
 msgstr "Sessies tonen"
 
