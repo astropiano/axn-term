@@ -213,7 +213,13 @@ the panel filter matches — only placed fields are searched. Built-in ids:
   plugins publish ticket keys spotted in MR/PR titles via their
   `ticket-regex` setting — first capture group, else the whole match,
   uppercased; `extractTicketFromTitle`). Other plugins read them through
-  `ctx.getOtherIdentifiers` (never their own — no cycles).
+  `ctx.getOtherIdentifiers` (never their own — no cycles). An identifier
+  has an optional `kind` (`ticket`, also when absent, or `branch`) and
+  `data`. The core publishes a `branch` identifier per checkout a session
+  works in — its own and each existing related folder
+  (`app/sessionBranches.ts`: `value` = branch, `data` = `root`, `remote`,
+  `folder`) — read with `ctx.getSessionIdentifiers('branch')`; without a
+  kind, `getSessionIdentifiers()` returns the ticket identifiers as before.
 - `textTargets: { scan?(text, settings), fromUrl?(url, settings) }` +
   `targetActions(target, ctx)` — things a plugin recognizes in text the
   app shows (`app/textTargets.ts`), with a hover card of actions. Readers
@@ -320,10 +326,12 @@ lifecycle code. Example: `plugins/axn-dev-scenarios.mjs`.
 `index.html`) run in `sandbox="allow-scripts"` iframes — opaque origin, no
 app DOM/storage/Tauri. The frames are `srcdoc` documents and inherit the
 shipped webview's CSP (`tauri.conf.json` `app.security.csp`), so it must
-stay a superset of their own policy (`sandbox.tsx::frameDoc` — inline +
-`https:` scripts); `dangerousDisableAssetCspModification` keeps Tauri from
+stay a superset of their own policy (`sandbox.tsx::frameDoc` — inline and
+`blob:` scripts); `dangerousDisableAssetCspModification` keeps Tauri from
 appending per-script hashes, which would disable `'unsafe-inline'` for
-those frames. The only channel is the postMessage contract in
+those frames. Remote (`https:`) scripts are not allowed — bundle
+everything into `plugin.mjs` / `index.html` (styles, images, fonts and
+`fetch` may still use `https:`). The only channel is the postMessage contract in
 `libs/plugin-sdk`: `contract.ts` wire format (`{ axn: 'plugin-v1' }`,
 `AXN_PLUGIN_API_VERSION`), `api.ts` public types, `hooks.ts` the agent-hook
 contract, `shim.js` the client inlined as `window.axn` (injected — plugin
@@ -481,10 +489,19 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   session with agent…" menus, the rail bot view. `pluginState.agents.persona`
   stamps the session's badge.
 - **glab-mr** / **gh-pr** (opt-in) — GitLab/GitLab MR + GitHub PR
-  tracking via `glab`/`gh`. Per session: branch-scoped list + per-item
-  detail calls (glab: `head_pipeline.status` + discussions → `openThreads`;
-  gh: one batched GraphQL `reviewThreads.isResolved`) when the signature
-  changes or cache is >5 min stale; results in `pluginState` `*.mrs`/`*.prs`.
+  tracking via `glab`/`gh`. gh-pr, per session: branch-scoped list + one
+  batched GraphQL `reviewThreads.isResolved` when the signature changes or
+  cache is >5 min stale, through `runForgeRefresh` (3 at a time, one per
+  session). glab-mr fetches in one place, the rail: `syncSessionMrs` reads
+  every session's `branch` identifiers (own + related folders), asks GitLab
+  for the open and merged MRs of those branches in one GraphQL query per
+  batch of 8 projects (`branchMrsCommand`; discussions through the same
+  cache as the overview), and writes each session's result — only when it
+  changed — into `pluginState` `mrs`/`merged`/`related[<path>]`. It runs
+  after every overview poll, when a branch or the session/folder set
+  changes, and (throttled to 30 s) when a terminal prints. A merged branch
+  is confirmed locally (`git merge-base --is-ancestor`, cached while the
+  repo and candidates stand). Results in `pluginState` `*.mrs`/`*.prs`.
   App-wide poll on `*.refresh-interval-seconds` (120): glab GraphQL
   assigned+authored+review lists (discussions in batches of 8 for changed
   counters); gh `is:pr is:open` searches sized under the 500k-node limit.

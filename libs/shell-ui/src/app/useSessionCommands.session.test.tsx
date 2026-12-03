@@ -515,3 +515,56 @@ describe('app-level axn-session create', () => {
     }
   });
 });
+
+describe('axn-relate', () => {
+  it('add relates an existing folder (relative to the live cwd) or the current folder', async () => {
+    await mount([{ ...session('s-1'), cwd: '/home/u/other' }]);
+    await expect(dispatch('s-1', 'axn-relate add src')).resolves.toBe(echoReply('axn-relate: added /home/u/proj/src'));
+    expect(deps.updateSession).toHaveBeenCalledWith('s-1', {
+      relatedFolders: ['/home/u/proj/src'],
+      relatedFolderInfo: { '/home/u/proj/src': { exists: true } },
+    });
+  });
+
+  it('add refuses a path that is not a folder', async () => {
+    await mount([session('s-1')]);
+    await expect(dispatch('s-1', 'axn-relate add nope')).resolves.toBe(echoReply('axn-relate: not a folder: nope'));
+    expect(deps.updateSession).not.toHaveBeenCalled();
+  });
+
+  it('add says so when the folder is already related', async () => {
+    await mount([{ ...session('s-1'), relatedFolders: ['/home/u/proj/src'] }]);
+    await expect(dispatch('s-1', 'axn-relate add src')).resolves.toBe(
+      echoReply('axn-relate: already related: /home/u/proj/src'),
+    );
+    expect(deps.updateSession).not.toHaveBeenCalled();
+  });
+
+  it('remove takes an existing or a gone folder, and lists show gone ones with !', async () => {
+    await mount([
+      {
+        ...session('s-1'),
+        relatedFolders: ['/home/u/proj/src', '/gone/spike'],
+        relatedFolderInfo: { '/home/u/proj/src': { exists: true }, '/gone/spike': { exists: false } },
+      },
+    ]);
+    await expect(dispatch('s-1', 'axn-relate')).resolves.toBe(echoReply('  /home/u/proj/src\n! /gone/spike'));
+    await expect(dispatch('s-1', 'axn-relate remove /gone/spike')).resolves.toBe(
+      echoReply('axn-relate: removed /gone/spike'),
+    );
+    expect(deps.updateSession).toHaveBeenCalledWith('s-1', {
+      relatedFolders: ['/home/u/proj/src'],
+      relatedFolderInfo: { '/home/u/proj/src': { exists: true } },
+    });
+    await expect(dispatch('s-1', 'axn-relate remove /elsewhere')).resolves.toBe(
+      echoReply('axn-relate: not a related folder: /elsewhere'),
+    );
+  });
+
+  it('explains its usage on an unknown subcommand', async () => {
+    await mount([session('s-1')]);
+    await expect(dispatch('s-1', 'axn-relate --add')).resolves.toBe(
+      echoReply('usage: axn-relate [add|remove] [path]  (no path: the current folder)'),
+    );
+  });
+});

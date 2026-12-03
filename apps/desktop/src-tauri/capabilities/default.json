@@ -1,86 +1,441 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for main and secondary application windows and the macOS Preferences window (settings), which renders the same settings UI",
+  "description": "The app's own windows (main, w-*, and the macOS Preferences window `settings`) on the local origin: fs/dialog/window plugins and every non-exec app command. fs writes have no static allow: only the app's own dirs (granted at startup in lib.rs), user-chosen fileAccessRoots and dialog-picked files are writable, and the deny list (persistence paths) beats every grant.",
+  "local": true,
   "windows": [
     "main",
     "w-*",
-    "settings",
-    "dev-settings"
+    "settings"
   ],
   "permissions": [
     "core:default",
     "opener:default",
     "opener:allow-open-path",
     "fs:default",
-    "fs:scope-home",
-    "fs:allow-read-text-file",
+    {
+      "identifier": "fs:allow-read-text-file",
+      "allow": [
+        {
+          "path": "$HOME"
+        },
+        {
+          "path": "$HOME/*"
+        }
+      ]
+    },
     {
       "identifier": "fs:allow-write-text-file",
       "deny": [
-        { "path": "$HOME/.ssh" },
-        { "path": "$HOME/.ssh/**" },
-        { "path": "$HOME/.gnupg" },
-        { "path": "$HOME/.gnupg/**" },
-        { "path": "$HOME/.profile" },
-        { "path": "$HOME/.bashrc" },
-        { "path": "$HOME/.bash_profile" },
-        { "path": "$HOME/.bash_login" },
-        { "path": "$HOME/.bash_logout" },
-        { "path": "$HOME/.zshenv" },
-        { "path": "$HOME/.zshrc" },
-        { "path": "$HOME/.zprofile" },
-        { "path": "$HOME/.zlogin" },
-        { "path": "$HOME/.zlogout" },
-        { "path": "$HOME/.config/fish" },
-        { "path": "$HOME/.config/fish/**" },
-        { "path": "$HOME/.config/autostart" },
-        { "path": "$HOME/.config/autostart/**" },
-        { "path": "$HOME/.config/systemd" },
-        { "path": "$HOME/.config/systemd/**" },
-        { "path": "$HOME/Library/LaunchAgents" },
-        { "path": "$HOME/Library/LaunchAgents/**" },
-        { "path": "$HOME/.gitconfig" },
-        { "path": "$HOME/.config/git" },
-        { "path": "$HOME/.config/git/**" },
-        { "path": "**/.git" },
-        { "path": "**/.git/**" }
+        {
+          "path": "$HOME/.ssh"
+        },
+        {
+          "path": "$HOME/.ssh/**"
+        },
+        {
+          "path": "$HOME/.gnupg"
+        },
+        {
+          "path": "$HOME/.gnupg/**"
+        },
+        {
+          "path": "$HOME/.config"
+        },
+        {
+          "path": "$HOME/.config/**"
+        },
+        {
+          "path": "$HOME/.local"
+        },
+        {
+          "path": "$HOME/.local/**"
+        },
+        {
+          "path": "$HOME/.cargo"
+        },
+        {
+          "path": "$HOME/.cargo/**"
+        },
+        {
+          "path": "$HOME/.kde"
+        },
+        {
+          "path": "$HOME/.kde/**"
+        },
+        {
+          "path": "$HOME/.kde4"
+        },
+        {
+          "path": "$HOME/.kde4/**"
+        },
+        {
+          "path": "$HOME/bin"
+        },
+        {
+          "path": "$HOME/bin/**"
+        },
+        {
+          "path": "$HOME/Library/LaunchAgents"
+        },
+        {
+          "path": "$HOME/Library/LaunchAgents/**"
+        },
+        {
+          "path": "$HOME/Library/LaunchDaemons"
+        },
+        {
+          "path": "$HOME/Library/LaunchDaemons/**"
+        },
+        {
+          "path": "$HOME/Library/StartupItems"
+        },
+        {
+          "path": "$HOME/Library/StartupItems/**"
+        },
+        {
+          "path": "$HOME/AppData/Roaming/Microsoft/Windows/Start Menu"
+        },
+        {
+          "path": "$HOME/AppData/Roaming/Microsoft/Windows/Start Menu/**"
+        },
+        {
+          "path": "$HOME/.profile"
+        },
+        {
+          "path": "$HOME/.bashrc"
+        },
+        {
+          "path": "$HOME/.bash_profile"
+        },
+        {
+          "path": "$HOME/.bash_login"
+        },
+        {
+          "path": "$HOME/.bash_logout"
+        },
+        {
+          "path": "$HOME/.bash_aliases"
+        },
+        {
+          "path": "$HOME/.zshenv"
+        },
+        {
+          "path": "$HOME/.zshrc"
+        },
+        {
+          "path": "$HOME/.zprofile"
+        },
+        {
+          "path": "$HOME/.zlogin"
+        },
+        {
+          "path": "$HOME/.zlogout"
+        },
+        {
+          "path": "$HOME/.cshrc"
+        },
+        {
+          "path": "$HOME/.tcshrc"
+        },
+        {
+          "path": "$HOME/.login"
+        },
+        {
+          "path": "$HOME/.logout"
+        },
+        {
+          "path": "$HOME/.kshrc"
+        },
+        {
+          "path": "$HOME/.mkshrc"
+        },
+        {
+          "path": "$HOME/.inputrc"
+        },
+        {
+          "path": "$HOME/.pam_environment"
+        },
+        {
+          "path": "$HOME/.xprofile"
+        },
+        {
+          "path": "$HOME/.xinitrc"
+        },
+        {
+          "path": "$HOME/.xsession"
+        },
+        {
+          "path": "$HOME/.xsessionrc"
+        },
+        {
+          "path": "$HOME/.xserverrc"
+        },
+        {
+          "path": "$HOME/.Xresources"
+        },
+        {
+          "path": "$HOME/.Xdefaults"
+        },
+        {
+          "path": "$HOME/.gitconfig"
+        },
+        {
+          "path": "$HOME/.npmrc"
+        },
+        {
+          "path": "$HOME/.yarnrc"
+        },
+        {
+          "path": "$HOME/.pypirc"
+        },
+        {
+          "path": "$HOME/.netrc"
+        },
+        {
+          "path": "$HOME/.curlrc"
+        },
+        {
+          "path": "$HOME/.wgetrc"
+        },
+        {
+          "path": "$HOME/.vimrc"
+        },
+        {
+          "path": "$HOME/.exrc"
+        },
+        {
+          "path": "$HOME/.gvimrc"
+        },
+        {
+          "path": "$HOME/.tmux.conf"
+        },
+        {
+          "path": "$HOME/.screenrc"
+        },
+        {
+          "path": "**/.git"
+        },
+        {
+          "path": "**/.git/**"
+        },
+        {
+          "path": "**/*.desktop"
+        }
       ]
     },
-    "fs:allow-watch",
+    {
+      "identifier": "fs:allow-watch",
+      "allow": [
+        {
+          "path": "$HOME"
+        },
+        {
+          "path": "$HOME/*"
+        }
+      ]
+    },
     "fs:allow-unwatch",
     "dialog:allow-open",
     "dialog:allow-save",
     {
       "identifier": "fs:allow-mkdir",
       "deny": [
-        { "path": "$HOME/.ssh" },
-        { "path": "$HOME/.ssh/**" },
-        { "path": "$HOME/.gnupg" },
-        { "path": "$HOME/.gnupg/**" },
-        { "path": "$HOME/.profile" },
-        { "path": "$HOME/.bashrc" },
-        { "path": "$HOME/.bash_profile" },
-        { "path": "$HOME/.bash_login" },
-        { "path": "$HOME/.bash_logout" },
-        { "path": "$HOME/.zshenv" },
-        { "path": "$HOME/.zshrc" },
-        { "path": "$HOME/.zprofile" },
-        { "path": "$HOME/.zlogin" },
-        { "path": "$HOME/.zlogout" },
-        { "path": "$HOME/.config/fish" },
-        { "path": "$HOME/.config/fish/**" },
-        { "path": "$HOME/.config/autostart" },
-        { "path": "$HOME/.config/autostart/**" },
-        { "path": "$HOME/.config/systemd" },
-        { "path": "$HOME/.config/systemd/**" },
-        { "path": "$HOME/Library/LaunchAgents" },
-        { "path": "$HOME/Library/LaunchAgents/**" },
-        { "path": "$HOME/.gitconfig" },
-        { "path": "$HOME/.config/git" },
-        { "path": "$HOME/.config/git/**" },
-        { "path": "**/.git" },
-        { "path": "**/.git/**" }
+        {
+          "path": "$HOME/.ssh"
+        },
+        {
+          "path": "$HOME/.ssh/**"
+        },
+        {
+          "path": "$HOME/.gnupg"
+        },
+        {
+          "path": "$HOME/.gnupg/**"
+        },
+        {
+          "path": "$HOME/.config"
+        },
+        {
+          "path": "$HOME/.config/**"
+        },
+        {
+          "path": "$HOME/.local"
+        },
+        {
+          "path": "$HOME/.local/**"
+        },
+        {
+          "path": "$HOME/.cargo"
+        },
+        {
+          "path": "$HOME/.cargo/**"
+        },
+        {
+          "path": "$HOME/.kde"
+        },
+        {
+          "path": "$HOME/.kde/**"
+        },
+        {
+          "path": "$HOME/.kde4"
+        },
+        {
+          "path": "$HOME/.kde4/**"
+        },
+        {
+          "path": "$HOME/bin"
+        },
+        {
+          "path": "$HOME/bin/**"
+        },
+        {
+          "path": "$HOME/Library/LaunchAgents"
+        },
+        {
+          "path": "$HOME/Library/LaunchAgents/**"
+        },
+        {
+          "path": "$HOME/Library/LaunchDaemons"
+        },
+        {
+          "path": "$HOME/Library/LaunchDaemons/**"
+        },
+        {
+          "path": "$HOME/Library/StartupItems"
+        },
+        {
+          "path": "$HOME/Library/StartupItems/**"
+        },
+        {
+          "path": "$HOME/AppData/Roaming/Microsoft/Windows/Start Menu"
+        },
+        {
+          "path": "$HOME/AppData/Roaming/Microsoft/Windows/Start Menu/**"
+        },
+        {
+          "path": "$HOME/.profile"
+        },
+        {
+          "path": "$HOME/.bashrc"
+        },
+        {
+          "path": "$HOME/.bash_profile"
+        },
+        {
+          "path": "$HOME/.bash_login"
+        },
+        {
+          "path": "$HOME/.bash_logout"
+        },
+        {
+          "path": "$HOME/.bash_aliases"
+        },
+        {
+          "path": "$HOME/.zshenv"
+        },
+        {
+          "path": "$HOME/.zshrc"
+        },
+        {
+          "path": "$HOME/.zprofile"
+        },
+        {
+          "path": "$HOME/.zlogin"
+        },
+        {
+          "path": "$HOME/.zlogout"
+        },
+        {
+          "path": "$HOME/.cshrc"
+        },
+        {
+          "path": "$HOME/.tcshrc"
+        },
+        {
+          "path": "$HOME/.login"
+        },
+        {
+          "path": "$HOME/.logout"
+        },
+        {
+          "path": "$HOME/.kshrc"
+        },
+        {
+          "path": "$HOME/.mkshrc"
+        },
+        {
+          "path": "$HOME/.inputrc"
+        },
+        {
+          "path": "$HOME/.pam_environment"
+        },
+        {
+          "path": "$HOME/.xprofile"
+        },
+        {
+          "path": "$HOME/.xinitrc"
+        },
+        {
+          "path": "$HOME/.xsession"
+        },
+        {
+          "path": "$HOME/.xsessionrc"
+        },
+        {
+          "path": "$HOME/.xserverrc"
+        },
+        {
+          "path": "$HOME/.Xresources"
+        },
+        {
+          "path": "$HOME/.Xdefaults"
+        },
+        {
+          "path": "$HOME/.gitconfig"
+        },
+        {
+          "path": "$HOME/.npmrc"
+        },
+        {
+          "path": "$HOME/.yarnrc"
+        },
+        {
+          "path": "$HOME/.pypirc"
+        },
+        {
+          "path": "$HOME/.netrc"
+        },
+        {
+          "path": "$HOME/.curlrc"
+        },
+        {
+          "path": "$HOME/.wgetrc"
+        },
+        {
+          "path": "$HOME/.vimrc"
+        },
+        {
+          "path": "$HOME/.exrc"
+        },
+        {
+          "path": "$HOME/.gvimrc"
+        },
+        {
+          "path": "$HOME/.tmux.conf"
+        },
+        {
+          "path": "$HOME/.screenrc"
+        },
+        {
+          "path": "**/.git"
+        },
+        {
+          "path": "**/.git/**"
+        },
+        {
+          "path": "**/*.desktop"
+        }
       ]
     },
     "notification:allow-is-permission-granted",
@@ -89,6 +444,68 @@
     "core:window:allow-close",
     "core:window:allow-start-dragging",
     "core:window:allow-set-focus",
-    "core:window:allow-destroy"
+    "core:window:allow-destroy",
+    "allow-attach-output",
+    "allow-ack-output",
+    "allow-control-reply",
+    "allow-get-default-shell",
+    "allow-list-shells",
+    "allow-pause-session",
+    "allow-resume-session",
+    "allow-resize-session",
+    "allow-get-foreground-process",
+    "allow-current-exe-path",
+    "allow-get-session-cwd",
+    "allow-get-session-tty",
+    "allow-get-memory-stats",
+    "allow-stat-path",
+    "allow-fs-read-text",
+    "allow-fs-read-bytes",
+    "allow-fs-read-dir",
+    "allow-fs-exists",
+    "allow-open-directory",
+    "allow-reveal-path",
+    "allow-clipboard-write-text",
+    "allow-clipboard-write-image",
+    "allow-clipboard-read-text",
+    "allow-get-git-repo",
+    "allow-close-session",
+    "allow-load-window-state",
+    "allow-save-window-state",
+    "allow-delete-window-state",
+    "allow-read-plugins",
+    "allow-write-plugins",
+    "allow-read-config",
+    "allow-write-config",
+    "allow-list-fonts",
+    "allow-kv-get",
+    "allow-kv-set",
+    "allow-list-external-plugins",
+    "allow-read-external-plugin",
+    "allow-list-external-plugin-dirs",
+    "allow-list-user-themes",
+    "allow-read-external-plugin-file",
+    "allow-set-subshell-parent",
+    "allow-resolve-processes",
+    "allow-create-window",
+    "allow-toggle-menu",
+    "allow-set-titlebar-color",
+    "allow-save-dropped-file",
+    "allow-secure-get",
+    "allow-remote-auth-report",
+    "allow-remote-announce",
+    "allow-secure-set",
+    "allow-set-log-level",
+    "allow-log-dir",
+    "allow-dev-hmr-status",
+    "allow-dev-hmr-set-repo",
+    "allow-dev-hmr-set-real-state",
+    "allow-dev-hmr-start",
+    "allow-dev-hmr-stop",
+    "allow-dev-hmr-free-port",
+    "allow-dev-hmr-install",
+    "allow-dev-hmr-open-main",
+    "allow-perf-mark",
+    "allow-acp-close"
   ]
 }

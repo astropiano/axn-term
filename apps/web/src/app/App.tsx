@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ShellApp } from '@axn-term/shell-ui';
 import type { FileReader } from '@axn-term/session-backend';
-import { browserServices, WsBackend } from '@axn-term/session-backend';
+import { browserServices, WsBackend, wsTarget } from '@axn-term/session-backend';
 import { RemoteBackend, createMirrorStateStore, listRemoteSessions } from '@axn-term/session-backend/remote';
 import { KeycloakProvider, useKeycloak } from './KeycloakContext';
 import { ConnectionGate } from './ConnectionGate';
@@ -151,8 +151,7 @@ function AppContent() {
     const base = config.tasksWsBase;
     if (!base) return null;
     const token = await updateToken(30);
-    const url = `${base}/tasks`;
-    return token ? `${url}?access_token=${encodeURIComponent(token)}` : url;
+    return wsTarget(`${base}/tasks`, token);
   }, [updateToken]);
 
   const tokenForStatus = useCallback(() => updateToken(30), [updateToken]);

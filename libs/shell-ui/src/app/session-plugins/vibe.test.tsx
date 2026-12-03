@@ -413,6 +413,26 @@ describe('vibe plugin task tracking', () => {
     });
   });
 
+  it('does not adopt task lists while another process owns the terminal', () => {
+    // Regression: the parse was ungated — a devin/shell session printing
+    // "Updated todo list" made vibe claim the list and render a second
+    // task panel. Tasks belong to the vibe process only.
+    const s = makeSession({
+      id: 'vibe-foreign',
+      process: 'devin',
+      output: '[x] Done\n[~] Working\n',
+    });
+    const h = makeCtx(s, {});
+
+    vibePlugin.onOutput?.(h.ctx, 'Updated todo list\n');
+    // The marker only arms a few following chunks — drive those too.
+    vibePlugin.onOutput?.(h.ctx, '[x] Done\n');
+
+    const state = h.pluginStateStore.vibe as Record<string, unknown> | undefined;
+    expect(state?.tasks).toBeUndefined();
+    expect(h.updateSessionCalls.filter((c) => 'tasks' in c.patch)).toEqual([]);
+  });
+
   it('writes running status while tasks are open', () => {
     const s = makeSession({
       id: 'vibe-status',

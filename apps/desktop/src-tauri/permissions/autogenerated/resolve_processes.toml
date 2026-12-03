@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-resolve-processes"
+description = "Enables the resolve_processes command without any pre-configured scope."
+commands.allow = ["resolve_processes"]
+
+[[permission]]
+identifier = "deny-resolve-processes"
+description = "Denies the resolve_processes command without any pre-configured scope."
+commands.deny = ["resolve_processes"]

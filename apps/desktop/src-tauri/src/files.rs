@@ -372,11 +372,18 @@ const FORBIDDEN_FILE_ROOTS: &[&str] = &[
     "/run", "/sbin", "/sys", "/usr", "/System", "/Library", "/private/etc",
 ];
 
+/// Top-level `$HOME` dirs that hold startup/persistence locations
+/// (`~/bin` on `$PATH`, `~/Library/LaunchAgents`, the Windows Startup
+/// folder under `~/AppData`) — never a write root. Hidden dirs (`~/.config`,
+/// `~/.local`, `~/.ssh`, …) are refused as a whole.
+const HOME_PERSISTENCE_DIRS: &[&str] = &["bin", "Library", "AppData"];
+
 /// One `fileAccessRoots` entry → the directory to grant: `~` expanded, no
 /// `..`, symlinks resolved (a not-yet-existing tail — an unmounted volume —
 /// is kept as written below its nearest existing ancestor), and never a
-/// filesystem root, an ancestor of `$HOME` (`/home`, `/Users`) or a system
-/// directory.
+/// filesystem root, `$HOME` itself or an ancestor of it (`/home`, `/Users`),
+/// a hidden or startup dir in `$HOME` (`HOME_PERSISTENCE_DIRS`) or a system
+/// directory. The capability's write deny list still applies inside roots.
 pub(crate) fn file_access_root(raw: &str, home: &std::path::Path) -> Result<PathBuf, String> {
     use std::path::Component;
     let root = raw.trim();
@@ -396,8 +403,20 @@ pub(crate) fn file_access_root(raw: &str, home: &std::path::Path) -> Result<Path
     if path.parent().is_none() {
         return Err(format!("fileAccessRoots entry must not be a filesystem root: {root}"));
     }
-    if home.starts_with(&path) && path != home {
-        return Err(format!("fileAccessRoots entry must not contain the home directory: {root}"));
+    if home.starts_with(&path) {
+        return Err(format!(
+            "fileAccessRoots entry must not be or contain the home directory (name a project folder instead): {root}"
+        ));
+    }
+    if let Ok(rel) = path.strip_prefix(&home) {
+        if let Some(first) = rel.components().next() {
+            let first = first.as_os_str().to_string_lossy();
+            if first.starts_with('.') || HOME_PERSISTENCE_DIRS.contains(&first.as_ref()) {
+                return Err(format!(
+                    "fileAccessRoots entry must not be inside a hidden or startup directory of $HOME: {root}"
+                ));
+            }
+        }
     }
     if FORBIDDEN_FILE_ROOTS.iter().any(|dir| path.starts_with(dir)) {
         return Err(format!("fileAccessRoots entry is a system directory: {root} ({})", path.display()));
@@ -678,7 +697,6 @@ mod file_root_tests {
         let tmp = std::fs::canonicalize(std::env::temp_dir()).unwrap();
         let home = tmp.join(format!("axn-root-home-{}", std::process::id()));
         std::fs::create_dir_all(home.join("repos")).unwrap();
-        assert_eq!(file_access_root("~", &home).unwrap(), home);
         assert_eq!(file_access_root(" ~/repos ", &home).unwrap(), home.join("repos"));
         // Not mounted yet: kept as written under its existing ancestor.
         assert_eq!(
@@ -709,11 +727,22 @@ mod file_root_tests {
             "/usr/local",
             "/System/Library",
             "/Library/LaunchDaemons",
+            "~",
+            "/home/axn-root-test-user",
+            "~/.config",
+            "~/.local/bin",
+            "~/.ssh",
+            "~/.config/autostart",
+            "~/bin",
+            "~/Library/LaunchAgents",
+            "~/AppData/Roaming/Microsoft/Windows/Start Menu",
         ] {
             assert!(file_access_root(bad, &home).is_err(), "{bad}");
         }
         assert!(file_access_root("/Volumes/external/repos", Path::new("/Users/me")).is_ok());
         assert!(file_access_root("/mnt/data", &home).is_ok());
+        assert!(file_access_root("~/code/axn-term", &home).is_ok());
+        assert!(file_access_root("~/binaries", &home).is_ok());
     }
 }
 
