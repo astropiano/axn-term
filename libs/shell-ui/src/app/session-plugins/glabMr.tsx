@@ -31,6 +31,7 @@ import {
   type MrRef,
   type MrRowEnv,
 } from './mrActions';
+import { readRelatedFolders } from '../relatedFolders';
 import { CardChips } from './cardEnrichers';
 import { MrStatusChip, worstTone, type MrTone } from './mrStatus';
 import { MrDescription } from './mrDescription';
@@ -487,23 +488,26 @@ async function fetchAllRestDiscussions(
   return discussions;
 }
 
-async function refreshSessionMrs(ctx: SessionViewContext & PluginApi) {
-  const session = ctx.getSession();
-  const root = session.repo?.root;
-  const branch = session.repo?.branch;
-  const had =
-    (((ctx.pluginState as { mrs?: SessionMr[] } | undefined)?.mrs?.length) ?? 0) > 0 ||
-    !!(ctx.pluginState as { merged?: SessionMerged | null } | undefined)?.merged;
-  const hostname = (ctx.pluginSettings as { hostname?: unknown } | undefined)?.hostname;
-  // A repo on GitHub is gh-pr's — don't spawn glab for it on every refresh.
-  if (!root || !branch || forgeOfRemote(session.repo?.remote, { gitlab: hostname }) === 'github') {
-    if (had) ctx.updatePluginState({ mrs: [], merged: null });
-    return;
-  }
+/** `<root>@<branch>` of the session and of each related folder — a change refetches. */
+function sessionMrKey(session: ShellSession): string {
+  const own = session.repo?.root && session.repo?.branch ? `${session.repo.root}@${session.repo.branch}` : '';
+  const related = readRelatedFolders(session)
+    .map((f) => `${f.path}@${f.repo?.branch ?? ''}`)
+    .join('|');
+  return related ? `${own}|${related}` : own;
+}
 
-  sessionLastFetch.set(session.id, Date.now());
-  sessionLastKey.set(session.id, `${root}@${branch}`);
-
+/**
+ * The open MRs on `branch` in the checkout at `root`, with pipeline and
+ * thread details — null when glab fails (missing, signed out, not GitLab),
+ * so the caller keeps what it had.
+ */
+async function fetchBranchMrs(
+  ctx: SessionViewContext & PluginApi,
+  root: string,
+  branch: string,
+  hostname: unknown,
+): Promise<SessionMr[] | null> {
   let list: RawMrListItem[];
   try {
     const out = await ctx.exec(mrListCommand(branch), root);
@@ -512,7 +516,7 @@ async function refreshSessionMrs(ctx: SessionViewContext & PluginApi) {
   } catch {
     // glab missing, not authenticated, or the repo is not on GitLab — leave
     // the previous state untouched.
-    return;
+    return null;
   }
 
   // Per-MR detail calls add the head pipeline status and the open-thread
@@ -565,7 +569,43 @@ async function refreshSessionMrs(ctx: SessionViewContext & PluginApi) {
     }),
   );
 
-  ctx.updatePluginState({ mrs, merged: mrs.length === 0 ? await mergedFor(ctx, root, branch) : null });
+  return mrs;
+}
+
+async function refreshSessionMrs(ctx: SessionViewContext & PluginApi) {
+  const session = ctx.getSession();
+  const root = session.repo?.root;
+  const branch = session.repo?.branch;
+  const state = ctx.pluginState as
+    | { mrs?: SessionMr[]; merged?: SessionMerged | null; related?: Record<string, { mrs?: SessionMr[] }> }
+    | undefined;
+  const hostname = (ctx.pluginSettings as { hostname?: unknown } | undefined)?.hostname;
+  const isGitLab = (remote: string | undefined) => forgeOfRemote(remote, { gitlab: hostname }) !== 'github';
+
+  sessionLastFetch.set(session.id, Date.now());
+  sessionLastKey.set(session.id, sessionMrKey(session));
+
+  const patch: Record<string, unknown> = {};
+  // The session's own branch. A repo on GitHub is gh-pr's — don't spawn glab for it.
+  if (!root || !branch || !isGitLab(session.repo?.remote)) {
+    if ((state?.mrs?.length ?? 0) > 0 || state?.merged) Object.assign(patch, { mrs: [], merged: null });
+  } else {
+    const mrs = await fetchBranchMrs(ctx, root, branch, hostname);
+    if (mrs) Object.assign(patch, { mrs, merged: mrs.length === 0 ? await mergedFor(ctx, root, branch) : null });
+  }
+
+  // Each related folder's branch (the related-folders capability's state).
+  const related: Record<string, { mrs: SessionMr[] }> = {};
+  for (const folder of readRelatedFolders(session)) {
+    const r = folder.repo;
+    if (!r?.root || !r.branch || !isGitLab(r.remote)) continue;
+    const mrs = await fetchBranchMrs(ctx, r.root, r.branch, hostname);
+    if (mrs) related[folder.path] = { mrs };
+    else if (state?.related?.[folder.path]) related[folder.path] = { mrs: state.related[folder.path].mrs ?? [] };
+  }
+  if (Object.keys(related).length > 0 || Object.keys(state?.related ?? {}).length > 0) patch.related = related;
+
+  if (Object.keys(patch).length > 0) ctx.updatePluginState(patch);
 }
 
 /** The branch's merged MR when no open one exists and HEAD continues it. */
@@ -612,9 +652,7 @@ function scheduleSessionRefresh(
       () => {
         sessionTimers.delete(id);
         const session = ctx.getSession();
-        const root = session.repo?.root;
-        const branch = session.repo?.branch;
-        const key = root && branch ? `${root}@${branch}` : '';
+        const key = sessionMrKey(session);
         const stale = Date.now() - (sessionLastFetch.get(id) ?? 0) > MR_STALE_MS;
         // a merged branch: new commits/edits since the last probe change the chip
         const merged = (ctx.pluginState as { merged?: SessionMerged | null } | undefined)?.merged;
