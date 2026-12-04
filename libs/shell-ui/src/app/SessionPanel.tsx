@@ -32,7 +32,7 @@ import { useContextMenuTrigger } from '../useContextMenuTrigger';
 import type { MenuPosition } from '../useContextMenuTrigger';
 import type { AgentCli, AttentionLevel, ShellSession, Workspace } from '../types';
 import { sessionDisplayName, ptyIdOf } from '../types';
-import type { RepoMenuItem, SessionViewPlugin } from './session-plugins/plugin';
+import type { RepoMenuItem, SessionTabRequest, SessionViewPlugin } from './session-plugins/plugin';
 import type { TaskStateSnapshot } from './useAgentTasks';
 import { SetDefaultFolderModal } from './SetDefaultFolderModal';
 import { pickAcpAgent } from './acp/acpAgentPicker';
@@ -86,7 +86,7 @@ interface SessionPanelProps {
   onOpenIde: (sessionId: string, path: string) => void;
   onOpenTab: (
     sessionId: string,
-    tab: { path: string; kind: 'editor' | 'browser' | 'preview' | 'git' },
+    tab: SessionTabRequest,
   ) => void;
   onOpenSubShell: (
     sessionId: string,
@@ -1221,7 +1221,7 @@ export function SessionItem({
   onOpenIde: (sessionId: string, path: string) => void;
   onOpenTab: (
     sessionId: string,
-    tab: { path: string; kind: 'editor' | 'browser' | 'preview' | 'git' },
+    tab: SessionTabRequest,
   ) => void;
   pluginData: Record<string, unknown>;
   mergePluginData: (key: string, patch: Record<string, unknown>) => void;

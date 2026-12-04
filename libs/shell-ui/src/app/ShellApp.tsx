@@ -140,7 +140,8 @@ import { broadcastSet, useBroadcastSet } from './broadcastSet';
 import { installDropGuard } from './dropGuard';
 import type { AgentCli, EditorTab, SessionAttention, SessionMainView, ShellSession, WindowState } from '../types';
 import type { AppSettings } from '../themes';
-import type { PluginConfirmRequest, SessionViewPlugin } from './session-plugins/plugin';
+import type { PluginConfirmRequest, SessionTabRequest, SessionViewPlugin } from './session-plugins/plugin';
+import { PluginTabView } from './PluginTabView';
 import { pushSandboxViewData, sandboxRuntime, syncSandboxes } from './session-plugins/sandbox';
 import {
   dropHookSpec,
@@ -773,12 +774,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
   const openSessionTab = useCallback(
     (
       sessionId: string,
-      tab: {
-        path: string;
-        kind: 'editor' | 'browser' | 'preview' | 'git';
-        base?: string;
-        selectFile?: string;
-      },
+      tab: SessionTabRequest,
     ) => {
       const prefix =
         tab.kind === 'browser'
@@ -787,13 +783,18 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
             ? 'pv'
             : tab.kind === 'git'
               ? 'git'
-              : 'ed';
+              : tab.kind === 'plugin'
+                ? 'pl'
+                : 'ed';
       const newId = `${prefix}-${crypto.randomUUID()}`;
       updateSessionWith(sessionId, (session) => {
         const resolved = resolvePath(session.cwd, tab.path);
         const editors = session.editors ?? [];
         const existing = editors.find(
-          (e) => e.path === resolved && (e.kind ?? 'editor') === tab.kind,
+          (e) =>
+            e.path === resolved &&
+            (e.kind ?? 'editor') === tab.kind &&
+            (tab.kind !== 'plugin' || e.plugin === tab.plugin),
         );
         const id = existing?.id ?? newId;
         return {
@@ -808,13 +809,15 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
               )
             : [
                 ...editors,
-                {
-                  id,
-                  path: resolved,
-                  kind: tab.kind,
-                  base: tab.base,
-                  selectFile: tab.selectFile,
-                },
+                tab.kind === 'plugin'
+                  ? { id, path: resolved, kind: tab.kind, plugin: tab.plugin, label: tab.label }
+                  : {
+                      id,
+                      path: resolved,
+                      kind: tab.kind,
+                      base: tab.base,
+                      selectFile: tab.selectFile,
+                    },
               ],
           activeTab: id,
         };
@@ -2740,7 +2743,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
   const moveTabToPlugin = useCallback(
     (session: ShellSession, tabId: string, pluginId: string) => {
       const tab = (session.editors ?? []).find((e) => e.id === tabId);
-      if (!tab || tab.kind === 'shell' || tab.kind === 'git') return;
+      if (!tab || tab.kind === 'shell' || tab.kind === 'git' || tab.kind === 'plugin') return;
       updateSessionWith(session.id, (latest) => {
         const patch: Partial<ShellSession> = {
           editors: (latest.editors ?? []).filter((e) => e.id !== tabId),
@@ -3004,6 +3007,14 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
                         onUpdateTab={(patch) => updateEditorTab(session.id, ed.id, patch)}
                         notify={services.notify}
                         onAxnCommand={(line) => Promise.resolve(handleSessionCommand(session.id, line))}
+                      />
+                    ) : ed.kind === 'plugin' ? (
+                      <PluginTabView
+                        plugin={enabledPlugins.find((p) => p.id === ed.plugin && p.renderTab)}
+                        session={session}
+                        tab={ed}
+                        isVisible={visible}
+                        buildApi={buildPluginApi}
                       />
                     ) : ed.kind === 'git' ? (
                       <GitInspectView
@@ -3395,6 +3406,10 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
                   onTabMenu={(tab, x, y) => setTabMenu({ session, tab, x, y })}
                   onReorder={(dragId, targetId) => reorderTab(session, dragId, targetId)}
                   onCloseTab={(tabId) => closeTab(session, tabId)}
+                  pluginLogo={(id) => {
+                    const p = enabledPlugins.find((x) => x.id === id);
+                    return p ? <PluginIcon plugin={p} className="h-3.5 w-3.5 shrink-0" /> : undefined;
+                  }}
                 />
 </div>
               )}
@@ -3715,10 +3730,11 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
           }
           moveTargets={
             tabMenu.session
-              ? // Sub-shell, acp chat and git inspect tabs stay bound to their session.
+              ? // Sub-shell, acp chat, git inspect and plugin tabs stay bound to their session.
                 tabMenu.tab.kind === 'shell' ||
                   tabMenu.tab.kind === 'acp' ||
-                  tabMenu.tab.kind === 'git'
+                  tabMenu.tab.kind === 'git' ||
+                  tabMenu.tab.kind === 'plugin'
                 ? []
                 : enabledPlugins
                     .filter((p) => p.hostsTabs && p.renderView)

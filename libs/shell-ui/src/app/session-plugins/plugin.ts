@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { DirEntry, PathStat, SessionBackend } from '@axn-term/session-backend';
 import type { AgentHookSpec } from '@axn-term/plugin-sdk';
 import { ptyIdOf } from '../../types';
-import type { AgentCli, RepoInfo, SessionAttention, SessionBanner, ShellSession, Task, Workspace } from '../../types';
+import type { AgentCli, EditorTab, RepoInfo, SessionAttention, SessionBanner, ShellSession, Task, Workspace } from '../../types';
 import type { PluginSettings } from '../pluginSettings';
 import type { RepoDir, RepoDirsContext } from '../repoDirectory';
 import { backendFileService, resolvePath } from '../fileService';
@@ -180,7 +180,13 @@ export interface PluginApi extends PluginViewApi {
    */
   openTab: (tab: {
     path: string;
-    kind: 'editor' | 'browser' | 'preview' | 'git';
+    /**
+     * `plugin` opens this plugin's own `renderTab` view, deduplicated by
+     * path — the plugin id is filled in by the api.
+     */
+    kind: 'editor' | 'browser' | 'preview' | 'git' | 'plugin';
+    /** For `kind: 'plugin'`: the tab's label (default: the path's basename). */
+    label?: string;
     /**
      * For `kind: 'git'`: compare ref — the inspect view adds a "Changes vs
      * `<base>`" section (merge-base vs HEAD, three-dot semantics).
@@ -456,6 +462,21 @@ export interface WorkspaceActionContext {
 }
 
 /** A row contributed to the repo context menu (see `repoMenuItems`). */
+/** A session sub-view tab to open — what `openSessionTab` in ShellApp takes. */
+export interface SessionTabRequest {
+  path: string;
+  kind: 'editor' | 'browser' | 'preview' | 'git' | 'plugin';
+  base?: string;
+  /**
+   * For `kind: 'git'`: repo-relative file preselected in the worktree
+   * status once the view loads ("Show changes" deep links).
+   */
+  selectFile?: string;
+  /** For kind 'plugin': the plugin rendering it. */
+  plugin?: string;
+  label?: string;
+}
+
 export interface RepoMenuItem {
   label: string;
   onClick: () => void;
@@ -963,6 +984,19 @@ export interface SessionViewPlugin {
    */
   renderRailDetail?: (ctx: PluginRailContext) => ReactNode;
   /**
+   * Render a session tab this plugin opened with `ctx.openTab({ kind:
+   * 'plugin', path })` (`editors[].kind === 'plugin'`, persisted with the
+   * session). `api` is this plugin's api bound to the owning session;
+   * `isVisible` is false while another tab is in front. Session-bound, so
+   * such tabs are never moved into a plugin view. While the plugin is
+   * disabled the tab shows a placeholder instead.
+   */
+  renderTab?: (ctx: {
+    tab: EditorTab;
+    isVisible: boolean;
+    api: SessionViewContext & PluginApi;
+  }) => ReactNode;
+  /**
    * Render the plugin's full-area view in place of the session terminals.
    * Activated from the rail via `toggleView` (only offered when this hook is
    * declared). `close` deactivates the view and returns to the selected
@@ -1192,12 +1226,7 @@ export interface PluginApiDeps {
   openBrowser: (sessionId: string, path: string) => void;
   openTab: (
     sessionId: string,
-    tab: {
-      path: string;
-      kind: 'editor' | 'browser' | 'preview' | 'git';
-      base?: string;
-      selectFile?: string;
-    },
+    tab: SessionTabRequest,
   ) => void;
   openSubShell: (
     sessionId: string,
@@ -1275,7 +1304,8 @@ export function createPluginApi(
   };
   const getCwd = () => deps.backend.getCwd?.(ptyId).catch(() => null) ?? Promise.resolve(null);
   const openBrowser = (path: string) => deps.openBrowser(session.id, path);
-  const openTab: PluginApi['openTab'] = (tab) => deps.openTab(session.id, tab);
+  const openTab: PluginApi['openTab'] = (tab) =>
+    deps.openTab(session.id, tab.kind === 'plugin' ? { ...tab, plugin: plugin.id } : tab);
   const openSubShell: PluginApi['openSubShell'] = (command, cwd, label, agent) =>
     deps.openSubShell(session.id, command, cwd, label, agent);
   const menuCtx: RepoMenuContext = {

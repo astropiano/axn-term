@@ -19,6 +19,7 @@ import { progressPlugin } from './progress';
 import { ramPlugin } from './ram';
 import { dockerPlugin } from './docker';
 import { axnDevPlugin } from './axnDev';
+import { architecturePlugin } from './architecture';
 import { worktreesPlugin } from './worktrees';
 import { scratchpadPlugin } from './scratchpad';
 import { remoteLinkPlugin } from './remoteLink';
@@ -58,6 +59,7 @@ export { progressPlugin } from './progress';
 export { ramPlugin } from './ram';
 export { dockerPlugin } from './docker';
 export { axnDevPlugin } from './axnDev';
+export { architecturePlugin } from './architecture';
 export { worktreesPlugin } from './worktrees';
 export { scratchpadPlugin } from './scratchpad';
 export { agentsPlugin } from './agents';
@@ -87,6 +89,7 @@ const defaultPlugins: SessionViewPlugin[] = [
   ramPlugin,
   dockerPlugin,
   axnDevPlugin,
+  architecturePlugin,
   worktreesPlugin,
   scratchpadPlugin,
   agentsPlugin,
