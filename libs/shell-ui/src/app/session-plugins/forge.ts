@@ -208,8 +208,10 @@ export type CliFailure = 'missing' | 'signed-out' | 'error';
 
 /**
  * What a forge rail teaser shows for an overview state:
- * - `hidden` — the CLI is not installed, or the first refresh is still
- *   pending (so users without the CLI never see the icon flash up);
+ * - `hidden` — the CLI is not installed;
+ * - `loading` — the first refresh is still pending: a muted icon that is
+ *   already clickable, so the rail neither shifts when the data lands nor
+ *   makes the view wait for it;
  * - `signed-out` — a muted icon with a sign-in hint, never a red alert;
  * - `error` — the red warning triangle (network/API failures);
  * - `counts` — the usual x/y counters.
@@ -217,11 +219,11 @@ export type CliFailure = 'missing' | 'signed-out' | 'error';
 export function forgeRailMode(state: {
   failure?: CliFailure;
   fetchedAt?: number;
-}): 'hidden' | 'signed-out' | 'error' | 'counts' {
+}): 'hidden' | 'loading' | 'signed-out' | 'error' | 'counts' {
   if (state.failure === 'missing') return 'hidden';
   if (state.failure === 'signed-out') return 'signed-out';
   if (state.failure === 'error') return 'error';
-  return state.fetchedAt === undefined ? 'hidden' : 'counts';
+  return state.fetchedAt === undefined ? 'loading' : 'counts';
 }
 
 const SIGNED_OUT: Record<ForgeCli, RegExp> = {

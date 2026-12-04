@@ -70,11 +70,11 @@ msgstr "{days} 天前"
 msgid "{h}h ago"
 msgstr "{h} 小时前"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1962
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1967
 msgid "{hiddenCount, plural, one {# merge request is hidden by the filters — show} other {# merge requests are hidden by the filters — show}}"
 msgstr "{hiddenCount, plural, other {# 个合并请求被筛选器隐藏 — 显示}}"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1511
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1516
 msgid "{hiddenCount, plural, one {# pull request is hidden by the filters — show} other {# pull requests are hidden by the filters — show}}"
 msgstr "{hiddenCount, plural, other {# 个拉取请求被筛选器隐藏 — 显示}}"
 
@@ -95,7 +95,7 @@ msgid "{n} files"
 msgstr "{n} 个文件"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:140
-#: libs/shell-ui/src/app/ShellApp.tsx:3545
+#: libs/shell-ui/src/app/ShellApp.tsx:3563
 msgid "{name} · diagram {n}"
 msgstr "{name} · 图 {n}"
 
@@ -231,8 +231,8 @@ msgstr "分配给我"
 msgid "Assigned"
 msgstr "已分配"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1568
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2010
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1573
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2015
 msgid "Assigned to me / authored without assignee"
 msgstr "分配给我 / 无受理人由我创建"
 
@@ -423,10 +423,10 @@ msgstr "程序写入剪贴板"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:834
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:377
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:377
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1495
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1496
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1946
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1947
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1500
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1501
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1951
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1952
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:200
@@ -449,9 +449,9 @@ msgstr "关闭会话"
 msgid "Close session?"
 msgstr "关闭会话？"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3436
-#: libs/shell-ui/src/app/ShellApp.tsx:3554
-#: libs/shell-ui/src/app/ShellApp.tsx:3555
+#: libs/shell-ui/src/app/ShellApp.tsx:3454
+#: libs/shell-ui/src/app/ShellApp.tsx:3572
+#: libs/shell-ui/src/app/ShellApp.tsx:3573
 msgid "Close tab"
 msgstr "关闭标签页"
 
@@ -867,7 +867,7 @@ msgstr "筛选容器…"
 msgid "Filter drafts…"
 msgstr "筛选草稿…"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1885
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1890
 msgid "Filter merge requests…"
 msgstr "筛选合并请求…"
 
@@ -875,7 +875,7 @@ msgstr "筛选合并请求…"
 msgid "Filter plugins…"
 msgstr "筛选插件…"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1434
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1439
 msgid "Filter pull requests…"
 msgstr "筛选拉取请求…"
 
@@ -973,8 +973,18 @@ msgstr "GitLab 使用你的 glab 登录。运行 glab auth login。"
 msgid "Go to page"
 msgstr "跳转到页面"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1454
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1905
+#. placeholder {0}: session.name
+#: libs/shell-ui/src/app/session-plugins/MrActionColumn.tsx:124
+msgid "Go to session {0}"
+msgstr "转到会话 {0}"
+
+#. placeholder {0}: session.name
+#: libs/shell-ui/src/app/session-plugins/MrActionColumn.tsx:124
+msgid "Go to session {0} — related folder {folder}"
+msgstr "转到会话 {0} — 相关文件夹 {folder}"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1459
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1910
 msgid "Hide drafts"
 msgstr "隐藏草稿"
 
@@ -982,15 +992,15 @@ msgstr "隐藏草稿"
 msgid "Hide empty"
 msgstr "隐藏空列"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1913
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1918
 msgid "Hide merge requests with no activity for {staleDays} days"
 msgstr "隐藏 {staleDays} 天无活动的合并请求"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1462
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1467
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "隐藏 {staleDays} 天无活动的拉取请求"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2874
+#: libs/shell-ui/src/app/ShellApp.tsx:2892
 msgid "Hide sessions"
 msgstr "隐藏会话"
 
@@ -1216,8 +1226,8 @@ msgstr "提及"
 msgid "Merge"
 msgstr "合并"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1601
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1873
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1603
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1878
 msgid "Merge requests"
 msgstr "合并请求"
 
@@ -1698,8 +1708,8 @@ msgstr "发布"
 #~ msgid "Publishing \\u2014 connected"
 #~ msgstr "\\u5df2\\u53d1\\u5e03 \\u2014 \\u5df2\\u8fde\\u63a5"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1155
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1422
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1157
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1427
 msgid "Pull requests"
 msgstr "拉取请求"
 
@@ -1732,10 +1742,10 @@ msgstr "最近更新"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:825
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:372
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:373
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1486
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1487
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1937
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1938
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1491
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1492
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1942
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1943
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:253
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:380
 msgid "Refresh"
@@ -1911,8 +1921,8 @@ msgstr "…"
 msgid "Review"
 msgstr "评审"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1578
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2020
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1583
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2025
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:26
 msgid "Review requested"
 msgstr "请求审阅"
@@ -2084,7 +2094,7 @@ msgid "Set the Jira URL, account email, project keys and an API token in the jir
 msgstr "在 设置 → 插件 的 jira 部分填写 Jira URL、账户邮箱、项目键和 API 令牌。"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3168
+#: libs/shell-ui/src/app/ShellApp.tsx:3186
 msgid "Settings"
 msgstr "设置"
 
@@ -2119,24 +2129,24 @@ msgstr "显示代码"
 msgid "Show diagram"
 msgstr "显示图"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1454
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1905
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1459
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1910
 msgid "Show drafts"
 msgstr "显示草稿"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1958
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1963
 msgid "Show drafts and inactive merge requests"
 msgstr "显示草稿和非活动的合并请求"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1507
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1512
 msgid "Show drafts and inactive pull requests"
 msgstr "显示草稿和非活动的拉取请求"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1913
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1918
 msgid "Show inactive merge requests"
 msgstr "显示非活动的合并请求"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1462
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1467
 msgid "Show inactive pull requests"
 msgstr "显示非活动的拉取请求"
 
@@ -2149,7 +2159,7 @@ msgstr "仅显示需要处理的会话"
 msgid "Show scenarios from linked worktrees"
 msgstr "显示链接工作树的场景"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2874
+#: libs/shell-ui/src/app/ShellApp.tsx:2892
 msgid "Show sessions"
 msgstr "显示会话"
 
@@ -2189,18 +2199,18 @@ msgstr "已登录为 {0}"
 msgid "Sort"
 msgstr "排序"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1440
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1891
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1445
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1896
 msgid "Sort: attention first"
 msgstr "排序：优先需关注"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1442
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1893
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1447
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1898
 msgid "Sort: newest first"
 msgstr "排序：最新优先"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1443
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1894
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1448
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1899
 msgid "Sort: oldest first"
 msgstr "排序：最早优先"
 

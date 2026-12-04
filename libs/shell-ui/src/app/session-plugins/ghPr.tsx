@@ -46,6 +46,7 @@ import {
   type MrRef,
   type MrRowEnv,
 } from './mrActions';
+import { MrActionColumn, useSharedActionColumnWidth } from './MrActionColumn';
 import { CardChips } from './cardEnrichers';
 import { MrDescription } from './mrDescription';
 import { shellQuote } from '../../shellQuote';
@@ -1145,7 +1146,8 @@ function GhPrRail({
   const mineAction = data.mine.filter((m) => prNeedsAction(m)).length;
   const reviewWaiting = data.review.filter((m) => mrWaitingForMe(m, me)).length;
   const mode = forgeRailMode(data);
-  // No gh (or nothing fetched yet): a GitLab-only user sees no GitHub icon.
+  // No gh: a GitLab-only user sees no GitHub icon. While the first
+  // fetch runs the icon is already there (muted) — it opens the view at once.
   if (mode === 'hidden') return null;
 
   const waiting = mineAction + reviewWaiting;
@@ -1156,7 +1158,9 @@ function GhPrRail({
         // One short line only where it matters; the numbers are in the
         // tool's accordion in the session panel.
         status={
-          mode === 'signed-out'
+          mode === 'loading'
+            ? 'loading…'
+            : mode === 'signed-out'
             ? 'not signed in'
             : mode === 'error'
               ? 'unavailable'
@@ -1166,7 +1170,7 @@ function GhPrRail({
         }
         onClick={toggleView}
         active={viewActive}
-        muted={mode === 'signed-out'}
+        muted={mode === 'signed-out' || mode === 'loading'}
         // One number: what waits for the user. Orange when own work needs
         // action, accent when only reviews are waiting.
         badge={mode === 'counts' && waiting > 0 ? waiting : undefined}
@@ -1295,7 +1299,7 @@ function PrRow({ pr, badge, env, showDescription = true }: { showDescription?: b
         <CardChips subject={{ mr: pr }} className="mt-0.5" />
         {showDescription && pr.description && <MrDescription markdown={pr.description} />}
       </div>
-      <PrActions pr={pr} env={env} />
+      <MrActionColumn mr={pr} env={env} />
     </div>
   );
 }
@@ -1367,6 +1371,7 @@ function GhPrView({
   updateAppState: (patch: Record<string, unknown>) => void;
 }) {
   const data = usePrOverview();
+  const columnsRef = useSharedActionColumnWidth<HTMLDivElement>();
   const me = data.username ?? '';
   const state = (appState ?? {}) as {
     showDescriptions?: boolean;
@@ -1499,7 +1504,7 @@ function GhPrView({
           <X className="h-3.5 w-3.5" />
         </button>
       </PanelHeader>
-      <div className="min-h-0 flex-1 overflow-y-auto py-1">
+      <div ref={columnsRef} className="min-h-0 flex-1 overflow-y-auto py-1">
         {hiddenCount > 0 && (
           <button
             type="button"

@@ -540,9 +540,15 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
     [visibleRailViews],
   );
   const suppressRailClick = useRef(false);
+  // Tears down the drag in progress. A press whose release never reached the
+  // page (the window lost the pointer — a native drag, focus change) would
+  // otherwise leave its window listeners behind, and the next click on any
+  // rail item would be taken for the end of that stale drag and swallowed.
+  const endRailDragRef = useRef<(() => void) | null>(null);
   const startRailDrag = useCallback(
     (e: React.PointerEvent, pluginId: string) => {
       if (e.button !== 0) return;
+      endRailDragRef.current?.();
       const startX = e.clientX;
       const startY = e.clientY;
       let dragging = false;
@@ -552,6 +558,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
           railPlugins.map((slot) => railItemRefs.current.get(slot.key)?.getBoundingClientRect()),
         );
       const end = () => {
+        endRailDragRef.current = null;
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', up);
         window.removeEventListener('pointercancel', cancel);
@@ -560,6 +567,11 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
         setRailDropIndex(null);
       };
       const move = (ev: PointerEvent) => {
+        // No button held: the release was lost — this drag is over.
+        if (ev.buttons === 0) {
+          end();
+          return;
+        }
         if (!dragging) {
           if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 4) return;
           dragging = true;
@@ -570,13 +582,18 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
       const up = (ev: PointerEvent) => {
         end();
         if (!dragging) return;
+        // Dropped where it already is (a click with a wobbly hand): not a
+        // reorder, so the click that follows must still toggle the view.
+        const from = railPlugins.findIndex((slot) => slot.key === pluginId);
+        const to = dropIndexAt(ev.clientY);
+        if (to === from || to === from + 1) return;
         suppressRailClick.current = true;
         // No click may follow (released outside the item) — don't let the
         // flag swallow the next real click.
         setTimeout(() => {
           suppressRailClick.current = false;
         }, 0);
-        dropRailPlugin(pluginId, dropIndexAt(ev.clientY));
+        dropRailPlugin(pluginId, to);
       };
       const cancel = () => end();
       const key = (ev: KeyboardEvent) => {
@@ -585,6 +602,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
         dragging = false;
         end();
       };
+      endRailDragRef.current = end;
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
       window.addEventListener('pointercancel', cancel);
