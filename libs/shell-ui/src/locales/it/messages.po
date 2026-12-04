@@ -24,7 +24,7 @@ msgid "{0} earlier comments — open in browser"
 msgstr "{0} commenti precedenti — apri nel browser"
 
 #. placeholder {0}: found.join(', ')
-#: libs/shell-ui/src/app/ShellApp.tsx:355
+#: libs/shell-ui/src/app/ShellApp.tsx:356
 msgid "{0} found — enable this plugin?"
 msgstr "{0} trovato — attivare questo plugin?"
 
@@ -100,7 +100,7 @@ msgid "{n} files"
 msgstr "{n} file"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:140
-#: libs/shell-ui/src/app/ShellApp.tsx:3563
+#: libs/shell-ui/src/app/ShellApp.tsx:3580
 msgid "{name} · diagram {n}"
 msgstr "{name} · diagramma {n}"
 
@@ -323,6 +323,7 @@ msgstr "Font integrato"
 #: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:116
 #: libs/shell-ui/src/app/FilePickerModal.tsx:232
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:52
+#: libs/shell-ui/src/app/PluginConfirmModal.tsx:37
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:367
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:368
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:120
@@ -334,7 +335,7 @@ msgid "Cancel"
 msgstr "Annulla"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2978
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3093
 msgid "Cannot move from {0} to {state}"
 msgstr "Impossibile spostare da {0} a {state}"
 
@@ -458,9 +459,9 @@ msgstr "Chiudi sessione"
 msgid "Close session?"
 msgstr "Chiudere la sessione?"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3454
-#: libs/shell-ui/src/app/ShellApp.tsx:3572
-#: libs/shell-ui/src/app/ShellApp.tsx:3573
+#: libs/shell-ui/src/app/ShellApp.tsx:3471
+#: libs/shell-ui/src/app/ShellApp.tsx:3589
+#: libs/shell-ui/src/app/ShellApp.tsx:3590
 msgid "Close tab"
 msgstr "Chiudi scheda"
 
@@ -543,6 +544,10 @@ msgstr "Connessione"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:206
 msgid "Connection lost"
 msgstr "Connessione persa"
+
+#: libs/shell-ui/src/app/PluginConfirmModal.tsx:45
+msgid "Continue"
+msgstr "Continua"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:640
 msgid "Copied"
@@ -690,7 +695,7 @@ msgstr "Elimina workspace"
 msgid "Delete workspace “{0}”?"
 msgstr "Eliminare il workspace “{0}”?"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2833
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2948
 msgid "Dev workflows"
 msgstr "Workflow di sviluppo"
 
@@ -708,7 +713,7 @@ msgstr "disabilitato"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:579
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:579
-#: libs/shell-ui/src/app/ShellApp.tsx:359
+#: libs/shell-ui/src/app/ShellApp.tsx:360
 msgid "Dismiss"
 msgstr "Ignora"
 
@@ -727,7 +732,7 @@ msgid "done"
 msgstr "fatto"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2977
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3092
 msgid "Drop here to move from {0} to {state}"
 msgstr "Rilascia qui per spostare da {0} a {state}"
 
@@ -763,7 +768,7 @@ msgstr "vuoto"
 msgid "Empty"
 msgstr "Vuoto"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:358
+#: libs/shell-ui/src/app/ShellApp.tsx:359
 msgid "Enable"
 msgstr "Attiva"
 
@@ -1015,7 +1020,7 @@ msgstr "Nascondi le merge request senza attività da {staleDays} giorni"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "Nascondi le pull request senza attività da {staleDays} giorni"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2892
+#: libs/shell-ui/src/app/ShellApp.tsx:2909
 msgid "Hide sessions"
 msgstr "Nascondi sessioni"
 
@@ -1427,10 +1432,6 @@ msgstr "Nessuna shell trovata."
 #: libs/shell-ui/src/app/FilePickerModal.tsx:137
 msgid "No such path: {path}"
 msgstr "Percorso inesistente: {path}"
-
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:459
-#~ msgid "No swimlanes"
-#~ msgstr "Nessuna swimlane"
 
 #: libs/shell-ui/src/app/session-plugins/TagColorSettings.tsx:50
 msgid "No tags yet — right-click a session or workspace and choose Tag…."
@@ -2137,7 +2138,7 @@ msgid "Set the Jira URL, account email, project keys and an API token in the jir
 msgstr "Imposta URL di Jira, email dell'account, chiavi di progetto e un token API nella sezione jira di Impostazioni → Plugin."
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3186
+#: libs/shell-ui/src/app/ShellApp.tsx:3203
 msgid "Settings"
 msgstr "Impostazioni"
 
@@ -2202,7 +2203,7 @@ msgstr "Mostra solo le sessioni che ti aspettano"
 msgid "Show scenarios from linked worktrees"
 msgstr "Mostra scenari dei worktree collegati"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2892
+#: libs/shell-ui/src/app/ShellApp.tsx:2909
 msgid "Show sessions"
 msgstr "Mostra sessioni"
 
@@ -2266,7 +2267,7 @@ msgstr "Avvia {0} in…"
 msgid "Start session with…"
 msgstr "Avvia sessione con…"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3552
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3667
 msgid "Start workflow…"
 msgstr "Avvia workflow…"
 
@@ -2303,30 +2304,6 @@ msgstr "Salvato nel localStorage del browser"
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:63
 msgid "Subscribed"
 msgstr "Iscritto"
-
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:453
-#~ msgid "Swimlanes"
-#~ msgstr "Swimlane"
-
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:458
-#~ msgid "Swimlanes: as on the board"
-#~ msgstr "Swimlane: come nella bacheca"
-
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:460
-#~ msgid "Swimlanes: assignee"
-#~ msgstr "Swimlane: assegnatario"
-
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:462
-#~ msgid "Swimlanes: epic"
-#~ msgstr "Swimlane: epic"
-
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:463
-#~ msgid "Swimlanes: project"
-#~ msgstr "Swimlane: progetto"
-
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:461
-#~ msgid "Swimlanes: type"
-#~ msgstr "Swimlane: tipo"
 
 #. placeholder {0}: t(modeMessages[next])
 #: libs/shell-ui/src/app/SettingsModal.tsx:46

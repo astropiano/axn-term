@@ -24,7 +24,7 @@ msgid "{0} earlier comments — open in browser"
 msgstr "{0} eerdere reacties — openen in browser"
 
 #. placeholder {0}: found.join(', ')
-#: libs/shell-ui/src/app/ShellApp.tsx:355
+#: libs/shell-ui/src/app/ShellApp.tsx:356
 msgid "{0} found — enable this plugin?"
 msgstr "{0} gevonden — deze plugin inschakelen?"
 
@@ -100,7 +100,7 @@ msgid "{n} files"
 msgstr "{n} bestanden"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:140
-#: libs/shell-ui/src/app/ShellApp.tsx:3563
+#: libs/shell-ui/src/app/ShellApp.tsx:3580
 msgid "{name} · diagram {n}"
 msgstr "{name} · diagram {n}"
 
@@ -323,6 +323,7 @@ msgstr "Ingebouwd lettertype"
 #: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:116
 #: libs/shell-ui/src/app/FilePickerModal.tsx:232
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:52
+#: libs/shell-ui/src/app/PluginConfirmModal.tsx:37
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:367
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:368
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:120
@@ -334,7 +335,7 @@ msgid "Cancel"
 msgstr "Annuleren"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2978
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3093
 msgid "Cannot move from {0} to {state}"
 msgstr "Verplaatsen van {0} naar {state} is niet mogelijk"
 
@@ -458,9 +459,9 @@ msgstr "Sessie sluiten"
 msgid "Close session?"
 msgstr "Sessie sluiten?"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3454
-#: libs/shell-ui/src/app/ShellApp.tsx:3572
-#: libs/shell-ui/src/app/ShellApp.tsx:3573
+#: libs/shell-ui/src/app/ShellApp.tsx:3471
+#: libs/shell-ui/src/app/ShellApp.tsx:3589
+#: libs/shell-ui/src/app/ShellApp.tsx:3590
 msgid "Close tab"
 msgstr "Tabblad sluiten"
 
@@ -543,6 +544,10 @@ msgstr "Verbinding"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:206
 msgid "Connection lost"
 msgstr "Verbinding verbroken"
+
+#: libs/shell-ui/src/app/PluginConfirmModal.tsx:45
+msgid "Continue"
+msgstr "Doorgaan"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:640
 msgid "Copied"
@@ -690,7 +695,7 @@ msgstr "Workspace verwijderen"
 msgid "Delete workspace “{0}”?"
 msgstr "Workspace “{0}” verwijderen?"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2833
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2948
 msgid "Dev workflows"
 msgstr "Dev-workflows"
 
@@ -708,7 +713,7 @@ msgstr "uitgeschakeld"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:579
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:579
-#: libs/shell-ui/src/app/ShellApp.tsx:359
+#: libs/shell-ui/src/app/ShellApp.tsx:360
 msgid "Dismiss"
 msgstr "Negeren"
 
@@ -727,7 +732,7 @@ msgid "done"
 msgstr "klaar"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2977
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3092
 msgid "Drop here to move from {0} to {state}"
 msgstr "Hier neerzetten om van {0} naar {state} te verplaatsen"
 
@@ -763,7 +768,7 @@ msgstr "leeg"
 msgid "Empty"
 msgstr "Leeg"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:358
+#: libs/shell-ui/src/app/ShellApp.tsx:359
 msgid "Enable"
 msgstr "Inschakelen"
 
@@ -1015,7 +1020,7 @@ msgstr "Merge requests zonder activiteit gedurende {staleDays} dagen verbergen"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "Pull requests zonder activiteit gedurende {staleDays} dagen verbergen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2892
+#: libs/shell-ui/src/app/ShellApp.tsx:2909
 msgid "Hide sessions"
 msgstr "Sessies verbergen"
 
@@ -1427,10 +1432,6 @@ msgstr "Geen shells gevonden."
 #: libs/shell-ui/src/app/FilePickerModal.tsx:137
 msgid "No such path: {path}"
 msgstr "Pad bestaat niet: {path}"
-
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:459
-#~ msgid "No swimlanes"
-#~ msgstr "Geen swimlanes"
 
 #: libs/shell-ui/src/app/session-plugins/TagColorSettings.tsx:50
 msgid "No tags yet — right-click a session or workspace and choose Tag…."
@@ -2137,7 +2138,7 @@ msgid "Set the Jira URL, account email, project keys and an API token in the jir
 msgstr "Stel de Jira-URL, het account-e-mailadres, de projectsleutels en een API-token in onder de jira-sectie van Instellingen → Plugins."
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3186
+#: libs/shell-ui/src/app/ShellApp.tsx:3203
 msgid "Settings"
 msgstr "Instellingen"
 
@@ -2202,7 +2203,7 @@ msgstr "Alleen sessies tonen die op jou wachten"
 msgid "Show scenarios from linked worktrees"
 msgstr "Scenario's uit gekoppelde worktrees tonen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2892
+#: libs/shell-ui/src/app/ShellApp.tsx:2909
 msgid "Show sessions"
 msgstr "Sessies tonen"
 
@@ -2266,7 +2267,7 @@ msgstr "{0} starten in…"
 msgid "Start session with…"
 msgstr "Sessie starten met…"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3552
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3667
 msgid "Start workflow…"
 msgstr "Workflow starten…"
 
@@ -2303,30 +2304,6 @@ msgstr "Opgeslagen in localStorage van de browser"
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:63
 msgid "Subscribed"
 msgstr "Geabonneerd"
-
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:453
-#~ msgid "Swimlanes"
-#~ msgstr "Swimlanes"
-
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:458
-#~ msgid "Swimlanes: as on the board"
-#~ msgstr "Swimlanes: zoals op het bord"
-
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:460
-#~ msgid "Swimlanes: assignee"
-#~ msgstr "Swimlanes: toegewezen aan"
-
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:462
-#~ msgid "Swimlanes: epic"
-#~ msgstr "Swimlanes: epic"
-
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:463
-#~ msgid "Swimlanes: project"
-#~ msgstr "Swimlanes: project"
-
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:461
-#~ msgid "Swimlanes: type"
-#~ msgstr "Swimlanes: type"
 
 #. placeholder {0}: t(modeMessages[next])
 #: libs/shell-ui/src/app/SettingsModal.tsx:46

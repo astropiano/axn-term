@@ -220,6 +220,11 @@ the panel filter matches — only placed fields are searched. Built-in ids:
   (`app/sessionBranches.ts`: `value` = branch, `data` = `root`, `remote`,
   `folder`) — read with `ctx.getSessionIdentifiers('branch')`; without a
   kind, `getSessionIdentifiers()` returns the ticket identifiers as before.
+- `ctx.confirm?({ title, message, confirmLabel?, cancelLabel? })` — ask the
+  user a yes/no before going on (`PluginConfirmModal`, one at a time; Enter
+  confirms, Esc cancels). Absent where the host has no UI to ask in —
+  callers pick a safe default, never assume consent. The text is the
+  plugin's own, untranslated.
 - `textTargets: { scan?(text, settings), fromUrl?(url, settings) }` +
   `targetActions(target, ctx)` — things a plugin recognizes in text the
   app shows (`app/textTargets.ts`), with a hover card of actions. Readers
