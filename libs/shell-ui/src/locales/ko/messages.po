@@ -275,7 +275,7 @@ msgstr "axn-term에서 예기치 않은 오류가 발생했습니다"
 msgid "Back to the session"
 msgstr "세션으로 돌아가기"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:87
+#: libs/shell-ui/src/PathActionMenu.tsx:89
 msgid "Binary file"
 msgstr "바이너리 파일"
 
@@ -545,8 +545,8 @@ msgstr "복사됨"
 #: libs/shell-ui/src/app/preview-plugins/image.tsx:75
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:206
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:207
-#: libs/shell-ui/src/PathActionMenu.tsx:232
-#: libs/shell-ui/src/PathActionMenu.tsx:321
+#: libs/shell-ui/src/PathActionMenu.tsx:250
+#: libs/shell-ui/src/PathActionMenu.tsx:354
 msgid "Copy"
 msgstr "복사"
 
@@ -561,7 +561,7 @@ msgid "Copy command"
 msgstr "명령 복사"
 
 #: libs/shell-ui/src/app/preview-plugins/image.tsx:71
-#: libs/shell-ui/src/PathActionMenu.tsx:317
+#: libs/shell-ui/src/PathActionMenu.tsx:350
 msgid "Copy image to clipboard"
 msgstr "클립보드에 이미지 복사"
 
@@ -580,19 +580,19 @@ msgstr "링크 복사"
 msgid "Copy path"
 msgstr "경로 복사"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:301
-#: libs/shell-ui/src/PathActionMenu.tsx:305
+#: libs/shell-ui/src/PathActionMenu.tsx:334
+#: libs/shell-ui/src/PathActionMenu.tsx:338
 msgid "Copy Path"
 msgstr "경로 복사"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:228
+#: libs/shell-ui/src/PathActionMenu.tsx:246
 msgid "Copy selection"
 msgstr "선택 영역 복사"
 
 #: libs/shell-ui/src/app/TargetCard.tsx:92
 #: libs/shell-ui/src/app/TargetCard.tsx:96
-#: libs/shell-ui/src/PathActionMenu.tsx:301
-#: libs/shell-ui/src/PathActionMenu.tsx:305
+#: libs/shell-ui/src/PathActionMenu.tsx:334
+#: libs/shell-ui/src/PathActionMenu.tsx:338
 msgid "Copy URL"
 msgstr "URL 복사"
 
@@ -689,7 +689,7 @@ msgstr "개발 워크플로"
 msgid "Diagram {n} is no longer in {doc}."
 msgstr "다이어그램 {n}이(가) 더 이상 {doc}에 없습니다."
 
-#: libs/shell-ui/src/PathActionMenu.tsx:43
+#: libs/shell-ui/src/PathActionMenu.tsx:45
 msgid "Directory"
 msgstr "디렉터리"
 
@@ -734,7 +734,7 @@ msgstr "세션 복제"
 msgid "Each view gets its own rail item. Give a URL, or a command that prints one when the view opens (for addresses carrying a token — it is never saved)."
 msgstr "각 보기는 레일에 고유한 항목을 갖습니다. URL을 입력하거나, 열 때 URL을 출력하는 명령을 입력하세요(토큰이 포함된 주소용 — 저장되지 않습니다)."
 
-#: libs/shell-ui/src/PathActionMenu.tsx:273
+#: libs/shell-ui/src/PathActionMenu.tsx:291
 msgid "Edit"
 msgstr "편집"
 
@@ -1176,7 +1176,7 @@ msgstr "로딩 중…"
 
 #: libs/shell-ui/src/app/preview-plugins/diagram.tsx:85
 #: libs/shell-ui/src/app/preview-plugins/video.tsx:44
-#: libs/shell-ui/src/PathActionMenu.tsx:142
+#: libs/shell-ui/src/PathActionMenu.tsx:144
 msgid "Loading…"
 msgstr "불러오는 중…"
 
@@ -1514,8 +1514,8 @@ msgstr "이 기기만, 세션을 보고 있지 않음"
 
 #: libs/shell-ui/src/app/AppContextMenu.tsx:148
 #: libs/shell-ui/src/app/FilePickerModal.tsx:250
-#: libs/shell-ui/src/PathActionMenu.tsx:246
-#: libs/shell-ui/src/PathActionMenu.tsx:259
+#: libs/shell-ui/src/PathActionMenu.tsx:264
+#: libs/shell-ui/src/PathActionMenu.tsx:277
 msgid "Open"
 msgstr "열기"
 
@@ -1575,13 +1575,17 @@ msgstr "링크 열기"
 msgid "Open log folder…"
 msgstr "로그 폴더 열기…"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:132
+#: libs/shell-ui/src/PathActionMenu.tsx:134
 msgid "Open preview in a tab"
 msgstr "탭에서 미리보기 열기"
 
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:110
 msgid "Open sub-shell here"
 msgstr "여기서 하위 셸 열기"
+
+#: libs/shell-ui/src/app/session-plugins/gitInspect.tsx:32
+msgid "Open the diff in the repo inspect view"
+msgstr "리포지토리 검사 뷰에서 diff 열기"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:2788
 msgid "Open workspace set from file…"
@@ -1660,11 +1664,11 @@ msgstr "/ 로 포커스. 한정자: assignee:@me, label:, repo:, type:, status:,
 #: libs/shell-ui/src/app/FontPicker.tsx:246
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:451
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:452
-#: libs/shell-ui/src/PathActionMenu.tsx:280
+#: libs/shell-ui/src/PathActionMenu.tsx:298
 msgid "Preview"
 msgstr "미리보기"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:49
+#: libs/shell-ui/src/PathActionMenu.tsx:51
 msgid "Preview unavailable"
 msgstr "미리보기를 사용할 수 없음"
 
@@ -2113,6 +2117,10 @@ msgstr "셸 글꼴"
 msgid "Show all sessions"
 msgstr "모든 세션 표시"
 
+#: libs/shell-ui/src/app/session-plugins/gitInspect.tsx:31
+msgid "Show changes"
+msgstr "변경 사항 표시"
+
 #: libs/shell-ui/src/app/preview-plugins/html.tsx:272
 #: libs/shell-ui/src/app/preview-plugins/html.tsx:273
 msgid "Show code"
@@ -2442,8 +2450,8 @@ msgstr "세션에 입력"
 msgid "UI zoom"
 msgstr "UI zoom"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:72
-#: libs/shell-ui/src/PathActionMenu.tsx:97
+#: libs/shell-ui/src/PathActionMenu.tsx:74
+#: libs/shell-ui/src/PathActionMenu.tsx:99
 msgid "Unable to read file"
 msgstr "파일을 읽을 수 없음"
 

@@ -757,7 +757,12 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
   const openSessionTab = useCallback(
     (
       sessionId: string,
-      tab: { path: string; kind: 'editor' | 'browser' | 'preview' | 'git'; base?: string },
+      tab: {
+        path: string;
+        kind: 'editor' | 'browser' | 'preview' | 'git';
+        base?: string;
+        selectFile?: string;
+      },
     ) => {
       const prefix =
         tab.kind === 'browser'
@@ -776,12 +781,25 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
         );
         const id = existing?.id ?? newId;
         return {
-          // A base change on an existing git tab retargets its compare section.
+          // A base change on an existing git tab retargets its compare
+          // section; selectFile deep-links a worktree file ("Show changes").
           editors: existing
             ? editors.map((e) =>
-                e.id === existing.id && e.base !== tab.base ? { ...e, base: tab.base } : e,
+                e.id === existing.id &&
+                (e.base !== tab.base || (tab.selectFile && e.selectFile !== tab.selectFile))
+                  ? { ...e, base: tab.base, ...(tab.selectFile ? { selectFile: tab.selectFile } : {}) }
+                  : e,
               )
-            : [...editors, { id, path: resolved, kind: tab.kind, base: tab.base }],
+            : [
+                ...editors,
+                {
+                  id,
+                  path: resolved,
+                  kind: tab.kind,
+                  base: tab.base,
+                  selectFile: tab.selectFile,
+                },
+              ],
           activeTab: id,
         };
       });
