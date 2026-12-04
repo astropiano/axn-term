@@ -20,6 +20,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- mDNS (_axn-term._tcp) — the host announces itself so clients on
+         the LAN/tailnet find it without a typed address. -->
+    <PackageReference Include="Makaretu.Dns.Multicast" Version="0.27.0" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Both are executables; referencing them reuses their surfaces
          (SessionHostService/PtyHost/ControlListener, ServerDiscovery,
          WebSocketAuth, OriginPolicy, RemoteRateLimit, RemoteDiagnostics,
