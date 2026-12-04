@@ -23,6 +23,7 @@ import {
   placeIssues,
   todoToEntry,
 } from './gitlab';
+import { sessionChipLabel, sessionChipLabels } from './sessions';
 import { adfToText, columnsOf as jiraColumns, issueToItem as jiraItem, jiraProvider, textToAdf } from './jira';
 import { boardColumns, matchesFilter, shortAge, withPlacement, type Board, type TrackerItem } from './model';
 import { sessionItemKeys } from './sessions';
@@ -468,5 +469,28 @@ describe('sessions', () => {
     const keys = sessionItemKeys([a, b], { jira: { enabled: true, baseUrl: 'https://x.atlassian.net', email: 'e', projectKeys: 'ABC', token: 't' } });
     expect([...keys.keys()].sort()).toEqual(['ABC-7', 'github.com/o/r#12']);
     expect(keys.get('github.com/o/r#12')?.[0].id).toBe('a');
+  });
+});
+
+describe('session chip labels', () => {
+  const s = (over: object) => ({ name: '✳ AIACC-683', ...over }) as never;
+
+  it('uses the name the user gave, else the branch, else the title without its status glyph', () => {
+    expect(sessionChipLabel(s({ customName: 'swarm review' }))).toBe('swarm review');
+    expect(sessionChipLabel(s({ repo: { branch: 'fix/AIACC-683-x' } }))).toBe('fix/AIACC-683-x');
+    expect(sessionChipLabel(s({}))).toBe('AIACC-683');
+    expect(sessionChipLabel(s({ name: '' }))).toBe('…');
+  });
+
+  it('tells several sessions on one ticket apart', () => {
+    const same = [
+      s({ repo: { branch: 'fix/A-1', name: 'repo-a' } }),
+      s({ repo: { branch: 'fix/A-1', name: 'repo-b' } }),
+      s({ customName: 'other' }),
+    ];
+    expect(sessionChipLabels(same)).toEqual(['fix/A-1 · repo-a', 'fix/A-1 · repo-b', 'other']);
+    // identical even by folder: numbered
+    const twin = [s({ repo: { branch: 'fix/A-1', name: 'r' } }), s({ repo: { branch: 'fix/A-1', name: 'r' } })];
+    expect(sessionChipLabels(twin)).toEqual(['fix/A-1 · r #1', 'fix/A-1 · r #2']);
   });
 });

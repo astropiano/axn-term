@@ -22,6 +22,7 @@ import {
   type Board,
   type BoardColumn,
   type FilterTerm,
+  type SessionJumpApi,
   type SortOrder,
   type TrackerItem,
 } from './model';
@@ -31,15 +32,15 @@ import { AvatarStack, CATEGORY_COLOR, LabelPill, SessionJump, Skeleton, itemIcon
 export const NO_STATUS_ID = '__none';
 
 /** The card's face — shared by the card in its lane and the one under the pointer while dragging. */
-function CardFace({ item, linked, onJump }: { item: TrackerItem; linked: boolean; onJump?: (itemKey: string) => void }) {
+function CardFace({ item, linked, jump }: { item: TrackerItem; linked: boolean; jump?: SessionJumpApi }) {
   return (
     <>
       <span className="flex min-w-0 items-center gap-1.5">
         {itemIcon(item, 'h-3.5 w-3.5 shrink-0')}
         <span className="min-w-0 truncate font-mono text-[11px] text-[var(--text-tertiary)]">{item.ref}</span>
         {linked &&
-          (onJump ? (
-            <SessionJump label={t`Go to the session working on this`} onJump={() => onJump(item.key)} />
+          (jump ? (
+            <SessionJump sessionsOf={() => jump.sessionsOf(item.key)} onJump={jump.go} />
           ) : (
             <span data-tip={t`A session works on this`} className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]" />
           ))}
@@ -77,7 +78,7 @@ const Card = memo(function Card({
   linked,
   onOpen,
   onHover,
-  onJump,
+  jump,
 }: {
   item: TrackerItem;
   selected: boolean;
@@ -88,7 +89,7 @@ const Card = memo(function Card({
   onOpen: (item: TrackerItem) => void;
   onHover?: (item: TrackerItem) => void;
   /** Go to the session working on this item. */
-  onJump?: (itemKey: string) => void;
+  jump?: SessionJumpApi;
 }) {
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: item.key, disabled: !draggable });
   if (isDragging) {
@@ -96,7 +97,7 @@ const Card = memo(function Card({
     return (
       <div ref={setNodeRef} className={`${CARD} opacity-40 shadow-[inset_0_0_0_1px_var(--hairline-strong)] [border-style:dashed]`} aria-hidden>
         <div className="invisible flex flex-col gap-1.5">
-          <CardFace item={item} linked={linked} onJump={onJump} />
+          <CardFace item={item} linked={linked} jump={jump} />
         </div>
       </div>
     );
@@ -116,7 +117,7 @@ const Card = memo(function Card({
           : 'shadow-[inset_0_0_0_1px_var(--hairline),0_1px_2px_rgb(0_0_0/0.2)] focus-visible:shadow-[inset_0_0_0_1px_var(--accent),0_0_0_3px_var(--ring)]'
       } ${pending ? 'opacity-60' : ''} ${draggable ? 'cursor-grab' : ''}`}
     >
-      <CardFace item={item} linked={linked} onJump={onJump} />
+      <CardFace item={item} linked={linked} jump={jump} />
     </button>
   );
 });
@@ -183,7 +184,7 @@ interface LaneProps {
   onToggle: () => void;
   onOpen: (item: TrackerItem) => void;
   onHover?: (item: TrackerItem) => void;
-  onJump?: (itemKey: string) => void;
+  jump?: SessionJumpApi;
 }
 
 function Lane(p: LaneProps) {
@@ -249,7 +250,7 @@ function Lane(p: LaneProps) {
             draggable={p.canMove && !p.pendingKeys.has(item.key)}
             onOpen={p.onOpen}
             onHover={p.onHover}
-            onJump={p.onJump}
+            jump={p.jump}
           />
         ))}
         {/* Remounts per slice so a sentinel still in view fires again. */}
@@ -300,7 +301,7 @@ export function BoardView({
   onToggleLane,
   onOpen,
   onHover,
-  onJump,
+  jump,
   onMove,
 }: {
   board: Board;
@@ -320,7 +321,7 @@ export function BoardView({
   /** Pointer rests on a card — prefetch its detail. */
   onHover?: (item: TrackerItem) => void;
   /** Go to the session working on an item. */
-  onJump?: (itemKey: string) => void;
+  jump?: SessionJumpApi;
   onMove: (item: TrackerItem, column: BoardColumn) => void;
 }) {
   const [drag, setDrag] = useState<{ item: TrackerItem; from: string } | null>(null);
@@ -399,7 +400,7 @@ export function BoardView({
               onToggle={() => onToggleLane(column.id)}
               onOpen={open}
               onHover={onHover}
-              onJump={onJump}
+              jump={jump}
             />
           );
         })}

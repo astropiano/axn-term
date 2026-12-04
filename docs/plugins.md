@@ -567,10 +567,14 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   of the "in progress" category, or just the ones in `in-flight-statuses`,
   e.g. `In Progress, In Review`, when a workflow has states such as
   Integrated in that category) plus those a session works on (branch or name
-  names the key); a session working on an
-  item shows as a chip (Inbox) or a terminal icon (List, board card) that
-  goes to that session. The List is a flat, full-width list in board order
-  (no collapsible status groups).
+  names the key); a row whose item has a session shows one terminal icon
+  (Inbox, List, board card): one session — it goes straight there; several
+  (count beside the icon) — a menu to pick from, labelled by the name the
+  user gave the session, else its branch, with the folder or `#n` added when
+  two read alike (`sessionChipLabels`). The Inbox leaves out the "Assigned"
+  reason line when every to-do has the same reason (all of Jira's do). The
+  List is a flat, full-width list in board order (no collapsible status
+  groups); dates keep their full ISO form in a column wide enough for it.
 - **gh-issues** / **glab-issues** (opt-in) — GitHub / GitLab issues
   through `gh` / `glab` (`forgeIssues.tsx` factory, one adapter per CLI):
   repo-scoped issue numbers a session works on (branch `123-slug`,

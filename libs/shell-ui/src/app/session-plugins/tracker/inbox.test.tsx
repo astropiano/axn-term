@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { I18nProvider } from '@lingui/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { i18n } from '../../../i18n';
+import { SettingsProvider } from '../../../SettingsProvider';
 import { IconBagContext, type IconBag } from '../../iconModel';
 import { inFlight, inboxIn, inboxShown, InboxView } from './InboxView';
 import type { TodoEntry } from './model';
@@ -113,50 +114,103 @@ describe('IssueTypeIcon', () => {
   });
 });
 
+describe('InboxView reasons', () => {
+  it('names the reason only when the inbox mixes several', () => {
+    const mix = (todos: TodoEntry[]) => {
+      const host = document.createElement('div');
+      document.body.appendChild(host);
+      const root = createRoot(host);
+      act(() =>
+        root.render(
+          <I18nProvider i18n={i18n}>
+            <InboxView todos={todos} filter="all" text="" doneIds={new Set()} canDone={false} onOpen={() => {}} onDone={() => {}} onBrowser={() => {}} />
+          </I18nProvider>,
+        ),
+      );
+      const text = host.textContent ?? '';
+      act(() => root.unmount());
+      host.remove();
+      return text;
+    };
+    expect(mix([todo('A-1'), todo('A-2')])).not.toContain('Assigned');
+    expect(mix([todo('A-1'), todo('A-2', { reason: 'review_requested' })])).toContain('Assigned');
+    expect(mix([todo('A-1'), todo('A-2', { reason: 'review_requested' })])).toContain('Review requested');
+  });
+});
+
 describe('InboxView', () => {
   let root: Root | undefined;
   let host: HTMLDivElement | undefined;
   afterEach(() => {
     act(() => root?.unmount());
     host?.remove();
+    document.body.querySelectorAll('[data-testid]').forEach((n) => n.remove());
   });
 
-  it('shows the key, the status and a chip that goes to the session', () => {
+  const mount = (sessionsOf: (k: string) => { id: string; label: string; tip?: string }[], onJump: (id: string) => void, todos: TodoEntry[]) => {
     host = document.createElement('div');
     document.body.appendChild(host);
     root = createRoot(host);
-    const onJump = vi.fn();
-    const todos = [todo('PAY-9', { type: 'Bug', status: 'In Progress', category: 'indeterminate', project: 'PAY' }), todo('PAY-10', { status: 'To Do', category: 'new' })];
     act(() =>
       root!.render(
         <I18nProvider i18n={i18n}>
+          <SettingsProvider>
           <InboxView
             todos={todos}
             filter="all"
             text=""
             doneIds={new Set()}
             canDone={false}
-            linkedKeys={new Set(['PAY-9'])}
-            sessionsOf={(k) => (k === 'PAY-9' ? [{ id: 's1', label: 'payments · claude' }] : [])}
+            linkedKeys={new Set(todos.map((t) => t.itemKey!))}
+            sessionsOf={sessionsOf}
             onOpen={() => {}}
             onDone={() => {}}
             onBrowser={() => {}}
             onJump={onJump}
           />
+          </SettingsProvider>
         </I18nProvider>,
       ),
     );
-    const text = host.textContent ?? '';
+    return host;
+  };
+  const jumpButtons = () => [...host!.querySelectorAll<HTMLElement>('[role="button"]')];
+
+  it('shows the key and the status chip, and one terminal icon that goes straight to a single session', () => {
+    const onJump = vi.fn();
+    const todos = [todo('PAY-9', { type: 'Bug', status: 'In Progress', category: 'indeterminate', project: 'PAY' }), todo('PAY-10', { status: 'To Do', category: 'new' })];
+    const h = mount((k) => (k === 'PAY-9' ? [{ id: 's1', label: 'fix/PAY-9' }] : []), onJump, todos);
+    const text = h.textContent ?? '';
     expect(text).toContain('PAY-9');
-    expect(text).toContain('In Progress');
     // the status is the session panel's chip, not plain text
-    expect(host.querySelector('.axn-chip')?.textContent).toBe('In Progress');
-    // the project prefix of the key is not repeated on the second line
-    expect(text).not.toMatch(/Assigned\s*·\s*PAY(?!-)/);
-    const chip = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('payments · claude'))!;
-    act(() => chip.click());
+    expect(h.querySelector('.axn-chip')?.textContent).toBe('In Progress');
+    // every to-do is "assigned" here, so the reason line is left out — and the project prefix of the key is not repeated
+    expect(text).not.toContain('Assigned');
+    expect(text).not.toMatch(/·\s*PAY(?!-)/);
+    // one icon, on the row that has a session; it jumps without a menu
+    const [icon, ...rest] = jumpButtons();
+    expect(rest).toHaveLength(0);
+    act(() => icon!.click());
     expect(onJump).toHaveBeenCalledWith('s1');
-    // no chip on the row without a session
-    expect(host.querySelectorAll('button[aria-label^="Go to session"]')).toHaveLength(1);
+    expect(document.body.querySelector('button.axn-menu, [role="menu"]')).toBeNull();
+  });
+
+  it('opens a menu to pick from when several sessions work on a ticket', () => {
+    const onJump = vi.fn();
+    const sessions = [
+      { id: 's1', label: 'fix/PAY-9', tip: 'refund form\nfix/PAY-9\n/w/a' },
+      { id: 's2', label: 'fix/PAY-9 · b', tip: 'review\nfix/PAY-9\n/w/b' },
+    ];
+    const h = mount(() => sessions, onJump, [todo('PAY-9')]);
+    const [icon] = jumpButtons();
+    expect(icon!.textContent).toBe('2'); // the count next to the icon
+    act(() => icon!.click());
+    expect(onJump).not.toHaveBeenCalled();
+    // the menu is portalled to the body: both sessions, told apart by their labels
+    const items = [...document.body.querySelectorAll<HTMLButtonElement>('button')].filter((b) => b.textContent?.startsWith('fix/PAY-9'));
+    expect(items.map((b) => b.textContent)).toEqual(['fix/PAY-9', 'fix/PAY-9 · b']);
+    act(() => items[1]!.click());
+    expect(onJump).toHaveBeenCalledWith('s2');
+    void h;
   });
 });

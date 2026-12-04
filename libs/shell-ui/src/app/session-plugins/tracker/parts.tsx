@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { useLingui } from '@lingui/react/macro';
+import { ContextMenu, menuItemClass } from '../../../ContextMenu';
 import { SessionIconGlyph } from '../../iconGlyph';
 import { useIconBag } from '../../iconModel';
 import { StatusChip } from '../../StatusChip';
@@ -25,7 +27,7 @@ import {
 } from 'lucide-react';
 import { previewContainStyle, previewLinkClick } from '../../preview-plugins/html';
 import { renderMarkdown } from '../mrDescription';
-import type { StateCategory, TodoEntry, TrackerItem, TrackerKind, TrackerLabel, TrackerUser } from './model';
+import type { LinkedSession, StateCategory, TodoEntry, TrackerItem, TrackerKind, TrackerLabel, TrackerUser } from './model';
 
 /** Category → the dot/icon colour used across board, inbox and detail. */
 export const CATEGORY_COLOR: Record<StateCategory, string> = {
@@ -155,33 +157,87 @@ export const todoIcon = (todo: TodoEntry, className?: string) =>
   );
 
 /**
- * "A session works on this", as a button that goes there. Inside a card or
- * row that is itself a button, so it is a span with the button role and keeps
- * the click (and the pointer, for drag handles) to itself.
+ * "A session works on this", as a terminal icon that goes there: one session
+ * — straight to it; several — a menu to pick from. Inside a card or row that
+ * is itself a button, so it is a span with the button role and keeps the click
+ * (and the pointer, for drag handles) to itself. The sessions are asked for
+ * when it is clicked, so a list of many rows pays nothing for them.
  */
-export function SessionJump({ label, onJump, className = 'h-3 w-3' }: { label: string; onJump: () => void; className?: string }) {
+export function SessionJump({
+  sessionsOf,
+  onJump,
+  count,
+  tip,
+  className = 'h-3 w-3',
+}: {
+  sessionsOf: () => LinkedSession[];
+  /** Go to a session. */
+  onJump: (sessionId: string) => void;
+  /** More than one: shown next to the icon. */
+  count?: number;
+  /** Tooltip; default: "Go to the session working on this" (a menu when several). */
+  tip?: string;
+  className?: string;
+}) {
+  const { t } = useLingui();
+  const [menu, setMenu] = useState<{ x: number; y: number; sessions: LinkedSession[] } | null>(null);
+  const label = tip ?? ((count ?? 1) > 1 ? t`Sessions working on this — choose one` : t`Go to the session working on this`);
+  const open = (x: number, y: number) => {
+    const sessions = sessionsOf();
+    if (sessions.length === 1) onJump(sessions[0]!.id);
+    else if (sessions.length > 1) setMenu({ x, y, sessions });
+  };
+  // Events inside the menu are React children of the card/row: keep them from opening it.
+  const swallow = { onClick: (e: React.SyntheticEvent) => e.stopPropagation(), onPointerDown: (e: React.SyntheticEvent) => e.stopPropagation() };
   return (
-    <span
-      role="button"
-      tabIndex={0}
-      data-tip={label}
-      aria-label={label}
-      onPointerDown={(e) => e.stopPropagation()}
-      onClick={(e) => {
-        e.stopPropagation();
-        onJump();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
+    <>
+      <span
+        role="button"
+        tabIndex={0}
+        data-tip={label}
+        aria-label={label}
+        aria-haspopup={(count ?? 1) > 1 ? 'menu' : undefined}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
           e.stopPropagation();
-          onJump();
-        }
-      }}
-      className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] p-0.5 text-[var(--accent)] hover:bg-[var(--fill-2)] focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ring)]"
-    >
-      <SquareTerminal className={className} />
-    </span>
+          const r = e.currentTarget.getBoundingClientRect();
+          open(r.left, r.bottom + 2);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            const r = e.currentTarget.getBoundingClientRect();
+            open(r.left, r.bottom + 2);
+          }
+        }}
+        className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-0.5 rounded-[var(--radius-sm)] p-0.5 text-[var(--accent)] hover:bg-[var(--fill-2)] focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ring)]"
+      >
+        <SquareTerminal className={className} />
+        {(count ?? 0) > 1 && <span className="pr-0.5 text-[11px] tabular-nums leading-none">{count}</span>}
+      </span>
+      {menu && (
+        <ContextMenu x={menu.x} y={menu.y} widthClass="w-72" onClose={() => setMenu(null)}>
+          <div className="p-1" {...swallow}>
+            {menu.sessions.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className={menuItemClass}
+                data-tip={s.tip}
+                onClick={() => {
+                  setMenu(null);
+                  onJump(s.id);
+                }}
+              >
+                <SquareTerminal className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                <span className="min-w-0 truncate">{s.label}</span>
+              </button>
+            ))}
+          </div>
+        </ContextMenu>
+      )}
+    </>
   );
 }
 

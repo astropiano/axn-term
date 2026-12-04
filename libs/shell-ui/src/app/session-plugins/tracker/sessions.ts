@@ -29,3 +29,35 @@ export function sessionItemKeys(sessions: ShellSession[], settings: PluginSettin
   }
   return out;
 }
+
+/**
+ * What a session chip says. A session's own name is its terminal title
+ * (`✳ AIACC-683`), the same for every session on a ticket, so: the name the
+ * user gave it, else its branch — what ties it to the ticket and differs
+ * between worktrees — else the title without its leading status glyph.
+ */
+export function sessionChipLabel(s: Pick<ShellSession, 'customName' | 'name' | 'repo'>): string {
+  const custom = s.customName?.trim();
+  if (custom) return custom;
+  const branch = s.repo?.branch?.trim();
+  if (branch) return branch;
+  return (s.name ?? '').replace(/^[^\p{L}\p{N}]+/u, '').trim() || '…';
+}
+
+/**
+ * Chip labels for the sessions of one item, made distinct: two sessions that
+ * read the same get their folder appended, then a counter.
+ */
+export function sessionChipLabels(sessions: Pick<ShellSession, 'customName' | 'name' | 'repo' | 'cwd'>[]): string[] {
+  const base = sessions.map(sessionChipLabel);
+  const folder = (s: Pick<ShellSession, 'repo' | 'cwd'>) => (s.repo?.name || s.cwd?.replace(/\/+$/, '').split('/').pop() || '').trim();
+  const dup = (labels: string[], i: number) => labels.filter((l) => l === labels[i]).length > 1;
+  const withFolder = base.map((l, i) => (dup(base, i) && folder(sessions[i]) ? `${l} · ${folder(sessions[i])}` : l));
+  const seen = new Map<string, number>();
+  return withFolder.map((l, i) => {
+    if (!dup(withFolder, i)) return l;
+    const n = (seen.get(l) ?? 0) + 1;
+    seen.set(l, n);
+    return `${l} #${n}`;
+  });
+}

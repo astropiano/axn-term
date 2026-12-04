@@ -1,8 +1,8 @@
 import { t } from '@lingui/core/macro';
-import { Check, ExternalLink, SquareTerminal } from 'lucide-react';
+import { Check, ExternalLink } from 'lucide-react';
 import { ghostButtonClass } from '../../chromeStyles';
 import { shortAge, type LinkedSession, type StateCategory, type TodoEntry, type TodoReason } from './model';
-import { Skeleton, StatusPill, todoIcon } from './parts';
+import { SessionJump, Skeleton, StatusPill, todoIcon } from './parts';
 
 export type InboxFilter = 'all' | 'inflight' | 'review' | 'assigned' | 'mentioned' | 'other';
 
@@ -69,45 +69,13 @@ export function reasonLabel(reason: TodoReason): string {
 /** Reasons that ask for your action read in the accent; the rest stay quiet. */
 const actionable = (r: TodoReason) => r === 'review_requested' || r === 'assigned' || r === 'mentioned';
 
-/** The sessions that work on a to-do: a chip each that goes there (two, then `+n`). */
-function SessionChips({ sessions, onJump }: { sessions: LinkedSession[]; onJump: (id: string) => void }) {
-  const shown = sessions.slice(0, 2);
-  const more = sessions.slice(2);
-  return (
-    <span className="flex min-w-0 items-center justify-start gap-1">
-      {shown.map((s) => (
-        <button
-          key={s.id}
-          type="button"
-          onClick={() => onJump(s.id)}
-          data-tip={t`Go to session ${s.label}`}
-          aria-label={t`Go to session ${s.label}`}
-          className="inline-flex h-5 min-w-0 max-w-[9rem] items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--fill-1)] px-1.5 text-[11px] text-[var(--accent)] transition-colors duration-[var(--dur-1)] hover:bg-[var(--fill-2)] focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ring)]"
-        >
-          <SquareTerminal className="h-3 w-3 shrink-0" />
-          <span className="truncate">{s.label}</span>
-        </button>
-      ))}
-      {more.length > 0 && (
-        <button
-          type="button"
-          onClick={() => onJump(more[0].id)}
-          data-tip={more.map((s) => s.label).join('\n')}
-          className="shrink-0 rounded-[var(--radius-sm)] px-1 text-[11px] tabular-nums text-[var(--text-tertiary)] hover:text-[var(--accent)]"
-        >
-          +{more.length}
-        </button>
-      )}
-    </span>
-  );
-}
-
 function Row({
   todo,
   selected,
   done,
   canDone,
   showRef,
+  showReason,
   sessions,
   reserveSessions,
   statusColor,
@@ -122,6 +90,8 @@ function Row({
   canDone: boolean;
   /** Some row of the list has a key: every row keeps its column, so titles line up. */
   showRef: boolean;
+  /** The inbox mixes reasons (review requested, mentioned, …): say why this one is here. */
+  showReason: boolean;
   sessions: LinkedSession[];
   /** Some row has sessions: every row keeps the column, so the right edge lines up. */
   reserveSessions: boolean;
@@ -137,7 +107,7 @@ function Row({
   const project = todo.project && key?.toUpperCase().startsWith(`${todo.project.toUpperCase()}-`) ? undefined : todo.project;
   return (
     <li
-      className={`group relative flex items-center gap-3 rounded-[var(--radius-md)] pl-5 pr-1.5 transition-[background-color,opacity] duration-[var(--dur-1)] ${
+      className={`group relative flex items-start gap-3 rounded-[var(--radius-md)] pl-5 pr-1.5 transition-[background-color,opacity] duration-[var(--dur-1)] ${
         selected ? 'bg-[var(--fill-accent)]' : 'hover:bg-[var(--fill-1)]'
       } ${done ? 'opacity-40' : ''}`}
     >
@@ -145,7 +115,8 @@ function Row({
         aria-hidden
         className={`absolute left-2 top-[15px] h-1.5 w-1.5 rounded-full ${todo.unread && !done ? 'bg-[var(--accent)]' : 'bg-transparent'}`}
       />
-      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-start gap-2.5 py-2 text-left focus-visible:outline-none">
+      {/* Not flex-1: the columns after the title sit right behind it, and the chips right behind those. */}
+      <button type="button" onClick={onOpen} className="flex min-w-0 flex-[0_1_auto] items-start gap-2.5 py-2 text-left focus-visible:outline-none">
         <span className="mt-0.5 flex h-5 shrink-0 items-center">{todoIcon(todo)}</span>
         {showRef && (
           <span
@@ -155,41 +126,53 @@ function Row({
             {key}
           </span>
         )}
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex min-w-0 flex-[0_1_46rem] flex-col gap-0.5">
           <span className={`truncate text-[13px] leading-5 ${todo.unread ? 'font-medium text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}>
             {todo.title || t`Untitled`}
           </span>
-          <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-[var(--text-tertiary)]">
-            <span className={actionable(todo.reason) ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)]'}>
-              {reasonLabel(todo.reason)}
+          {(showReason || project || todo.actor) && (
+            <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-[var(--text-tertiary)]">
+              {showReason && (
+                <span className={actionable(todo.reason) ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)]'}>
+                  {reasonLabel(todo.reason)}
+                </span>
+              )}
+              {project && (
+                <>
+                  {showReason && <span aria-hidden>·</span>}
+                  <span className="min-w-0 truncate font-mono">{project}</span>
+                </>
+              )}
+              {todo.actor && (
+                <>
+                  {(showReason || project) && <span aria-hidden>·</span>}
+                  <span className="truncate">{todo.actor}</span>
+                </>
+              )}
             </span>
-            {project && (
-              <>
-                <span aria-hidden>·</span>
-                <span className="min-w-0 truncate font-mono">{project}</span>
-              </>
-            )}
-            {todo.actor && (
-              <>
-                <span aria-hidden>·</span>
-                <span className="truncate">{todo.actor}</span>
-              </>
-            )}
-          </span>
+          )}
         </span>
         {todo.status !== undefined && (
           <span className="flex h-5 w-[8.5rem] shrink-0 items-center">
             <StatusPill status={todo.status} category={todo.category} color={todo.status ? statusColor?.(todo.status, todo.category) : undefined} />
           </span>
         )}
-        <span className="w-8 shrink-0 text-right text-[11px] leading-5 tabular-nums text-[var(--text-tertiary)]">{shortAge(todo.updatedAt)}</span>
+        <span className="w-[4.75rem] shrink-0 whitespace-nowrap text-right text-[11px] leading-5 tabular-nums text-[var(--text-tertiary)]">{shortAge(todo.updatedAt)}</span>
       </button>
       {reserveSessions && (
-        <span className="flex w-[12rem] shrink-0 items-center">
-          {sessions.length > 0 && onJump && <SessionChips sessions={sessions} onJump={onJump} />}
+        <span className="mt-2 flex h-5 w-9 shrink-0 items-center justify-center">
+          {sessions.length > 0 && onJump && (
+            <SessionJump
+              sessionsOf={() => sessions}
+              onJump={onJump}
+              count={sessions.length}
+              tip={sessions.length === 1 ? t`Go to session ${sessions[0]!.label}` : undefined}
+              className="h-3.5 w-3.5"
+            />
+          )}
         </span>
       )}
-      <span className="flex shrink-0 items-center opacity-0 transition-opacity duration-[var(--dur-1)] focus-within:opacity-100 group-hover:opacity-100">
+      <span className="mt-1.5 flex shrink-0 items-center opacity-0 transition-opacity duration-[var(--dur-1)] focus-within:opacity-100 group-hover:opacity-100">
         {onBrowser && (
           <button type="button" onClick={onBrowser} className={ghostButtonClass} data-tip={t`Open in browser`} aria-label={t`Open in browser`}>
             <ExternalLink className="h-3.5 w-3.5" />
@@ -303,6 +286,9 @@ export function InboxView({
   }
   const sessionsFor = (td: TodoEntry) => (td.itemKey && sessionsOf ? sessionsOf(td.itemKey) : []);
   const showRef = shown.some((td) => td.ref ?? td.itemKey);
+  // The reason line says why a to-do is in your inbox. When every to-do has the same reason
+  // (Jira: all "assigned") it says nothing — decided over all to-dos, so rows do not change between tabs.
+  const showReason = new Set(todos.map((td) => td.reason)).size > 1;
   const reserveSessions = !!onJump && shown.some((td) => sessionsFor(td).length > 0);
   // The full width, left-aligned with the filter bar above.
   return (
@@ -315,6 +301,7 @@ export function InboxView({
           done={doneIds.has(td.id)}
           canDone={canDone}
           showRef={showRef}
+          showReason={showReason}
           sessions={sessionsFor(td)}
           reserveSessions={reserveSessions}
           statusColor={statusColor}

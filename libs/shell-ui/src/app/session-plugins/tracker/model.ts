@@ -117,10 +117,18 @@ export interface TodoEntry {
   category?: StateCategory;
 }
 
+/** How a list row gets to the sessions working on its item: who they are, and going to one. Stable, so memoised rows stay cheap. */
+export interface SessionJumpApi {
+  sessionsOf: (itemKey: string) => LinkedSession[];
+  go: (sessionId: string) => void;
+}
+
 /** A session that works on an item — what the views offer as a jump target. */
 export interface LinkedSession {
   id: string;
   label: string;
+  /** Longer description for the tooltip (the session's title, branch and folder). */
+  tip?: string;
 }
 
 export interface TrackerComment {

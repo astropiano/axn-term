@@ -28,6 +28,7 @@ import {
   type BoardRef,
   type ItemDetail,
   type LinkedSession,
+  type SessionJumpApi,
   type StateCategory,
   type TodoEntry,
   type TrackerItem,
@@ -35,7 +36,7 @@ import {
 } from './model';
 import { Segmented } from './parts';
 import { invalidate, load, patch, peek, useResource } from './store';
-import { sessionItemKeys } from './sessions';
+import { sessionChipLabels, sessionItemKeys } from './sessions';
 import { todosKey, todosLoader } from './todos';
 
 export { todosKey, todosLoader, unreadTodos } from './todos';
@@ -148,16 +149,25 @@ export function TrackerView({
 
   const linked = useMemo(() => sessionItemKeys(sessions, settings), [sessions, settings]);
   const linkedKeys = useMemo(() => new Set(linked.keys()), [linked]);
-  // Go to the (first) session that works on an item. Reads the latest map through a ref,
-  // so the callback stays stable and memoised cards/rows do not re-render with every session update.
+  // The sessions that work on an item, and going to one. Both read the latest map through refs,
+  // so the callbacks stay stable and memoised cards/rows do not re-render with every session update.
   const linkedRef = useRef(linked);
   linkedRef.current = linked;
   const selectSessionRef = useRef(selectSession);
   selectSessionRef.current = selectSession;
-  const jumpToItem = useCallback((itemKey: string) => {
-    const s = linkedRef.current.get(itemKey)?.[0];
-    if (s) selectSessionRef.current(s.id);
+  const sessionsFor = useCallback((itemKey: string): LinkedSession[] => {
+    const list = linkedRef.current.get(itemKey) ?? [];
+    const labels = sessionChipLabels(list);
+    return list.map((s, i) => ({
+      id: s.id,
+      label: labels[i]!,
+      tip: [sessionDisplayName(s), s.repo?.branch, s.cwd].filter(Boolean).join('\n'),
+    }));
   }, []);
+  const jump = useMemo<SessionJumpApi>(
+    () => ({ sessionsOf: sessionsFor, go: (id) => selectSessionRef.current(id) }),
+    [sessionsFor],
+  );
   const isActive = useCallback(
     (status: string, category: StateCategory | undefined) =>
       provider?.isActive ? provider.isActive(status, category, settings) : category === 'indeterminate',
@@ -168,14 +178,6 @@ export function TrackerView({
     [provider, settings],
   );
   const inboxCtx = useMemo(() => ({ linkedKeys, isActive }), [linkedKeys, isActive]);
-  const sessionsFor = useCallback(
-    (itemKey: string): LinkedSession[] =>
-      (linkedRef.current.get(itemKey) ?? []).map((s) => ({ id: s.id, label: sessionDisplayName(s) })),
-    // `linked` changes whenever the sessions do — the inbox re-reads it then.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [linked],
-  );
-
   const terms = useMemo(() => parseFilter(filter), [filter]);
   const facets = useMemo(() => boardFacets(board.data?.items ?? []), [board.data?.items]);
   const layout = appState.layout ?? 'board';
@@ -576,7 +578,7 @@ export function TrackerView({
                   linkedKeys={linkedKeys}
                   onOpen={openItem}
                   onHover={onHover}
-                  onJump={jumpToItem}
+                  jump={jump}
                   statusColor={statusColorOf}
                 />
               ) : (
@@ -595,7 +597,7 @@ export function TrackerView({
                   onToggleLane={toggleLane}
                   onOpen={openItem}
                   onHover={onHover}
-                  onJump={jumpToItem}
+                  jump={jump}
                   onMove={(item, column) => void move(item, column)}
                 />
               )
@@ -619,7 +621,7 @@ export function TrackerView({
                 isActive={isActive}
                 statusColor={statusColorOf}
                 sessionsOf={sessionsFor}
-                onJump={(id) => selectSession(id)}
+                onJump={jump.go}
                 onOpen={(td) =>
                   td.itemKey && provider.loadDetail
                     ? setSelected({ key: td.itemKey, todoId: td.id })
