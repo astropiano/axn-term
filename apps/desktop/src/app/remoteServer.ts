@@ -120,6 +120,11 @@ const redeemPairLink = async (input: string): Promise<Partial<AppSettings>> => {
   return {
     ...patch,
     remoteEnabled: true,
+    // Not an OIDC issuer — leaving remoteAuthIssuer set would make the
+    // authority gate itself on awaitingSignIn forever: the pairing IS the
+    // sign-in (refresh token already in the keychain).
+    remoteAuthIssuer: undefined,
+    remoteAuthClientId: undefined,
     remoteDevice: { hostId: paired.host.id, deviceId: paired.deviceId, url: origin, name: n },
   };
 };
@@ -143,13 +148,20 @@ export async function connectServer(input: string): Promise<Partial<AppSettings>
  * authority's own retry keeps going against the last endpoint).
  */
 export async function refreshServer(
-  current: Pick<AppSettings, 'remoteServer' | 'remoteAuthorityUrl' | 'remoteAuthIssuer'>,
+  current: Pick<AppSettings, 'remoteServer' | 'remoteAuthorityUrl' | 'remoteAuthIssuer' | 'remoteDevice'>,
 ): Promise<Partial<AppSettings> | null> {
   const known = current.remoteServer;
   if (!known) return null;
   const resolved = await resolveKnownServer(known, { fetchImpl: remoteFetch });
   if (!resolved.endpoint) return null;
   const next = settingsFor(resolved.server, resolved.endpoint);
+  // Paired host: the endpoint's issuer field is the host origin, not an
+  // OIDC realm — re-deriving it would gate the authority on a sign-in
+  // that has no flow (the refresh token IS the sign-in).
+  if (current.remoteDevice) {
+    next.remoteAuthIssuer = undefined;
+    next.remoteAuthClientId = undefined;
+  }
   const changed =
     next.remoteAuthorityUrl !== current.remoteAuthorityUrl ||
     next.remoteAuthIssuer !== current.remoteAuthIssuer ||
