@@ -2959,6 +2959,41 @@ export async function run(step, env) {
       return "host sidecar stop dispatched";
     }
 
+    // Remote session end-to-end: axn-session create --remote through the
+    // real hidden-command dispatch → the session binds the RoutingBackend
+    // route to the paired host's /ws (bearer device JWT) → a PTY spawns on
+    // the HOST, --command types the marker, and its output travels back —
+    // proving write → host PTY → output round-trip through the mux.
+    case "remoteSession": {
+      const shellId = env.AXN_TERM_SESSION_ID;
+      if (!shellId) throw new Error("no shell session — run 'start' first");
+      const marker =
+        env.AXN_TERM_REMOTE_MARKER ?? `axn-host-ok-${Math.random().toString(36).slice(2, 8)}`;
+      await sendCommand(
+        env,
+        shellId,
+        `axn-session create --remote -n axn-remote-e2e --command 'echo ${marker}'`,
+      );
+      // state.json must show the session carrying its remote binding.
+      await waitForState(env, (state) =>
+        (state.windows ?? [])
+          .flatMap((w) => w.sessions ?? [])
+          .some((s) => s.remote?.hostId),
+      );
+      // The marker's echo lands in session.output only if the host really
+      // spawned and ran the PTY — the /sessions control map is Rust-side
+      // and knows nothing about WS-bound PTYs, so state.json is the truth.
+      await waitForState(
+        env,
+        (state) =>
+          (state.windows ?? [])
+            .flatMap((w) => w.sessions ?? [])
+            .some((s) => s.remote?.hostId && (s.output ?? "").includes(marker)),
+        60000,
+      );
+      return `remote session roundtrip: ${marker}`;
+    }
+
     // Hidden command `axn-acp-session <agent>` through the frontend command
     // dispatch, then wait until state.json shows a session pinned to the
     // agent main view (an agent-first session has no PTY — it never appears
