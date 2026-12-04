@@ -334,6 +334,59 @@ pub(crate) fn handle_remote_control_request(
             }
         }
 
+        (Method::Post, "/remote-connect") => {
+            // Body is a raw axn-term://pair#… link — eval runs the app's
+            // real connectServer path (redeem → keychain → config.yaml),
+            // the same code "Connect" on a pasted link runs.
+            let mut body = String::new();
+            let _ = req.as_reader().read_to_string(&mut body);
+            let link = body.trim().to_string();
+            let js = serde_json::to_string(&link)
+                .map(|l| format!("window.__axnRemoteConnect?.({l})"))
+                .unwrap_or_default();
+            let windows = app_handle.webview_windows();
+            match windows.values().next() {
+                Some(w) => {
+                    let _ = w.eval(&js);
+                    Response::from_string("ok")
+                }
+                None => Response::from_string("no webview window"),
+            }
+        }
+
+        // Start/stop the host sidecar inside the app — /host-start?port=N
+        // picks the port so flow tests get a known endpoint to hit.
+        (Method::Post, p) if p.starts_with("/host-start") => {
+            let port = p
+                .split("port=")
+                .nth(1)
+                .and_then(|s| s.split('&').next())
+                .and_then(|s| s.parse::<u16>().ok());
+            let js = match port {
+                Some(n) => format!("window.__axnHost?.start?.({n})"),
+                None => "window.__axnHost?.start?.()".to_string(),
+            };
+            let windows = app_handle.webview_windows();
+            match windows.values().next() {
+                Some(w) => {
+                    let _ = w.eval(&js);
+                    Response::from_string("ok")
+                }
+                None => Response::from_string("no webview window"),
+            }
+        }
+
+        (Method::Post, "/host-stop") => {
+            let windows = app_handle.webview_windows();
+            match windows.values().next() {
+                Some(w) => {
+                    let _ = w.eval("window.__axnHost?.stop?.()");
+                    Response::from_string("ok")
+                }
+                None => Response::from_string("no webview window"),
+            }
+        }
+
         (Method::Get, "/state") => match read_shell_state() {
             Ok(loaded) => match serde_json::to_string(&loaded.state) {
                 Ok(json) => Response::from_string(json),

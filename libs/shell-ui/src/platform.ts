@@ -247,7 +247,7 @@ export interface ShellPlatform {
    */
   host?: {
     status(): Promise<HostStatus>;
-    start(): Promise<HostStatus>;
+    start(port?: number): Promise<HostStatus>;
     stop(): Promise<HostStatus>;
     /** Mint a one-time pairing key + link (admin call on the local host). */
     issuePairLink(): Promise<PairIssue>;
