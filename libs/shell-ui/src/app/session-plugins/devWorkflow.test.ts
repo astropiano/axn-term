@@ -25,6 +25,8 @@ import {
   expandVars,
   parseMrRef,
   reviewFetchRef,
+  planReviewCheckout,
+  worktreeHoldingBranch,
   parseStartVars,
   parseWorkflows,
   parseWorkflowVars,
@@ -1861,6 +1863,117 @@ describe('startMrReview', () => {
     expect(fetches.at(-1)).toContain("fetch origin 'merge-requests/114/head'");
   });
 
+  describe('checks out the source branch', () => {
+    const SHA = 'abc1234def5678abc1234def5678abc1234def56';
+    const OTHER = '1111111111111111111111111111111111111111';
+    const SRC = 'feat/agent-worktrees';
+
+    /** A git that answers like the real one for one MR; `over` tunes the answers. */
+    const gitFor = (over: {
+      originTip?: string | null;
+      localTip?: string | null;
+      porcelain?: string;
+      upstream?: string;
+      ffFails?: boolean;
+    } = {}) =>
+      async (command: string): Promise<string> => {
+        if (command.includes('rev-parse FETCH_HEAD')) return `${SHA}\n`;
+        if (command.includes('refs/remotes/origin/') && command.includes('rev-parse --verify')) {
+          if (over.originTip === null) throw new Error('no ref');
+          return `${over.originTip ?? SHA}\n`;
+        }
+        if (command.includes('refs/heads/') && command.includes('rev-parse --verify')) {
+          if (over.localTip == null) throw new Error('no ref');
+          return `${over.localTip}\n`;
+        }
+        if (command.includes('worktree list --porcelain')) return over.porcelain ?? '';
+        if (command.includes('@{upstream}')) {
+          if (!over.upstream) throw new Error('no upstream');
+          return `${over.upstream}\n`;
+        }
+        if (command.includes('merge --ff-only') && over.ffFails) throw new Error('not possible to fast-forward');
+        return '';
+      };
+    const run = async (execImpl: (c: string) => Promise<string>, confirm?: (r: unknown) => Promise<boolean>, statImpl?: () => Promise<{ isDir: boolean } | null>) => {
+      const h = makeCtx({ session: repoSession(), settings, execImpl, statImpl });
+      if (confirm) (h.ctx as unknown as { confirm: typeof confirm }).confirm = confirm;
+      const err = await startMrReview(MR, def(), envFor(h));
+      return { h, err, calls: h.execCalls.map((c) => c.command) };
+    };
+    const boundBranch = async (h: Harness) => {
+      const h2 = makeCtx({ session: makeSession({ id: 's-wt', cwd: '/worktrees/repo-mr-114' }), settings, execImpl: async () => '' });
+      devWorkflowPlugin.onSessionOpen?.(h2.ctx);
+      await vi.waitFor(() => expect((h2.stateStore['dev-workflow'] as BindingState).vars).toBeDefined());
+      void h;
+      return (h2.stateStore['dev-workflow'] as BindingState).vars!.branch;
+    };
+
+    it('creates the worktree on the source branch, tracking origin, when it is free', async () => {
+      const { h, err, calls } = await run(gitFor());
+      expect(err).toBeUndefined();
+      expect(calls.some((c) => c.includes(`fetch origin '+refs/heads/${SRC}:refs/remotes/origin/${SRC}'`))).toBe(true);
+      expect(calls.at(-1)).toContain(`worktree add --track -b '${SRC}' '/worktrees/repo-mr-114' 'origin/${SRC}'`);
+      expect(await boundBranch(h)).toBe(SRC);
+    });
+
+    it('reuses a free local branch that is already at the MR head', async () => {
+      const { calls } = await run(gitFor({ localTip: SHA }));
+      expect(calls.some((c) => c.includes(`worktree add '/worktrees/repo-mr-114' '${SRC}'`))).toBe(true);
+      expect(calls.some((c) => c.includes(`branch --set-upstream-to='origin/${SRC}' '${SRC}'`))).toBe(true);
+    });
+
+    it('asks before falling back when the branch is checked out elsewhere — and honours a no', async () => {
+      const confirm = vi.fn(async () => false);
+      const porcelain = `worktree /elsewhere\nHEAD ${SHA}\nbranch refs/heads/${SRC}\n`;
+      const { err, calls } = await run(gitFor({ localTip: SHA, porcelain }), confirm);
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect((confirm.mock.calls[0] as unknown[])[0]).toMatchObject({ confirmLabel: 'Review head commit' });
+      expect(String((confirm.mock.calls[0] as unknown[])[0] && ((confirm.mock.calls[0] as unknown[])[0] as { message: string }).message)).toContain('/elsewhere');
+      expect(err).toBe('!114: review cancelled');
+      expect(calls.some((c) => c.includes('worktree add'))).toBe(false);
+    });
+
+    it('falls back to the head commit on wt/mr-N, tracking the branch, after a yes', async () => {
+      const confirm = vi.fn(async () => true);
+      const porcelain = `worktree /elsewhere\nHEAD ${SHA}\nbranch refs/heads/${SRC}\n`;
+      const { h, err, calls } = await run(gitFor({ localTip: SHA, porcelain }), confirm);
+      expect(err).toBeUndefined();
+      expect(calls.some((c) => c.includes(`worktree add '/worktrees/repo-mr-114' -B 'wt/mr-114' ${SHA}`))).toBe(true);
+      expect(calls.at(-1)).toContain(`branch --set-upstream-to='origin/${SRC}' 'wt/mr-114'`);
+      expect(await boundBranch(h)).toBe('wt/mr-114');
+    });
+
+    it('never resets a differing local branch: asks, and without a UI warns and takes the head commit', async () => {
+      const { h, err, calls } = await run(gitFor({ localTip: OTHER }));
+      expect(err).toBeUndefined();
+      expect(calls.some((c) => c.includes('-b ') || c.includes(`-B '${SRC}'`))).toBe(false);
+      expect(calls.some((c) => c.includes(`-B 'wt/mr-114' ${SHA}`))).toBe(true);
+      expect(JSON.stringify(h.attention)).toContain('not at the MR');
+    });
+
+    it('takes the head commit without asking for a fork MR (the branch tip is not the MR head)', async () => {
+      const confirm = vi.fn(async () => true);
+      const { err, calls } = await run(gitFor({ originTip: OTHER }), confirm);
+      expect(err).toBeUndefined();
+      expect(confirm).not.toHaveBeenCalled();
+      expect(calls.some((c) => c.includes(`-B 'wt/mr-114' ${SHA}`))).toBe(true);
+      // no tracking: the remote branch is not the MR's code
+      expect(calls.some((c) => c.includes('--set-upstream-to'))).toBe(false);
+    });
+
+    it('re-review of a tracked worktree fetches the branch and fast-forwards to it', async () => {
+      const { calls } = await run(gitFor({ upstream: `origin/${SRC}` }), undefined, async () => ({ isDir: true }));
+      expect(calls.some((c) => c.includes(`fetch origin '+refs/heads/${SRC}:refs/remotes/origin/${SRC}'`))).toBe(true);
+      expect(calls.some((c) => c.includes(`merge --ff-only 'origin/${SRC}'`))).toBe(true);
+    });
+
+    it('re-review that cannot fast-forward warns instead of staying silent', async () => {
+      const { h, err } = await run(gitFor({ upstream: `origin/${SRC}`, ffFails: true }), undefined, async () => ({ isDir: true }));
+      expect(err).toBeUndefined();
+      expect(JSON.stringify(h.attention)).toContain('could not be fast-forwarded');
+    });
+  });
+
   it('fails when the worktree dir exists but is not a git worktree', async () => {
     const h = makeCtx({
       session: repoSession(),
@@ -2220,5 +2333,31 @@ describe('renderCommandTemplate', () => {
     expect(renderCommandTemplate('claude {{prompt}} {{nope}}', { prompt: '"$(x)"' }, ['prompt'])).toBe(
       'claude "$(x)" {{nope}}',
     );
+  });
+});
+
+describe('worktreeHoldingBranch / planReviewCheckout', () => {
+  const SHA = 'a'.repeat(40);
+  const base = { sourceBranch: 'feat/x', headSha: SHA, originTip: SHA, localTip: '', heldAt: undefined as string | undefined };
+
+  it('finds the worktree that holds a branch', () => {
+    const porcelain = 'worktree /a\nHEAD 1\nbranch refs/heads/main\n\nworktree /b\nHEAD 2\nbranch refs/heads/feat/x\n\nworktree /c\nHEAD 3\ndetached\n';
+    expect(worktreeHoldingBranch(porcelain, 'feat/x')).toBe('/b');
+    expect(worktreeHoldingBranch(porcelain, 'feat')).toBeUndefined();
+    expect(worktreeHoldingBranch('', 'feat/x')).toBeUndefined();
+  });
+
+  it('uses the source branch only when it is safe', () => {
+    expect(planReviewCheckout(base)).toEqual({ kind: 'branch-new', branch: 'feat/x' });
+    expect(planReviewCheckout({ ...base, localTip: SHA })).toEqual({ kind: 'branch-existing', branch: 'feat/x' });
+    expect(planReviewCheckout({ ...base, localTip: SHA, heldAt: '/b' })).toEqual({ kind: 'head', conflict: { heldAt: '/b', localTip: SHA } });
+    expect(planReviewCheckout({ ...base, localTip: 'b'.repeat(40) })).toMatchObject({ kind: 'head', conflict: { localTip: 'b'.repeat(40) } });
+  });
+
+  it('takes the head commit, with nothing to ask, without a usable remote branch', () => {
+    expect(planReviewCheckout({ ...base, sourceBranch: undefined })).toEqual({ kind: 'head' });
+    expect(planReviewCheckout({ ...base, headSha: '' })).toEqual({ kind: 'head' });
+    expect(planReviewCheckout({ ...base, originTip: '' })).toEqual({ kind: 'head' });
+    expect(planReviewCheckout({ ...base, originTip: 'c'.repeat(40) })).toEqual({ kind: 'head' });
   });
 });

@@ -2220,6 +2220,44 @@ export async function startMrReview(
   return reviewMr(host, root, mr, def, workspaceId, remote);
 }
 
+/** The worktree that has `branch` checked out, from `git worktree list --porcelain`. */
+export function worktreeHoldingBranch(porcelain: string, branch: string): string | undefined {
+  let path: string | undefined;
+  for (const line of porcelain.split('\n')) {
+    if (line.startsWith('worktree ')) path = line.slice('worktree '.length).trim();
+    else if (line.trim() === `branch refs/heads/${branch}`) return path;
+  }
+  return undefined;
+}
+
+/** How a review worktree gets its code — see `planReviewCheckout`. */
+export type ReviewCheckoutPlan =
+  | { kind: 'branch-new'; branch: string; conflict?: undefined }
+  | { kind: 'branch-existing'; branch: string; conflict?: undefined }
+  | { kind: 'head'; conflict?: { heldAt?: string; localTip: string } };
+
+/**
+ * Where a review worktree should check out the MR: its source branch when
+ * that is safe — the branch's remote tip is the MR head (a fork's same-named
+ * branch is not) and it is neither checked out elsewhere nor a differing
+ * local branch (which must never be reset) — else the head commit on
+ * `wt/mr-N`. `conflict` marks the fallback the user should be asked about:
+ * the source branch exists but cannot be used; without a usable remote
+ * branch (a fork MR, an unknown source) the head commit is simply the way.
+ */
+export function planReviewCheckout(i: {
+  sourceBranch: string | undefined;
+  headSha: string;
+  originTip: string;
+  localTip: string;
+  heldAt: string | undefined;
+}): ReviewCheckoutPlan {
+  if (!i.sourceBranch || !i.headSha || i.originTip !== i.headSha) return { kind: 'head' };
+  if (!i.localTip) return { kind: 'branch-new', branch: i.sourceBranch };
+  if (!i.heldAt && i.localTip === i.headSha) return { kind: 'branch-existing', branch: i.sourceBranch };
+  return { kind: 'head', conflict: { heldAt: i.heldAt, localTip: i.localTip } };
+}
+
 /**
  * Fetch the merge/pull-request head ref into a fresh worktree, open a
  * session there and stage the workflow binding (vars pre-filled) so
@@ -2241,8 +2279,16 @@ async function reviewMr(
   const ref = parseMrRef(mr.url);
   const slug = `mr-${mr.iid}`;
   const dir = worktreeDirFor(root, slug);
-  const branch = worktreeBranchFor(slug);
+  const fallbackBranch = worktreeBranchFor(slug);
+  const sourceBranch = mr.sourceBranch?.trim() || undefined;
   const fetchRef = reviewFetchRef(ref, mr.iid, remote);
+  const git = (args: string, cwd = root) => api.exec(`git -C ${shellQuote(cwd)} ${args}`, root);
+  const sourceRefspec = sourceBranch
+    ? `+refs/heads/${sourceBranch}:refs/remotes/origin/${sourceBranch}`
+    : undefined;
+  // The branch the session ends up on — the MR's source branch when it can
+  // be checked out safely, else `wt/mr-N` on the head commit.
+  let branch = fallbackBranch;
   try {
     // Fetch the target branch first and best-effort: `origin/<target>` is
     // only the compare base for the worktree's git tab (`axn-git
@@ -2250,35 +2296,104 @@ async function reviewMr(
     // a fork as origin) must not fail the review. It goes first so the
     // required MR-head fetch leaves FETCH_HEAD on the review head.
     if (mr.targetBranch) {
-      await api
-        .exec(
-          `git -C ${shellQuote(root)} fetch origin ${shellQuote(mr.targetBranch)}`,
-          root,
-        )
-        .catch(() => {});
+      await git(`fetch origin ${shellQuote(mr.targetBranch)}`).catch(() => {});
     }
-    await api.exec(
-      `git -C ${shellQuote(root)} fetch origin ${shellQuote(fetchRef)}`,
-      root,
-    );
+    await git(`fetch origin ${shellQuote(fetchRef)}`);
+    // The MR's head commit, read before any further fetch moves FETCH_HEAD.
+    const headSha = (await git('rev-parse FETCH_HEAD').catch(() => '')).trim();
+    // A verified hex sha (safe unquoted); FETCH_HEAD when it could not be read.
+    const headRev = /^[0-9a-f]{7,64}$/.test(headSha) ? headSha : 'FETCH_HEAD';
     if ((await api.statPath(dir, root).catch(() => null))?.isDir) {
       // Re-review: the worktree/branch already exists — reuse it and
-      // fast-forward to the just-fetched head when the tree is clean
-      // (a dirty or diverged review worktree stays as-is).
-      const inside = await api
-        .exec(`git -C ${shellQuote(dir)} rev-parse --is-inside-work-tree`, root)
+      // fast-forward it when the tree is clean (a dirty or diverged review
+      // worktree stays as-is, with a warning).
+      const inside = await git('rev-parse --is-inside-work-tree', dir)
         .then(() => true)
         .catch(() => false);
       if (!inside) return `${mr.reference}: ${dir} exists but is not a git worktree`;
-      await api
-        .exec(`git -C ${shellQuote(dir)} merge --ff-only FETCH_HEAD`, root)
-        .catch(() => {});
+      const upstream = (
+        await git('rev-parse --abbrev-ref --symbolic-full-name @{upstream}', dir).catch(() => '')
+      ).trim();
+      let target = 'FETCH_HEAD';
+      if (upstream.startsWith('origin/')) {
+        // Tracks the source branch: refresh it and follow it, so a pull-like
+        // update works even after the head moved on.
+        const tracked = upstream.slice('origin/'.length);
+        await git(`fetch origin ${shellQuote(`+refs/heads/${tracked}:refs/remotes/origin/${tracked}`)}`).catch(
+          () => {},
+        );
+        target = upstream;
+      }
+      const moved = await git(`merge --ff-only ${target === 'FETCH_HEAD' ? target : shellQuote(target)}`, dir)
+        .then(() => true)
+        .catch(() => false);
+      if (!moved) {
+        api.setAttention({
+          level: 'warning',
+          message: `${mr.reference}: the review worktree could not be fast-forwarded to the MR's head (local changes or rewritten history) — it may be out of date`,
+        });
+      }
+      branch = (await git('symbolic-ref --short -q HEAD', dir).catch(() => '')).trim() || fallbackBranch;
     } else {
-      // `-B` re-creates `wt/mr-N` when a stale branch outlived its worktree.
-      await api.exec(
-        `git -C ${shellQuote(root)} worktree add ${shellQuote(dir)} -B ${shellQuote(branch)} FETCH_HEAD`,
-        root,
-      );
+      // The source branch, when it can be had: fetched, and its tip is the
+      // MR head (a fork's same-named branch is not).
+      // Only with a known head sha: the extra fetch moves FETCH_HEAD, which
+      // the head-commit fallback would otherwise still rely on.
+      let originTip = '';
+      if (sourceRefspec && headRev !== 'FETCH_HEAD') {
+        const fetched = await git(`fetch origin ${shellQuote(sourceRefspec)}`)
+          .then(() => true)
+          .catch(() => false);
+        if (fetched) {
+          originTip = (await git(`rev-parse --verify -q ${shellQuote(`refs/remotes/origin/${sourceBranch}`)}`).catch(() => '')).trim();
+        }
+      }
+      const localTip = sourceBranch && originTip
+        ? (await git(`rev-parse --verify -q ${shellQuote(`refs/heads/${sourceBranch}`)}`).catch(() => '')).trim()
+        : '';
+      const heldAt = sourceBranch && localTip
+        ? worktreeHoldingBranch(await git('worktree list --porcelain').catch(() => ''), sourceBranch)
+        : undefined;
+      const plan = planReviewCheckout({ sourceBranch, headSha, originTip, localTip, heldAt });
+      if (plan.conflict) {
+        const why = plan.conflict.heldAt
+          ? `The branch ${sourceBranch} is already checked out in ${plan.conflict.heldAt}.`
+          : `Your local branch ${sourceBranch} is at ${plan.conflict.localTip.slice(0, 8)}, not at the MR's head ${headSha.slice(0, 8)}.`;
+        const how = `The MR's head commit can be reviewed on a separate branch (${fallbackBranch}) that tracks origin/${sourceBranch}; the branch itself stays untouched.`;
+        if (api.confirm) {
+          const ok = await api.confirm({
+            title: `Review ${mr.reference} on its head commit?`,
+            message: `${why}\n\n${how}`,
+            confirmLabel: 'Review head commit',
+          });
+          if (!ok) return `${mr.reference}: review cancelled`;
+        } else {
+          // No UI to ask in: the safe choice (never touches the user's branch).
+          api.setAttention({ level: 'warning', message: `${why} Reviewing the head commit on ${fallbackBranch} instead.` });
+        }
+      }
+      if (plan.kind === 'branch-new') {
+        await git(
+          `worktree add --track -b ${shellQuote(plan.branch)} ${shellQuote(dir)} ${shellQuote(`origin/${plan.branch}`)}`,
+        );
+        branch = plan.branch;
+      } else if (plan.kind === 'branch-existing') {
+        await git(`worktree add ${shellQuote(dir)} ${shellQuote(plan.branch)}`);
+        // A pull should work: track the remote branch when the local one does not.
+        await git(`branch --set-upstream-to=${shellQuote(`origin/${plan.branch}`)} ${shellQuote(plan.branch)}`).catch(
+          () => {},
+        );
+        branch = plan.branch;
+      } else {
+        // `-B` re-creates `wt/mr-N` when a stale branch outlived its worktree.
+        await git(`worktree add ${shellQuote(dir)} -B ${shellQuote(fallbackBranch)} ${headRev}`);
+        // Known source branch at the same commit: let `git pull` work here too.
+        if (sourceBranch && originTip && originTip === headSha) {
+          await git(`branch --set-upstream-to=${shellQuote(`origin/${sourceBranch}`)} ${shellQuote(fallbackBranch)}`).catch(
+            () => {},
+          );
+        }
+      }
     }
   } catch (e) {
     const msg = `${mr.reference} worktree failed: ${String(e).split('\n')[0].slice(0, 200)}`;

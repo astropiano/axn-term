@@ -60,6 +60,16 @@ export interface PluginAppCommandContext extends PluginViewApi {
   pluginSettings: unknown;
 }
 
+/** What `PluginApi.confirm` shows. */
+export interface PluginConfirmRequest {
+  title: string;
+  message: string;
+  /** Default: "Continue". */
+  confirmLabel?: string;
+  /** Default: "Cancel". */
+  cancelLabel?: string;
+}
+
 export interface PluginApi extends PluginViewApi {
   /**
    * Identifiers published for this session by the other enabled plugins and
@@ -82,6 +92,13 @@ export interface PluginApi extends PluginViewApi {
    * expensive operations (e.g. per-session close timeouts) to the total load.
    */
   getSessionCount: () => number;
+  /**
+   * Ask the user to confirm something before the plugin goes on: resolves
+   * `true` on the confirm button, `false` on cancel/Escape. Absent where the
+   * host has no UI to ask in — callers must then pick a safe default, never
+   * assume consent. Text is the plugin's own (not translated by the shell).
+   */
+  confirm?: (request: PluginConfirmRequest) => Promise<boolean>;
   /**
    * Run a shell command (`sh -c`) and resolve with trimmed stdout.
    * Intended for external plugins that need to query local CLIs.
@@ -1206,6 +1223,7 @@ export interface PluginApiDeps {
    */
   getLiveSession?: (sessionId: string) => ShellSession | undefined;
   getSessionCount?: () => number;
+  confirm?: (request: PluginConfirmRequest) => Promise<boolean>;
   /** Called after a raised flag is stored — the host OS-notifies from here. */
   onAttention?: (session: ShellSession, stateKey: string, attention: SessionAttention | null) => void;
 }
@@ -1282,6 +1300,7 @@ export function createPluginApi(
     },
     getSession: live,
     getSessionCount: () => deps.getSessionCount?.() ?? 1,
+    confirm: deps.confirm,
     pluginState: (session.pluginState ?? {})[stateKey],
     pluginSettings: deps.pluginSettings[settingsKey],
     exec,

@@ -519,15 +519,31 @@ Clicking it (`startMrReview`):
   the one you work in, not the first match. Errors surface as an attention
   flag; the current session is never touched.
 3. `git fetch origin <ref>` — `merge-requests/<iid>/head` for GitLab urls,
-  `pull/<iid>/head` for GitHub — then `git worktree add <dir> -B
-  wt/mr-<iid> FETCH_HEAD` at the worktrees-plugin location
-  (`<repo-parent>/worktrees/<repo>-mr-<iid>`), so `axn-dev` discovers it.
+  `pull/<iid>/head` for GitHub — then the worktree at the worktrees-plugin
+  location (`<repo-parent>/worktrees/<repo>-mr-<iid>`), so `axn-dev`
+  discovers it. The worktree is on the MR's **source branch** when that is
+  safe: the branch is fetched and its `origin/<branch>` tip is the MR head
+  (a fork's same-named branch is not), and there is no local branch of that
+  name yet (`worktree add --track -b <branch> <dir> origin/<branch>`) or a
+  free one already at the head. Then `git pull` works and the branch-based
+  MR lookup (the session's MR chip) finds the MR. When the branch cannot be
+  used — checked out in another worktree, or a local branch that differs
+  (never reset) — the user is asked (`ctx.confirm`) whether to review the
+  head commit instead, on `wt/mr-<iid>` (`worktree add <dir> -B wt/mr-<iid>
+  <head sha>`, with `origin/<branch>` set as its upstream); without a UI to
+  ask in it takes that fallback with a warning. A fork MR, or an MR whose
+  source branch is unknown, takes the head commit on `wt/mr-<iid>` directly,
+  with nothing to ask.
   `<repo>` is always the main checkout — a session sitting in a linked
   worktree is mapped back through `git rev-parse --git-common-dir`
   (`mainCheckoutOf`), so the review worktree never nests under
   `worktrees/worktrees/`.
-  Re-reviewing reuses the existing worktree (`git merge --ff-only
-  FETCH_HEAD` when the tree is clean — a dirty/diverged one stays as-is);
+  Re-reviewing reuses the existing worktree: one that tracks
+  `origin/<branch>` fetches that branch and fast-forwards to it, an older
+  `wt/mr-<iid>` one without upstream to the fetched MR head
+  (`git merge --ff-only`); a worktree that cannot be fast-forwarded (local
+  changes, rewritten history) stays as-is and the session gets a warning
+  that it may be out of date;
   failures surface as a red `failed` state on the button *and* a modal
   dialog with the message, selectable and with a Copy button (Esc or a
   click that starts and ends on the backdrop dismisses; the `failed` label
