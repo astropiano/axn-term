@@ -108,6 +108,19 @@ export interface TodoEntry {
   updatedAt: string;
   /** Who acted, when the tracker says. */
   actor?: string;
+  /** Short label of the subject (`ABC-1`), when it has a key. */
+  ref?: string;
+  /** Issue type (Jira issuetype, `Bug`). */
+  type?: string;
+  /** Tracker status (`In Progress`) and its category, when the tracker says. */
+  status?: string;
+  category?: StateCategory;
+}
+
+/** A session that works on an item — what the views offer as a jump target. */
+export interface LinkedSession {
+  id: string;
+  label: string;
 }
 
 export interface TrackerComment {

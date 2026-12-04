@@ -330,6 +330,10 @@ export const jiraProvider: TrackerProvider = {
         project: i.project,
         url: i.url,
         itemKey: i.key,
+        ref: i.ref,
+        type: i.type,
+        status: i.status,
+        category: i.category,
         unread: i.category === 'new',
         updatedAt: i.updatedAt ?? '',
       }));

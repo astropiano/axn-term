@@ -233,6 +233,11 @@ const JIRA_ISSUES = [
   jiraIssue('PAY-420', 'Retry webhooks with exponential backoff', TODO, 'Task'),
   jiraIssue('PAY-399', 'Refund API returns 500 on partial refunds', QA, 'Bug', 'jonas'),
   jiraIssue('PAY-371', 'Dashboard: dispute timeline', DONE, 'Story', 'sara'),
+  jiraIssue('PAY-430', 'Payments 2.0: self-service refunds', PROG, 'Epic', 'jonas'),
+  jiraIssue('PAY-431', 'Refund form: validate the currency of partial amounts', PROG, 'Sub-task', 'jonas'),
+  jiraIssue('PAY-432', 'Make the settlement export resumable', TODO, 'Improvement', 'jonas'),
+  jiraIssue('PAY-433', 'Spike: can we drop the card vault?', TODO, 'Spike', 'jonas'),
+  jiraIssue('PAY-434', 'Cursor jumps when a refund note is pasted', QA, 'Bug', 'jonas'),
 ];
 
 /** The fake exec: gh / glab / curl command lines → canned output. */

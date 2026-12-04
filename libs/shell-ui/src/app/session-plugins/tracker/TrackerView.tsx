@@ -12,7 +12,7 @@ import { BoardSkeleton, BoardView, NO_STATUS_ID } from './BoardView';
 import { FacetMenu, ToggleChip } from './FilterBar';
 import { ListSkeleton, ListView } from './ListView';
 import { DetailDrawer } from './DetailDrawer';
-import { InboxSkeleton, InboxView, inboxGroup, inboxShown, type InboxFilter } from './InboxView';
+import { InboxSkeleton, InboxView, inboxIn, inboxShown, type InboxFilter } from './InboxView';
 import {
   boardColumns,
   boardFacets,
@@ -27,6 +27,7 @@ import {
   type BoardColumn,
   type BoardRef,
   type ItemDetail,
+  type LinkedSession,
   type TodoEntry,
   type TrackerItem,
   type TrackerProvider,
@@ -146,6 +147,23 @@ export function TrackerView({
 
   const linked = useMemo(() => sessionItemKeys(sessions, settings), [sessions, settings]);
   const linkedKeys = useMemo(() => new Set(linked.keys()), [linked]);
+  // Go to the (first) session that works on an item. Reads the latest map through a ref,
+  // so the callback stays stable and memoised cards/rows do not re-render with every session update.
+  const linkedRef = useRef(linked);
+  linkedRef.current = linked;
+  const selectSessionRef = useRef(selectSession);
+  selectSessionRef.current = selectSession;
+  const jumpToItem = useCallback((itemKey: string) => {
+    const s = linkedRef.current.get(itemKey)?.[0];
+    if (s) selectSessionRef.current(s.id);
+  }, []);
+  const sessionsFor = useCallback(
+    (itemKey: string): LinkedSession[] =>
+      (linkedRef.current.get(itemKey) ?? []).map((s) => ({ id: s.id, label: sessionDisplayName(s) })),
+    // `linked` changes whenever the sessions do — the inbox re-reads it then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [linked],
+  );
 
   const terms = useMemo(() => parseFilter(filter), [filter]);
   const facets = useMemo(() => boardFacets(board.data?.items ?? []), [board.data?.items]);
@@ -237,7 +255,7 @@ export function TrackerView({
         document.querySelector(`[data-item-key="${CSS.escape(next.key)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       }
     } else if (mode === 'inbox' && todos.data) {
-      const order = inboxShown(todos.data, inboxFilter, filter).filter((td) => td.itemKey);
+      const order = inboxShown(todos.data, inboxFilter, filter, linkedKeys).filter((td) => td.itemKey);
       const at = order.findIndex((td) => td.id === selected?.todoId);
       const next = order[at < 0 ? 0 : Math.min(order.length - 1, Math.max(0, at + dir))];
       if (next) setSelected({ key: next.itemKey!, todoId: next.id });
@@ -297,7 +315,7 @@ export function TrackerView({
   const markAllDone = async () => {
     if (!confirmAll) return setConfirmAll(true);
     setConfirmAll(false);
-    const list = inboxShown(todos.data ?? [], inboxFilter, filter);
+    const list = inboxShown(todos.data ?? [], inboxFilter, filter, linkedKeys);
     // A few at a time: fast, without a burst the tracker would throttle.
     for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map((td) => markDone(td)));
   };
@@ -338,7 +356,7 @@ export function TrackerView({
   const sessionsOf = shownItem ? (linked.get(shownItem.key) ?? []) : [];
 
   const unreadCount = (todos.data ?? []).filter((x) => x.unread).length;
-  const counts = (f: InboxFilter) => (todos.data ?? []).filter((x) => f === 'all' || inboxGroup(x) === f).length;
+  const counts = (f: InboxFilter) => (todos.data ?? []).filter((x) => inboxIn(x, f, linkedKeys)).length;
   const reloading = mode === 'board' ? board.loading || boards.loading : todos.loading;
   // Pages still arriving for a board on screen (first load of a big board).
   const boardFilling = board.loading && !!board.data?.truncated;
@@ -502,6 +520,7 @@ export function TrackerView({
             onChange={setInboxFilter}
             options={[
               { value: 'all', label: t`All`, count: counts('all') },
+              { value: 'inflight', label: t`In flight`, count: counts('inflight') },
               { value: 'review', label: t`Reviews`, count: counts('review') },
               { value: 'assigned', label: t`Assigned`, count: counts('assigned') },
               { value: 'mentioned', label: t`Mentions`, count: counts('mentioned') },
@@ -509,11 +528,11 @@ export function TrackerView({
             ]}
           />
           <span className="flex-1" />
-          {provider.markTodoDone && inboxShown(todos.data ?? [], inboxFilter, filter).length > 0 && (
+          {provider.markTodoDone && inboxShown(todos.data ?? [], inboxFilter, filter, linkedKeys).length > 0 && (
             <button type="button" className={confirmAll ? secondaryButtonClass : quietButtonClass} onClick={() => void markAllDone()}>
               <CheckCheck className="h-3.5 w-3.5" />
               {confirmAll
-                ? t`Mark ${inboxShown(todos.data ?? [], inboxFilter, filter).length} done?`
+                ? t`Mark ${inboxShown(todos.data ?? [], inboxFilter, filter, linkedKeys).length} done?`
                 : t`Mark all done`}
             </button>
           )}
@@ -541,14 +560,12 @@ export function TrackerView({
                   filterKey={filterKey}
                   sort={sort}
                   loading={boardFilling}
-                  collapsed={collapsed}
-                  hideEmpty={!!appState.hideEmpty}
                   selectedKey={selected?.key}
                   pendingKeys={pending}
                   linkedKeys={linkedKeys}
-                  onToggleGroup={toggleLane}
                   onOpen={openItem}
                   onHover={onHover}
+                  onJump={jumpToItem}
                 />
               ) : (
                 <BoardView
@@ -566,6 +583,7 @@ export function TrackerView({
                   onToggleLane={toggleLane}
                   onOpen={openItem}
                   onHover={onHover}
+                  onJump={jumpToItem}
                   onMove={(item, column) => void move(item, column)}
                 />
               )
@@ -585,6 +603,9 @@ export function TrackerView({
                 selectedId={selected?.todoId}
                 doneIds={done}
                 canDone={!!provider.markTodoDone}
+                linkedKeys={linkedKeys}
+                sessionsOf={sessionsFor}
+                onJump={(id) => selectSession(id)}
                 onOpen={(td) =>
                   td.itemKey && provider.loadDetail
                     ? setSelected({ key: td.itemKey, todoId: td.id })
