@@ -19,11 +19,13 @@ import {
   matchesFilter,
   shortAge,
   sortItems,
+  swimlanesOf,
   type Board,
   type BoardColumn,
   type FilterTerm,
   type SessionJumpApi,
   type SortOrder,
+  type SwimlaneKey,
   type TrackerItem,
 } from './model';
 import { useIncremental } from './incremental';
@@ -185,17 +187,27 @@ interface LaneProps {
   onOpen: (item: TrackerItem) => void;
   onHover?: (item: TrackerItem) => void;
   jump?: SessionJumpApi;
+  /** Droppable id when the column repeats (one cell per swimlane): `<swimlane>::<column>`. */
+  dropId?: string;
+  /** A swimlane cell: no header of its own (the board's sticky column header row has it), capped in height. */
+  headless?: boolean;
 }
+
+/** The column a droppable id names — the plain column id, or the column part of a swimlane cell's. */
+export const columnOfDropId = (id: string | undefined): string | undefined => (id?.includes('::') ? id.split('::').pop() : id);
 
 function Lane(p: LaneProps) {
   const { limit, more, sentinel } = useIncremental(p.shown.length, p.resetKey);
-  const { setNodeRef } = useDroppable({ id: p.column.id, disabled: !p.target });
+  const { setNodeRef } = useDroppable({ id: p.dropId ?? p.column.id, disabled: !p.target });
   const dropTone = p.over
     ? 'bg-[var(--fill-accent)] shadow-[inset_0_0_0_1px_var(--ring)]'
     : p.target
       ? 'bg-[var(--fill-1)] shadow-[inset_0_0_0_1px_var(--hairline)]'
       : 'bg-[color-mix(in_srgb,var(--fill-1)_60%,transparent)]';
 
+  if (p.collapsed && p.headless) {
+    return <section ref={setNodeRef} aria-label={p.column.name} className={`w-10 shrink-0 rounded-[var(--radius-lg)] ${dropTone}`} />;
+  }
   if (p.collapsed) {
     return (
       <section
@@ -225,21 +237,23 @@ function Lane(p: LaneProps) {
       aria-label={p.column.name}
       className={`group/lane flex w-[272px] shrink-0 flex-col rounded-[var(--radius-lg)] transition-[background-color,box-shadow] duration-[var(--dur-1)] ${dropTone}`}
     >
-      <div className="flex h-8 shrink-0 items-center gap-2 pl-3 pr-1">
-        <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: columnDot(p.column) }} />
-        <span className="min-w-0 truncate text-xs font-semibold text-[var(--text-primary)]">{p.column.name}</span>
-        <span className="text-[11px] tabular-nums text-[var(--text-tertiary)]">{countLabel(p.shown.length, p.items.length)}</span>
-        <button
-          type="button"
-          onClick={p.onToggle}
-          className={`${ghostButtonClass} ml-auto opacity-0 transition-opacity focus-visible:opacity-100 group-hover/lane:opacity-100`}
-          data-tip={t`Collapse`}
-          aria-label={t`Collapse ${p.column.name}`}
-        >
-          <ChevronsRightLeft className="h-3.5 w-3.5" />
-        </button>
-      </div>
-      <div className="axn-tracker-scroll flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-1.5 pb-1.5">
+      {!p.headless && (
+        <div className="flex h-8 shrink-0 items-center gap-2 pl-3 pr-1">
+          <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: columnDot(p.column) }} />
+          <span className="min-w-0 truncate text-xs font-semibold text-[var(--text-primary)]">{p.column.name}</span>
+          <span className="text-[11px] tabular-nums text-[var(--text-tertiary)]">{countLabel(p.shown.length, p.items.length)}</span>
+          <button
+            type="button"
+            onClick={p.onToggle}
+            className={`${ghostButtonClass} ml-auto opacity-0 transition-opacity focus-visible:opacity-100 group-hover/lane:opacity-100`}
+            data-tip={t`Collapse`}
+            aria-label={t`Collapse ${p.column.name}`}
+          >
+            <ChevronsRightLeft className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+      <div className={`axn-tracker-scroll flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-1.5 pb-1.5 ${p.headless ? 'max-h-[26rem] pt-1.5' : ''}`}>
         {p.shown.slice(0, limit).map((item) => (
           <Card
             key={item.key}
@@ -281,6 +295,39 @@ function Lane(p: LaneProps) {
   );
 }
 
+/** A column's header in the swimlane board — shown once, above all the swimlanes. */
+function ColumnHead({ column, count, collapsed, onToggle }: { column: BoardColumn; count: string; collapsed: boolean; onToggle: () => void }) {
+  if (collapsed) {
+    return (
+      <div className="flex w-10 shrink-0 flex-col items-center gap-1 py-1">
+        <button type="button" onClick={onToggle} className={ghostButtonClass} data-tip={t`Expand`} aria-label={t`Expand ${column.name}`}>
+          <ChevronsLeftRight className="h-3.5 w-3.5" />
+        </button>
+        <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: columnDot(column) }} />
+      </div>
+    );
+  }
+  return (
+    <div className="group/lane flex h-8 w-[272px] shrink-0 items-center gap-2 pl-3 pr-1">
+      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: columnDot(column) }} />
+      <span className="min-w-0 truncate text-xs font-semibold text-[var(--text-primary)]">{column.name}</span>
+      <span className="text-[11px] tabular-nums text-[var(--text-tertiary)]">{count}</span>
+      <button
+        type="button"
+        onClick={onToggle}
+        className={`${ghostButtonClass} ml-auto opacity-0 transition-opacity focus-visible:opacity-100 group-hover/lane:opacity-100`}
+        data-tip={t`Collapse`}
+        aria-label={t`Collapse ${column.name}`}
+      >
+        <ChevronsRightLeft className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}
+
+/** What the lane of items without a value is called, per grouping. */
+const noValueName = (by: SwimlaneKey) => (by === 'assignee' ? t`Unassigned` : by === 'type' ? t`No type` : t`No epic`);
+
 /**
  * The board: one lane per column, cards draggable between droppable lanes.
  * A drop calls `onMove`; the parent applies it optimistically and reverts on
@@ -303,6 +350,7 @@ export function BoardView({
   onHover,
   jump,
   onMove,
+  swimlane = 'none',
 }: {
   board: Board;
   terms: FilterTerm[];
@@ -323,6 +371,8 @@ export function BoardView({
   /** Go to the session working on an item. */
   jump?: SessionJumpApi;
   onMove: (item: TrackerItem, column: BoardColumn) => void;
+  /** Group the cards into horizontal swimlanes (Jira's "Group by"); `none` = the plain columns. */
+  swimlane?: SwimlaneKey;
 }) {
   const [drag, setDrag] = useState<{ item: TrackerItem; from: string } | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -346,6 +396,16 @@ export function BoardView({
       drag ||
       (l.column.id === NO_STATUS_ID ? l.items.length > 0 : !hideEmpty || l.shown.length > 0 || (!filtering && l.items.length > 0)),
   );
+  // Swimlanes: the filtered items grouped; each band keeps the visible columns, so cells line up.
+  const bands = useMemo(() => {
+    if (swimlane === 'none') return undefined;
+    const colOf = new Map<string, string>();
+    for (const l of lanes) for (const i of l.items) colOf.set(i.key, l.column.id);
+    return swimlanesOf(
+      board.items.filter((i) => matchesFilter(i, terms, board.viewer)),
+      swimlane,
+    ).map((g) => ({ ...g, name: g.name || noValueName(swimlane), colOf }));
+  }, [board, lanes, terms, swimlane]);
   const open = useMemo(
     () => (item: TrackerItem) => {
       if (Date.now() - justDragged.current < 250) return;
@@ -364,6 +424,7 @@ export function BoardView({
         if (item) setDrag({ item, from: board.placement[item.key] ?? '' });
       }}
       onDragOver={(e) => setOver((e.over?.id as string | undefined) ?? null)}
+      // (a swimlane cell's id is `<swimlane>::<column>`: see columnOfDropId)
       onDragCancel={() => {
         setDrag(null);
         setOver(null);
@@ -374,11 +435,72 @@ export function BoardView({
         const item = drag?.item;
         setDrag(null);
         setOver(null);
-        const column = board.columns.find((c) => c.id === target);
+        const column = board.columns.find((c) => c.id === columnOfDropId(target));
         if (!item || !column || board.placement[item.key] === column.id) return;
         onMove(item, column);
       }}
     >
+      {bands ? (
+        <div className="axn-tracker-scroll flex min-h-0 flex-1 flex-col overflow-auto px-3 pb-3 pt-1">
+          <div className="flex min-w-max flex-col gap-2">
+            <div className="sticky top-0 z-[2] flex gap-2.5 bg-[var(--bg)] pb-0.5">
+              {visible.map(({ column, items, shown }) => (
+                <ColumnHead
+                  key={column.id}
+                  column={column}
+                  count={countLabel(shown.length, items.length)}
+                  collapsed={collapsed.has(column.id)}
+                  onToggle={() => onToggleLane(column.id)}
+                />
+              ))}
+            </div>
+            {bands.map((band) => {
+              const cells = visible.map(({ column }) => ({
+                column,
+                shown: sortItems(band.items.filter((i) => band.colOf.get(i.key) === column.id), sort),
+              }));
+              if (!drag && cells.every((c) => c.shown.length === 0)) return null;
+              return (
+                <section key={band.id} aria-label={band.name} className="flex flex-col gap-1">
+                  <div className="sticky left-0 flex h-6 w-max items-center gap-2 px-1 text-xs font-semibold text-[var(--text-primary)]">
+                    <span className="truncate">{band.name}</span>
+                    <span className="text-[11px] font-normal tabular-nums text-[var(--text-tertiary)]">{band.items.length}</span>
+                  </div>
+                  <div className="flex gap-2.5">
+                    {cells.map(({ column, shown }) => {
+                      const dropId = `${band.id}::${column.id}`;
+                      const target = !!drag && !!column.droppable && canMove && drag.from !== column.id;
+                      return (
+                        <Lane
+                          key={dropId}
+                          dropId={dropId}
+                          headless
+                          column={column}
+                          items={shown}
+                          shown={shown}
+                          resetKey={filterKey}
+                          collapsed={collapsed.has(column.id) && !(target && over === dropId)}
+                          loading={false}
+                          target={target}
+                          over={target && over === dropId}
+                          selectedKey={selectedKey}
+                          pendingKeys={pendingKeys}
+                          linkedKeys={linkedKeys}
+                          canMove={canMove}
+                          onToggle={() => onToggleLane(column.id)}
+                          onOpen={open}
+                          onHover={onHover}
+                          jump={jump}
+                        />
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
       <div className="axn-tracker-scroll flex min-h-0 flex-1 gap-2.5 overflow-x-auto overflow-y-hidden px-3 pb-3 pt-1">
         {visible.map(({ column, items, shown }) => {
           const target = !!drag && !!column.droppable && canMove && drag.from !== column.id;
@@ -405,6 +527,7 @@ export function BoardView({
           );
         })}
       </div>
+      )}
       <DragOverlay dropAnimation={{ duration: 160, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }}>
         {drag ? <DragCard item={drag.item} linked={linkedKeys.has(drag.item.key)} /> : null}
       </DragOverlay>

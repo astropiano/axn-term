@@ -23,6 +23,8 @@ import {
   placeIssues,
   todoToEntry,
 } from './gitlab';
+import { backlogAsBoard, swimlanesOf } from './model';
+import { columnOfDropId } from './BoardView';
 import { sessionChipLabel, sessionChipLabels } from './sessions';
 import { adfToText, columnsOf as jiraColumns, issueToItem as jiraItem, jiraProvider, textToAdf } from './jira';
 import { boardColumns, matchesFilter, shortAge, withPlacement, type Board, type TrackerItem } from './model';
@@ -373,6 +375,58 @@ describe('jira', () => {
     expect(jiraProvider.statusColor!('QA', 'indeterminate', listed)).toBeUndefined();
   });
 
+  describe('backlog apart from the board', () => {
+    const issue = (key: string, statusId: string, cat: string, sprint?: string) => ({
+      key,
+      fields: { summary: key, status: { id: statusId, name: `S${statusId}`, statusCategory: { key: cat } }, issuetype: { name: 'Task' }, project: { key: 'K' }, ...(sprint ? { sprint: { state: sprint } } : {}) },
+    });
+    const board = (type: string, columns: { name: string; statuses: { id: string }[] }[], issues: unknown[]) => {
+      const reply = (v: unknown) => `${JSON.stringify(v)}\n200`;
+      stubExec([
+        [/\/configuration/, reply({ type, columnConfig: { columns } })],
+        [/\/myself/, reply({ accountId: 'me' })],
+        [/board\/7\/issue/, reply({ issues, total: issues.length })],
+      ]);
+      return jiraProvider.loadBoard!({ id: '7', title: 'B' }, settings);
+    };
+
+    it('scrum: the active sprint is the board, the rest of the unfinished work the backlog', async () => {
+      const b = await board(
+        'scrum',
+        [{ name: 'To Do', statuses: [{ id: '1' }] }, { name: 'Doing', statuses: [{ id: '3' }] }, { name: 'Done', statuses: [{ id: '5' }] }],
+        [issue('K-1', '3', 'indeterminate', 'active'), issue('K-2', '1', 'new', 'future'), issue('K-3', '1', 'new'), issue('K-4', '5', 'done')],
+      );
+      expect(b.items.map((i) => i.key)).toEqual(['K-1']);
+      expect(b.backlog!.map((i) => i.key)).toEqual(['K-2', 'K-3']); // K-4 is finished work, no backlog
+      expect(b.placement).toEqual({ 'K-1': 'col:1' });
+    });
+
+    it('kanban: a Backlog column is the backlog, not a lane', async () => {
+      const b = await board(
+        'kanban',
+        [{ name: 'Backlog', statuses: [{ id: '10' }] }, { name: 'To Do', statuses: [{ id: '1' }] }, { name: 'Done', statuses: [{ id: '5' }] }],
+        [issue('K-1', '10', 'new'), issue('K-2', '1', 'new'), issue('K-5', '99', 'new')],
+      );
+      expect(b.columns.map((c) => c.name)).toEqual(['To Do', 'Done']);
+      expect(b.items.map((i) => i.key)).toEqual(['K-2']);
+      expect(b.backlog!.map((i) => i.key)).toEqual(['K-1']);
+      // a status the board does not map is on neither
+    });
+
+    it('kanban without a Backlog column has no backlog view', async () => {
+      const b = await board('kanban', [{ name: 'To Do', statuses: [{ id: '1' }] }], [issue('K-1', '1', 'new')]);
+      expect(b.backlog).toBeUndefined();
+      expect(b.items).toHaveLength(1);
+    });
+
+    it('shows the backlog as a one-column board for the list view', () => {
+      const bl = backlogAsBoard({ ref: { id: '1', title: 'B' }, columns: [], placement: {}, items: [], backlog: [jiraItem('https://x', { key: 'K-1', fields: { summary: 'S' } }) as never] });
+      expect(bl.items.map((i) => i.key)).toEqual(['K-1']);
+      expect(bl.columns.map((c) => c.name)).toEqual(['Backlog']);
+      expect(bl.placement).toEqual({ 'K-1': 'backlog' });
+    });
+  });
+
   it('lists only the configured board, asking Jira for just that one', async () => {
     const one = { jira: { ...settings.jira, projectKeys: 'ABC, MGNL', board: 'https://acme.atlassian.net/jira/software/c/projects/ABC/boards/155' } };
     const calls = stubExec([[/board\/155/, `${JSON.stringify({ id: 155, name: 'ABC board', location: { projectKey: 'ABC' } })}\n200`]]);
@@ -492,5 +546,54 @@ describe('session chip labels', () => {
     // identical even by folder: numbered
     const twin = [s({ repo: { branch: 'fix/A-1', name: 'r' } }), s({ repo: { branch: 'fix/A-1', name: 'r' } })];
     expect(sessionChipLabels(twin)).toEqual(['fix/A-1 · r #1', 'fix/A-1 · r #2']);
+  });
+});
+
+describe('swimlanes', () => {
+  const item = (key: string, over: Partial<import('./model').TrackerItem> = {}) =>
+    ({ key, ref: key, kind: 'issue', title: key, status: 'S', category: 'new', assignees: [], labels: [], ...over }) as import('./model').TrackerItem;
+  const items = [
+    item('A-1', { assignees: [{ login: 'zed', name: 'Zed' }], type: 'Bug', parent: { key: 'E-2', title: 'Beta' } }),
+    item('A-2', { assignees: [{ login: 'amy', name: 'Amy' }], type: 'Task', parent: { key: 'E-1', title: 'Alpha' } }),
+    item('A-3', { type: 'Bug' }),
+    item('A-4', { assignees: [{ login: 'amy', name: 'Amy' }, { login: 'zed' }], type: 'Bug' }),
+  ];
+
+  it('none is one nameless lane with everything', () => {
+    const [only, ...rest] = swimlanesOf(items, 'none');
+    expect(rest).toHaveLength(0);
+    expect(only!.name).toBe('');
+    expect(only!.items).toHaveLength(4);
+  });
+
+  it('groups by assignee (first one), named lanes alphabetically, the unassigned last', () => {
+    const lanes = swimlanesOf(items, 'assignee');
+    expect(lanes.map((l) => [l.name, l.items.map((i) => i.key)])).toEqual([
+      ['Amy', ['A-2', 'A-4']],
+      ['Zed', ['A-1']],
+      ['', ['A-3']],
+    ]);
+  });
+
+  it('groups by type and by epic / parent', () => {
+    expect(swimlanesOf(items, 'type').map((l) => [l.name, l.items.length])).toEqual([['Bug', 3], ['Task', 1]]);
+    expect(swimlanesOf(items, 'parent').map((l) => [l.name, l.items.map((i) => i.key)])).toEqual([
+      ['E-1 · Alpha', ['A-2']],
+      ['E-2 · Beta', ['A-1']],
+      ['', ['A-3', 'A-4']],
+    ]);
+  });
+
+  it('names a drop target by its column, for plain lanes and swimlane cells', () => {
+    expect(columnOfDropId('col:1')).toBe('col:1');
+    expect(columnOfDropId('amy::col:1')).toBe('col:1');
+    expect(columnOfDropId('::col:2')).toBe('col:2'); // the no-value swimlane
+    expect(columnOfDropId(undefined)).toBeUndefined();
+  });
+
+  it('maps a Jira parent onto the item', () => {
+    const i = jiraItem('https://x', { key: 'K-1', fields: { summary: 'S', parent: { key: 'K-9', fields: { summary: 'Epic nine' } } } });
+    expect(i!.parent).toEqual({ key: 'K-9', title: 'Epic nine' });
+    expect(jiraItem('https://x', { key: 'K-2', fields: { summary: 'S' } })!.parent).toBeUndefined();
   });
 });

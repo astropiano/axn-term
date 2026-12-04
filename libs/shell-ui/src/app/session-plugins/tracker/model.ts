@@ -43,6 +43,8 @@ export interface TrackerItem {
   updatedAt?: string;
   /** Type name (Jira issuetype, `Bug`). */
   type?: string;
+  /** The epic / parent issue, when the tracker says (Jira `parent`). */
+  parent?: { key: string; title: string };
   /** Provider-specific handle, round-tripped untouched (project item id, issue id). */
   handle?: string;
 }
@@ -72,6 +74,13 @@ export interface Board {
   /** Item key → column id. */
   placement: Record<string, string>;
   items: TrackerItem[];
+  /**
+   * Items that are on the tracker's backlog, not on the board — Jira's
+   * backlog: a Scrum board's issues outside the active sprint, a Kanban
+   * board's "Backlog" column. Absent = the tracker has no backlog apart from
+   * the board; `items` never include them.
+   */
+  backlog?: TrackerItem[];
   /** True when the tracker returned more items than were loaded. */
   truncated?: boolean;
   /** Items the tracker reports for the board, when it says (may exceed `items` while loading). */
@@ -194,6 +203,8 @@ export interface TrackerProvider {
   /** The configured chip colour of a status (Jira `status-colors`); absent = the category's own tone. */
   statusColor?(status: string, category: StateCategory | undefined, settings: PluginSettings): string | undefined;
 
+  /** The tracker keeps a backlog apart from the board (Jira): the view offers it as its own view. */
+  hasBacklog?: boolean;
   listBoards?(settings: PluginSettings): Promise<BoardRef[]>;
   /**
    * Loads every item of the board. `onProgress` receives the board so far
@@ -212,6 +223,55 @@ export interface TrackerProvider {
   transition?(key: string, transitionId: string, settings: PluginSettings): Promise<void>;
   /** Adds (true) or removes (false) the viewer as assignee. */
   assignMe?(key: string, assign: boolean, settings: PluginSettings): Promise<void>;
+}
+
+/** How the board's items are grouped into horizontal swimlanes (Jira's "Group by"). */
+export type SwimlaneKey = 'none' | 'assignee' | 'type' | 'parent';
+
+export interface Swimlane {
+  /** Stable id; `''` is the lane of items without a value (unassigned, no epic …). */
+  id: string;
+  /** Display name; empty for the no-value lane — the view says what it is. */
+  name: string;
+  items: TrackerItem[];
+}
+
+/**
+ * Items grouped by `by`: named lanes alphabetically, the no-value lane last.
+ * `none` is one nameless lane with everything. An item with several assignees
+ * sits in the lane of the first.
+ */
+export function swimlanesOf(items: TrackerItem[], by: SwimlaneKey): Swimlane[] {
+  if (by === 'none') return [{ id: '__all', name: '', items }];
+  const valueOf = (i: TrackerItem): { id: string; name: string } => {
+    if (by === 'assignee') {
+      const a = i.assignees[0];
+      return a ? { id: a.login, name: a.name || a.login } : { id: '', name: '' };
+    }
+    if (by === 'type') return { id: i.type ?? '', name: i.type ?? '' };
+    return i.parent ? { id: i.parent.key, name: i.parent.title ? `${i.parent.key} · ${i.parent.title}` : i.parent.key } : { id: '', name: '' };
+  };
+  const groups = new Map<string, Swimlane>();
+  for (const item of items) {
+    const v = valueOf(item);
+    const g = groups.get(v.id) ?? { id: v.id, name: v.name, items: [] };
+    g.items.push(item);
+    groups.set(v.id, g);
+  }
+  return [...groups.values()].sort((a, b) => (a.id === '' ? 1 : b.id === '' ? -1 : a.name.localeCompare(b.name)));
+}
+
+/** The backlog as a one-column board, so the list view can show it like any other. */
+export function backlogAsBoard(board: Board): Board {
+  const items = board.backlog ?? [];
+  return {
+    ...board,
+    columns: [{ id: 'backlog', name: 'Backlog', category: 'new', droppable: false }],
+    items,
+    placement: Object.fromEntries(items.map((i) => [i.key, 'backlog'])),
+    total: items.length,
+    backlog: undefined,
+  };
 }
 
 /** Columns in order with their items, unplaced items under `fallback` (or dropped). */

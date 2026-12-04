@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t } from '@lingui/core/macro';
-import { CheckCheck, ExternalLink, FolderGit2, Inbox, KanbanSquare, List, RefreshCw, Search, Shapes, Tag, User, UserCheck, X } from 'lucide-react';
+import { CheckCheck, ExternalLink, FolderGit2, Inbox, KanbanSquare, List, ListTodo, RefreshCw, Search, Shapes, Tag, User, UserCheck, X } from 'lucide-react';
 import { fieldClass, ghostButtonClass, quietButtonClass, secondaryButtonClass } from '../../chromeStyles';
 import { Dropdown } from '../../Dropdown';
 import { PanelHeader, PanelHeaderButton, PanelHeaderSpacer } from '../../PanelHeader';
@@ -15,6 +15,7 @@ import { DetailDrawer } from './DetailDrawer';
 import { InboxSkeleton, InboxView, inboxIn, inboxShown, type InboxFilter } from './InboxView';
 import {
   boardColumns,
+  backlogAsBoard,
   boardFacets,
   filterTerm,
   matchesFilter,
@@ -29,6 +30,7 @@ import {
   type ItemDetail,
   type LinkedSession,
   type SessionJumpApi,
+  type SwimlaneKey,
   type StateCategory,
   type TodoEntry,
   type TrackerItem,
@@ -41,7 +43,8 @@ import { todosKey, todosLoader } from './todos';
 
 export { todosKey, todosLoader, unreadTodos } from './todos';
 
-export type TrackerMode = 'inbox' | 'board';
+/** Inbox, the board (lanes or list), and — where the tracker has one — its backlog, apart from the board as in Jira. */
+export type TrackerMode = 'inbox' | 'board' | 'backlog';
 
 /** A tracker plugin's view state (persisted per plugin). */
 export interface TrackerAppState {
@@ -50,6 +53,8 @@ export interface TrackerAppState {
   boards?: Record<string, string>;
   /** Board shown as lanes or as a grouped list. */
   layout?: 'board' | 'list';
+  /** The board's swimlanes (Jira's "Group by"). */
+  swimlanes?: SwimlaneKey;
   sort?: SortOrder;
   hideEmpty?: boolean;
   /** Collapsed column ids per board key. */
@@ -108,8 +113,15 @@ export function TrackerView({
   const sk = provider?.settingsKey?.(settings) ?? '';
   const supportsBoard = !!provider?.listBoards;
   const supportsInbox = !!provider?.listTodos;
+  const supportsBacklog = !!provider?.hasBacklog && supportsBoard;
   const mode: TrackerMode =
-    (appState.mode === 'board' && supportsBoard) || !supportsInbox ? 'board' : 'inbox';
+    appState.mode === 'backlog' && supportsBacklog
+      ? 'backlog'
+      : (appState.mode === 'board' && supportsBoard) || !supportsInbox
+        ? 'board'
+        : 'inbox';
+  // The views that read the board's data: the board itself and the backlog.
+  const onBoard = mode !== 'inbox';
 
   const [filter, setFilter] = useState('');
   const [inboxFilter, setInboxFilter] = useState<InboxFilter>('all');
@@ -126,7 +138,7 @@ export function TrackerView({
   );
   const boardId = appState.boards?.[provider?.id ?? ''];
   const boardRef = boards.data?.find((b) => b.id === boardId) ?? boards.data?.[0];
-  const boardKey = provider && boardRef && mode === 'board' ? `board:${provider.id}:${boardRef.id}` : undefined;
+  const boardKey = provider && boardRef && onBoard ? `board:${provider.id}:${boardRef.id}` : undefined;
   // A big board is a page per 100 items: refetch it less often (rate limits, CPU).
   const boardSize = peek<Board>(boardKey ?? '').data?.items.length ?? 0;
   const boardPoll = boardSize > 2000 ? 10 * BOARD_TTL : boardSize > 500 ? 3 * BOARD_TTL : BOARD_TTL;
@@ -179,9 +191,15 @@ export function TrackerView({
   );
   const inboxCtx = useMemo(() => ({ linkedKeys, isActive }), [linkedKeys, isActive]);
   const terms = useMemo(() => parseFilter(filter), [filter]);
-  const facets = useMemo(() => boardFacets(board.data?.items ?? []), [board.data?.items]);
+  // The backlog is shown as a one-column list; its filters offer what is in it.
+  const backlogBoard = useMemo(() => (board.data?.backlog ? backlogAsBoard(board.data) : undefined), [board.data]);
+  const viewBoard = mode === 'backlog' ? backlogBoard : board.data;
+  const facets = useMemo(() => boardFacets(viewBoard?.items ?? []), [viewBoard?.items]);
   const layout = appState.layout ?? 'board';
   const sort: SortOrder = appState.sort ?? 'board';
+  // Epic / parent lanes only make sense when the board's items have one.
+  const hasParents = useMemo(() => (board.data?.items ?? []).some((i) => i.parent), [board.data?.items]);
+  const swimlane: SwimlaneKey = appState.swimlanes === 'parent' && !hasParents ? 'none' : (appState.swimlanes ?? 'none');
   const collapsed = useMemo(() => new Set(boardKey ? (appState.collapsed?.[boardKey] ?? []) : []), [appState.collapsed, boardKey]);
   const filterInput = useRef<HTMLInputElement>(null);
 
@@ -257,9 +275,9 @@ export function TrackerView({
   };
   // j / k walk the cards in the order shown (lane by lane, or the inbox list).
   stepRef.current = (dir) => {
-    if (mode === 'board' && board.data) {
-      const order = boardColumns(board.data).flatMap((l) =>
-        collapsed.has(l.column.id) ? [] : sortItems(l.items.filter((i) => matchesFilter(i, terms, board.data!.viewer)), sort),
+    if (onBoard && viewBoard) {
+      const order = boardColumns(viewBoard).flatMap((l) =>
+        collapsed.has(l.column.id) ? [] : sortItems(l.items.filter((i) => matchesFilter(i, terms, viewBoard.viewer)), sort),
       );
       const at = order.findIndex((i) => i.key === selected?.key);
       const next = order[at < 0 ? 0 : Math.min(order.length - 1, Math.max(0, at + dir))];
@@ -337,7 +355,7 @@ export function TrackerView({
     if (detailKey) void load(detailKey, () => provider.loadDetail!(selected!.key, settings), { ttl: DETAIL_TTL, sk, force: true });
     invalidate(`board:${provider.id}:`);
     invalidate(todosKey(provider));
-    if (mode === 'board') board.reload();
+    if (onBoard) board.reload();
     else todos.reload();
   };
   refreshRef.current = refreshDetailAndLists;
@@ -370,27 +388,32 @@ export function TrackerView({
 
   const unreadCount = (todos.data ?? []).filter((x) => x.unread).length;
   const counts = (f: InboxFilter) => (todos.data ?? []).filter((x) => inboxIn(x, f, inboxCtx)).length;
-  const reloading = mode === 'board' ? board.loading || boards.loading : todos.loading;
+  const reloading = onBoard ? board.loading || boards.loading : todos.loading;
   // Pages still arriving for a board on screen (first load of a big board).
   const boardFilling = board.loading && !!board.data?.truncated;
-  const boardTotal = board.data ? Math.max(board.data.total ?? 0, board.data.items.length) : 0;
+  const boardTotal = viewBoard ? Math.max(viewBoard.total ?? 0, viewBoard.items.length) : 0;
   const filterKey = `${boardKey}|${filter}|${sort}`;
   const assigneeValue = filterTerm(filter, 'assignee');
   const anyFilter = terms.length > 0;
   const placementOf = selected && board.data ? board.data.placement[selected.key] : undefined;
-  const listError = mode === 'board' ? (boards.error ?? board.error) : todos.error;
+  const listError = onBoard ? (boards.error ?? board.error) : todos.error;
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
       <PanelHeader icon={headerIcon} title={title}>
-        {supportsInbox && supportsBoard && (
+        {supportsBoard && (supportsInbox || supportsBacklog) && (
           <Segmented
             ariaLabel={t`View`}
             value={mode}
             onChange={setMode}
             options={[
-              { value: 'inbox', label: t`Inbox`, icon: <Inbox />, count: mode === 'inbox' ? unreadCount : undefined },
+              ...(supportsInbox
+                ? [{ value: 'inbox' as const, label: t`Inbox`, icon: <Inbox />, count: mode === 'inbox' ? unreadCount : undefined }]
+                : []),
               { value: 'board', label: t`Board`, icon: <KanbanSquare /> },
+              ...(supportsBacklog
+                ? [{ value: 'backlog' as const, label: t`Backlog`, icon: <ListTodo />, count: board.data?.backlog?.length }]
+                : []),
             ]}
           />
         )}
@@ -402,7 +425,7 @@ export function TrackerView({
             onChange={(e) => setFilter(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && setFilter('')}
             ref={filterInput}
-            placeholder={mode === 'board' ? t`Filter — try label:bug is:pr` : t`Filter to-dos`}
+            placeholder={onBoard ? t`Filter — try label:bug is:pr` : t`Filter to-dos`}
             aria-label={t`Filter`}
             className={`${fieldClass} w-64 !pl-7`}
             data-tip={t`Press / to focus. Qualifiers: assignee:@me, label:, repo:, type:, status:, is:open|closed|pr|issue — prefix - to exclude.`}
@@ -417,7 +440,7 @@ export function TrackerView({
       </PanelHeader>
 
       <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-1.5 px-3 py-1.5">
-        {mode === 'board' ? (
+        {onBoard ? (
           <>
             {boards.data && boards.data.length > 0 && boardRef && (
               <Dropdown
@@ -428,15 +451,31 @@ export function TrackerView({
                 options={boards.data.map((b) => ({ value: b.id, label: b.scope ? `${b.title} · ${b.scope}` : b.title }))}
               />
             )}
-            <Segmented
-              ariaLabel={t`Layout`}
-              value={layout}
-              onChange={(v) => updateAppState({ layout: v })}
-              options={[
-                { value: 'board', label: t`Board`, icon: <KanbanSquare /> },
-                { value: 'list', label: t`List`, icon: <List /> },
-              ]}
-            />
+            {mode === 'board' && layout === 'board' && (
+              <Dropdown
+                ariaLabel={t`Swimlanes`}
+                value={swimlane}
+                onChange={(v) => updateAppState({ swimlanes: v as SwimlaneKey })}
+                widthClass="w-52"
+                options={[
+                  { value: 'none', label: t`No swimlanes` },
+                  { value: 'assignee', label: t`Swimlanes: assignee` },
+                  { value: 'type', label: t`Swimlanes: type` },
+                  ...(hasParents ? [{ value: 'parent', label: t`Swimlanes: epic` }] : []),
+                ]}
+              />
+            )}
+            {mode === 'board' && (
+              <Segmented
+                ariaLabel={t`Layout`}
+                value={layout}
+                onChange={(v) => updateAppState({ layout: v })}
+                options={[
+                  { value: 'board', label: t`Board`, icon: <KanbanSquare /> },
+                  { value: 'list', label: t`List`, icon: <List /> },
+                ]}
+              />
+            )}
             <span className="mx-0.5 h-4 w-px bg-[var(--hairline)]" aria-hidden />
             {board.data?.viewer && (
               <ToggleChip
@@ -564,9 +603,28 @@ export function TrackerView({
 
       <div className="flex min-h-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {mode === 'board' ? (
+          {onBoard ? (
             board.data ? (
-              layout === 'list' ? (
+              mode === 'backlog' ? (
+                backlogBoard ? (
+                  <ListView
+                    board={backlogBoard}
+                    terms={terms}
+                    filterKey={filterKey}
+                    sort={sort}
+                    loading={boardFilling}
+                    selectedKey={selected?.key}
+                    pendingKeys={pending}
+                    linkedKeys={linkedKeys}
+                    onOpen={openItem}
+                    onHover={onHover}
+                    jump={jump}
+                    statusColor={statusColorOf}
+                  />
+                ) : (
+                  <EmptyBoards hint={t`This board has no backlog apart from its columns.`} />
+                )
+              ) : layout === 'list' ? (
                 <ListView
                   board={board.data}
                   terms={terms}
@@ -598,12 +656,13 @@ export function TrackerView({
                   onOpen={openItem}
                   onHover={onHover}
                   jump={jump}
+                  swimlane={swimlane}
                   onMove={(item, column) => void move(item, column)}
                 />
               )
             ) : boards.data && boards.data.length === 0 ? (
               <EmptyBoards hint={boardsHint} />
-            ) : listError ? null : layout === 'list' ? (
+            ) : listError ? null : mode === 'backlog' || layout === 'list' ? (
               <ListSkeleton />
             ) : (
               <BoardSkeleton />

@@ -28,7 +28,7 @@ const ISSUE_MAX = 50_000;
 const PAGE = 100;
 /** Done work older than this is history, not board state (the board's last column is no archive). */
 const DONE_DAYS = 30;
-const FIELDS = 'summary,status,assignee,issuetype,labels,updated,project';
+const FIELDS = 'summary,status,assignee,issuetype,labels,updated,project,parent';
 
 function config(settings: PluginSettings): JiraConfig {
   const r = jiraConfig(settings.jira as PluginSettingsSection | undefined);
@@ -57,6 +57,8 @@ interface RawIssue {
     reporter?: RawUser | null;
     issuetype?: { name?: string };
     labels?: string[];
+    /** The issue's sprint (agile endpoints) — `active` / `future` / `closed`. */
+    sprint?: { state?: string } | null;
     updated?: string;
     created?: string;
     project?: { key?: string };
@@ -65,6 +67,7 @@ interface RawIssue {
     priority?: { name?: string } | null;
     duedate?: string | null;
     fixVersions?: { name?: string }[];
+    /** The epic / parent issue. */
     parent?: { key?: string; fields?: { summary?: string } } | null;
     timetracking?: { originalEstimate?: string; remainingEstimate?: string } | null;
   };
@@ -104,6 +107,7 @@ export function issueToItem(baseUrl: string, raw: RawIssue): TrackerItem | undef
     labels: (f.labels ?? []).map((name) => ({ name })),
     updatedAt: f.updated,
     type: f.issuetype?.name,
+    parent: f.parent?.key ? { key: f.parent.key, title: f.parent.fields?.summary ?? '' } : undefined,
     handle: f.status?.id,
   };
 }
@@ -169,6 +173,8 @@ export function textToAdf(text: string): unknown {
 }
 
 interface RawBoardConfig {
+  /** `scrum` or `kanban`. */
+  type?: string;
   columnConfig?: { columns?: { name?: string; statuses?: { id?: string }[] }[] };
 }
 
@@ -200,6 +206,7 @@ export const jiraProvider: TrackerProvider = {
   id: 'jira',
   name: 'Jira',
   logo: 'Ticket',
+  hasBacklog: true,
   enabled: (settings) =>
     jiraConfig(settings.jira as PluginSettingsSection | undefined).ok,
   settingsKey: (settings) => {
@@ -279,26 +286,44 @@ export const jiraProvider: TrackerProvider = {
       call(c, 'GET', `/rest/agile/1.0/board/${ref.id}/configuration`) as Promise<RawBoardConfig>,
       me(c).catch(() => undefined),
     ]);
-    const { columns, statusToColumn, meta } = columnsOf(cfg);
+    const { columns: allColumns, statusToColumn, meta } = columnsOf(cfg);
+    // Jira keeps the backlog apart from the board: a Scrum board shows the active sprint (the rest is the
+    // backlog), a Kanban board's "Backlog" column is not a lane. Here too: `items` are the board's, `backlog` the rest.
+    const scrum = cfg.type === 'scrum';
+    const backlogCol = !scrum && /^backlog$/i.test(allColumns[0]?.name ?? '') ? allColumns[0]!.id : undefined;
+    const columns = backlogCol ? allColumns.filter((col) => col.id !== backlogCol) : allColumns;
+    const hasBacklog = scrum || !!backlogCol;
+    const backlog: TrackerItem[] = [];
+    const fields = scrum ? `${FIELDS},sprint` : FIELDS;
     const jql = encodeURIComponent(`statusCategory != Done OR updated >= -${DONE_DAYS}d ORDER BY Rank ASC`);
     const items: TrackerItem[] = [];
     const placement: Record<string, string> = {};
     let total = 0;
     let seen = 0;
-    const snapshot = (): Board => ({ ref, columns, items: [...items], placement: { ...placement }, total, viewer: self?.accountId, truncated: seen < total, meta });
+    const snapshot = (): Board => ({ ref, columns, items: [...items], backlog: hasBacklog ? [...backlog] : undefined, placement: { ...placement }, total, viewer: self?.accountId, truncated: seen < total, meta });
     for (let startAt = 0; startAt < ISSUE_MAX; startAt += PAGE) {
       const page = (await call(
         c,
         'GET',
-        `/rest/agile/1.0/board/${ref.id}/issue?maxResults=${PAGE}&startAt=${startAt}&fields=${FIELDS}&jql=${jql}`,
+        `/rest/agile/1.0/board/${ref.id}/issue?maxResults=${PAGE}&startAt=${startAt}&fields=${fields}&jql=${jql}`,
       )) as { issues?: RawIssue[]; total?: number };
       const batch = page?.issues ?? [];
       seen += batch.length;
       total = page?.total ?? seen;
       for (const r of batch) {
         const item = issueToItem(c.baseUrl, r);
-        const col = item?.handle ? statusToColumn.get(item.handle) : undefined;
-        if (!item || !col) continue; // statuses the board does not map are not on it
+        if (!item) continue;
+        const col = item.handle ? statusToColumn.get(item.handle) : undefined;
+        if (scrum && r.fields?.sprint?.state !== 'active') {
+          // Outside the active sprint: the backlog (finished work is no backlog).
+          if (item.category !== 'done') backlog.push(item);
+          continue;
+        }
+        if (!col) continue; // statuses the board does not map are not on it
+        if (col === backlogCol) {
+          backlog.push(item);
+          continue;
+        }
         items.push(item);
         placement[item.key] = col;
       }
@@ -352,7 +377,7 @@ export const jiraProvider: TrackerProvider = {
     const c = config(settings);
     const k = encodeURIComponent(key);
     const [raw, tr, self] = await Promise.all([
-      call(c, 'GET', `/rest/api/3/issue/${k}?fields=${FIELDS},description,reporter,created,comment,priority,duedate,fixVersions,parent,timetracking`) as Promise<RawIssue>,
+      call(c, 'GET', `/rest/api/3/issue/${k}?fields=${FIELDS},description,reporter,created,comment,priority,duedate,fixVersions,timetracking`) as Promise<RawIssue>,
       call(c, 'GET', `/rest/api/3/issue/${k}/transitions`) as Promise<{
         transitions?: { id?: string; name?: string; to?: { statusCategory?: { key?: string } } }[];
       }>,
