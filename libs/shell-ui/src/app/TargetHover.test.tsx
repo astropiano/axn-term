@@ -29,6 +29,7 @@ async function hoverChip(actions: TargetAction[], origins: Array<string | undefi
       origins.push(origin);
       return actions;
     },
+    pathActions: async () => [],
   });
   container = document.createElement('div');
   document.body.appendChild(container);

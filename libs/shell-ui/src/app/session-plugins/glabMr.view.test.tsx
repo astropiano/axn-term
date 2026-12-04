@@ -65,7 +65,7 @@ async function render(appState: unknown, updateAppState = vi.fn()) {
     appState,
     updateAppState,
   } as unknown as Parameters<NonNullable<typeof glabMrPlugin.renderView>>[0]);
-  await act(async () => root.render(<>{view}</>));
+  await act(async () => root.render(<I18nProvider i18n={i18n}>{view}</I18nProvider>));
   // MrDescription parses markdown in a lazy chunk.
   await act(async () => new Promise((r) => setTimeout(r, 50)));
   return updateAppState;
@@ -79,7 +79,7 @@ it('aligns row actions with the title line', async () => {
   const actions = btn.parentElement!;
   const row = actions.parentElement!;
   expect(row.className).toContain('items-start');
-  expect(actions.className).toContain('pt-1');
+  expect(actions.className).toContain('pt-0.5');
   expect(row.textContent).toContain('title 3');
 });
 

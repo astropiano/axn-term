@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-write-when-raw"
+description = "Enables the write_when_raw command without any pre-configured scope."
+commands.allow = ["write_when_raw"]
+
+[[permission]]
+identifier = "deny-write-when-raw"
+description = "Denies the write_when_raw command without any pre-configured scope."
+commands.deny = ["write_when_raw"]

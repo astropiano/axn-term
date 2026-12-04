@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-dev-hmr-start"
+description = "Enables the dev_hmr_start command without any pre-configured scope."
+commands.allow = ["dev_hmr_start"]
+
+[[permission]]
+identifier = "deny-dev-hmr-start"
+description = "Denies the dev_hmr_start command without any pre-configured scope."
+commands.deny = ["dev_hmr_start"]

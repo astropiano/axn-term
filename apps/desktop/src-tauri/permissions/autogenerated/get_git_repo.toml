@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-git-repo"
+description = "Enables the get_git_repo command without any pre-configured scope."
+commands.allow = ["get_git_repo"]
+
+[[permission]]
+identifier = "deny-get-git-repo"
+description = "Denies the get_git_repo command without any pre-configured scope."
+commands.deny = ["get_git_repo"]

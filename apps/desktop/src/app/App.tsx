@@ -58,8 +58,8 @@ export default function App() {
   // id is ignored — reads/writes go through the Tauri fs plugin.
   const fileReader = useCallback(() => tauriFileReader(), []);
 
-  // The fs capability only covers $HOME; `fileAccessRoots` in config.yaml
-  // widens it at runtime (e.g. repos on an external volume).
+  // fs-plugin writes only reach the app's own dirs; `fileAccessRoots` in
+  // config.yaml adds the user's project folders at runtime.
   const { settings, updateSettings } = useSettings();
   // macOS View-menu zoom → persist to uiZoom (native menus are macOS-only).
   const uiZoomRef = useRef(settings.uiZoom ?? 100);

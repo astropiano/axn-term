@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-subshell-parent"
+description = "Enables the set_subshell_parent command without any pre-configured scope."
+commands.allow = ["set_subshell_parent"]
+
+[[permission]]
+identifier = "deny-set-subshell-parent"
+description = "Denies the set_subshell_parent command without any pre-configured scope."
+commands.deny = ["set_subshell_parent"]

@@ -16,7 +16,10 @@ class FakeWebSocket {
   onclose: ((event: { code: number; reason: string }) => void) | null = null;
   onmessage: ((event: { data: unknown }) => void) | null = null;
 
-  constructor(public url: string) {
+  constructor(
+    public url: string,
+    public protocols?: string[],
+  ) {
     FakeWebSocket.instances.push(this);
   }
 
@@ -236,5 +239,31 @@ describe('WsBackend connection lifecycle', () => {
     ws.onmessage?.({ data: JSON.stringify({ type: 'cwd-result', requestId, ok: true, cwd: '/tmp' }) });
     expect(await cwd).toBe('/tmp');
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('WsBackend auth', () => {
+  beforeEach(() => {
+    FakeWebSocket.instances = [];
+    vi.stubGlobal('WebSocket', FakeWebSocket);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('sends the token as the bearer subprotocol, never in the URL', async () => {
+    const jwt = 'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ1In0.c2ln-_x';
+    const backend = new WsBackend({ url: 'ws://host/ws', getToken: () => jwt });
+    void backend.createSession('s1', { cols: 80, rows: 24, cwd: '/tmp' });
+    const ws = await nextSocket(1);
+    expect(ws.protocols).toEqual(['axn.v1', `bearer.${jwt}`]);
+    expect(ws.url).toBe('ws://host/ws?cwd=%2Ftmp');
+  });
+
+  it('offers no subprotocols without a token', async () => {
+    const backend = new WsBackend({ url: 'ws://host/ws' });
+    void backend.createSession('s1', { cols: 80, rows: 24 });
+    const ws = await nextSocket(1);
+    expect(ws.protocols).toBeUndefined();
   });
 });

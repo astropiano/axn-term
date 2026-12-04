@@ -40,7 +40,7 @@ import { perfMark } from '../perf';
 import { AcpSessionTab } from './acp/AcpSessionTab';
 import { backendFileService, resolvePath } from './fileService';
 import { useShellSessions, MAX_OUTPUT_LENGTH } from './useShellSessions';
-import { useAgentTasks } from './useAgentTasks';
+import { useAgentTasks, type TasksWsResolver } from './useAgentTasks';
 import { MemoryStatsProvider } from './useMemoryStats';
 import {
   getSessionViewPlugins,
@@ -129,6 +129,8 @@ import { ptyIdOf } from '../types';
 import { CloseConfirmModal } from './CloseConfirmModal';
 import { TabContextMenu } from './TabContextMenu';
 import { useSessionCommands } from './useSessionCommands';
+import { useRelatedFolderChecks } from './useRelatedFolderChecks';
+import { relateFolderPatch } from './relatedFolders';
 import { SessionTabStrip, tabFileLabel } from './SessionTabStrip';
 import { tabStripTabClasses } from './tabStyles';
 import { TabStrip } from './TabStrip';
@@ -187,7 +189,7 @@ export interface ShellAppProps {
    * /tasks stream endpoint, resolved per connect (e.g. token-bearing web
    * URL). Absent → no tasks stream.
    */
-  tasksWsUrl?: () => string | null | Promise<string | null>;
+  tasksWsUrl?: TasksWsResolver;
 }
 
 /** One rail item: a plugin's own (`key` = plugin id) or one of its `railEntries`. */
@@ -539,9 +541,15 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
     [visibleRailViews],
   );
   const suppressRailClick = useRef(false);
+  // Tears down the drag in progress. A press whose release never reached the
+  // page (the window lost the pointer — a native drag, focus change) would
+  // otherwise leave its window listeners behind, and the next click on any
+  // rail item would be taken for the end of that stale drag and swallowed.
+  const endRailDragRef = useRef<(() => void) | null>(null);
   const startRailDrag = useCallback(
     (e: React.PointerEvent, pluginId: string) => {
       if (e.button !== 0) return;
+      endRailDragRef.current?.();
       const startX = e.clientX;
       const startY = e.clientY;
       let dragging = false;
@@ -551,6 +559,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
           railPlugins.map((slot) => railItemRefs.current.get(slot.key)?.getBoundingClientRect()),
         );
       const end = () => {
+        endRailDragRef.current = null;
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', up);
         window.removeEventListener('pointercancel', cancel);
@@ -559,6 +568,11 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
         setRailDropIndex(null);
       };
       const move = (ev: PointerEvent) => {
+        // No button held: the release was lost — this drag is over.
+        if (ev.buttons === 0) {
+          end();
+          return;
+        }
         if (!dragging) {
           if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 4) return;
           dragging = true;
@@ -569,13 +583,18 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
       const up = (ev: PointerEvent) => {
         end();
         if (!dragging) return;
+        // Dropped where it already is (a click with a wobbly hand): not a
+        // reorder, so the click that follows must still toggle the view.
+        const from = railPlugins.findIndex((slot) => slot.key === pluginId);
+        const to = dropIndexAt(ev.clientY);
+        if (to === from || to === from + 1) return;
         suppressRailClick.current = true;
         // No click may follow (released outside the item) — don't let the
         // flag swallow the next real click.
         setTimeout(() => {
           suppressRailClick.current = false;
         }, 0);
-        dropRailPlugin(pluginId, dropIndexAt(ev.clientY));
+        dropRailPlugin(pluginId, to);
       };
       const cancel = () => end();
       const key = (ev: KeyboardEvent) => {
@@ -584,6 +603,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
         dragging = false;
         end();
       };
+      endRailDragRef.current = end;
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
       window.addEventListener('pointercancel', cancel);
@@ -762,16 +782,26 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
         );
         const id = existing?.id ?? newId;
         return {
-          // A base change on an existing git tab retargets its compare section.
+          // A base change on an existing git tab retargets its compare
+          // section; selectFile deep-links a worktree file ("Show changes").
           editors: existing
             ? editors.map((e) =>
-                e.id === existing.id && e.base !== tab.base ? { ...e, base: tab.base } : e,
+                e.id === existing.id &&
+                (e.base !== tab.base || (tab.selectFile && e.selectFile !== tab.selectFile))
+                  ? { ...e, base: tab.base, ...(tab.selectFile ? { selectFile: tab.selectFile } : {}) }
+                  : e,
               )
             : [
                 ...editors,
                 tab.kind === 'plugin'
                   ? { id, path: resolved, kind: tab.kind, plugin: tab.plugin, label: tab.label }
-                  : { id, path: resolved, kind: tab.kind, base: tab.base },
+                  : {
+                      id,
+                      path: resolved,
+                      kind: tab.kind,
+                      base: tab.base,
+                      selectFile: tab.selectFile,
+                    },
               ],
           activeTab: id,
         };
@@ -1715,6 +1745,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
     tearOffSession: canTearOff ? tearOffSession : undefined,
     selectSession: goToSession,
   });
+  useRelatedFolderChecks(sessions, backend, updateSession);
 
   // Sessions whose PTY just spawned, waiting for plugin settings to load
   // before their onSessionOpen hooks may run.
@@ -2908,6 +2939,11 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
                         onOpenFile={(path) => openEditor(session.id, path)}
                         onPreviewFile={(path) => openPreview(session.id, path)}
                         onIdeRequest={(dirPath) => openIde(session.id, dirPath)}
+                        onAddRelatedFolder={(dirPath) => {
+                          const live = sessionsRef.current.find((x) => x.id === session.id) ?? session;
+                          const patch = relateFolderPatch(live, dirPath);
+                          if (patch) updateSession(session.id, patch);
+                        }}
                       />
                     ) : ed.kind === 'preview' ? (
                       <PreviewView

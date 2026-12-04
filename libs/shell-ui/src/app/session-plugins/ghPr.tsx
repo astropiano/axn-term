@@ -1,4 +1,5 @@
 import { t } from '@lingui/core/macro';
+import { Plural } from '@lingui/react/macro';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { PublishPanelStatus } from '../PanelStatusSection';
 import { ghostButtonClass } from '../chromeStyles';
@@ -7,11 +8,18 @@ import { usePluginSettingsOptional } from '../PluginSettingsProvider';
 import { ForgeSetup, suggestForgeHost } from './forgeSetup';
 import { appRuntime } from '../appRuntime';
 import {
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
+  ChevronDown,
+  ChevronRight,
   GitPullRequest,
   Globe,
+  History,
+  PenLine,
   RefreshCw,
   Text,
   X,
+  Zap,
   AlertTriangle,
   Check,
   GitPullRequestClosed,
@@ -24,10 +32,11 @@ import type {
   SessionViewPlugin,
 } from './plugin';
 import { extractTicketFromTitle } from '../ticketKeys';
-import type { ShellSession, SessionAttention} from '../../types';
+import type { RepoInfo, ShellSession, SessionAttention} from '../../types';
 import { sessionLastSelectedAt } from '../attention';
 import { getSessionViewPlugins, isPluginEnabled } from './index';
-import { PluginIcon } from '../SessionPanel';
+import { PanelSearch, PluginIcon } from '../SessionPanel';
+import { toggleCollapsedGroup, useCollapsedGroup } from '../collapsedGroups';
 import { RailItem } from '../RailItem';
 import type { PluginSettings } from '../pluginSettings';
 import {
@@ -37,9 +46,11 @@ import {
   type MrRef,
   type MrRowEnv,
 } from './mrActions';
+import { MrActionColumn, useSharedActionColumnWidth } from './MrActionColumn';
 import { CardChips } from './cardEnrichers';
 import { MrDescription } from './mrDescription';
 import { shellQuote } from '../../shellQuote';
+import { readRelatedFolders } from '../relatedFolders';
 import {
   type MrPeople,
   authCommand,
@@ -51,6 +62,8 @@ import {
   forgeHost,
   forgeOfRemote,
   forgeRailMode,
+  patchChangesState,
+  runForgeRefresh,
   assertNotTruncated,
   isAuthHintRelevant,
   mrRole,
@@ -68,10 +81,18 @@ import {
   SessionMergedChip,
   SessionMrChip,
   ThreadIndicator,
+  MrStatusDot,
   type GlabMrItem,
   type MrDiscussion,
   type MrThreadSummary,
 } from './glabMr';
+import {
+  MR_SORT_MODES,
+  mrHiddenByFlags,
+  mrVisible,
+  sortMrs,
+  type MrSortMode,
+} from './mrList';
 import {
   findMerged,
   repoSig,
@@ -359,23 +380,22 @@ async function fetchOpenThreads(
   return open;
 }
 
-async function refreshSessionPrs(ctx: SessionViewContext & PluginApi) {
-  const session = ctx.getSession();
-  const root = session.repo?.root;
-  const branch = session.repo?.branch;
-  const had =
-    (((ctx.pluginState as { prs?: SessionPr[] } | undefined)?.prs?.length) ?? 0) > 0 ||
-    !!(ctx.pluginState as { merged?: SessionMerged | null } | undefined)?.merged;
-  const hostname = (ctx.pluginSettings as { hostname?: unknown } | undefined)?.hostname;
-  // A repo on GitLab is glab-mr's — don't spawn gh for it on every refresh.
-  if (!root || !branch || forgeOfRemote(session.repo?.remote, { github: hostname }) === 'gitlab') {
-    if (had) ctx.updatePluginState({ prs: [], merged: null });
-    return;
-  }
+/** `<root>@<branch>` of the session and of each related folder — a change refetches. */
+function sessionPrKey(session: ShellSession): string {
+  const own = session.repo?.root && session.repo?.branch ? `${session.repo.root}@${session.repo.branch}` : '';
+  const related = readRelatedFolders(session)
+    .map((f) => `${f.path}@${f.repo?.branch ?? ''}`)
+    .join('|');
+  return related ? `${own}|${related}` : own;
+}
 
-  sessionLastFetch.set(session.id, Date.now());
-  sessionLastKey.set(session.id, `${root}@${branch}`);
-
+/** The open PRs on `branch` in the checkout at `root`; null when gh fails (keep what was there). */
+async function fetchBranchPrs(
+  ctx: SessionViewContext & PluginApi,
+  root: string,
+  branch: string,
+  remote: string | undefined,
+): Promise<SessionPr[] | null> {
   let list: RawPrListItem[];
   try {
     const out = await ctx.exec(prListCommand(branch), root);
@@ -384,10 +404,10 @@ async function refreshSessionPrs(ctx: SessionViewContext & PluginApi) {
   } catch {
     // gh missing, not authenticated, or the repo is not on GitHub — leave
     // the previous state untouched.
-    return;
+    return null;
   }
   if (list.some((item) => item.isCrossRepository)) {
-    list = ownPrs(list, await pushOwners(ctx, root, branch, session.repo?.remote));
+    list = ownPrs(list, await pushOwners(ctx, root, branch, remote));
   }
 
   // Review threads come from one batched graphql call (list/view JSON
@@ -418,10 +438,52 @@ async function refreshSessionPrs(ctx: SessionViewContext & PluginApi) {
     };
   });
 
-  ctx.updatePluginState({
-    prs,
-    merged: prs.length === 0 ? await mergedFor(ctx, root, branch, hostname) : null,
-  });
+  return prs;
+}
+
+/** gh-pr's state for one related folder: its open PRs, else the merged one. */
+type RelatedPrState = { prs?: SessionPr[]; merged?: SessionMerged | null };
+
+async function refreshSessionPrs(ctx: SessionViewContext & PluginApi) {
+  const session = ctx.getSession();
+  const root = session.repo?.root;
+  const branch = session.repo?.branch;
+  const state = ctx.pluginState as
+    | { prs?: SessionPr[]; merged?: SessionMerged | null; related?: Record<string, RelatedPrState> }
+    | undefined;
+  const hostname = (ctx.pluginSettings as { hostname?: unknown } | undefined)?.hostname;
+  const isGitHub = (remote: string | undefined) => forgeOfRemote(remote, { github: hostname }) !== 'gitlab';
+
+  sessionLastFetch.set(session.id, Date.now());
+  sessionLastKey.set(session.id, sessionPrKey(session));
+
+  const patch: Record<string, unknown> = {};
+  // The session's own branch. A repo on GitLab is glab-mr's — don't spawn gh for it.
+  if (!root || !branch || !isGitHub(session.repo?.remote)) {
+    if ((state?.prs?.length ?? 0) > 0 || state?.merged) Object.assign(patch, { prs: [], merged: null });
+  } else {
+    const prs = await fetchBranchPrs(ctx, root, branch, session.repo?.remote);
+    if (prs) {
+      Object.assign(patch, { prs, merged: prs.length === 0 ? await mergedFor(ctx, root, branch, hostname) : null });
+    }
+  }
+
+  // Each related folder's branch (the related-folders capability's state).
+  const related: Record<string, RelatedPrState> = {};
+  for (const folder of readRelatedFolders(session)) {
+    const r = folder.repo;
+    if (!r?.root || !r.branch || !isGitHub(r.remote)) continue;
+    const prs = await fetchBranchPrs(ctx, r.root, r.branch, r.remote);
+    if (prs) {
+      // a merged branch keeps its chip, as the session's own does
+      related[folder.path] = { prs, merged: prs.length === 0 ? await mergedFor(ctx, r.root, r.branch, hostname, r) : null };
+    } else if (state?.related?.[folder.path]) related[folder.path] = state.related[folder.path];
+  }
+  if (Object.keys(related).length > 0 || Object.keys(state?.related ?? {}).length > 0) patch.related = related;
+
+  if (patchChangesState(patch, ctx.getSession().pluginState?.[ghPrPlugin.id] as Record<string, unknown> | undefined)) {
+    ctx.updatePluginState(patch);
+  }
 }
 
 /** The branch's merged PR when no open one exists and HEAD continues it. */
@@ -430,6 +492,7 @@ async function mergedFor(
   root: string,
   branch: string,
   _hostname: unknown,
+  repo: RepoInfo | undefined = ctx.getSession().repo,
 ): Promise<SessionMerged | null> {
   let list: RawPrListItem[];
   try {
@@ -439,7 +502,7 @@ async function mergedFor(
     return null;
   }
   if (list.some((item) => item.isCrossRepository)) {
-    list = ownPrs(list, await pushOwners(ctx, root, branch, ctx.getSession().repo?.remote));
+    list = ownPrs(list, await pushOwners(ctx, root, branch, repo?.remote));
   }
   const candidates: MergedCandidate[] = list.flatMap((item) =>
     item.headRefOid
@@ -455,7 +518,7 @@ async function mergedFor(
       : [],
   );
   return (
-    (await findMerged(candidates, (script) => ctx.exec(script, root), repoSig(ctx.getSession().repo))) ?? null
+    (await findMerged(candidates, (script) => ctx.exec(script, root), repoSig(repo))) ?? null
   );
 }
 
@@ -472,15 +535,13 @@ function scheduleSessionRefresh(
       () => {
         sessionTimers.delete(id);
         const session = ctx.getSession();
-        const root = session.repo?.root;
-        const branch = session.repo?.branch;
-        const key = root && branch ? `${root}@${branch}` : '';
+        const key = sessionPrKey(session);
         const stale = Date.now() - (sessionLastFetch.get(id) ?? 0) > PR_STALE_MS;
         // a merged branch: new commits/edits since the last probe change the chip
         const merged = (ctx.pluginState as { merged?: SessionMerged | null } | undefined)?.merged;
         const moved = !!merged && merged.sig !== repoSig(session.repo);
         if (key !== sessionLastKey.get(id) || stale || moved) {
-          void refreshSessionPrs(ctx);
+          void runForgeRefresh(`gh-pr:${id}`, () => refreshSessionPrs(ctx));
         }
       },
       immediate ? 0 : PR_REFRESH_DELAY_MS,
@@ -967,7 +1028,11 @@ function SessionPrs({ ctx }: { ctx: SessionViewContext & PluginApi }) {
     apiFor: (id) => (id === ctx.session.id ? ctx : undefined),
     selectSession: () => {},
   };
+  return <SessionPrList prs={prs} env={env} />;
+}
 
+/** The PR rows of the session card; a related folder's pass no `env` (no row actions). */
+function SessionPrList({ prs, env }: { prs: SessionPr[]; env?: MrRowEnv }) {
   return (
     <div className="mb-2">
       <div className="flex flex-col gap-1 text-[11px]">
@@ -989,15 +1054,17 @@ function SessionPrs({ ctx }: { ctx: SessionViewContext & PluginApi }) {
                   href={pr.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="truncate font-semibold text-[var(--accent)] hover:underline"
+                  className="min-w-0 truncate font-semibold text-[var(--accent)] hover:underline"
                   data-tip={`GitHub · ${pr.title}`}
                 >
                   {pr.reference} {pr.title}
                 </a>
-                <PrActions
-                  pr={{ iid: pr.number, reference: pr.reference, title: pr.title, url: pr.url }}
-                  env={env}
-                />
+                {env && (
+                  <PrActions
+                    pr={{ iid: pr.number, reference: pr.reference, title: pr.title, url: pr.url }}
+                    env={env}
+                  />
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {pr.draft && (
@@ -1079,7 +1146,8 @@ function GhPrRail({
   const mineAction = data.mine.filter((m) => prNeedsAction(m)).length;
   const reviewWaiting = data.review.filter((m) => mrWaitingForMe(m, me)).length;
   const mode = forgeRailMode(data);
-  // No gh (or nothing fetched yet): a GitLab-only user sees no GitHub icon.
+  // No gh: a GitLab-only user sees no GitHub icon. While the first
+  // fetch runs the icon is already there (muted) — it opens the view at once.
   if (mode === 'hidden') return null;
 
   const waiting = mineAction + reviewWaiting;
@@ -1090,7 +1158,9 @@ function GhPrRail({
         // One short line only where it matters; the numbers are in the
         // tool's accordion in the session panel.
         status={
-          mode === 'signed-out'
+          mode === 'loading'
+            ? 'loading…'
+            : mode === 'signed-out'
             ? 'not signed in'
             : mode === 'error'
               ? 'unavailable'
@@ -1100,7 +1170,7 @@ function GhPrRail({
         }
         onClick={toggleView}
         active={viewActive}
-        muted={mode === 'signed-out'}
+        muted={mode === 'signed-out' || mode === 'loading'}
         // One number: what waits for the user. Orange when own work needs
         // action, accent when only reviews are waiting.
         badge={mode === 'counts' && waiting > 0 ? waiting : undefined}
@@ -1151,7 +1221,7 @@ function PrActions({ pr, env }: { pr: MrRef; env: MrRowEnv }) {
   const providers = mrActionProviders();
   if (providers.length === 0) return null;
   return (
-    <span className="flex shrink-0 items-center gap-0.5 pt-1">
+    <span className="flex shrink-0 items-center gap-0.5 pt-0.5">
       {providers.map((Provider, i) => (
         <Provider key={i} mr={pr} env={env} />
       ))}
@@ -1162,8 +1232,19 @@ function PrActions({ pr, env }: { pr: MrRef; env: MrRowEnv }) {
 function PrRow({ pr, badge, env, showDescription = true }: { showDescription?: boolean; pr: GhPrItem; badge?: string; env: MrRowEnv }) {
   const threads = openThreads(pr);
   return (
-    <div className="flex items-start gap-1 rounded px-2 py-0.5 transition hover:bg-[var(--surface)]">
-      <div className="min-w-0 flex-1 py-1 text-xs text-[var(--text-primary)]">
+    <div className="flex items-start gap-2 rounded px-3 py-1 transition hover:bg-[var(--surface)]">
+      <MrStatusDot
+        facts={{
+          draft: pr.draft,
+          conflicts: pr.conflicts,
+          pipeline: pr.pipeline,
+          mergeStatus: pr.mergeStatus,
+          openThreads: threads,
+          threadSummary: pr.threadSummary,
+          changesRequested: pr.reviewDecision === 'changes_requested',
+        }}
+      />
+      <div className="min-w-0 flex-1 text-xs text-[var(--text-primary)]">
         <a
           href={pr.url}
           target="_blank"
@@ -1218,13 +1299,14 @@ function PrRow({ pr, badge, env, showDescription = true }: { showDescription?: b
         <CardChips subject={{ mr: pr }} className="mt-0.5" />
         {showDescription && pr.description && <MrDescription markdown={pr.description} />}
       </div>
-      <PrActions pr={pr} env={env} />
+      <MrActionColumn mr={pr} env={env} />
     </div>
   );
 }
 
 function PrSection({
   title,
+  collapseKey,
   prs,
   count,
   total,
@@ -1234,6 +1316,8 @@ function PrSection({
 }: {
   showDescriptions: boolean;
   title: string;
+  /** `useCollapsedGroup` key — namespaced per plugin (`gh-pr:mine`, …). */
+  collapseKey: string;
   prs: GhPrItem[];
   count: number;
   total: number;
@@ -1241,40 +1325,31 @@ function PrSection({
   marker?: (pr: GhPrItem) => string | null;
   env: MrRowEnv;
 }) {
+  const isCollapsed = useCollapsedGroup(collapseKey);
   return (
-    <div className="mb-4">
-      <div className="mb-1 flex items-baseline gap-2 px-2 text-[11px] text-[var(--text-secondary)]">
-        <span>{title}</span>
-        <span className={count > 0 ? 'font-semibold text-[var(--orange)]' : ''}>
+    <div>
+      <button
+        type="button"
+        onClick={() => toggleCollapsedGroup(collapseKey)}
+        className="flex w-full items-center gap-1 px-2 pb-0.5 pt-1 text-[11px] font-semibold text-[var(--text-secondary)]"
+      >
+        {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+        {title}
+        <span className={`font-normal ${count > 0 ? 'font-semibold text-[var(--orange)]' : ''}`}>
           {count}/{total}
         </span>
-      </div>
-      {prs.length === 0 ? (
-        <div className="px-2 py-1 text-xs italic text-[var(--text-secondary)]">none</div>
-      ) : (
-        <div className="flex flex-col gap-0.5">
-          {prs.map((pr) => (
-            <PrRow key={pr.key} pr={pr} badge={marker?.(pr) ?? undefined} env={env} showDescription={showDescriptions} />
-          ))}
-        </div>
-      )}
+      </button>
+      {!isCollapsed &&
+        (prs.length === 0 ? (
+          <div className="px-3 py-1 text-xs italic text-[var(--text-secondary)]">none</div>
+        ) : (
+          <div className="border-l border-[var(--border)]" style={{ marginLeft: '14px' }}>
+            {prs.map((pr) => (
+              <PrRow key={pr.key} pr={pr} badge={marker?.(pr) ?? undefined} env={env} showDescription={showDescriptions} />
+            ))}
+          </div>
+        ))}
     </div>
-  );
-}
-
-function sortMine(prs: GhPrItem[]): GhPrItem[] {
-  return [...prs].sort(
-    (a, b) =>
-      Number(prNeedsAction(b)) - Number(prNeedsAction(a)) ||
-      b.updatedAt.localeCompare(a.updatedAt),
-  );
-}
-
-function sortReview(prs: GhPrItem[], me: string): GhPrItem[] {
-  return [...prs].sort(
-    (a, b) =>
-      Number(mrWaitingForMe(b, me)) - Number(mrWaitingForMe(a, me)) ||
-      b.updatedAt.localeCompare(a.updatedAt),
   );
 }
 
@@ -1283,20 +1358,36 @@ function GhPrView({
   env,
   settings,
   selectedSessionId,
-  showDescriptions = true,
-  onToggleDescriptions,
+  appState,
+  updateAppState,
 }: {
-  showDescriptions?: boolean;
-  onToggleDescriptions?: () => void;
   close: () => void;
   env: MrRowEnv;
   /** The plugin's settings — carries `hostname`; without it the CLI queries its default host. */
-  settings?: { hostname?: unknown };
+  settings?: { hostname?: unknown; staleDays?: unknown };
   /** The session selected in the panel — hosts the sign-in shell of the onboarding. */
   selectedSessionId?: string;
+  appState: unknown;
+  updateAppState: (patch: Record<string, unknown>) => void;
 }) {
   const data = usePrOverview();
+  const columnsRef = useSharedActionColumnWidth<HTMLDivElement>();
   const me = data.username ?? '';
+  const state = (appState ?? {}) as {
+    showDescriptions?: boolean;
+    query?: string;
+    hideDrafts?: boolean;
+    hideStale?: boolean;
+    sort?: string;
+  };
+  const showDescriptions = state.showDescriptions !== false;
+  const query = state.query ?? '';
+  const hideDrafts = state.hideDrafts === true;
+  const hideStale = state.hideStale === true;
+  const sort: MrSortMode = (MR_SORT_MODES as string[]).includes(state.sort ?? '')
+    ? (state.sort as MrSortMode)
+    : 'attention';
+  const staleDays = typeof settings?.staleDays === 'number' && settings.staleDays > 0 ? settings.staleDays : 14;
   // Onboarding helpers: write the `hostname` setting, run the sign-in in a
   // shell tab of the selected (else first) session.
   const pluginSettingsCtx = usePluginSettingsOptional();
@@ -1310,10 +1401,24 @@ function GhPrView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const mine = sortMine(data.mine);
-  const review = sortReview(data.review, me);
+  const filter = { query, hideDrafts, hideStale, staleDays };
+  const mine = sortMrs(data.mine.filter((m) => mrVisible(m, filter)), sort, prNeedsAction);
+  const review = sortMrs(data.review.filter((m) => mrVisible(m, filter)), sort, (m) =>
+    mrWaitingForMe(m, me),
+  );
   const mineAction = mine.filter((m) => prNeedsAction(m)).length;
   const reviewWaiting = review.filter((m) => mrWaitingForMe(m, me)).length;
+  const hiddenCount = [...data.mine, ...data.review].filter((m) =>
+    mrHiddenByFlags(m, filter),
+  ).length;
+  const sortIcon =
+    sort === 'newest' ? (
+      <ArrowDownWideNarrow className="h-3.5 w-3.5" />
+    ) : sort === 'oldest' ? (
+      <ArrowUpNarrowWide className="h-3.5 w-3.5" />
+    ) : (
+      <Zap className="h-3.5 w-3.5" />
+    );
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
@@ -1327,22 +1432,59 @@ function GhPrView({
           </PanelHeaderChip>
         }
       >
+        <div className="min-w-0 flex-1">
+          <PanelSearch
+            value={query}
+            onChange={(v) => updateAppState({ query: v })}
+            placeholder={t`Filter pull requests…`}
+          />
+        </div>
+        <PanelHeaderButton
+          title={
+            sort === 'attention'
+              ? t`Sort: attention first`
+              : sort === 'newest'
+                ? t`Sort: newest first`
+                : t`Sort: oldest first`
+          }
+          onClick={() =>
+            updateAppState({
+              sort: MR_SORT_MODES[(MR_SORT_MODES.indexOf(sort) + 1) % MR_SORT_MODES.length],
+            })
+          }
+        >
+          {sortIcon}
+        </PanelHeaderButton>
+        <PanelHeaderButton
+          title={hideDrafts ? t`Show drafts` : t`Hide drafts`}
+          onClick={() => updateAppState({ hideDrafts: !hideDrafts })}
+          active={!hideDrafts}
+          pressed={!hideDrafts}
+        >
+          <PenLine className="h-3.5 w-3.5" />
+        </PanelHeaderButton>
+        <PanelHeaderButton
+          title={hideStale ? t`Show inactive pull requests` : t`Hide pull requests with no activity for ${staleDays} days`}
+          onClick={() => updateAppState({ hideStale: !hideStale })}
+          active={!hideStale}
+          pressed={!hideStale}
+        >
+          <History className="h-3.5 w-3.5" />
+        </PanelHeaderButton>
+        <PanelHeaderButton
+          title={showDescriptions ? 'Hide descriptions' : 'Show descriptions'}
+          onClick={() => updateAppState({ showDescriptions: !showDescriptions })}
+          active={showDescriptions}
+          pressed={showDescriptions}
+        >
+          <Text className="h-3.5 w-3.5" />
+        </PanelHeaderButton>
         {data.fetchedAt && (
           <span className="text-[11px] text-[var(--text-secondary)]">
             updated {Math.max(0, Math.round((Date.now() - data.fetchedAt) / 1000))}s ago
           </span>
         )}
         <PanelHeaderSpacer />
-        {onToggleDescriptions && (
-          <PanelHeaderButton
-            title={showDescriptions ? 'Hide descriptions' : 'Show descriptions'}
-            onClick={onToggleDescriptions}
-            active={showDescriptions}
-            pressed={showDescriptions}
-          >
-            <Text className="h-3.5 w-3.5" />
-          </PanelHeaderButton>
-        )}
         <button
           type="button"
           onClick={() => void refreshPrOverview(settings)}
@@ -1362,7 +1504,22 @@ function GhPrView({
           <X className="h-3.5 w-3.5" />
         </button>
       </PanelHeader>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+      <div ref={columnsRef} className="min-h-0 flex-1 overflow-y-auto py-1">
+        {hiddenCount > 0 && (
+          <button
+            type="button"
+            onClick={() => updateAppState({ hideDrafts: false, hideStale: false })}
+            data-tip={t`Show drafts and inactive pull requests`}
+            className="mx-3 mb-1 mt-1 flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--raised)] px-2.5 py-1.5 text-left text-[11px] text-[var(--text-secondary)] shadow-[0_0_0_1px_var(--hairline)] transition-colors duration-[var(--dur-1)] hover:text-[var(--text-primary)]"
+          >
+            <History className="h-3 w-3 shrink-0 text-[var(--orange)]" />
+            <Plural
+              value={hiddenCount}
+              one="# pull request is hidden by the filters — show"
+              other="# pull requests are hidden by the filters — show"
+            />
+          </button>
+        )}
         {data.status === 'error' && data.failure !== 'error' ? (
           <ForgeSetup
             cli="gh"
@@ -1389,7 +1546,7 @@ function GhPrView({
             onRetry={() => void refreshPrOverview(settings)}
           />
         ) : data.status === 'error' ? (
-          <div className="rounded-[var(--radius-lg)] bg-[var(--raised)] p-3.5 text-xs leading-relaxed text-[var(--text-primary)] shadow-[0_0_0_1px_var(--hairline)]">
+          <div className="m-3 rounded-[var(--radius-lg)] bg-[var(--raised)] p-3.5 text-xs leading-relaxed text-[var(--text-primary)] shadow-[0_0_0_1px_var(--hairline)]">
             <div className="mb-1 font-semibold text-[var(--red)]">Failed to load pull requests</div>
             <div className="mb-2 text-[var(--text-secondary)]">{data.error}</div>
             {isAuthHintRelevant('gh', data.error) && (
@@ -1406,7 +1563,7 @@ function GhPrView({
             {data.warning && (
               <div
                 role="status"
-                className="mb-2 flex items-start gap-1.5 rounded-[var(--radius-lg)] bg-[var(--raised)] p-2 text-[11px] leading-relaxed text-[var(--text-secondary)] shadow-[0_0_0_1px_var(--hairline)]"
+                className="mx-3 mb-2 flex items-start gap-1.5 rounded-[var(--radius-lg)] bg-[var(--raised)] p-2 text-[11px] leading-relaxed text-[var(--text-secondary)] shadow-[0_0_0_1px_var(--hairline)]"
               >
                 <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-[var(--orange)]" />
                 <span>{data.warning}</span>
@@ -1414,6 +1571,7 @@ function GhPrView({
             )}
             <PrSection
               title={t`Assigned to me / authored without assignee`}
+              collapseKey="gh-pr:mine"
               prs={mine}
               count={mineAction}
               total={mine.length}
@@ -1423,6 +1581,7 @@ function GhPrView({
             />
             <PrSection
               title={t`Review requested`}
+              collapseKey="gh-pr:review"
               prs={review}
               count={reviewWaiting}
               total={review.length}
@@ -1431,7 +1590,7 @@ function GhPrView({
               showDescriptions={showDescriptions}
             />
             {data.status === 'loading' && (
-              <div className="px-2 text-[11px] text-[var(--text-tertiary)]">Refreshing…</div>
+              <div className="px-3 text-[11px] text-[var(--text-tertiary)]">Refreshing…</div>
             )}
           </>
         )}
@@ -1504,6 +1663,14 @@ export const ghPrPlugin: SessionViewPlugin = {
       description: 'How often the app-wide PR list is polled.',
       type: 'number',
       default: 120,
+    },
+    {
+      key: 'staleDays',
+      label: 'Stale after (days)',
+      description:
+        'PRs with no update or thread comment for this long count as inactive for the stale filter in the PR view.',
+      type: 'number',
+      default: 14,
     },
     {
       key: 'watchPrChanges',
@@ -1603,6 +1770,44 @@ export const ghPrPlugin: SessionViewPlugin = {
       },
     },
   ],
+  relatedFolderFields: [
+    {
+      id: 'pr',
+      label: 'GitHub pull request',
+      kind: 'inline',
+      value: ({ folder, folderState }) => {
+        const { prs = [], merged } = (folderState as RelatedPrState | undefined) ?? {};
+        if (prs.length === 0) return merged ? <SessionMergedChip forge="GitHub" icon={<GitPullRequest className="h-2.5 w-2.5" />} merged={merged} /> : null;
+        return (
+          <SessionMrChip
+            forge="GitHub"
+            icon={<GitPullRequest className="h-2.5 w-2.5" />}
+            items={prs.map((p) => ({ ...p, pipeline: p.checks, changesRequested: p.reviewDecision === 'changes_requested' }))}
+            label={folder.name}
+          />
+        );
+      },
+      tip: ({ folder, folderState }) => {
+        const { prs = [], merged } = (folderState as RelatedPrState | undefined) ?? {};
+        if (prs.length) return `${prs[0].reference}: open pull request — ${prs[0].title}`;
+        return merged ? `${merged.reference}: merged — ${merged.title} (related folder ${folder.name})` : null;
+      },
+      search: ({ folderState }) => {
+        const { prs = [], merged } = (folderState as RelatedPrState | undefined) ?? {};
+        return [...prs.flatMap((p) => [p.reference, p.title]), ...(merged ? [merged.reference, merged.title] : [])];
+      },
+    },
+    {
+      id: 'prs',
+      label: 'GitHub pull requests',
+      kind: 'block',
+      value: ({ folderState }) => {
+        const { prs = [], merged } = (folderState as RelatedPrState | undefined) ?? {};
+        if (prs.length) return <SessionPrList prs={prs} />;
+        return merged ? <SessionMergedChip forge="GitHub" icon={<GitPullRequest className="h-2.5 w-2.5" />} merged={merged} /> : null;
+      },
+    },
+  ],
   renderRail: ({
     pluginSettings,
     viewActive,
@@ -1625,13 +1830,9 @@ export const ghPrPlugin: SessionViewPlugin = {
   renderView: ({ pluginSettings, close, sessions, workspaces, selectSession, selectedSessionId, sessionApi, appState, updateAppState }) => (
     <GhPrView
       close={close}
-      showDescriptions={(appState as { showDescriptions?: boolean } | undefined)?.showDescriptions !== false}
-      onToggleDescriptions={() =>
-        updateAppState({
-          showDescriptions: (appState as { showDescriptions?: boolean } | undefined)?.showDescriptions === false,
-        })
-      }
-      settings={pluginSettings as { hostname?: unknown } | undefined}
+      appState={appState}
+      updateAppState={updateAppState}
+      settings={pluginSettings as { hostname?: unknown; staleDays?: unknown } | undefined}
       selectedSessionId={selectedSessionId}
       env={{
         sessions,

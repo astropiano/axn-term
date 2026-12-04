@@ -669,10 +669,13 @@ function parseDevinCommand(command: string): { name: string; cwd?: string } | un
 
 function DevinTasks({ ctx }: { ctx: SessionViewContext & PluginApi }) {
   // Render the last task list devin actually reported. It stays visible even
-  // after the printed list scrolls out of the retained output buffer.
+  // after the printed list scrolls out of the retained output buffer — but
+  // only while devin runs: a list outliving its process must not show under
+  // another program.
   const tasks = getDevinState(ctx).tasks ?? [];
   const { completed } = useMemo(() => computeTaskState(tasks), [tasks]);
 
+  if (!isDevinSession(ctx.getSession())) return null;
   if (tasks.length === 0) return null;
 
   return (
@@ -951,10 +954,13 @@ export const devinPlugin: SessionViewPlugin = {
     // arrives, so a partial name cannot prematurely complete the capture.
 
     // Only refresh the remembered task list when devin reports an update
-    // (e.g. '⏺ Updated todo list (4 items)'). Otherwise the list stays as it
-    // is — output scrolling or process changes must not make it disappear.
-    const markerFound = TASK_UPDATE_MARKER.test(text);
-    if (markerFound) {
+    // (e.g. '⏺ Updated todo list (4 items)') *while devin runs* — another
+    // agent's todo block must not feed this list. Otherwise the list stays
+    // as it is — output scrolling or process changes must not make it
+    // disappear.
+    if (!isActive) {
+      taskParsePending.delete(ctx.session.id);
+    } else if (TASK_UPDATE_MARKER.test(text)) {
       taskParsePending.set(ctx.session.id, TASK_PARSE_CHUNKS);
     }
     const pending = taskParsePending.get(ctx.session.id) ?? 0;

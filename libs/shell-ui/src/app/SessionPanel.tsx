@@ -6,7 +6,10 @@ import { Plus, Save, FolderOpen, FolderCog, FolderPlus, Search, Bot, ChevronRigh
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useSessionBackend, useShellPlatform, useShellServices } from '../services';
 import { pluginSessionFields } from './session-plugins/plugin';
-import { CORE_FIELDS, parseCardLayout, resolveCardLayout, type FieldMeta } from './sessionCardLayout';
+import { CORE_FIELDS, parseCardLayout, parseRelatedFolderCard, resolveCardLayout, type FieldMeta } from './sessionCardLayout';
+import { missingRelatedFolders, readRelatedFolders, relateFolderPatch, removeRelatedFolder } from './relatedFolders';
+import { RelatedFoldersSection } from './RelatedFoldersSection';
+import { relatedFolderState, type RelatedFolder, type RelatedFolderField } from './session-plugins/plugin';
 import { matchesTerms, placedFieldIds, searchLayout, sessionSearchTerms } from './sessionSearch';
 import { useSettings } from '../SettingsProvider';
 import { fontStackAvailable } from '../themes';
@@ -765,6 +768,8 @@ interface SessionContextMenuProps {
   onMoveToNewWindow?: () => void;
   onSubShell: () => void;
   onBrowse: () => void;
+  /** Picks a folder to relate to the session; absent where no picker exists. */
+  onAddRelatedFolder?: () => void;
   onIde: () => void;
   /** Copies the shell's live working directory; absent where it can't be read. */
   onCopyPath?: () => void;
@@ -787,6 +792,7 @@ function SessionContextMenu({
   onMoveToNewWindow,
   onSubShell,
   onBrowse,
+  onAddRelatedFolder,
   onIde,
   onCopyPath,
   onCloseSession,
@@ -996,6 +1002,19 @@ function SessionContextMenu({
         <FolderOpen className="h-3.5 w-3.5 shrink-0" />
         <Trans>Browse folder</Trans>
       </button>
+      {onAddRelatedFolder && (
+        <button
+          type="button"
+          onClick={() => {
+            onAddRelatedFolder();
+            onClose();
+          }}
+          className={itemClass}
+        >
+          <FolderPlus className="h-3.5 w-3.5 shrink-0" />
+          <Trans>Add related folder…</Trans>
+        </button>
+      )}
       <button
         type="button"
         onClick={() => {
@@ -1221,6 +1240,28 @@ export function SessionItem({
   const broadcastActive = useBroadcastSet().length > 1;
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPos, setMenuPos] = useState<MenuPosition>({ x: 0, y: 0 });
+  // "Add related folder…": the native folder dialog, else the in-app picker
+  // over the session backend (web).
+  const [relatedPickOpen, setRelatedPickOpen] = useState(false);
+  const relateFolder = (dir: string) => {
+    const patch = relateFolderPatch(session, dir);
+    if (patch) updateSession(session.id, patch);
+  };
+  const pickRelatedFolder =
+    platform.pickDirectory || backend.listDir
+      ? () => {
+          if (platform.pickDirectory) {
+            void platform
+              .pickDirectory()
+              .then((dir) => {
+                if (dir) relateFolder(dir);
+              })
+              .catch(() => {});
+          } else {
+            setRelatedPickOpen(true);
+          }
+        }
+      : undefined;
   // Summary editor modal — `summaryWidth` snapshots the row's width so the
   // modal's editing column wraps exactly like the panel's clamped render.
   const [summaryEdit, setSummaryEdit] = useState(false);
@@ -1334,6 +1375,42 @@ export function SessionItem({
   }
   const layout = resolveCardLayout(parseCardLayout(settings.sessionCard), fieldMetas);
 
+  // Related folders: plugins with the related-folders capability provide
+  // fields per folder; the `relatedFolderCard` setting places them.
+  const relatedFolders = readRelatedFolders(session);
+  const relatedMissing = missingRelatedFolders(session);
+  const relatedLayout = parseRelatedFolderCard(
+    (settings as { relatedFolderCard?: unknown }).relatedFolderCard,
+  );
+  const relatedFields = new Map<string, { plugin: SessionViewPlugin; field: RelatedFolderField }>();
+  for (const plugin of plugins) {
+    for (const field of plugin.relatedFolderFields ?? []) {
+      relatedFields.set(`${plugin.id}.${field.id}`, { plugin, field });
+    }
+  }
+  const relatedValue = (id: string, folder: RelatedFolder): ReactNode => {
+    const hit = relatedFields.get(id);
+    if (!hit) return null;
+    const { plugin, field } = hit;
+    const ctx = {
+      session,
+      folder,
+      pluginSettings: pluginSettings[plugin.settingsKey ?? plugin.id],
+      folderState: relatedFolderState((session.pluginState ?? {})[plugin.stateKey ?? plugin.id], folder.path),
+    };
+    try {
+      const node = field.value(ctx);
+      if (node === null || node === undefined || node === false) return null;
+      const tip = field.tip?.(ctx);
+      if (tip) rowTips.push(...(Array.isArray(tip) ? tip : [tip]).map((l) => `${folder.name}: ${l}`));
+      return node;
+    } catch {
+      return null;
+    }
+  };
+
+  // Tips of plugin fields actually shown, for the card tooltip.
+  const rowTips: string[] = [];
   const coreValue = (id: string): ReactNode => {
     switch (id) {
       case 'core.name':
@@ -1444,12 +1521,49 @@ export function SessionItem({
             </div>
           )
         );
+      case 'core.relatedChips': {
+        const chips = relatedFolders.flatMap((folder) =>
+          relatedLayout.title.map((fid) => ({ key: `${folder.path}|${fid}`, node: relatedValue(fid, folder) })),
+        );
+        const shown = chips.filter((c) => c.node !== null);
+        return shown.length > 0 ? (
+          <span className="axn-related contents">
+            {shown.map((c) => (
+              <Fragment key={c.key}>{c.node}</Fragment>
+            ))}
+          </span>
+        ) : null;
+      }
+      case 'core.related':
+        return relatedFolders.length > 0 || relatedMissing.length > 0 ? (
+          <RelatedFoldersSection
+            folders={relatedFolders}
+            missing={relatedMissing}
+            rowsFor={(folder) =>
+              relatedLayout.panel
+                .map((row, i) => {
+                  const parts = row.map((fid) => relatedValue(fid, folder)).filter((n) => n !== null);
+                  if (parts.length === 1) return <div key={i} className="min-w-0">{parts[0]}</div>;
+                  return parts.length > 0 ? (
+                    <div key={i} className="flex min-w-0 flex-wrap items-center gap-1">
+                      {parts.map((n, j) => (
+                        <Fragment key={j}>{n}</Fragment>
+                      ))}
+                    </div>
+                  ) : null;
+                })
+                .filter((n) => n !== null)
+            }
+            onOpenSubShell={(folder) => onOpenSubShell(session.id, undefined, folder.path, folder.name)}
+            onBrowse={(folder) => onOpenBrowser(session.id, folder.path)}
+            onRemove={(path) => updateSession(session.id, { relatedFolders: removeRelatedFolder(session, path) })}
+          />
+        ) : null;
       default:
         return null;
     }
   };
-  // Tips of plugin fields actually shown, for the card tooltip.
-  const rowTips: string[] = [];
+  // (rowTips is declared before coreValue: related-folder fields add to it.)
   const valueOf = (id: string): ReactNode => {
     if (id.startsWith('core.')) return coreValue(id);
     const field = pluginFieldValues.get(id);
@@ -1484,7 +1598,9 @@ export function SessionItem({
   // render natively below.
   const badgeNodes = layout.title
     .filter((id) => id !== 'core.name' && id !== 'core.status')
-    .map((id) => <Fragment key={id}>{valueOf(id)}</Fragment>);
+    .map((id) => ({ id, node: valueOf(id) }))
+    .filter((b) => b.node !== null && b.node !== undefined && b.node !== false)
+    .map((b) => <Fragment key={b.id}>{b.node}</Fragment>);
   const alwaysRows = layout.always.map((row, i) => renderRow(row, `a${i}`)).filter(Boolean);
   const selectedRows =
     isSelected && !suppressDetails
@@ -1563,7 +1679,8 @@ export function SessionItem({
               <SessionIcon process={session.process} acpCommand={session.acpCommand} className="h-3.5 w-3.5 shrink-0" />
             </span>
           </span>
-          <span className="flex min-w-0 flex-1 flex-col">
+          {/* The name keeps room: it wraps to two lines before the badges squeeze it out. */}
+          <span className="flex min-w-[5rem] flex-1 flex-col">
             {renaming ? (
               <input
                 ref={renameInputRef}
@@ -1583,7 +1700,7 @@ export function SessionItem({
               />
             ) : (
               <span
-                className="truncate font-medium leading-[18px]"
+                className="line-clamp-2 break-words font-medium leading-[18px]"
                 onDoubleClick={(e) => {
                   e.stopPropagation();
                   startRename();
@@ -1625,7 +1742,10 @@ export function SessionItem({
               <Radio className="h-3 w-3 text-[var(--accent)]" />
             </span>
           )}
-          {badgeNodes}
+          {badgeNodes.length > 0 && (
+            // Badges wrap onto further lines instead of pushing the status dot out.
+            <span className="flex min-w-0 flex-wrap items-center justify-end gap-1">{badgeNodes}</span>
+          )}
           {attention?.level === 'critical' && (
             <span className="shrink-0 rounded-full bg-[var(--fill-attention)] px-1.5 text-[11px] font-semibold leading-[17px] text-[color-mix(in_srgb,var(--attention)_82%,var(--text-primary))]">
               {t`Needs you`}
@@ -1722,6 +1842,7 @@ export function SessionItem({
           onMoveToNewWindow={onMoveToNewWindow}
           onCloseSession={onCloseSession}
           onSubShell={() => onOpenSubShell(session.id)}
+          onAddRelatedFolder={pickRelatedFolder}
           onTurnIntoWorkspace={
             // Only offered when the session actually has sub-shell tabs.
             (session.editors ?? []).some((e) => e.kind === 'shell')
@@ -1761,6 +1882,17 @@ export function SessionItem({
               onOpenIde(session.id, cwd);
             })();
           }}
+        />
+      )}
+      {relatedPickOpen && (
+        <FilePickerModal
+          mode="dir"
+          sessionId={ptyIdOf(session)}
+          onPick={(dir) => {
+            relateFolder(dir);
+            setRelatedPickOpen(false);
+          }}
+          onCancel={() => setRelatedPickOpen(false)}
         />
       )}
       {summaryEdit && (

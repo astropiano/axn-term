@@ -12,6 +12,7 @@ import { setSessionRestoring } from '../restoring';
 import { axnLog } from '../log';
 import { activeView, onViewChanged, openView, removeView, selectView } from '../viewHost';
 import type { TargetAction, TargetActionContext, TextTarget, TextTargetReader } from '../textTargets';
+import { branchIdentifiers } from '../sessionBranches';
 
 export interface SessionViewContext {
   session: ShellSession;
@@ -23,6 +24,14 @@ export interface SessionIdentifier {
   value: string;
   source: string;
   label?: string;
+  /**
+   * What `value` is: `ticket` (a Jira/forge key — also when absent, for the
+   * plugins that predate kinds) or `branch` (published by the core for every
+   * checkout a session works in, see `app/sessionBranches.ts`).
+   */
+  kind?: 'ticket' | 'branch' | (string & {});
+  /** Where a `branch` lives: `root`, `remote` and `folder` (empty = the session's own). */
+  data?: Record<string, string>;
 }
 
 export interface SessionIdentifierContext {
@@ -52,8 +61,12 @@ export interface PluginAppCommandContext extends PluginViewApi {
 }
 
 export interface PluginApi extends PluginViewApi {
-  /** Identifiers published by all enabled plugins for this session. */
-  getSessionIdentifiers: () => SessionIdentifier[];
+  /**
+   * Identifiers published for this session by the other enabled plugins and
+   * the core. Without `kind`: the ticket identifiers (kind `ticket` or
+   * absent), as before; with `kind`: those of that kind.
+   */
+  getSessionIdentifiers: (kind?: string) => SessionIdentifier[];
   writeToSession: (data: string) => Promise<void>;
   updatePluginState: (patch: unknown) => void;
   pluginState: unknown;
@@ -162,6 +175,11 @@ export interface PluginApi extends PluginViewApi {
      * `<base>`" section (merge-base vs HEAD, three-dot semantics).
      */
     base?: string;
+    /**
+     * For `kind: 'git'`: repo-relative file preselected in the worktree
+     * status once the view loads ("Show changes" deep links).
+     */
+    selectFile?: string;
   }) => void;
   /**
    * Open a sub-shell tab on this session — the same view `axn-sh` opens.
@@ -432,6 +450,11 @@ export interface SessionTabRequest {
   path: string;
   kind: 'editor' | 'browser' | 'preview' | 'git' | 'plugin';
   base?: string;
+  /**
+   * For `kind: 'git'`: repo-relative file preselected in the worktree
+   * status once the view loads ("Show changes" deep links).
+   */
+  selectFile?: string;
   /** For kind 'plugin': the plugin rendering it. */
   plugin?: string;
   label?: string;
@@ -638,6 +661,48 @@ export interface SessionField {
   search?: (ctx: SessionViewContext & PluginApi) => string | string[] | null;
 }
 
+/** A related folder that exists, as handed to `relatedFolderFields`. */
+export interface RelatedFolder {
+  /** Absolute path, as stored in `ShellSession.relatedFolders`. */
+  path: string;
+  /** Short label — the folder's basename. */
+  name: string;
+  /** The folder's git checkout, when it is one. */
+  repo?: RepoInfo;
+}
+
+/** What a related-folder field is rendered with: the folder and the plugin's state for it. */
+export interface RelatedFolderFieldContext {
+  session: ShellSession;
+  folder: RelatedFolder;
+  pluginSettings: unknown;
+  /** The plugin's state for this folder: `pluginState.related[folder.path]`. */
+  folderState: unknown;
+}
+
+/**
+ * Information a plugin offers for a session's related folder — the
+ * related-folders capability (`SessionViewPlugin.relatedFolderFields`).
+ * Same contract as a `SessionField`, evaluated once per related folder; the
+ * `relatedFolderCard` setting places it: `title` fields join the session's
+ * title row (dashed, so they read as "a related folder's"), `panel` rows
+ * render under each folder in the card's related-folders section.
+ */
+export interface RelatedFolderField {
+  id: string;
+  label: string;
+  kind: 'inline' | 'block';
+  value: (ctx: RelatedFolderFieldContext) => ReactNode;
+  tip?: (ctx: RelatedFolderFieldContext) => string | string[] | null;
+  search?: (ctx: RelatedFolderFieldContext) => string | string[] | null;
+}
+
+/** The plugin's state for one related folder (`pluginState.related[path]`). */
+export function relatedFolderState(pluginState: unknown, path: string): unknown {
+  const related = (pluginState as { related?: Record<string, unknown> } | undefined)?.related;
+  return related?.[path];
+}
+
 /**
  * Hooks of the pre-field card API, still honoured on external `.mjs`
  * plugins through `pluginSessionFields` (`renderRow` → a title field,
@@ -755,6 +820,17 @@ export interface SessionViewPlugin {
   textTargets?: TextTargetReader;
   /** Buttons this plugin offers on a recognized target's hover card. */
   targetActions?: (target: TextTarget, ctx: TargetActionContext) => TargetAction[];
+  /**
+   * Actions this plugin offers on a file/dir path's hover card and context
+   * menu (`PathActionMenu`) — e.g. git-inspect's "Show changes" on a dirty
+   * file. May be async (a repo/status probe is an exec call); rows appear
+   * when it resolves, a throwing plugin contributes nothing. Runs each time
+   * the card opens — keep it to a cheap probe or cache.
+   */
+  pathActions?: (
+    path: { resolvedPath: string; isDir: boolean },
+    ctx: TargetActionContext,
+  ) => TargetAction[] | Promise<TargetAction[]>;
   /**
    * Whether the plugin is active when the user has not set `<id>.enabled` in
    * plugins.yaml. Defaults to `true` for built-in plugins; external plugins
@@ -974,6 +1050,13 @@ export interface SessionViewPlugin {
    * declare (`pluginSessionFields` adapts them).
    */
   sessionFields?: SessionField[];
+  /**
+   * The related-folders capability: information this plugin shows for each
+   * of a session's related folders (see `RelatedFolderField`). Plugins that
+   * leave it out never render for a related folder — git status stays the
+   * session's own.
+   */
+  relatedFolderFields?: RelatedFolderField[];
   onClose?: (ctx: SessionViewContext & PluginApi) => void | Promise<void>;
   /**
    * A sub-shell tab PTY owned by this session exited — `tabId` is the tab/PTY
@@ -1190,7 +1273,10 @@ export function createPluginApi(
           return [];
         }
       });
-  const getSessionIdentifiers = (): SessionIdentifier[] => queryIdentifiers(plugin.id);
+  const getSessionIdentifiers = (kind?: string): SessionIdentifier[] => {
+    const all = [...queryIdentifiers(plugin.id), ...branchIdentifiers(live())];
+    return kind ? all.filter((i) => i.kind === kind) : all.filter((i) => !i.kind || i.kind === 'ticket');
+  };
   const writeToSession = async (data: string) => {
     await deps.backend.write(ptyId, data);
   };

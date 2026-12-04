@@ -160,33 +160,48 @@ describe('forgeCliCommand', () => {
     return { res, elapsed: Date.now() - started, childPid: Number(readFileSync(childPidFile, 'utf8')) };
   }
 
-  it('stops children the CLI spawned too, so they cannot outlive the kill', () => {
+  // KILL is delivered before `sh` exits, but the reparented child reaps
+  // asynchronously — poll for ESRCH instead of asserting synchronously.
+  async function expectDead(pid: number) {
+    const deadline = Date.now() + 5_000;
+    for (;;) {
+      try {
+        process.kill(pid, 0);
+      } catch {
+        return;
+      }
+      if (Date.now() > deadline) throw new Error(`pid ${pid} still alive after 5s`);
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  }
+
+  it('stops children the CLI spawned too, so they cannot outlive the kill', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'axn-forge-'));
     const { res, elapsed, childPid } = hangingCli(dir, {});
     expect(res.stderr).toContain(cliTimeoutMarker('glab'));
     expect(elapsed).toBeLessThan(6_000);
     // ESRCH: the detached child did not outlive its parent. Without the
     // pgrep pass the 30 s sleep would still be running here.
-    expect(() => process.kill(childPid, 0)).toThrow();
+    await expectDead(childPid);
   });
 
-  it('still stops a TERM-ignoring child whose parent died to TERM', () => {
+  it('still stops a TERM-ignoring child whose parent died to TERM', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'axn-forge-'));
     // The parent dies to TERM, so the main line kills the watchdog inside
     // its grace sleep — the owed KILL on the child rides the trap.
     const { res, elapsed, childPid } = hangingCli(dir, { childIgnoresTerm: true });
     expect(res.stderr).toContain(cliTimeoutMarker('glab'));
     expect(elapsed).toBeLessThan(6_000);
-    expect(() => process.kill(childPid, 0)).toThrow();
+    await expectDead(childPid);
   });
 
-  it('escalates to KILL when the CLI and its child both ignore TERM', () => {
+  it('escalates to KILL when the CLI and its child both ignore TERM', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'axn-forge-'));
     const { res, elapsed, childPid } = hangingCli(dir, { selfIgnoresTerm: true, childIgnoresTerm: true });
     expect(res.stderr).toContain(cliTimeoutMarker('glab'));
     // deadline (1 s) + grace (2 s) + slack
     expect(elapsed).toBeLessThan(6_000);
-    expect(() => process.kill(childPid, 0)).toThrow();
+    await expectDead(childPid);
   });
 
   it('passes a fast CLI through without waiting for the deadline', () => {
@@ -214,9 +229,12 @@ describe('forgeCliCommand', () => {
 });
 
 describe('forgeRailMode', () => {
-  it('hides the rail without the CLI and before the first result', () => {
+  it('hides the rail without the CLI', () => {
     expect(forgeRailMode({ failure: 'missing' })).toBe('hidden');
-    expect(forgeRailMode({})).toBe('hidden');
+  });
+
+  it('is there from the start: a loading item before the first result', () => {
+    expect(forgeRailMode({})).toBe('loading');
   });
 
   it('shows a muted sign-in hint, a red error, or the counters', () => {

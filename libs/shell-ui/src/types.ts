@@ -228,6 +228,12 @@ export interface EditorTab {
    */
   base?: string;
   /**
+   * For kind 'git': repo-relative path preselected in the worktree status
+   * (a "Show changes" deep link from a file's hover menu) — the view
+   * selects it once status loads and clears the field.
+   */
+  selectFile?: string;
+  /**
    * For kind 'git': anchored review comments on the diff — re-anchored by
    * content on each refresh (`app/diffComments.ts`), sent to an agent tab
    * as a review prompt.
@@ -276,6 +282,12 @@ export interface DiffComment {
 export interface PluginTabSet {
   editors: EditorTab[];
   activeTab?: string;
+}
+
+/** A related folder as checked on disk; `repo` when it is a git checkout. */
+export interface RelatedFolderInfo {
+  exists: boolean;
+  repo?: RepoInfo;
 }
 
 export interface ShellSession {
@@ -334,6 +346,14 @@ export interface ShellSession {
   agentInput?: string;
   process?: string;
   repo?: RepoInfo;
+  /**
+   * Folders related to this session (another checkout, a sibling MR's
+   * worktree) — absolute paths, saved with the session. Read them through
+   * `readRelatedFolders`, never directly: it drops the ones that are gone.
+   */
+  relatedFolders?: string[];
+  /** What the last check found for each related folder (re-checked, like `repo`; no eager save). */
+  relatedFolderInfo?: Record<string, RelatedFolderInfo>;
   editors?: EditorTab[];
   activeTab?: string;
   pluginState?: Record<string, unknown>;

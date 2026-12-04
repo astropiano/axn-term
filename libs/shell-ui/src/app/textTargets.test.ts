@@ -3,6 +3,7 @@ import type { ShellSession } from '../types';
 import type { SessionViewPlugin } from './session-plugins/plugin';
 import {
   createTargetHost,
+  pathTargetActions,
   registerTargetHost,
   scanTextTargets,
   textTargetActions,
@@ -119,22 +120,48 @@ describe('createTargetHost', () => {
     createTargetHost(deps([wt], { selectedSessionId: () => undefined })).actions(ticket('A-1'));
     expect(api).toEqual({ session: { id: 's1' }, plugin: 'p' });
   });
+
+  it('collects path actions from sync and async providers, a throwing one contributes nothing', async () => {
+    const path = { resolvedPath: '/repo/a.ts', isDir: false };
+    const sync = plugin({
+      id: 'sync',
+      pathActions: () => [{ id: 's', label: 'Sync', run: () => {} }],
+    });
+    const async_ = plugin({
+      id: 'async',
+      pathActions: (p, ctx) =>
+        Promise.resolve([
+          { id: 'a', label: `${p.resolvedPath} via ${ctx.api()?.session.id}`, run: () => {} },
+        ]),
+    });
+    const broken = plugin({
+      id: 'broken',
+      pathActions: () => Promise.reject(new Error('boom')),
+    });
+    const host = createTargetHost(deps([sync, broken, async_]));
+    const actions = await host.pathActions(path);
+    expect(actions.map((a) => a.id)).toEqual(['s', 'a']);
+    expect(actions[1].label).toBe('/repo/a.ts via s2');
+  });
 });
 
 describe('module host', () => {
   let off: (() => void) | undefined;
   afterEach(() => off?.());
 
-  it('answers nothing without a host, and the registered host otherwise', () => {
+  it('answers nothing without a host, and the registered host otherwise', async () => {
     expect(scanTextTargets('AIACC-1')).toEqual([]);
     expect(textTargetActions(ticket('AIACC-1'))).toEqual([]);
+    expect(await pathTargetActions({ resolvedPath: '/x', isDir: false })).toEqual([]);
     off = registerTargetHost({
       scan: () => [{ start: 0, end: 7, target: ticket('AIACC-1') }],
       fromUrl: () => undefined,
       actions: () => [{ id: 'x', label: 'X', run: () => {} }],
+      pathActions: async () => [{ id: 'pa', label: 'PA', run: () => {} }],
     });
     expect(scanTextTargets('AIACC-1')).toHaveLength(1);
     expect(textTargetActions(ticket('AIACC-1'))).toHaveLength(1);
+    expect(await pathTargetActions({ resolvedPath: '/x', isDir: false })).toHaveLength(1);
     off();
     off = undefined;
     expect(scanTextTargets('AIACC-1')).toEqual([]);

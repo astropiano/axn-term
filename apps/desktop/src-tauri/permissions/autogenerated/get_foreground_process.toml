@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-foreground-process"
+description = "Enables the get_foreground_process command without any pre-configured scope."
+commands.allow = ["get_foreground_process"]
+
+[[permission]]
+identifier = "deny-get-foreground-process"
+description = "Denies the get_foreground_process command without any pre-configured scope."
+commands.deny = ["get_foreground_process"]

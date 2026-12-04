@@ -322,6 +322,21 @@ describe('createHiddenCommandInput', () => {
     expect(written).toEqual(['\x15axn-session']);
   });
 
+  it('Tab completes past the first argument (axn-relate add <path>)', async () => {
+    const asked: string[] = [];
+    const { input, written } = setup({
+      onCompleteInput: (l) => {
+        asked.push(l);
+        return Promise.resolve(['axn-relate add ../VECTORDB-46/']);
+      },
+    });
+    type(input, 'axn-relate add ../VEC');
+    expect(input('\t')).toBe(true);
+    await Promise.resolve();
+    expect(asked).toEqual(['axn-relate add ../VEC']);
+    expect(written).toEqual(['\x15axn-relate add ../VECTORDB-46/']);
+  });
+
   it('Tab on non-axn lines passes through', () => {
     const { input, written } = setup({
       onCompleteInput: () => Promise.resolve(['x']),
