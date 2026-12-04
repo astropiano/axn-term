@@ -61,8 +61,70 @@ export function settingsFor(server: KnownServer, endpoint: DiscoveryEndpoint): P
   };
 }
 
+/**
+ * `axn-term://pair#<b64url {u,k,s,n}>` — a one-time pairing link issued by
+ * an embedded-mode host. `u` is the endpoint, `s` the secret spent once
+ * here, `k` the host's full public key (pinned — no TOFU prompt), `n` a
+ * display name. Redeeming yields a device id + refresh token; the refresh
+ * lives in the keychain and the JWT path runs through remoteAuth's
+ * embedded branch.
+ */
+const PAIR_RE = /^axn-term:\/\/pair#(.+)$/;
+
+const decodePairLink = (link: string): { u: string; s: string; k: string; n?: string } => {
+  const m = PAIR_RE.exec(link.trim());
+  if (!m) throw new Error('not a pairing link');
+  try {
+    const json = JSON.parse(
+      decodeURIComponent(
+        escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))),
+      ),
+    ) as { u?: string; s?: string; k?: string; n?: string };
+    if (!json.u || !json.s) throw new Error();
+    return { u: json.u, s: json.s, k: json.k ?? '', n: json.n };
+  } catch {
+    throw new Error('The pairing link is malformed');
+  }
+};
+
+const secureSet = (key: string, value: string | null) =>
+  invoke<void>('secure_set', { key, value });
+
+const redeemPairLink = async (input: string): Promise<Partial<AppSettings>> => {
+  const { u, s, n } = decodePairLink(input);
+  const origin = u.replace(/\/$/, '');
+  const res = await remoteFetch(`${origin}/pair`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key: s, name: 'axn-term desktop' }),
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(body?.error ?? `pairing refused (${res.status})`);
+  }
+  const paired = (await res.json()) as {
+    deviceId: string;
+    refreshToken: string;
+    host: { id: string; fingerprint: string };
+  };
+  await secureSet(`host-refresh-${paired.host.id}`, paired.refreshToken).catch(() => {});
+  // Discovery still runs — the KnownServer keeps every advertised endpoint
+  // so a LAN ↔ tailnet move re-resolves like any other connection.
+  const doc = await fetchServerDiscovery(origin, { fetchImpl: remoteFetch });
+  const resolved = await resolveKnownServer(knownServerFrom(origin, doc), { fetchImpl: remoteFetch });
+  const patch: Partial<AppSettings> = resolved.endpoint
+    ? settingsFor(resolved.server, resolved.endpoint)
+    : { remoteAuthorityUrl: `${origin}/remote` };
+  return {
+    ...patch,
+    remoteEnabled: true,
+    remoteDevice: { hostId: paired.host.id, deviceId: paired.deviceId, url: origin, name: n },
+  };
+};
+
 /** Connect to a typed/pasted address: fetch discovery, pick an endpoint. */
 export async function connectServer(input: string): Promise<Partial<AppSettings>> {
+  if (PAIR_RE.test(input.trim())) return redeemPairLink(input);
   const target = parseConnectInput(input);
   if (!target) throw new Error('Enter a server address, e.g. https://term.example.com');
   const doc = await fetchServerDiscovery(target.server, { fetchImpl: remoteFetch });
