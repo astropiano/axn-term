@@ -251,9 +251,22 @@ app.MapPost("/pair", async (HttpRequest request) =>
 // Presenting a superseded refresh token revokes the device (reuse detect).
 app.MapPost("/token", async (HttpRequest request) =>
 {
-    var body = await JsonSerializer.DeserializeAsync<TokenRequest>(request.Body,
-        new JsonSerializerOptions(JsonSerializerDefaults.Web));
-    if (body is null || body.GrantType != "refresh_token" || string.IsNullOrWhiteSpace(body.RefreshToken))
+    // JSON (apps) or form-urlencoded (OAuth2-canonical clients).
+    string? grantType, refreshToken;
+    if (request.HasFormContentType)
+    {
+        var form = await request.ReadFormAsync();
+        grantType = form["grant_type"];
+        refreshToken = form["refresh_token"];
+    }
+    else
+    {
+        var body = await JsonSerializer.DeserializeAsync<TokenRequest>(request.Body,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        grantType = body?.GrantType;
+        refreshToken = body?.RefreshToken;
+    }
+    if (grantType != "refresh_token" || string.IsNullOrWhiteSpace(refreshToken))
     {
         return Results.Json(new { error = "unsupported_grant" }, statusCode: StatusCodes.Status400BadRequest);
     }
@@ -261,12 +274,12 @@ app.MapPost("/token", async (HttpRequest request) =>
     {
         return Results.Json(new
         {
-            refreshToken = body.RefreshToken,
+            refreshToken,
             accessToken = auth.MintAccessToken("dev_insecure"),
             expiresIn = (int)EmbeddedAuth.AccessTokenTtl.TotalSeconds,
         });
     }
-    var (result, device, next) = devices.Rotate(body.RefreshToken);
+    var (result, device, next) = devices.Rotate(refreshToken);
     return result switch
     {
         DeviceStore.RotateResult.Ok => Results.Json(new
