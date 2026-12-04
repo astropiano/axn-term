@@ -9,6 +9,7 @@ import {
   loadExternalPlugins,
   parseBootIntent,
   settingsFromYaml,
+  settingsToYaml,
   type ShellPlatform,
   type LogLevel,
   type ThemeFile,
@@ -236,6 +237,22 @@ desktopPlatform.host = hostServer;
 // the app's remote-control server (POST /remote-auth, GET /remote-auth).
 (window as unknown as { __axnRemoteAuth?: typeof desktopPlatform.remoteAuth }).__axnRemoteAuth =
   desktopPlatform.remoteAuth;
+// Same seam for the flow-test control server: POST /remote-connect evals
+// __axnRemoteConnect(link) — the real connectServer path, persisted
+// through config.yaml so the SettingsProvider watch applies it exactly as
+// a Settings → Remote edit would (authority picks it up live).
+(window as unknown as { __axnRemoteConnect?: (link: string) => Promise<void> }).__axnRemoteConnect =
+  async (link: string) => {
+    const patch = await connectServer(link);
+    const yaml = await desktopPlatform.configStore?.load().catch(() => null);
+    const cur = yaml ? (settingsFromYaml(yaml) ?? {}) : {};
+    await desktopPlatform.configStore?.save(
+      settingsToYaml({ ...cur, ...patch } as Parameters<typeof settingsToYaml>[0]),
+    );
+  };
+// POST /host-start|/host-stop drive the sidecar the same way the
+// "Share this device" buttons do.
+(window as unknown as { __axnHost?: typeof hostServer }).__axnHost = hostServer;
 desktopPlatform.remoteAuth.subscribe(() => {
   void invoke('remote_auth_report', {
     snapshot: JSON.stringify(desktopPlatform.remoteAuth!.get()),

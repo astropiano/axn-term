@@ -29,7 +29,7 @@ const adminFetch = async (path: string, init?: RequestInit): Promise<Response> =
 
 export const hostServer = {
   status: () => invoke<HostStatus>('host_status'),
-  start: () => invoke<HostStatus>('host_start'),
+  start: (port?: number) => invoke<HostStatus>('host_start', { port }),
   stop: () => invoke<HostStatus>('host_stop'),
 
   async issuePairLink(): Promise<PairIssue> {
