@@ -115,16 +115,23 @@ export function createRemoteAuth(
   }): Promise<boolean> => {
     const key = `host-refresh-${device.hostId}`;
     const refreshToken = await secureGet(key).catch(() => null);
-    if (!refreshToken) return false;
+    if (!refreshToken) {
+      authLog(`device refresh: no refresh token in keychain (${key})`);
+      return false;
+    }
     const res = await invoke<{ status: number; body: string }>('remote_fetch', {
       url: `${device.url.replace(/\/$/, '')}/token`,
       method: 'POST',
       headers: [['Content-Type', 'application/x-www-form-urlencoded']],
       body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken }).toString(),
       timeoutMs: 15_000,
-    }).catch(() => null);
+    }).catch((e) => {
+      authLog(`device refresh: /token unreachable — ${String(e)}`);
+      return null;
+    });
     const tok = (res?.body ? JSON.parse(res.body) : {}) as TokenResponse;
     if (!tok.access_token) {
+      authLog(`device refresh: denied (${res?.status ?? 'no answer'}) ${res?.body ?? ''}`);
       if (res && res.status === 401) await secureSet(key, null).catch(() => {});
       return false;
     }
@@ -132,6 +139,7 @@ export function createRemoteAuth(
     const exp = (decodeJwtPayload(accessToken).exp as number | undefined) ?? 0;
     accessExp = exp > 0 ? exp : Math.floor(Date.now() / 1000) + (tok.expires_in ?? 300);
     if (tok.refresh_token) void secureSet(key, tok.refresh_token).catch(() => {});
+    authLog(`device refresh: access token minted for ${device.deviceId}`);
     set({ state: 'signedIn', user: device.deviceId });
     return true;
   };

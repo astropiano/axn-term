@@ -239,6 +239,9 @@ export default function App() {
   // (a static dev token still publishes right away).
   const awaitingSignIn =
     Boolean(settings.remoteAuthIssuer) &&
+    // Paired hosts need no OIDC sign-in — the keychain refresh token is
+    // the session, and getAccessToken() mints JWTs from it directly.
+    !settings.remoteDevice &&
     !settings.remoteAuthorityToken &&
     Boolean(desktopPlatform.remoteAuth) &&
     remoteAuthState !== 'signedIn';
