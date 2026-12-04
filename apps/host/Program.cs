@@ -1,9 +1,11 @@
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using AxnTerm.Gateway;
 using AxnTerm.Host;
 using AxnTerm.SessionHost;
+using Makaretu.Dns;
 using Microsoft.AspNetCore.Http.Json;
 using Ramphastos.Core;
 using Ramphastos.Server;
@@ -210,10 +212,11 @@ app.MapGet(ServerDiscovery.Path, (HttpRequest request) =>
             token = $"{origin}/token",
             fingerprint = auth.Fingerprint,
         },
-        endpoints = new[]
-        {
-            new { label = "local", gateway = origin, issuer = origin, web = (string?)null },
-        },
+        endpoints = new[] { new { label = "local", gateway = origin, issuer = origin, web = (string?)null } }
+            .Concat(LocalEndpoints.Enumerate(request.Host.Port ?? 7683)
+                .Where(e => !string.Equals(e.Url, origin, StringComparison.OrdinalIgnoreCase))
+                .Select(e => new { label = e.Label, gateway = e.Url, issuer = e.Url, web = (string?)null }))
+            .ToArray(),
         clients = new { web = (string?)null, desktop = (string?)null, mobile = (string?)null },
         features = new { remote = true, cloud = false },
     }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
@@ -307,9 +310,14 @@ app.MapPost("/pair-issue", (HttpContext ctx) =>
     var origin = ServerDiscovery.RequestOrigin(ctx.Request, publicBaseUrl);
     // axn-term://pair#<b64url json>: endpoints + FULL host public key +
     // one-time secret. Fragment = never sent to a server, never logged.
+    // `u` is the best LAN address — the admin request arrives via loopback,
+    // and 127.0.0.1 is dead on a phone. `a` lists every other address,
+    // origin last so same-machine redemption (flow tests) still finds it.
+    var addrs = LocalEndpoints.Enumerate(ctx.Request.Host.Port ?? 7683).Select(e => e.Url).ToList();
     var payload = Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(new
     {
-        u = origin,
+        u = addrs.FirstOrDefault() ?? origin,
+        a = addrs.Skip(1).Append(origin).Distinct().ToArray(),
         k = auth.PublicKeyBase64Url,
         s = key,
         n = hostName,
@@ -425,6 +433,44 @@ app.MapGet("/remote/status", (HttpContext ctx) =>
         }).ToArray(),
     }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
 });
+
+// mDNS `_axn-term._tcp` — clients on the LAN/tailnet find this host
+// without a typed address. Same TXT layout the desktop emits; an
+// announcement only helps a client FIND the host — trust is the pairing.
+var mdns = new ServiceDiscovery();
+app.Lifetime.ApplicationStarted.Register(() =>
+{
+    try
+    {
+        var boundPort = app.Urls.Select(u => new Uri(u)).FirstOrDefault()?.Port ?? 7683;
+        var addrs = LocalEndpoints.Enumerate(boundPort);
+        if (addrs.Count == 0) return;
+        var profile = new ServiceProfile(
+            $"{hostName} ({auth.HostId})", "_axn-term._tcp", (ushort)boundPort,
+            addrs.Select(e => IPAddress.Parse(new Uri(e.Url).Host)));
+        profile.AddProperty("v", "1");
+        profile.AddProperty("server", addrs[0].Url);
+        // Same 250-byte whole-entry budget as the desktop's TXT `alt`.
+        var alt = "";
+        foreach (var a in addrs.Skip(1).Select(e => e.Url))
+        {
+            var next = alt.Length == 0 ? a : $"{alt} {a}";
+            if (next.Length > 250) break;
+            alt = next;
+        }
+        if (alt.Length > 0) profile.AddProperty("alt", alt);
+        profile.AddProperty("sid", auth.HostId);
+        profile.AddProperty("did", auth.HostId);
+        profile.AddProperty("name", hostName);
+        mdns.Advertise(profile);
+        remoteLog?.LogInformation("[mdns] announcing {Name} → {Server}", hostName, addrs[0].Url);
+    }
+    catch (Exception e)
+    {
+        remoteLog?.LogWarning("[mdns] announce failed: {Error}", e.Message);
+    }
+});
+app.Lifetime.ApplicationStopping.Register(() => mdns.Unadvertise());
 
 app.Run();
 
