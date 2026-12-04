@@ -169,6 +169,11 @@ export interface PluginApi extends PluginViewApi {
      * `<base>`" section (merge-base vs HEAD, three-dot semantics).
      */
     base?: string;
+    /**
+     * For `kind: 'git'`: repo-relative file preselected in the worktree
+     * status once the view loads ("Show changes" deep links).
+     */
+    selectFile?: string;
   }) => void;
   /**
    * Open a sub-shell tab on this session — the same view `axn-sh` opens.
@@ -795,6 +800,17 @@ export interface SessionViewPlugin {
   /** Buttons this plugin offers on a recognized target's hover card. */
   targetActions?: (target: TextTarget, ctx: TargetActionContext) => TargetAction[];
   /**
+   * Actions this plugin offers on a file/dir path's hover card and context
+   * menu (`PathActionMenu`) — e.g. git-inspect's "Show changes" on a dirty
+   * file. May be async (a repo/status probe is an exec call); rows appear
+   * when it resolves, a throwing plugin contributes nothing. Runs each time
+   * the card opens — keep it to a cheap probe or cache.
+   */
+  pathActions?: (
+    path: { resolvedPath: string; isDir: boolean },
+    ctx: TargetActionContext,
+  ) => TargetAction[] | Promise<TargetAction[]>;
+  /**
    * Whether the plugin is active when the user has not set `<id>.enabled` in
    * plugins.yaml. Defaults to `true` for built-in plugins; external plugins
    * loaded from ~/.axn-term/plugins/ are always opt-in (`false`).
@@ -1159,7 +1175,12 @@ export interface PluginApiDeps {
   openBrowser: (sessionId: string, path: string) => void;
   openTab: (
     sessionId: string,
-    tab: { path: string; kind: 'editor' | 'browser' | 'preview' | 'git'; base?: string },
+    tab: {
+      path: string;
+      kind: 'editor' | 'browser' | 'preview' | 'git';
+      base?: string;
+      selectFile?: string;
+    },
   ) => void;
   openSubShell: (
     sessionId: string,

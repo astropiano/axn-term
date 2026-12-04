@@ -235,6 +235,14 @@ the panel filter matches — only placed fields are searched. Built-in ids:
   matched in one place, `app/ticketKeys.ts`
   (`scanIssueKeys`/`findIssueKey(s)`, `issueKeyFromUrl`,
   `extractTicketFromTitle`).
+- `pathActions({ resolvedPath, isDir }, ctx)` — actions a plugin offers on
+  a file/dir path's hover card and context menu (`PathActionMenu`, served
+  by the same target host). May be async — a probe like a git status is an
+  exec call, rows settle in when it resolves. Keep it cheap or cached: it
+  runs each time the card opens. git-inspect's "Show changes" deep-links a
+  dirty file into the repo inspect view via `openTab({ kind: 'git',
+  selectFile })`; the view preselects the file once status loads and
+  clears the one-shot `EditorTab.selectFile` field.
 
 ## Settings and enablement
 

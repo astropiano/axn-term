@@ -95,7 +95,7 @@ msgid "{n} files"
 msgstr "{n} 个文件"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:140
-#: libs/shell-ui/src/app/ShellApp.tsx:3527
+#: libs/shell-ui/src/app/ShellApp.tsx:3545
 msgid "{name} · diagram {n}"
 msgstr "{name} · 图 {n}"
 
@@ -275,7 +275,7 @@ msgstr "axn-term 遇到了意外错误"
 msgid "Back to the session"
 msgstr "返回会话"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:87
+#: libs/shell-ui/src/PathActionMenu.tsx:89
 msgid "Binary file"
 msgstr "二进制文件"
 
@@ -449,9 +449,9 @@ msgstr "关闭会话"
 msgid "Close session?"
 msgstr "关闭会话？"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3418
-#: libs/shell-ui/src/app/ShellApp.tsx:3536
-#: libs/shell-ui/src/app/ShellApp.tsx:3537
+#: libs/shell-ui/src/app/ShellApp.tsx:3436
+#: libs/shell-ui/src/app/ShellApp.tsx:3554
+#: libs/shell-ui/src/app/ShellApp.tsx:3555
 msgid "Close tab"
 msgstr "关闭标签页"
 
@@ -545,8 +545,8 @@ msgstr "已复制"
 #: libs/shell-ui/src/app/preview-plugins/image.tsx:75
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:206
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:207
-#: libs/shell-ui/src/PathActionMenu.tsx:232
-#: libs/shell-ui/src/PathActionMenu.tsx:321
+#: libs/shell-ui/src/PathActionMenu.tsx:250
+#: libs/shell-ui/src/PathActionMenu.tsx:354
 msgid "Copy"
 msgstr "复制"
 
@@ -561,7 +561,7 @@ msgid "Copy command"
 msgstr "复制命令"
 
 #: libs/shell-ui/src/app/preview-plugins/image.tsx:71
-#: libs/shell-ui/src/PathActionMenu.tsx:317
+#: libs/shell-ui/src/PathActionMenu.tsx:350
 msgid "Copy image to clipboard"
 msgstr "复制图像到剪贴板"
 
@@ -580,19 +580,19 @@ msgstr "复制链接"
 msgid "Copy path"
 msgstr "复制路径"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:301
-#: libs/shell-ui/src/PathActionMenu.tsx:305
+#: libs/shell-ui/src/PathActionMenu.tsx:334
+#: libs/shell-ui/src/PathActionMenu.tsx:338
 msgid "Copy Path"
 msgstr "复制路径"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:228
+#: libs/shell-ui/src/PathActionMenu.tsx:246
 msgid "Copy selection"
 msgstr "复制所选内容"
 
 #: libs/shell-ui/src/app/TargetCard.tsx:92
 #: libs/shell-ui/src/app/TargetCard.tsx:96
-#: libs/shell-ui/src/PathActionMenu.tsx:301
-#: libs/shell-ui/src/PathActionMenu.tsx:305
+#: libs/shell-ui/src/PathActionMenu.tsx:334
+#: libs/shell-ui/src/PathActionMenu.tsx:338
 msgid "Copy URL"
 msgstr "复制 URL"
 
@@ -689,7 +689,7 @@ msgstr "开发工作流"
 msgid "Diagram {n} is no longer in {doc}."
 msgstr "{doc} 中已没有图 {n}。"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:43
+#: libs/shell-ui/src/PathActionMenu.tsx:45
 msgid "Directory"
 msgstr "目录"
 
@@ -734,7 +734,7 @@ msgstr "复制会话"
 msgid "Each view gets its own rail item. Give a URL, or a command that prints one when the view opens (for addresses carrying a token — it is never saved)."
 msgstr "每个视图在侧栏中都有自己的项目。请填写 URL，或填写在打开时输出 URL 的命令（用于带令牌的地址——不会被保存）。"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:273
+#: libs/shell-ui/src/PathActionMenu.tsx:291
 msgid "Edit"
 msgstr "编辑"
 
@@ -990,7 +990,7 @@ msgstr "隐藏 {staleDays} 天无活动的合并请求"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "隐藏 {staleDays} 天无活动的拉取请求"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2856
+#: libs/shell-ui/src/app/ShellApp.tsx:2874
 msgid "Hide sessions"
 msgstr "隐藏会话"
 
@@ -1166,7 +1166,7 @@ msgstr "加载中…"
 
 #: libs/shell-ui/src/app/preview-plugins/diagram.tsx:85
 #: libs/shell-ui/src/app/preview-plugins/video.tsx:44
-#: libs/shell-ui/src/PathActionMenu.tsx:142
+#: libs/shell-ui/src/PathActionMenu.tsx:144
 msgid "Loading…"
 msgstr "加载中…"
 
@@ -1502,8 +1502,8 @@ msgstr "，"
 
 #: libs/shell-ui/src/app/AppContextMenu.tsx:148
 #: libs/shell-ui/src/app/FilePickerModal.tsx:250
-#: libs/shell-ui/src/PathActionMenu.tsx:246
-#: libs/shell-ui/src/PathActionMenu.tsx:259
+#: libs/shell-ui/src/PathActionMenu.tsx:264
+#: libs/shell-ui/src/PathActionMenu.tsx:277
 msgid "Open"
 msgstr "打开"
 
@@ -1563,13 +1563,17 @@ msgstr "打开链接"
 msgid "Open log folder…"
 msgstr "打开日志文件夹…"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:132
+#: libs/shell-ui/src/PathActionMenu.tsx:134
 msgid "Open preview in a tab"
 msgstr "在标签页中打开预览"
 
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:110
 msgid "Open sub-shell here"
 msgstr "在此打开子 Shell"
+
+#: libs/shell-ui/src/app/session-plugins/gitInspect.tsx:32
+msgid "Open the diff in the repo inspect view"
+msgstr "在仓库检查视图中打开差异"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:2788
 msgid "Open workspace set from file…"
@@ -1648,11 +1652,11 @@ msgstr "按 / 聚焦。限定符：assignee:@me、label:、repo:、type:、statu
 #: libs/shell-ui/src/app/FontPicker.tsx:246
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:451
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:452
-#: libs/shell-ui/src/PathActionMenu.tsx:280
+#: libs/shell-ui/src/PathActionMenu.tsx:298
 msgid "Preview"
 msgstr "预览"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:49
+#: libs/shell-ui/src/PathActionMenu.tsx:51
 msgid "Preview unavailable"
 msgstr "预览不可用"
 
@@ -2080,7 +2084,7 @@ msgid "Set the Jira URL, account email, project keys and an API token in the jir
 msgstr "在 设置 → 插件 的 jira 部分填写 Jira URL、账户邮箱、项目键和 API 令牌。"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3150
+#: libs/shell-ui/src/app/ShellApp.tsx:3168
 msgid "Settings"
 msgstr "设置"
 
@@ -2100,6 +2104,10 @@ msgstr "Shell 字体"
 #: libs/shell-ui/src/app/SessionPanel.tsx:2478
 msgid "Show all sessions"
 msgstr "显示所有会话"
+
+#: libs/shell-ui/src/app/session-plugins/gitInspect.tsx:31
+msgid "Show changes"
+msgstr "显示更改"
 
 #: libs/shell-ui/src/app/preview-plugins/html.tsx:272
 #: libs/shell-ui/src/app/preview-plugins/html.tsx:273
@@ -2141,7 +2149,7 @@ msgstr "仅显示需要处理的会话"
 msgid "Show scenarios from linked worktrees"
 msgstr "显示链接工作树的场景"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2856
+#: libs/shell-ui/src/app/ShellApp.tsx:2874
 msgid "Show sessions"
 msgstr "显示会话"
 
@@ -2430,8 +2438,8 @@ msgstr "输入到会话"
 msgid "UI zoom"
 msgstr "界面缩放"
 
-#: libs/shell-ui/src/PathActionMenu.tsx:72
-#: libs/shell-ui/src/PathActionMenu.tsx:97
+#: libs/shell-ui/src/PathActionMenu.tsx:74
+#: libs/shell-ui/src/PathActionMenu.tsx:99
 msgid "Unable to read file"
 msgstr "无法读取文件"
 
