@@ -95,7 +95,7 @@ msgid "{n} files"
 msgstr "{n} file"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:140
-#: libs/shell-ui/src/app/ShellApp.tsx:3545
+#: libs/shell-ui/src/app/ShellApp.tsx:3563
 msgid "{name} · diagram {n}"
 msgstr "{name} · diagramma {n}"
 
@@ -449,9 +449,9 @@ msgstr "Chiudi sessione"
 msgid "Close session?"
 msgstr "Chiudere la sessione?"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3436
-#: libs/shell-ui/src/app/ShellApp.tsx:3554
-#: libs/shell-ui/src/app/ShellApp.tsx:3555
+#: libs/shell-ui/src/app/ShellApp.tsx:3454
+#: libs/shell-ui/src/app/ShellApp.tsx:3572
+#: libs/shell-ui/src/app/ShellApp.tsx:3573
 msgid "Close tab"
 msgstr "Chiudi scheda"
 
@@ -1000,7 +1000,7 @@ msgstr "Nascondi le merge request senza attività da {staleDays} giorni"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "Nascondi le pull request senza attività da {staleDays} giorni"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2874
+#: libs/shell-ui/src/app/ShellApp.tsx:2892
 msgid "Hide sessions"
 msgstr "Nascondi sessioni"
 
@@ -2094,7 +2094,7 @@ msgid "Set the Jira URL, account email, project keys and an API token in the jir
 msgstr "Imposta URL di Jira, email dell'account, chiavi di progetto e un token API nella sezione jira di Impostazioni → Plugin."
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3168
+#: libs/shell-ui/src/app/ShellApp.tsx:3186
 msgid "Settings"
 msgstr "Impostazioni"
 
@@ -2159,7 +2159,7 @@ msgstr "Mostra solo le sessioni che ti aspettano"
 msgid "Show scenarios from linked worktrees"
 msgstr "Mostra scenari dei worktree collegati"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2874
+#: libs/shell-ui/src/app/ShellApp.tsx:2892
 msgid "Show sessions"
 msgstr "Mostra sessioni"
 
