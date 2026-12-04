@@ -37,7 +37,9 @@ export const remoteFetch = (async (input: string | URL | Request, init?: Request
   try {
     res = await invoke<{ status: number; body: string }>('remote_fetch', {
       url,
+      method: typeof init?.method === 'string' ? init.method : undefined,
       headers: [...extra.entries()],
+      body: typeof init?.body === 'string' ? init.body : undefined,
       // Abort signals can't reach the call; a hard cap keeps probes short.
       timeoutMs: 4_000,
     });
