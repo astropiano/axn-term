@@ -3,6 +3,9 @@
   <Folder Name="/apps/gateway/">
     <Project Path="apps/gateway/AxnTerm.Gateway.csproj" />
   </Folder>
+  <Folder Name="/apps/host/">
+    <Project Path="apps/host/AxnTerm.Host.csproj" />
+  </Folder>
   <Folder Name="/apps/session-host/">
     <Project Path="apps/session-host/AxnTerm.SessionHost.csproj" />
   </Folder>
