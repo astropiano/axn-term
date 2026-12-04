@@ -51,7 +51,7 @@ msgid "{0} running {1} will be terminated"
 msgstr "실행 중인 {1} {0}개가 종료됩니다"
 
 #. placeholder {0}: bulkIds!.length
-#: libs/shell-ui/src/app/SessionPanel.tsx:898
+#: libs/shell-ui/src/app/SessionPanel.tsx:895
 msgid "{0} sessions selected"
 msgstr "세션 {0}개 선택됨"
 
@@ -59,7 +59,7 @@ msgstr "세션 {0}개 선택됨"
 msgid "{agent} is running in the main checkout — isolate it in a worktree?"
 msgstr "{agent}이(가) 메인 체크아웃에서 실행 중 — 워크트리로 격리할까요?"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2485
+#: libs/shell-ui/src/app/SessionPanel.tsx:2479
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount}개 대기 중"
 
@@ -99,8 +99,8 @@ msgstr "{min}분 전"
 msgid "{n} files"
 msgstr "파일 {n}개"
 
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:140
-#: libs/shell-ui/src/app/ShellApp.tsx:3580
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:144
+#: libs/shell-ui/src/app/ShellApp.tsx:3610
 msgid "{name} · diagram {n}"
 msgstr "{name} · 다이어그램 {n}"
 
@@ -113,7 +113,7 @@ msgid "{unread} unread to-dos"
 msgstr "읽지 않은 할 일 {unread}개"
 
 #. placeholder {0}: session.process
-#: libs/shell-ui/src/app/SessionPanel.tsx:849
+#: libs/shell-ui/src/app/SessionPanel.tsx:846
 msgid "<0>{0}</0> is still running — it will be terminated."
 msgstr "<0>{0}</0>이(가) 아직 실행 중입니다 — 종료됩니다."
 
@@ -157,7 +157,7 @@ msgstr "관련 폴더로 추가"
 msgid "Add icon"
 msgstr "아이콘 추가"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1015
+#: libs/shell-ui/src/app/SessionPanel.tsx:1012
 msgid "Add related folder…"
 msgstr "관련 폴더 추가…"
 
@@ -311,7 +311,7 @@ msgid "Branch"
 msgstr "브랜치"
 
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:123
-#: libs/shell-ui/src/app/SessionPanel.tsx:1003
+#: libs/shell-ui/src/app/SessionPanel.tsx:1000
 msgid "Browse folder"
 msgstr "폴더 찾아보기"
 
@@ -327,7 +327,7 @@ msgstr "기본 제공 글꼴"
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:367
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:368
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:120
-#: libs/shell-ui/src/app/SessionPanel.tsx:860
+#: libs/shell-ui/src/app/SessionPanel.tsx:857
 #: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:68
 #: libs/shell-ui/src/app/SettingsModal.tsx:1279
 #: libs/shell-ui/src/app/TagModal.tsx:185
@@ -335,7 +335,7 @@ msgid "Cancel"
 msgstr "취소"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3626
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:4142
 msgid "Cannot move from {0} to {state}"
 msgstr "{0}에서 {state}(으)로 이동할 수 없습니다"
 
@@ -397,11 +397,11 @@ msgstr "{label} 지우기"
 msgid "Clear a filter chip or the search to see more."
 msgstr "필터나 검색어를 지우면 더 볼 수 있습니다."
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:422
+#: libs/shell-ui/src/app/SessionPanel.tsx:419
 msgid "Clear default folder"
 msgstr "기본 폴더 지우기"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:283
+#: libs/shell-ui/src/app/SessionPanel.tsx:280
 msgid "Clear filter"
 msgstr "필터 지우기"
 
@@ -441,27 +441,27 @@ msgstr "프로그램의 클립보드 쓰기"
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:215
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:246
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:435
-#: libs/shell-ui/src/app/SessionPanel.tsx:870
+#: libs/shell-ui/src/app/SessionPanel.tsx:867
 #: libs/shell-ui/src/app/SettingsModal.tsx:170
 msgid "Close"
 msgstr "닫기"
 
 #. placeholder {0}: bulkIds!.length
-#: libs/shell-ui/src/app/SessionPanel.tsx:926
+#: libs/shell-ui/src/app/SessionPanel.tsx:923
 msgid "Close {0} sessions"
 msgstr "세션 {0}개 닫기"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1109
+#: libs/shell-ui/src/app/SessionPanel.tsx:1106
 msgid "Close session"
 msgstr "세션 닫기"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:846
+#: libs/shell-ui/src/app/SessionPanel.tsx:843
 msgid "Close session?"
 msgstr "세션을 닫을까요?"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3471
-#: libs/shell-ui/src/app/ShellApp.tsx:3589
-#: libs/shell-ui/src/app/ShellApp.tsx:3590
+#: libs/shell-ui/src/app/ShellApp.tsx:3501
+#: libs/shell-ui/src/app/ShellApp.tsx:3619
+#: libs/shell-ui/src/app/ShellApp.tsx:3620
 msgid "Close tab"
 msgstr "탭 닫기"
 
@@ -471,7 +471,7 @@ msgid "Close this view"
 msgstr "이 보기 닫기"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:254
-#: libs/shell-ui/src/app/SessionPanel.tsx:631
+#: libs/shell-ui/src/app/SessionPanel.tsx:628
 msgid "Collapse"
 msgstr "접기"
 
@@ -590,7 +590,7 @@ msgstr "키 복사"
 msgid "Copy link"
 msgstr "링크 복사"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1040
+#: libs/shell-ui/src/app/SessionPanel.tsx:1037
 msgid "Copy path"
 msgstr "경로 복사"
 
@@ -668,7 +668,7 @@ msgid "Default folder"
 msgstr "기본 폴더"
 
 #. placeholder {0}: workspace.defaultFolder
-#: libs/shell-ui/src/app/SessionPanel.tsx:370
+#: libs/shell-ui/src/app/SessionPanel.tsx:367
 msgid "default folder: {0}"
 msgstr "기본 폴더: {0}"
 
@@ -686,7 +686,7 @@ msgid "Delete {name}"
 msgstr "{name} 삭제"
 
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:84
-#: libs/shell-ui/src/app/SessionPanel.tsx:674
+#: libs/shell-ui/src/app/SessionPanel.tsx:671
 msgid "Delete workspace"
 msgstr "워크스페이스 삭제"
 
@@ -695,7 +695,7 @@ msgstr "워크스페이스 삭제"
 msgid "Delete workspace “{0}”?"
 msgstr "워크스페이스 “{0}”을(를) 삭제하시겠습니까?"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3471
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3987
 msgid "Dev workflows"
 msgstr "개발 워크플로"
 
@@ -732,7 +732,7 @@ msgid "done"
 msgstr "완료"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3625
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:4141
 msgid "Drop here to move from {0} to {state}"
 msgstr "여기에 놓아 {0}에서 {state}(으)로 이동"
 
@@ -740,7 +740,7 @@ msgstr "여기에 놓아 {0}에서 {state}(으)로 이동"
 msgid "Due"
 msgstr "기한"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:968
+#: libs/shell-ui/src/app/SessionPanel.tsx:965
 msgid "Duplicate session"
 msgstr "세션 복제"
 
@@ -756,7 +756,7 @@ msgstr "편집"
 msgid "Edit icon"
 msgstr "아이콘 편집"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:957
+#: libs/shell-ui/src/app/SessionPanel.tsx:954
 msgid "Edit summary…"
 msgstr "요약 편집…"
 
@@ -807,7 +807,7 @@ msgid "Estimate"
 msgstr "추정"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:223
-#: libs/shell-ui/src/app/SessionPanel.tsx:631
+#: libs/shell-ui/src/app/SessionPanel.tsx:628
 msgid "Expand"
 msgstr "펼치기"
 
@@ -828,7 +828,7 @@ msgstr "보내기…"
 msgid "Exported."
 msgstr "보냈습니다."
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:941
+#: libs/shell-ui/src/app/SessionPanel.tsx:938
 msgid "F2 · double-click"
 msgstr "F2 · 두 번 클릭"
 
@@ -845,7 +845,7 @@ msgstr "실패"
 msgid "Failing"
 msgstr "실패"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:939
+#: libs/shell-ui/src/app/SessionPanel.tsx:936
 msgid "Faster: F2 on the selected session, or double-click its name"
 msgstr "더 빠르게: 선택한 세션에서 F2 또는 이름을 두 번 클릭"
 
@@ -897,7 +897,7 @@ msgstr "풀 리퀘스트 필터…"
 msgid "Filter scenarios…"
 msgstr "시나리오 필터…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:276
+#: libs/shell-ui/src/app/SessionPanel.tsx:273
 msgid "Filter sessions…"
 msgstr "세션 필터…"
 
@@ -1020,7 +1020,7 @@ msgstr "{staleDays}일 동안 활동이 없는 병합 요청 숨기기"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "{staleDays}일 동안 활동이 없는 풀 리퀘스트 숨기기"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2909
+#: libs/shell-ui/src/app/ShellApp.tsx:2926
 msgid "Hide sessions"
 msgstr "세션 숨기기"
 
@@ -1036,7 +1036,7 @@ msgstr "\\ud5c8\\ube0c URL"
 msgid "Icon"
 msgstr "아이콘"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1027
+#: libs/shell-ui/src/app/SessionPanel.tsx:1024
 msgid "IDE view"
 msgstr "IDE 보기"
 
@@ -1267,7 +1267,7 @@ msgstr "내 항목"
 msgid "Move “{sessionName}” to workspace"
 msgstr "“{sessionName}”을(를) 워크스페이스로 이동"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:494
+#: libs/shell-ui/src/app/SessionPanel.tsx:491
 msgid "Move down"
 msgstr "아래로 이동"
 
@@ -1279,15 +1279,15 @@ msgstr "여기로 이동"
 msgid "Move to"
 msgstr "이동"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1089
+#: libs/shell-ui/src/app/SessionPanel.tsx:1086
 msgid "Move to new window"
 msgstr "새 창으로 이동"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1073
+#: libs/shell-ui/src/app/SessionPanel.tsx:1070
 msgid "Move to workspace…"
 msgstr "워크스페이스로 이동…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:483
+#: libs/shell-ui/src/app/SessionPanel.tsx:480
 msgid "Move up"
 msgstr "위로 이동"
 
@@ -1295,11 +1295,11 @@ msgstr "위로 이동"
 msgid "needs attention"
 msgstr "확인 필요"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1751
+#: libs/shell-ui/src/app/SessionPanel.tsx:1745
 msgid "Needs you"
 msgstr "확인 필요"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:435
+#: libs/shell-ui/src/app/SessionPanel.tsx:432
 msgid "New agent session…"
 msgstr "새 에이전트 세션…"
 
@@ -1311,7 +1311,7 @@ msgstr "새 댓글"
 msgid "New name for {name}"
 msgstr "{name}의 새 이름"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2676
+#: libs/shell-ui/src/app/SessionPanel.tsx:2670
 msgid "New session"
 msgstr "새 세션"
 
@@ -1319,11 +1319,11 @@ msgstr "새 세션"
 msgid "New session button"
 msgstr "새 세션 버튼"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2800
+#: libs/shell-ui/src/app/SessionPanel.tsx:2794
 msgid "New session in folder…"
 msgstr "폴더에서 새 세션…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:660
+#: libs/shell-ui/src/app/SessionPanel.tsx:657
 msgid "New session in workspace"
 msgstr "워크스페이스에서 새 세션"
 
@@ -1337,7 +1337,7 @@ msgstr "에이전트로 새 세션…"
 msgid "New sessions in “{0}” start in this folder. Leave empty for your home directory."
 msgstr "“{0}”의 새 세션은 이 폴더에서 시작합니다. 비워 두면 홈 디렉터리를 사용합니다."
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:979
+#: libs/shell-ui/src/app/SessionPanel.tsx:976
 msgid "New sub-shell"
 msgstr "새 서브셸"
 
@@ -1345,7 +1345,7 @@ msgstr "새 서브셸"
 msgid "New tag colour"
 msgstr "새 태그 색상"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:296
+#: libs/shell-ui/src/app/SessionPanel.tsx:293
 msgid "New workspace"
 msgstr "새 워크스페이스"
 
@@ -1426,7 +1426,7 @@ msgstr "프로젝트 없음"
 msgid "No sessions inside."
 msgstr "세션이 없습니다."
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:454
+#: libs/shell-ui/src/app/SessionPanel.tsx:451
 msgid "No shells found"
 msgstr "셸을 찾을 수 없습니다."
 
@@ -1564,7 +1564,7 @@ msgstr "열기"
 msgid "Open {title}"
 msgstr "{title} 열기"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2780
+#: libs/shell-ui/src/app/SessionPanel.tsx:2774
 msgid "Open a saved workspace set file"
 msgstr "저장된 워크스페이스 세트 파일 열기"
 
@@ -1627,11 +1627,11 @@ msgstr "여기서 하위 셸 열기"
 msgid "Open the diff in the repo inspect view"
 msgstr "리포지토리 검사 뷰에서 diff 열기"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2788
+#: libs/shell-ui/src/app/SessionPanel.tsx:2782
 msgid "Open workspace set from file…"
 msgstr "파일에서 워크스페이스 세트 열기…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2450
+#: libs/shell-ui/src/app/SessionPanel.tsx:2444
 msgid "Open…"
 msgstr "열기…"
 
@@ -1689,9 +1689,14 @@ msgstr "권한:"
 msgid "phones and browsers signed in as the same account can attach"
 msgstr "같은 계정으로 로그인한 휴대폰과 브라우저가 연결할 수 있습니다"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2795
+#: libs/shell-ui/src/app/SessionPanel.tsx:2789
 msgid "Pick a folder — the new session starts in it"
 msgstr "폴더 선택 — 새 세션이 여기서 시작됩니다"
+
+#. placeholder {0}: ed.plugin
+#: libs/shell-ui/src/app/ShellApp.tsx:3044
+msgid "Plugin '{0}' does not render this tab"
+msgstr "플러그인 '{0}'이 이 탭을 렌더링하지 않습니다"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:120
 msgid "Plugins"
@@ -1875,15 +1880,15 @@ msgstr "워크트리 삭제"
 msgid "Rename {name}"
 msgstr "{name} 이름 바꾸기"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1688
+#: libs/shell-ui/src/app/SessionPanel.tsx:1682
 msgid "Rename session"
 msgstr "세션 이름 바꾸기"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:386
+#: libs/shell-ui/src/app/SessionPanel.tsx:383
 msgid "Rename workspace…"
 msgstr "워크스페이스 이름 바꾸기…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:936
+#: libs/shell-ui/src/app/SessionPanel.tsx:933
 msgid "Rename…"
 msgstr "이름 바꾸기…"
 
@@ -1911,8 +1916,8 @@ msgstr "{tag} 색상 초기화"
 msgid "Reset to derived colour ({0})"
 msgstr "파생 색상으로 되돌리기 ({0})"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:904
-#: libs/shell-ui/src/app/SessionPanel.tsx:905
+#: libs/shell-ui/src/app/SessionPanel.tsx:901
+#: libs/shell-ui/src/app/SessionPanel.tsx:902
 msgid "Reset to process name"
 msgstr "프로세스 이름으로 재설정"
 
@@ -1998,7 +2003,7 @@ msgid "Run the login in a shell, then check again."
 msgstr "셸에서 로그인을 실행한 다음 다시 확인하세요."
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:65
-#: libs/shell-ui/src/app/SessionPanel.tsx:2739
+#: libs/shell-ui/src/app/SessionPanel.tsx:2733
 msgid "Running"
 msgstr "실행 중"
 
@@ -2014,7 +2019,7 @@ msgstr "샌드박스 — 권한 없음 (셸, 파일, 터미널 접근 불가)"
 msgid "Save"
 msgstr "저장"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2446
+#: libs/shell-ui/src/app/SessionPanel.tsx:2440
 msgid "Save workspace set"
 msgstr "워크스페이스 세트 저장"
 
@@ -2079,8 +2084,8 @@ msgstr "서버 주소"
 #~ msgid "Server URL"
 #~ msgstr "서버 URL"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1724
-#: libs/shell-ui/src/app/SessionPanel.tsx:1726
+#: libs/shell-ui/src/app/SessionPanel.tsx:1718
+#: libs/shell-ui/src/app/SessionPanel.tsx:1720
 msgid "Session actions"
 msgstr "세션 작업"
 
@@ -2113,7 +2118,7 @@ msgid "Session: {0}"
 msgstr "세션: {0}"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:287
-#: libs/shell-ui/src/app/SessionPanel.tsx:2734
+#: libs/shell-ui/src/app/SessionPanel.tsx:2728
 msgid "Sessions"
 msgstr "세션"
 
@@ -2130,12 +2135,12 @@ msgstr "이 작업을 하는 세션 — 하나 선택"
 #~ msgid "Set colour"
 #~ msgstr "색상 설정"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:409
+#: libs/shell-ui/src/app/SessionPanel.tsx:406
 msgid "Set default folder to session dir"
 msgstr "세션 디렉터리를 기본 폴더로 설정"
 
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:59
-#: libs/shell-ui/src/app/SessionPanel.tsx:397
+#: libs/shell-ui/src/app/SessionPanel.tsx:394
 msgid "Set default folder…"
 msgstr "기본 폴더 설정…"
 
@@ -2144,7 +2149,7 @@ msgid "Set the Jira URL, account email, project keys and an API token in the jir
 msgstr "설정 → 플러그인의 jira 섹션에서 Jira URL, 계정 이메일, 프로젝트 키와 API 토큰을 설정하세요."
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3203
+#: libs/shell-ui/src/app/ShellApp.tsx:3233
 msgid "Settings"
 msgstr "설정"
 
@@ -2161,7 +2166,7 @@ msgstr "셸"
 msgid "Shell font"
 msgstr "셸 글꼴"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2478
+#: libs/shell-ui/src/app/SessionPanel.tsx:2472
 msgid "Show all sessions"
 msgstr "모든 세션 표시"
 
@@ -2200,7 +2205,7 @@ msgstr "비활성 병합 요청 표시"
 msgid "Show inactive pull requests"
 msgstr "비활성 풀 리퀘스트 표시"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2478
+#: libs/shell-ui/src/app/SessionPanel.tsx:2472
 msgid "Show only sessions that need you"
 msgstr "확인이 필요한 세션만 표시"
 
@@ -2209,7 +2214,7 @@ msgstr "확인이 필요한 세션만 표시"
 msgid "Show scenarios from linked worktrees"
 msgstr "연결된 워크트리의 시나리오 표시"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2909
+#: libs/shell-ui/src/app/ShellApp.tsx:2926
 msgid "Show sessions"
 msgstr "세션 보기"
 
@@ -2269,7 +2274,7 @@ msgstr "정렬: 오래된순"
 msgid "Start {0} in…"
 msgstr "{0} 시작 위치…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:446
+#: libs/shell-ui/src/app/SessionPanel.tsx:443
 msgid "Start session with…"
 msgstr "셸 선택하여 세션 시작…"
 
@@ -2277,7 +2282,7 @@ msgstr "셸 선택하여 세션 시작…"
 msgid "Start the whole stack"
 msgstr "전체 스택 시작"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:4257
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:4830
 msgid "Start workflow…"
 msgstr "워크플로 시작…"
 
@@ -2484,7 +2489,7 @@ msgstr "할 일"
 #~ msgid "Tracker"
 #~ msgstr "트래커"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:991
+#: libs/shell-ui/src/app/SessionPanel.tsx:988
 msgid "Turn into workspace"
 msgstr "워크스페이스로 전환"
 
