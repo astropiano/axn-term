@@ -790,7 +790,15 @@ function ShareDeviceSection() {
  * pairing IS the sign-in, so "connected" means: refresh token held,
  * access token minting, authority channel up.
  */
-function PairedHostCard({ device, auth }: { device: NonNullable<AppSettings['remoteDevice']>; auth: RemoteAuthSnap }) {
+function PairedHostCard({
+  device,
+  auth,
+  onOpenRemoteSession,
+}: {
+  device: NonNullable<AppSettings['remoteDevice']>;
+  auth: RemoteAuthSnap;
+  onOpenRemoteSession?: () => void;
+}) {
   const { t } = useLingui();
   const { updateSettings } = useSettings();
   const statusStore = useShellPlatform().remoteAuthorityStatus;
@@ -841,11 +849,26 @@ function PairedHostCard({ device, auth }: { device: NonNullable<AppSettings['rem
               ? ` · ${t`publishing failed`}`
               : ''}
       </div>
+      {onOpenRemoteSession && (
+        <div>
+          <button
+            type="button"
+            className="rounded border border-[var(--border)] px-2 py-1 text-xs text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+            onClick={onOpenRemoteSession}
+          >
+            <Trans>Open remote session</Trans>
+          </button>
+        </div>
+      )}
     </div>
   );
 }
 
-function RemoteConsoleView() {
+function RemoteConsoleView({
+  openSession,
+}: {
+  openSession?: (opts?: { remote?: boolean; name?: string }) => string | undefined;
+}) {
   const console_ = shellPlatform()?.remoteConsole;
   const snap = useSyncExternalStore(
     console_?.subscribe ?? (() => () => {}),
@@ -1003,7 +1026,13 @@ function RemoteConsoleView() {
       </div>
       {settings.remoteDevice ? (
         <div className="flex flex-col gap-1.5">
-          <PairedHostCard device={settings.remoteDevice} auth={auth} />
+          <PairedHostCard
+            device={settings.remoteDevice}
+            auth={auth}
+            onOpenRemoteSession={
+              openSession ? () => openSession({ remote: true, name: settings.remoteDevice?.name }) : undefined
+            }
+          />
           {connect && (
             <details className="mt-1">
               <summary className="cursor-pointer select-none text-xs text-[var(--text-secondary)]">
@@ -1089,5 +1118,5 @@ export const remoteLinkPlugin: SessionViewPlugin = {
   renderRail: ({ viewActive, toggleView }) => (
     <RemoteRailItem active={viewActive} onToggle={toggleView} />
   ),
-  renderView: () => <RemoteConsoleView />,
+  renderView: (ctx) => <RemoteConsoleView openSession={ctx.openSession} />,
 };

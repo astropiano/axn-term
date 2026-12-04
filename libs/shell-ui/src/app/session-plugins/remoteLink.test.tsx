@@ -37,12 +37,16 @@ function viewerPlatform(overrides: Partial<ShellPlatform> = {}): ShellPlatform {
   } as unknown as ShellPlatform;
 }
 
-function renderView(platform: ShellPlatform, configYaml?: string) {
+function renderView(
+  platform: ShellPlatform,
+  configYaml?: string,
+  ctx?: Parameters<NonNullable<typeof remoteLinkPlugin.renderView>>[0],
+) {
   registerShellPlatform(platform);
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
-  const view = remoteLinkPlugin.renderView?.({} as never);
+  const view = remoteLinkPlugin.renderView?.((ctx ?? {}) as never);
   const configStore = configYaml
     ? { load: () => Promise.resolve(configYaml), save: () => Promise.resolve() }
     : undefined;
@@ -215,4 +219,30 @@ it('paired host: card shows the host, its state, and a forget action', async () 
     (b) => b.textContent?.trim() === 'Forget',
   );
   expect(forget).toBeTruthy();
+});
+
+it('paired host: Open remote session asks the app for a remote-bound session', async () => {
+  const openSession = vi.fn(() => 'new-id');
+  const hostSnapshot: RemoteConsoleSnapshot = { ...VIEWER_SNAPSHOT, role: 'authority', state: 'idle', viewers: {} };
+  const el = renderView(
+    {
+      remoteConsole: { get: () => hostSnapshot, subscribe: () => () => {} },
+      remoteAuthorityStatus: { get: () => CONNECTED_STATUS, subscribe: () => () => {} },
+      remoteAuth: {
+        get: () => SIGNED_IN,
+        subscribe: () => () => {},
+        signIn: vi.fn(),
+        signOut: vi.fn(),
+      },
+    } as unknown as ShellPlatform,
+    PAIRED_CONFIG,
+    { openSession } as never,
+  );
+  await act(async () => {});
+  const btn = [...el.querySelectorAll('button')].find(
+    (b) => b.textContent?.trim() === 'Open remote session',
+  );
+  expect(btn).toBeTruthy();
+  act(() => btn!.click());
+  expect(openSession).toHaveBeenCalledWith({ remote: true, name: 'workstation' });
 });

@@ -662,7 +662,13 @@ export function useShellSessions(
       cwd?: string,
       name?: string,
       background?: boolean,
-      opts?: { mainView?: 'shell' | 'agent'; acpCommand?: string[]; shell?: string },
+      opts?: {
+        mainView?: 'shell' | 'agent';
+        acpCommand?: string[];
+        shell?: string;
+        /** Remote session — PTYs spawn on the paired host, not locally. */
+        remote?: { hostId: string; name?: string };
+      },
     ) => {
       // Only ids that exist right now — a stale/unknown id would create a
       // session no workspace lists (invisible, yet selected), which surfaces
@@ -686,6 +692,7 @@ export function useShellSessions(
       if (opts?.mainView) session.mainView = opts.mainView;
       if (opts?.acpCommand) session.acpCommand = opts.acpCommand;
       if (opts?.shell?.trim()) session.shell = opts.shell.trim();
+      if (opts?.remote) session.remote = opts.remote;
       setSessionsWithRef((prev) => [...prev, session]);
       // `background` (agent-driven `axn-session --background`) leaves the
       // user's selection alone — the session spawns silently in its workspace.
