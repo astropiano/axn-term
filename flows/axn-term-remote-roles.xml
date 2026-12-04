@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flows>
+  <flow name="axn-term - remote roles: app hosts itself and connects via pair link">
+    <description>
+      End-to-end remote-roles through the REAL desktop app — one instance
+      playing BOTH roles, exactly the production topology:
+
+        axn-term app ── AxnTerm.Host sidecar (spawned by host.rs,
+        AXN_HOST_DLL → locally built dll) ── serves /pair-issue, /pair,
+        /token, /remote hub, /ws
+             │
+             └─ the SAME app redeems the minted pair link through its
+                real connectServer path (POST /remote-connect evals
+                __axnRemoteConnect) → keychain refresh → embedded JWT →
+                authority publishes axn/&lt;session&gt; into the hub
+
+      Then the adapter pairs a SECOND headless device and confirms it can
+      enumerate the app's mirrored session on the hub — proving embedded
+      auth issues tokens a foreign device can actually use.
+
+      Prerequisite: dotnet build apps/host   (AXN_HOST_DLL below resolves
+      against the repo root). No scenario needed — the app is the server.
+    </description>
+    <setup>
+      <env>
+        <var name="AXN_TERM_BINARY" value="target/release/axn-term" />
+        <var name="AXN_TERM_TEST_VARIANT" value="single" />
+        <var name="AXN_HOST_DLL" value="apps/host/bin/Debug/net10.0/AxnTerm.Host.dll" />
+      </env>
+    </setup>
+    <steps>
+      <step adapter="axn-term" action="prepare" description="Temp state dir + remote-control port/token" >
+        <assert that="contains" value="state dir prepared" description="The test harness is ready" />
+      </step>
+      <step adapter="axn-term" action="start" description="Launch the real axn-term with AXN_HOST_DLL" >
+        <assert that="contains" value="app started" description="The app started" />
+      </step>
+      <step adapter="axn-term" action="hostSidecarStart"
+            description="Start hosting: app spawns AxnTerm.Host; discovery must announce embedded auth" >
+        <assert that="contains" value="host sidecar up" description="Sidecar serves /.well-known/axn-term with auth.mode=embedded" />
+      </step>
+      <step adapter="axn-term" action="hostPairIssue"
+            description="Mint a one-time pairing link via the admin token the sidecar wrote" >
+        <assert that="contains" value="pair link issued" description="axn-term://pair# link minted" />
+      </step>
+      <step adapter="axn-term" action="remoteConnect"
+            description="The app redeems its own link — /pair → keychain refresh → remoteDevice in config.yaml" >
+        <assert that="contains" value="connect dispatched" description="Pair-link redemption dispatched into the webview" />
+      </step>
+      <step adapter="axn-term" action="remoteAuthAwait"
+            description="Embedded /token rotation proves the pairing — remoteAuth lands signedIn" >
+        <assert that="contains" value="remote auth signedIn" description="Device refresh token rotated into an access JWT" />
+      </step>
+      <step adapter="axn-term" action="hostSessions"
+            description="A second paired device must see the app's axn/ mirrored session on the hub" >
+        <assert that="contains" value="mirrored session visible" description="Authority published axn/&lt;session&gt; the foreign device can enumerate" />
+      </step>
+      <step adapter="axn-term" action="hostSidecarStop" description="Stop the sidecar through the app's seam" >
+        <assert that="contains" value="stop dispatched" description="Sidecar stopped" />
+      </step>
+      <step adapter="axn-term" action="close" description="Close axn-term" >
+        <assert that="contains" value="app closed" description="The app closed" />
+      </step>
+    </steps>
+  </flow>
+</flows>
