@@ -289,7 +289,7 @@ fn login_shell_command(dir: &Path, command: &str) -> Command {
 /// group: the interactive login shell must not find a controlling terminal
 /// (an app started from a terminal) and stop itself on SIGTTIN.
 #[cfg(unix)]
-fn own_process_group(cmd: &mut Command) {
+pub(crate) fn own_process_group(cmd: &mut Command) {
     use std::os::unix::process::CommandExt;
     // SAFETY: setsid is async-signal-safe and touches no parent state.
     unsafe {
@@ -298,12 +298,12 @@ fn own_process_group(cmd: &mut Command) {
 }
 
 #[cfg(not(unix))]
-fn own_process_group(_cmd: &mut Command) {}
+pub(crate) fn own_process_group(_cmd: &mut Command) {}
 
 /// Kill `child` and everything in its process group, then reap it. The
 /// child is still unreaped while the group is signalled, so its pid (the
 /// group id) cannot have been reused.
-fn kill_process_group(child: &mut Child) {
+pub(crate) fn kill_process_group(child: &mut Child) {
     #[cfg(unix)]
     {
         use nix::sys::signal::{killpg, Signal};

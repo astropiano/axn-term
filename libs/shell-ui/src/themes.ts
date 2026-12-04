@@ -212,6 +212,12 @@ export interface AppSettings {
   /** OIDC public client id used for the device-flow sign-in. */
   remoteAuthClientId?: string;
   /**
+   * Paired embedded host — set when this desktop connected via a
+   * `axn-term://pair#` link (no OIDC). The refresh token lives in the OS
+   * keychain under `host-refresh-<hostId>`; `url` is the endpoint in use.
+   */
+  remoteDevice?: { hostId: string; deviceId: string; url: string; name?: string };
+  /**
    * App log verbosity — desktop only (web has no file logger). Applies live;
    * `LOG_LEVEL` env still overrides at process start. Default: `info`.
    */

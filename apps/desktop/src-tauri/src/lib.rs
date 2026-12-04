@@ -6,6 +6,7 @@ mod devhmr;
 mod exec;
 mod files;
 mod git;
+mod host;
 mod logfile;
 mod perf_trace;
 mod persist;
@@ -74,6 +75,8 @@ pub(crate) struct AppState {
     /// `~/.axn-term/state.json` — in-memory so the dev app never touches
     /// the real app's state (a page reload still finds it).
     pub(crate) mem_shell_state: Mutex<persist::ShellState>,
+    /// The standalone host sidecar ("Share this device").
+    pub(crate) host: std::sync::Arc<host::HostChild>,
 }
 
 pub(crate) type OutputChannels = Arc<Mutex<HashMap<String, OutputSink>>>;
@@ -99,6 +102,7 @@ impl AppState {
             remote_auth: Mutex::new(None),
             output_channels: Arc::default(),
             mem_shell_state: Mutex::new(persist::ShellState::default()),
+            host: std::sync::Arc::new(host::HostChild::new()),
         }
     }
 }
@@ -477,6 +481,10 @@ pub fn run() {
             devhmr::dev_hmr_free_port,
             devhmr::dev_hmr_install,
             devhmr::dev_hmr_open_main,
+            host::host_start,
+            host::host_stop,
+            host::host_status,
+            host::host_admin_token,
             perf_trace::perf_mark,
             acp::acp_spawn,
             acp::acp_write,

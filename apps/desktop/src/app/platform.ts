@@ -17,6 +17,7 @@ import type { Unsubscribe } from '@axn-term/session-backend';
 import { createRemoteAuth } from './remoteAuth';
 import { desktopWorkspaceSetStorage } from './workspaceSetStorage';
 import { connectServer, pairingLink, serverStatus } from './remoteServer';
+import { hostServer } from './hostServer';
 
 const appWindow = getCurrentWindow();
 
@@ -228,8 +229,9 @@ desktopPlatform.remoteServer = {
 desktopPlatform.remoteAuth = createRemoteAuth(async () => {
   const yaml = await desktopPlatform.configStore?.load().catch(() => null);
   const s = yaml ? (settingsFromYaml(yaml) ?? {}) : {};
-  return { issuer: s.remoteAuthIssuer, clientId: s.remoteAuthClientId };
+  return { issuer: s.remoteAuthIssuer, clientId: s.remoteAuthClientId, device: s.remoteDevice };
 });
+desktopPlatform.host = hostServer;
 // Remote-control seam: flow tests trigger signIn() and read the state via
 // the app's remote-control server (POST /remote-auth, GET /remote-auth).
 (window as unknown as { __axnRemoteAuth?: typeof desktopPlatform.remoteAuth }).__axnRemoteAuth =
