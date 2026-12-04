@@ -353,3 +353,48 @@ export function parseMrUrl(url: string | undefined): MrUrl | undefined {
 export function mrKey(u: Pick<MrUrl, 'host' | 'project' | 'iid'>): string {
   return `${u.host.toLowerCase()}/${u.project.toLowerCase()}#${u.iid}`;
 }
+
+// ---------------------------------------------------------------------------
+// Bounded per-session refreshes
+// ---------------------------------------------------------------------------
+
+/** Per-session forge refreshes running at once, app-wide (both forges share it). */
+export const FORGE_REFRESH_SLOTS = 3;
+
+let refreshActive = 0;
+const refreshQueue: Array<() => void> = [];
+const refreshPending = new Map<string, Promise<void>>();
+
+/**
+ * Run a session's refresh with at most `FORGE_REFRESH_SLOTS` in flight and
+ * at most one per `key`: a refresh already queued or running for the key is
+ * returned instead of starting another. Every session fetches on open and
+ * whenever its terminal prints — with dozens of sessions, unbounded that is
+ * a storm of `glab`/`gh` processes and state writes that starves the UI.
+ */
+export function runForgeRefresh(key: string, task: () => Promise<void>): Promise<void> {
+  const existing = refreshPending.get(key);
+  if (existing) return existing;
+  const done = new Promise<void>((resolve) => {
+    const start = () => {
+      refreshActive += 1;
+      task()
+        .catch(() => {})
+        .finally(() => {
+          refreshActive -= 1;
+          refreshPending.delete(key);
+          resolve();
+          refreshQueue.shift()?.();
+        });
+    };
+    if (refreshActive < FORGE_REFRESH_SLOTS) start();
+    else refreshQueue.push(start);
+  });
+  refreshPending.set(key, done);
+  return done;
+}
+
+/** Whether `patch` changes anything in `current` — a no-op write still re-renders and re-persists everything. */
+export function patchChangesState(patch: Record<string, unknown>, current: Record<string, unknown> | undefined): boolean {
+  return Object.entries(patch).some(([k, v]) => JSON.stringify(v) !== JSON.stringify(current?.[k]));
+}

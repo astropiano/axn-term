@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-save-dropped-file"
+description = "Enables the save_dropped_file command without any pre-configured scope."
+commands.allow = ["save_dropped_file"]
+
+[[permission]]
+identifier = "deny-save-dropped-file"
+description = "Denies the save_dropped_file command without any pre-configured scope."
+commands.deny = ["save_dropped_file"]

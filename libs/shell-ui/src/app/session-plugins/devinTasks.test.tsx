@@ -971,6 +971,33 @@ describe('devin screen task scanning', () => {
     expect(updateSessionCalls).toHaveLength(0);
   });
 
+  it('does not adopt a foreign todo block while another process runs', () => {
+    // Regression: the 'Updated todo list' marker armed the parser
+    // unconditionally — another agent's todo output (or an echoed dump of
+    // one) was adopted into session.tasks and rendered a second list.
+    const session = makeSession({
+      id: `foreign-${Math.random().toString(36).slice(2, 8)}`,
+      process: 'vibe',
+      cwd: '/repo',
+      realCwd: '/repo',
+      output: [
+        ' ● Updated todo list (3 items)',
+        ' │ ✓ 1. explore codebase',
+        ' │ ◔ 2. implement feature',
+        ' └ ○ 3. write tests',
+      ].join('\n'),
+    });
+    const store: Record<string, unknown> = {};
+    const h = makeCtx(session, store);
+
+    devinPlugin.onOutput?.(h.ctx, '⏺ Updated todo list (3 items)\n');
+    devinPlugin.onOutput?.(h.ctx, ' │ ✓ 1. explore codebase\n');
+
+    const devin = store.devin as { tasks?: unknown[] } | undefined;
+    expect(devin?.tasks).toBeUndefined();
+    expect(h.updateSessionCalls.filter((c) => 'tasks' in c.patch)).toEqual([]);
+  });
+
   it('writes a completed status once every task is done', () => {
     const { h, setScreen, updateSessionCalls } = screenHarness(SCREEN_WITH_TASKS);
     devinPlugin.onOutput?.(h.ctx, 'chunk1');

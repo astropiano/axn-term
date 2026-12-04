@@ -14,7 +14,6 @@ import { activeView } from './viewHost';
 
 let root: Root | undefined;
 let container: HTMLDivElement;
-let pushSettings: ((yaml: string | null) => void) | undefined;
 
 beforeAll(() => {
   registerSessionViewPlugin({
@@ -54,15 +53,7 @@ async function mountApp() {
         yaml = content;
         return Promise.resolve();
       },
-      watch: (cb) => {
-        pushSettings = (next) => {
-          yaml = next ?? '';
-          cb(next);
-        };
-        return () => {
-          pushSettings = undefined;
-        };
-      },
+      watch: () => () => {},
     },
   };
   container = document.createElement('div');

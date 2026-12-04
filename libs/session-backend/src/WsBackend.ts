@@ -9,6 +9,7 @@ import type {
   SubshellSpawnOptions,
   Unsubscribe,
 } from './types';
+import { wsTarget } from './wsAuth.ts';
 
 interface PendingRequest {
   resolve: (msg: Record<string, unknown>) => void;
@@ -49,7 +50,7 @@ const POLL_REQUEST_TIMEOUT_MS = 5_000;
 export interface WsBackendOptions {
   /** WebSocket URL of the gateway/session-host `/ws` endpoint. */
   url: string;
-  /** Optional auth token appended as `?access_token=` (e.g. Keycloak). */
+  /** Optional auth token (e.g. Keycloak), sent as the `bearer.<token>` subprotocol. */
   getToken?: () => Promise<string | undefined> | string | undefined;
 }
 
@@ -145,13 +146,14 @@ export class WsBackend implements SessionBackend {
     let url = this.opts.url;
     const params = new URLSearchParams();
     const token = await this.opts.getToken?.();
-    if (token) params.set('access_token', token);
     if (opts.command) params.set('cmd', opts.command);
     if (opts.cwd) params.set('cwd', opts.cwd);
     const qs = params.toString();
     if (qs) url += `${url.includes('?') ? '&' : '?'}${qs}`;
 
-    const ws = new WebSocket(url);
+    // The token rides Sec-WebSocket-Protocol, never the URL (access logs).
+    const target = wsTarget(url, token);
+    const ws = target.protocols ? new WebSocket(target.url, target.protocols) : new WebSocket(target.url);
     // PTY output arrives as binary — deliver bytes, never Blob objects.
     ws.binaryType = 'arraybuffer';
     const conn: WsConn = {

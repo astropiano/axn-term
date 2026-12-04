@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import type { DirEntry } from '@axn-term/session-backend';
-import { FileText, Folder, FolderOpen, ChevronDown, ChevronLeft, ChevronRight, ArrowUp, RefreshCw, FilePlus, FolderPlus, Copy, FolderSearch, PanelLeft, Search, X } from 'lucide-react';
+import { FileText, Folder, FolderOpen, ChevronDown, ChevronLeft, ChevronRight, ArrowUp, RefreshCw, FilePlus, FolderPlus, Copy, FolderSearch, FolderSymlink, PanelLeft, Search, X } from 'lucide-react';
+import { Trans } from '@lingui/react/macro';
 import { resolvePath } from './fileService';
 import { flattenTree, searchTree, sortEntries, type ChildListing, type SearchHit, type TreeRow } from './browserTree';
 import { isTreeSearchShortcut, treeSearchShortcutLabel } from './shortcuts';
@@ -31,6 +32,8 @@ interface BrowserViewProps {
   onPreviewFile?: (path: string) => void;
   /** "Open as IDE" on the background menu; absent hides the item (e.g. inside an IDE tab itself). */
   onIdeRequest?: (dirPath: string) => void;
+  /** "Add as related folder" on folders and the background menu; absent hides it. */
+  onAddRelatedFolder?: (dirPath: string) => void;
   /** Always list dotfiles and hide the toggle row (IDE view shows everything). */
   alwaysShowHidden?: boolean;
   /** Single click on a file row opens it (IDE tree); directories still only select. */
@@ -65,6 +68,7 @@ export function BrowserView({
   onOpenFile,
   onPreviewFile,
   onIdeRequest,
+  onAddRelatedFolder,
   alwaysShowHidden,
   openOnSelect,
   sessionId: sessionIdProp,
@@ -803,6 +807,21 @@ export function BrowserView({
               navigate(p);
             }}
             onDismiss={() => setMenu(null)}
+            extraItems={
+              onAddRelatedFolder && menu.entry.isDirectory ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onAddRelatedFolder(menu.path);
+                    setMenu(null);
+                  }}
+                  className={menuItemClass}
+                >
+                  <FolderSymlink className="h-3.5 w-3.5 shrink-0" />
+                  <Trans>Add as related folder</Trans>
+                </button>
+              ) : undefined
+            }
           />
         </ContextMenu>
       )}
@@ -829,6 +848,22 @@ export function BrowserView({
                   >
                     <PanelLeft className="h-3.5 w-3.5 shrink-0" />
                     Open as IDE
+                  </button>
+                  <div className={menuDividerClass} />
+                </>
+              )}
+              {onAddRelatedFolder && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onAddRelatedFolder(currentPath);
+                      setMenu(null);
+                    }}
+                    className={menuItemClass}
+                  >
+                    <FolderSymlink className="h-3.5 w-3.5 shrink-0" />
+                    <Trans>Add as related folder</Trans>
                   </button>
                   <div className={menuDividerClass} />
                 </>

@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { ShellSession, Task } from '../types';
 
+/** Where to open the /tasks socket: a bare URL, or a URL plus WebSocket subprotocols. */
+export type TasksWsTarget = string | { url: string; protocols?: string[] };
+export type TasksWsResolver = () => TasksWsTarget | null | Promise<TasksWsTarget | null>;
+
 export interface TaskStep {
   id: string;
   title: string;
@@ -44,11 +48,11 @@ export function useAgentTasks(
   updateSession: (sessionId: string, patch: Partial<ShellSession>) => void,
   active = true,
   /**
-   * The /tasks endpoint, resolved per connect attempt (web appends a fresh
-   * auth token). Absent or resolving to `null` disables the tasks stream
+   * The /tasks endpoint, resolved per connect attempt (web adds a fresh
+   * auth token as the `bearer.<jwt>` subprotocol). Absent or resolving to `null` disables the tasks stream
    * entirely — desktop has none.
    */
-  tasksWsUrl?: () => string | null | Promise<string | null>,
+  tasksWsUrl?: TasksWsResolver,
 ) {
   const [snapshot, setSnapshot] = useState<TaskStateSnapshot | null>(null);
 
@@ -66,8 +70,9 @@ export function useAgentTasks(
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
     void (async () => {
-      const url = await tasksWsUrl();
-      if (!running || !url) return;
+      const resolved = await tasksWsUrl();
+      if (!running || !resolved) return;
+      const { url, protocols } = typeof resolved === 'string' ? { url: resolved, protocols: undefined } : resolved;
 
       const open = () => {
         // Back off on failure and give up after a few tries — an
@@ -75,7 +80,7 @@ export function useAgentTasks(
         // never accepted) would otherwise storm reconnects on every
         // session/model churn.
         if (retries >= 4) return;
-        const socket = new WebSocket(url);
+        const socket = protocols ? new WebSocket(url, protocols) : new WebSocket(url);
         ws = socket;
 
         socket.onopen = () => {

@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro';
 import { Plural } from '@lingui/react/macro';
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { PublishPanelStatus } from '../PanelStatusSection';
 import { ghostButtonClass } from '../chromeStyles';
 import { PanelHeader, PanelHeaderButton, PanelHeaderChip, PanelHeaderSpacer } from '../PanelHeader';
@@ -31,7 +31,7 @@ import type {
   SessionViewContext,
   SessionViewPlugin,
 } from './plugin';
-import type { ShellSession, SessionAttention} from '../../types';
+import type { RepoInfo, ShellSession, SessionAttention} from '../../types';
 import {
   createMrPeopleCache,
   mrActionProviders,
@@ -39,6 +39,7 @@ import {
   type MrRef,
   type MrRowEnv,
 } from './mrActions';
+import { branchIdentifiers } from '../sessionBranches';
 import { MrActionColumn, useSharedActionColumnWidth } from './MrActionColumn';
 import { CardChips, NAMED_CHIP_COLORS } from './cardEnrichers';
 import { MrStatusChip, worstTone, type MrTone } from './mrStatus';
@@ -77,6 +78,8 @@ import {
   forgeHost,
   forgeOfRemote,
   forgeRailMode,
+  parseRemote,
+  patchChangesState,
   repoRootsSetting,
   splitByRole,
   type CliFailure,
@@ -344,15 +347,18 @@ export function SessionMrChip({
   forge,
   icon,
   items,
+  label,
 }: {
   forge: 'GitLab' | 'GitHub';
   icon: ReactNode;
   items: Array<MrStatusFacts & { reference: string; title: string; url: string }>;
+  /** A related folder's name: the tooltip says whose MR it is. */
+  label?: string;
 }) {
   const verdicts = items.map((m) => ({ m, v: mrStatusTone(m) }));
   const tone = worstTone(verdicts.map((x) => x.v.tone));
   const tip = [
-    forge,
+    label ? `${forge} · related folder ${label}` : forge,
     ...verdicts.map(({ m, v }) => `${m.reference} ${m.title}\n  ${v.reasons.join(' · ')}`),
   ].join('\n');
   const first = items[0];
@@ -378,49 +384,11 @@ export function mrWaitingForMe(
 }
 
 // ---------------------------------------------------------------------------
-// Session MRs — `glab mr list` in the session's repo
+// Session MRs — see "Sessions' MRs" below: one batched lookup by branch
 // ---------------------------------------------------------------------------
 
-const MR_REFRESH_DELAY_MS = 1200;
 const MR_STALE_MS = 300_000;
-const sessionTimers = new Map<string, number>();
-const sessionLastFetch = new Map<string, number>();
-const sessionLastKey = new Map<string, string>();
-const sessionMe = new Map<string, string>();
-const sessionMeInFlight = new Map<string, Promise<string | undefined>>();
 const hostArg = (host: string) => `--hostname ${shellQuote(host)}`;
-
-async function currentMrUser(ctx: SessionViewContext & PluginApi, hostname: unknown): Promise<string | undefined> {
-  const host = forgeHost(hostname) ?? 'gitlab.com';
-  const cached = sessionMe.get(host);
-  if (cached) return cached;
-  const running = sessionMeInFlight.get(host);
-  if (running) return running;
-  const request = ctx
-    .exec(forgeCliCommand('glab', `api ${hostArg(host)} user`))
-    .then((out) => {
-      const username = (JSON.parse(out) as { username?: string }).username;
-      if (username) sessionMe.set(host, username);
-      return username;
-    })
-    .catch(() => undefined)
-    .finally(() => sessionMeInFlight.delete(host));
-  sessionMeInFlight.set(host, request);
-  return request;
-}
-
-interface RawMrListItem {
-  iid?: number;
-  sha?: string;
-  merged_at?: string;
-  title?: string;
-  draft?: boolean;
-  web_url?: string;
-  references?: { short?: string };
-  blocking_discussions_resolved?: boolean;
-  has_conflicts?: boolean;
-  detailed_merge_status?: string;
-}
 
 interface RawMrDetail {
   head_pipeline?: { status?: string } | null;
@@ -482,164 +450,308 @@ export function normalizeRestDiscussions(discussions: RawMrDiscussion[]): MrDisc
   });
 }
 
-async function fetchAllRestDiscussions(
-  ctx: SessionViewContext & PluginApi,
-  root: string,
-  iid: number,
-): Promise<RawMrDiscussion[]> {
-  const discussions: RawMrDiscussion[] = [];
-  for (let page = 1; ; page += 1) {
-    const out = await ctx.exec(
-      `glab api "projects/:fullpath/merge_requests/${iid}/discussions?per_page=100&page=${page}"`,
-      root,
-    );
-    const parsed = JSON.parse(out) as unknown;
-    if (!Array.isArray(parsed)) break;
-    discussions.push(...(parsed as RawMrDiscussion[]));
-    if (parsed.length < 100) break;
-  }
-  return discussions;
+// ---------------------------------------------------------------------------
+// Sessions' MRs — one batched lookup by branch, for every session at once
+// ---------------------------------------------------------------------------
+//
+// The sessions do not fetch for themselves. The rail (the one place that
+// polls) reads the core's `branch` identifiers of all sessions, asks GitLab
+// for the open and merged MRs of those branches in one query per project
+// batch, and writes each session's result into its plugin state — only when
+// it changed. Related folders are branches like any other.
+
+/** glab-mr's state for one related folder: its open MRs, else the merged one. */
+type RelatedMrState = { mrs?: SessionMr[]; merged?: SessionMerged | null };
+type SessionMrState = RelatedMrState & { related?: Record<string, RelatedMrState> };
+
+/** One checkout whose branch an MR is looked up for. */
+export interface BranchTarget {
+  sessionId: string;
+  /** '' = the session's own branch, else the related folder's path. */
+  folder: string;
+  root: string;
+  branch: string;
+  /** The `--hostname` the query goes to. */
+  host: string | undefined;
+  /** Full project path, e.g. `ps/extensions/ai/ai-accelerator`. */
+  project: string;
+  repo: RepoInfo | undefined;
 }
 
-async function refreshSessionMrs(ctx: SessionViewContext & PluginApi) {
-  const session = ctx.getSession();
-  const root = session.repo?.root;
-  const branch = session.repo?.branch;
-  const had =
-    (((ctx.pluginState as { mrs?: SessionMr[] } | undefined)?.mrs?.length) ?? 0) > 0 ||
-    !!(ctx.pluginState as { merged?: SessionMerged | null } | undefined)?.merged;
-  const hostname = (ctx.pluginSettings as { hostname?: unknown } | undefined)?.hostname;
-  // A repo on GitHub is gh-pr's — don't spawn glab for it on every refresh.
-  if (!root || !branch || forgeOfRemote(session.repo?.remote, { gitlab: hostname }) === 'github') {
-    if (had) ctx.updatePluginState({ mrs: [], merged: null });
-    return;
+/** The GitLab checkouts of `sessions`, from the core's `branch` identifiers. */
+export function branchTargets(sessions: readonly ShellSession[], hostname: unknown): BranchTarget[] {
+  const out: BranchTarget[] = [];
+  for (const session of sessions) {
+    for (const id of branchIdentifiers(session)) {
+      const remote = id.data?.remote;
+      // A repo on GitHub is gh-pr's; an unknown host might be a self-hosted GitLab.
+      if (!remote || forgeOfRemote(remote, { gitlab: hostname }) === 'github') continue;
+      const where = parseRemote(remote);
+      if (!where) continue;
+      const folder = id.data?.folder ?? '';
+      out.push({
+        sessionId: session.id,
+        folder,
+        root: id.data?.root ?? '',
+        branch: id.value,
+        host: forgeHost(hostname) ?? where.host,
+        project: where.path,
+        repo: folder ? session.relatedFolderInfo?.[folder]?.repo : session.repo,
+      });
+    }
   }
+  return out;
+}
 
-  sessionLastFetch.set(session.id, Date.now());
-  sessionLastKey.set(session.id, `${root}@${branch}`);
+const MERGED_FIELDS = 'iid reference title webUrl sourceBranch mergedAt diffRefs { headSha }';
 
-  let list: RawMrListItem[];
-  try {
-    const out = await ctx.exec(mrListCommand(branch), root);
-    const parsed = JSON.parse(out || '[]') as unknown;
-    list = Array.isArray(parsed) ? (parsed as RawMrListItem[]) : [];
-  } catch {
-    // glab missing, not authenticated, or the repo is not on GitLab — leave
-    // the previous state untouched.
-    return;
+/**
+ * Open and merged MRs of each project's branches: one alias per project,
+ * the branches inlined as JSON string literals (JSON escaping is GraphQL
+ * string escaping), the whole query single-quoted by `graphqlCommand`.
+ */
+export function branchMrsCommand(host: string | undefined, projects: { project: string; branches: string[] }[]): string {
+  const list = (branches: string[]) => `[${branches.map((b) => JSON.stringify(b)).join(', ')}]`;
+  const body = projects
+    .map(
+      ({ project, branches }, i) =>
+        `p${i}: project(fullPath: ${JSON.stringify(project)}) { ` +
+        `open: mergeRequests(sourceBranches: ${list(branches)}, state: opened, first: 100) { nodes { ${MR_OVERVIEW_FIELDS} } } ` +
+        `merged: mergeRequests(sourceBranches: ${list(branches)}, state: merged, first: 100, sort: UPDATED_DESC) { nodes { ${MERGED_FIELDS} } } }`,
+    )
+    .join(' ');
+  return graphqlCommand(host, `query { ${body} }`);
+}
+
+interface RawMergedMr {
+  iid?: string;
+  reference?: string;
+  title?: string;
+  webUrl?: string;
+  sourceBranch?: string;
+  mergedAt?: string;
+  diffRefs?: { headSha?: string } | null;
+}
+
+const lookupKey = (host: string | undefined, project: string, branch: string) => `${host ?? ''}|${project}@${branch}`;
+const targetKey = (t: BranchTarget) => lookupKey(t.host, t.project, t.branch);
+
+/** Projects per query — keeps each under GitLab's complexity limit. */
+const BRANCH_QUERY_PROJECTS = 8;
+
+interface BranchMrData {
+  open: Map<string, RawGqlMr[]>;
+  merged: Map<string, MergedCandidate[]>;
+  /** Lookups whose query failed: their sessions keep what they had. */
+  failed: Set<string>;
+}
+
+async function fetchBranchMrData(exec: (command: string) => Promise<string>, targets: BranchTarget[]): Promise<BranchMrData> {
+  const data: BranchMrData = { open: new Map(), merged: new Map(), failed: new Set() };
+  const byHost = new Map<string | undefined, Map<string, Set<string>>>();
+  for (const t of targets) {
+    const projects = byHost.get(t.host) ?? new Map<string, Set<string>>();
+    byHost.set(t.host, projects);
+    const branches = projects.get(t.project) ?? new Set<string>();
+    projects.set(t.project, branches);
+    branches.add(t.branch);
   }
-
-  // Per-MR detail calls add the head pipeline status and the open-thread
-  // count (both absent from list output).
-  const me = await currentMrUser(ctx, hostname);
-  const mrs = await Promise.all(
-    list.slice(0, 5).map(async (item): Promise<SessionMr> => {
-      const iid = Math.trunc(Number(item.iid));
-      let pipeline: string | null = null;
-      let threadCount: number | undefined;
-      let threadSummary: MrThreadSummary | undefined;
-      try {
-        const detail = await ctx.exec(
-          `glab api "projects/:fullpath/merge_requests/${iid}"`,
-          root,
-        );
-        const parsed = JSON.parse(detail) as RawMrDetail;
-        pipeline = parsed.head_pipeline?.status?.toLowerCase() ?? null;
-        // the same resource carries the people — feeds the role lookup
-        const url = parsed.web_url ?? item.web_url;
-        if (url) mrPeople.fill(url, restMrPeople(parsed));
-      } catch {
-        // pipeline stays unknown
-      }
-      try {
-        const discussions = await fetchAllRestDiscussions(ctx, root, iid);
-        threadCount = countOpenThreads(discussions);
-        if (me) {
-          threadSummary = summarizeOpenThreads(
-            { discussions: normalizeRestDiscussions(discussions) },
-            me,
+  const jobs: { host: string | undefined; chunk: { project: string; branches: string[] }[] }[] = [];
+  for (const [host, projects] of byHost) {
+    const entries = [...projects].map(([project, branches]) => ({ project, branches: [...branches] }));
+    for (let i = 0; i < entries.length; i += BRANCH_QUERY_PROJECTS) {
+      jobs.push({ host, chunk: entries.slice(i, i + BRANCH_QUERY_PROJECTS) });
+    }
+  }
+  await mapLimit(jobs, 2, async ({ host, chunk }) => {
+    try {
+      type Gql = { open?: { nodes?: RawGqlMr[] }; merged?: { nodes?: RawMergedMr[] } } | null;
+      const out = parseGraphql<Record<string, Gql>>(await exec(branchMrsCommand(host, chunk)));
+      chunk.forEach(({ project, branches }, i) => {
+        const p = out?.[`p${i}`];
+        for (const branch of branches) {
+          const key = lookupKey(host, project, branch);
+          data.open.set(key, (p?.open?.nodes ?? []).filter((n) => n.sourceBranch === branch));
+          data.merged.set(
+            key,
+            (p?.merged?.nodes ?? []).flatMap((n) =>
+              n.sourceBranch === branch && n.diffRefs?.headSha
+                ? [
+                    {
+                      reference: n.reference ?? `!${n.iid}`,
+                      title: n.title ?? '',
+                      url: n.webUrl ?? '',
+                      sha: n.diffRefs.headSha,
+                      mergedAt: n.mergedAt,
+                    },
+                  ]
+                : [],
+            ),
           );
         }
-      } catch {
-        // thread count stays unknown — the panel falls back to the boolean chip
-      }
-      return {
-        iid: item.iid ?? 0,
-        reference: item.references?.short ?? `!${item.iid}`,
-        title: item.title ?? '',
-        url: item.web_url ?? '',
-        draft: item.draft ?? false,
-        conflicts: item.has_conflicts ?? false,
-        discussionsResolved: item.blocking_discussions_resolved ?? true,
-        openThreads: threadCount,
-        threadSummary,
-        mergeStatus: (item.detailed_merge_status ?? '').toLowerCase(),
-        pipeline,
-      };
-    }),
-  );
-
-  ctx.updatePluginState({ mrs, merged: mrs.length === 0 ? await mergedFor(ctx, root, branch) : null });
+      });
+    } catch {
+      // glab missing, signed out, network — leave the previous state untouched.
+      for (const { project, branches } of chunk) for (const branch of branches) data.failed.add(lookupKey(host, project, branch));
+    }
+  });
+  return data;
 }
 
-/** The branch's merged MR when no open one exists and HEAD continues it. */
+const toSessionMr = (mr: GlabMrItem): SessionMr => {
+  const open = openThreads(mr);
+  return {
+    iid: mr.iid,
+    reference: mr.reference,
+    title: mr.title,
+    url: mr.url,
+    draft: mr.draft,
+    conflicts: mr.conflicts,
+    discussionsResolved: open === 0,
+    openThreads: open,
+    threadSummary: mr.threadSummary,
+    mergeStatus: mr.mergeStatus,
+    pipeline: mr.pipeline,
+  };
+};
+
+/** The merged MR a checkout continues, probed locally; cached while the repo and candidates stand. */
+const mergedProbeCache = new Map<string, { sig: string; ids: string; at: number; value: SessionMerged | null }>();
+
 async function mergedFor(
-  ctx: SessionViewContext & PluginApi,
-  root: string,
-  branch: string,
+  api: SessionViewContext & PluginApi,
+  t: BranchTarget,
+  candidates: MergedCandidate[],
 ): Promise<SessionMerged | null> {
-  let list: RawMrListItem[];
-  try {
-    const parsed = JSON.parse((await ctx.exec(mergedMrListCommand(branch), root)) || '[]') as unknown;
-    list = Array.isArray(parsed) ? (parsed as RawMrListItem[]) : [];
-  } catch {
-    return null;
-  }
-  const candidates: MergedCandidate[] = list.flatMap((item) =>
-    item.sha
-      ? [
-          {
-            reference: item.references?.short ?? `!${item.iid}`,
-            title: item.title ?? '',
-            url: item.web_url ?? '',
-            sha: item.sha,
-            mergedAt: item.merged_at,
-          },
-        ]
-      : [],
-  );
-  return (
-    (await findMerged(candidates, (script) => ctx.exec(script, root), repoSig(ctx.getSession().repo))) ?? null
-  );
+  if (candidates.length === 0) return null;
+  const sig = repoSig(t.repo);
+  const ids = candidates.map((c) => c.url).join('|');
+  const cacheKey = `${t.sessionId}|${t.folder}`;
+  const hit = mergedProbeCache.get(cacheKey);
+  if (hit && hit.sig === sig && hit.ids === ids && Date.now() - hit.at < MR_STALE_MS) return hit.value;
+  const value = (await findMerged(candidates, (script) => api.exec(script, t.root), sig)) ?? null;
+  mergedProbeCache.set(cacheKey, { sig, ids, at: Date.now(), value });
+  return value;
 }
 
-function scheduleSessionRefresh(
-  ctx: SessionViewContext & PluginApi,
-  immediate = false,
-) {
-  const id = ctx.session.id;
-  const existing = sessionTimers.get(id);
-  if (existing !== undefined) window.clearTimeout(existing);
-  sessionTimers.set(
-    id,
-    window.setTimeout(
-      () => {
-        sessionTimers.delete(id);
-        const session = ctx.getSession();
-        const root = session.repo?.root;
-        const branch = session.repo?.branch;
-        const key = root && branch ? `${root}@${branch}` : '';
-        const stale = Date.now() - (sessionLastFetch.get(id) ?? 0) > MR_STALE_MS;
-        // a merged branch: new commits/edits since the last probe change the chip
-        const merged = (ctx.pluginState as { merged?: SessionMerged | null } | undefined)?.merged;
-        const moved = !!merged && merged.sig !== repoSig(session.repo);
-        if (key !== sessionLastKey.get(id) || stale || moved) {
-          void refreshSessionMrs(ctx);
-        }
-      },
-      immediate ? 0 : MR_REFRESH_DELAY_MS,
-    ),
-  );
+export interface SessionMrSyncInput {
+  sessions: readonly ShellSession[];
+  sessionApi: (sessionId: string) => (SessionViewContext & PluginApi) | undefined;
+  hostname?: unknown;
+}
+
+async function syncOnce({ sessions, sessionApi, hostname }: SessionMrSyncInput): Promise<void> {
+  const rt = appRuntime();
+  if (!rt) return;
+  const targets = branchTargets(sessions, hostname);
+  const data: BranchMrData =
+    targets.length > 0
+      ? await fetchBranchMrData((c) => rt.exec(c), targets)
+      : { open: new Map(), merged: new Map(), failed: new Set<string>() };
+
+  // Items for the open MRs, with discussions — the same cache the overview fills.
+  const raws = new Map<string, RawGqlMr>();
+  for (const list of data.open.values()) for (const raw of list.slice(0, 5)) raws.set(rawKey(raw), raw);
+  branchMrKeys = new Set(raws.keys());
+  const overviewKeys = new Set([...overview.mine, ...overview.review].map((m) => m.key));
+  try {
+    await loadDiscussions((c) => rt.exec(c), hostname, [...raws.values()], overviewKeys);
+  } catch {
+    // counts only — the next sync retries
+  }
+  const me = overview.username ?? '';
+  const items = new Map<string, GlabMrItem>();
+  for (const [key, raw] of raws) {
+    const cached = discussionCache.get(key);
+    items.set(key, {
+      ...normalizeMr(raw),
+      discussions: cached?.discussions ?? [],
+      threadSummary: cached && me ? summarizeOpenThreads({ discussions: cached.discussions }, me) : undefined,
+    });
+  }
+
+  const bySession = new Map<string, BranchTarget[]>();
+  for (const t of targets) bySession.set(t.sessionId, [...(bySession.get(t.sessionId) ?? []), t]);
+
+  for (const session of sessions) {
+    const api = sessionApi(session.id);
+    if (!api) continue;
+    const mine = bySession.get(session.id) ?? [];
+    const state = api.getSession().pluginState?.[glabMrPlugin.id] as SessionMrState | undefined;
+    const resolve = async (t: BranchTarget): Promise<RelatedMrState | null> => {
+      const key = targetKey(t);
+      if (data.failed.has(key)) return null;
+      const open = (data.open.get(key) ?? []).slice(0, 5).map((raw) => items.get(rawKey(raw))).filter((m): m is GlabMrItem => !!m);
+      if (open.length > 0) return { mrs: open.map(toSessionMr), merged: null };
+      return { mrs: [], merged: await mergedFor(api, t, data.merged.get(key) ?? []) };
+    };
+
+    const patch: Record<string, unknown> = {};
+    const own = mine.find((t) => t.folder === '');
+    if (own) {
+      const r = await resolve(own);
+      if (r) Object.assign(patch, { mrs: r.mrs, merged: r.merged });
+    } else if ((state?.mrs?.length ?? 0) > 0 || state?.merged) {
+      Object.assign(patch, { mrs: [], merged: null });
+    }
+    const related: Record<string, RelatedMrState> = {};
+    for (const t of mine.filter((x) => x.folder !== '')) {
+      const r = await resolve(t);
+      if (r) related[t.folder] = r;
+      else if (state?.related?.[t.folder]) related[t.folder] = state.related[t.folder];
+    }
+    if (Object.keys(related).length > 0 || Object.keys(state?.related ?? {}).length > 0) patch.related = related;
+    if (patchChangesState(patch, state as Record<string, unknown> | undefined)) api.updatePluginState(patch);
+  }
+}
+
+let syncInFlight: Promise<void> | null = null;
+let syncAgain: SessionMrSyncInput | null = null;
+
+/**
+ * Sync every session's MRs now. One at a time: a call during a sync queues a
+ * single follow-up with the latest input.
+ */
+export function syncSessionMrs(input: SessionMrSyncInput): Promise<void> {
+  if (syncInFlight) {
+    syncAgain = input;
+    return syncInFlight;
+  }
+  syncInFlight = (async () => {
+    let next: SessionMrSyncInput | null = input;
+    while (next) {
+      syncAgain = null;
+      try {
+        await syncOnce(next);
+      } catch {
+        // keep every session's previous state
+      }
+      next = syncAgain;
+    }
+  })().finally(() => {
+    syncInFlight = null;
+  });
+  return syncInFlight;
+}
+
+// A terminal printing may mean `glab mr create` ran: ask the rail for a sync,
+// at most once per window (a trailing request is kept).
+const SYNC_REQUEST_WINDOW_MS = 30_000;
+const syncRequestListeners = new Set<() => void>();
+let lastSyncRequest = 0;
+let pendingSyncRequest: number | undefined;
+
+export function requestSessionMrSync(): void {
+  const wait = lastSyncRequest + SYNC_REQUEST_WINDOW_MS - Date.now();
+  if (wait <= 0) {
+    lastSyncRequest = Date.now();
+    for (const listener of syncRequestListeners) listener();
+  } else if (pendingSyncRequest === undefined) {
+    pendingSyncRequest = window.setTimeout(() => {
+      pendingSyncRequest = undefined;
+      requestSessionMrSync();
+    }, wait);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1113,6 +1225,60 @@ async function fetchDiscussionBatch(
   return discussions;
 }
 
+/** Keys of the MRs the sessions' branch lookup last returned — their discussions stay cached. */
+let branchMrKeys = new Set<string>();
+
+/**
+ * Paginate discussions for every MR in `raws` whose counters moved (the
+ * overview counters are authoritative for the total; the discussions pages
+ * provide the latest author needed for responsibility classification) into
+ * `discussionCache`. Entries of MRs in neither `raws` nor `keep` are dropped.
+ * Throws only when every batch failed.
+ */
+async function loadDiscussions(
+  exec: (command: string) => Promise<string>,
+  hostname: unknown,
+  raws: RawGqlMr[],
+  keep: ReadonlySet<string>,
+): Promise<void> {
+  const allKeys = new Set([...raws.map(rawKey), ...keep]);
+  for (const key of discussionCache.keys()) if (!allKeys.has(key)) discussionCache.delete(key);
+  const stale = new Map<string, RawGqlMr>();
+  for (const raw of raws) {
+    const hasOpen =
+      raw.resolvableDiscussionsCount === undefined ||
+      raw.resolvedDiscussionsCount === undefined ||
+      raw.resolvableDiscussionsCount > raw.resolvedDiscussionsCount;
+    if (hasOpen && discussionCache.get(rawKey(raw))?.stamp !== discussionStamp(raw)) {
+      stale.set(rawKey(raw), raw);
+    } else if (!hasOpen) {
+      discussionCache.delete(rawKey(raw));
+    }
+  }
+  const batches: RawGqlMr[][] = [];
+  const pending = [...stale.values()];
+  for (let i = 0; i < pending.length; i += DISCUSSION_BATCH) batches.push(pending.slice(i, i + DISCUSSION_BATCH));
+  let failed = 0;
+  let firstError: unknown;
+  await mapLimit(batches, DISCUSSION_BATCHES_AT_ONCE, async (batch) => {
+    try {
+      const discussions = await fetchDiscussionBatch(exec, hostname, batch);
+      batch.forEach((raw) => {
+        discussionCache.set(rawKey(raw), {
+          stamp: discussionStamp(raw),
+          discussions: discussions.get(rawKey(raw)) ?? [],
+        });
+      });
+    } catch (e) {
+      // A slow batch must not blank the list: its MRs keep their cached
+      // discussions and stay stale, so the next refresh retries them.
+      failed += 1;
+      firstError ??= e;
+    }
+  });
+  if (batches.length > 0 && failed === batches.length) throw firstError;
+}
+
 /** `fn` over `items`, at most `limit` at a time; results keep the input order. */
 async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const results = new Array<R>(items.length);
@@ -1161,50 +1327,8 @@ export function refreshMrOverview(settings?: {
       const authoredRaw = user.authoredMergeRequests?.nodes ?? [];
       const reviewRaw = user.reviewRequestedMergeRequests?.nodes ?? [];
 
-      // Step two: paginate discussions for every displayed MR whose counters moved.
-      // The overview counters are authoritative for the total; the discussions
-      // pages provide the latest author needed for responsibility classification.
       const allRaw = [...assignedRaw, ...authoredRaw, ...reviewRaw];
-      const allKeys = new Set(allRaw.map(rawKey));
-      for (const key of discussionCache.keys()) if (!allKeys.has(key)) discussionCache.delete(key);
-      const stale = new Map<string, RawGqlMr>();
-      for (const raw of allRaw) {
-        const hasOpen =
-          raw.resolvableDiscussionsCount === undefined ||
-          raw.resolvedDiscussionsCount === undefined ||
-          raw.resolvableDiscussionsCount > raw.resolvedDiscussionsCount;
-        if (hasOpen && discussionCache.get(rawKey(raw))?.stamp !== discussionStamp(raw)) {
-          stale.set(rawKey(raw), raw);
-        } else if (!hasOpen) {
-          discussionCache.delete(rawKey(raw));
-        }
-      }
-      const batches: RawGqlMr[][] = [];
-      const pending = [...stale.values()];
-      for (let i = 0; i < pending.length; i += DISCUSSION_BATCH) batches.push(pending.slice(i, i + DISCUSSION_BATCH));
-      let failed = 0;
-      let firstError: unknown;
-      await mapLimit(batches, DISCUSSION_BATCHES_AT_ONCE, async (batch) => {
-        try {
-          const discussions = await fetchDiscussionBatch(
-            (command) => rt.exec(command),
-            settings?.hostname,
-            batch,
-          );
-          batch.forEach((raw) => {
-            discussionCache.set(rawKey(raw), {
-              stamp: discussionStamp(raw),
-              discussions: discussions.get(rawKey(raw)) ?? [],
-            });
-          });
-        } catch (e) {
-          // A slow batch must not blank the list: its MRs keep their cached
-          // discussions and stay stale, so the next refresh retries them.
-          failed += 1;
-          firstError ??= e;
-        }
-      });
-      if (batches.length > 0 && failed === batches.length) throw firstError;
+      await loadDiscussions((command) => rt.exec(command), settings?.hostname, allRaw, branchMrKeys);
       const toItem = (raw: RawGqlMr): GlabMrItem => {
         const cached = discussionCache.get(rawKey(raw));
         return {
@@ -1339,7 +1463,15 @@ function SessionMrs({ ctx }: { ctx: SessionViewContext & PluginApi }) {
     apiFor: (id) => (id === ctx.session.id ? ctx : undefined),
     selectSession: () => {},
   };
+  return <SessionMrList mrs={mrs} env={env} />;
+}
 
+/**
+ * The MR rows of the session card — the session's own (`env` drives the row
+ * actions) or a related folder's (no `env`: the actions act on the session's
+ * own checkout, so they stay off).
+ */
+export function SessionMrList({ mrs, env }: { mrs: SessionMr[]; env?: MrRowEnv }) {
   return (
     <div className="mb-2">
       <div className="flex flex-col gap-1 text-[11px]">
@@ -1352,12 +1484,12 @@ function SessionMrs({ ctx }: { ctx: SessionViewContext & PluginApi }) {
                   href={mr.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="truncate font-semibold text-[var(--accent)] hover:underline"
+                  className="min-w-0 truncate font-semibold text-[var(--accent)] hover:underline"
                   data-tip={`GitLab · ${mr.title}`}
                 >
                   {mr.reference} {mr.title}
                 </a>
-                <MrActions mr={mr} env={env} />
+                {env && <MrActions mr={mr} env={env} />}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {mr.draft && (
@@ -1409,20 +1541,47 @@ function GlabMrRail({
   const intervalSec = settings?.refreshIntervalSeconds ?? 120;
   const watchEnabled = settings?.watchMrChanges === true;
 
+  // Latest ctx for the ticks — the effects would otherwise close over a
+  // stale sessions/appState snapshot from their mount render.
+  const watchRef = useRef({ sessions, appState, sessionApi });
+  watchRef.current = { sessions, appState, sessionApi };
+
+  // The one place that fetches: the overview, then every session's branches.
+  const syncSessions = () =>
+    void syncSessionMrs({
+      sessions: watchRef.current.sessions,
+      sessionApi: watchRef.current.sessionApi,
+      hostname: settings?.hostname,
+    });
+  const poll = () => void refreshMrOverview(settings).then(syncSessions);
   useEffect(() => {
-    void refreshMrOverview(settings);
-    const timer = window.setInterval(
-      () => void refreshMrOverview(settings),
-      Math.max(15, intervalSec) * 1000,
-    );
+    poll();
+    const timer = window.setInterval(poll, Math.max(15, intervalSec) * 1000);
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [intervalSec, settings?.hostname]);
 
-  // Latest ctx for the tick — the poll effect would otherwise close over a
-  // stale sessions/appState snapshot from its mount render.
-  const watchRef = useRef({ sessions, appState, sessionApi });
-  watchRef.current = { sessions, appState, sessionApi };
+  // A session switched branch, a session or related folder came or went.
+  const branchKey = useMemo(
+    () =>
+      sessions
+        .flatMap((s) => branchIdentifiers(s).map((i) => `${s.id}|${i.data?.folder}|${i.data?.remote}|${i.value}`))
+        .join('\n'),
+    [sessions],
+  );
+  useEffect(() => {
+    if (data.failure === 'missing') return;
+    const timer = window.setTimeout(syncSessions, 800);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [branchKey, settings?.hostname]);
+
+  // A terminal printed (maybe `glab mr create`): sync soon, throttled.
+  useEffect(() => {
+    syncRequestListeners.add(syncSessions);
+    return () => void syncRequestListeners.delete(syncSessions);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings?.hostname]);
   useEffect(() => {
     if (!watchEnabled || data.status !== 'ready') return;
     void mrWatchTick({ ...watchRef.current, updateAppState, data });
@@ -1948,19 +2107,14 @@ export const glabMrPlugin: SessionViewPlugin = {
     },
     repoRootsSetting('GitLab'),
   ],
-  onSessionOpen: (ctx) => {
-    scheduleSessionRefresh(ctx, true);
-  },
-  onOutput: (ctx, text) => {
-    if (!text) return;
-    scheduleSessionRefresh(ctx);
+  // Sessions fetch nothing themselves — the rail syncs them (see "Sessions' MRs").
+  onOutput: (_ctx, text) => {
+    if (text) requestSessionMrSync();
   },
   onClose: (ctx) => {
-    const timer = sessionTimers.get(ctx.session.id);
-    if (timer !== undefined) window.clearTimeout(timer);
-    sessionTimers.delete(ctx.session.id);
-    sessionLastFetch.delete(ctx.session.id);
-    sessionLastKey.delete(ctx.session.id);
+    for (const key of [...mergedProbeCache.keys()]) {
+      if (key.startsWith(`${ctx.session.id}|`)) mergedProbeCache.delete(key);
+    }
   },
   sessionFields: [
     {
@@ -2021,6 +2175,39 @@ export const glabMrPlugin: SessionViewPlugin = {
         // `showInHeader` is the legacy key so existing plugins.yaml values apply.
         if ((settings?.showInPanel ?? settings?.showInHeader) === false) return null;
         return <SessionMrs ctx={ctx} />;
+      },
+    },
+  ],
+  relatedFolderFields: [
+    {
+      id: 'mr',
+      label: 'GitLab merge request',
+      kind: 'inline',
+      value: ({ folder, folderState }) => {
+        const { mrs = [], merged } = (folderState as RelatedMrState | undefined) ?? {};
+        if (mrs.length === 0) {
+          return merged ? <SessionMergedChip forge="GitLab" icon={<GitMerge className="h-2.5 w-2.5" />} merged={merged} /> : null;
+        }
+        return <SessionMrChip forge="GitLab" icon={<GitMerge className="h-2.5 w-2.5" />} items={mrs} label={folder.name} />;
+      },
+      tip: ({ folder, folderState }) => {
+        const { mrs = [], merged } = (folderState as RelatedMrState | undefined) ?? {};
+        if (mrs.length) return `${mrs[0].reference}: open merge request — ${mrs[0].title}`;
+        return merged ? `${merged.reference}: merged — ${merged.title} (related folder ${folder.name})` : null;
+      },
+      search: ({ folderState }) => {
+        const { mrs = [], merged } = (folderState as RelatedMrState | undefined) ?? {};
+        return [...mrs.flatMap((m) => [m.reference, m.title]), ...(merged ? [merged.reference, merged.title] : [])];
+      },
+    },
+    {
+      id: 'mrs',
+      label: 'GitLab merge requests',
+      kind: 'block',
+      value: ({ folderState }) => {
+        const { mrs = [], merged } = (folderState as RelatedMrState | undefined) ?? {};
+        if (mrs.length) return <SessionMrList mrs={mrs} />;
+        return merged ? <SessionMergedChip forge="GitLab" icon={<GitMerge className="h-2.5 w-2.5" />} merged={merged} /> : null;
       },
     },
   ],

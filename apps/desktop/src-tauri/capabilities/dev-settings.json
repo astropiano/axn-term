@@ -1,0 +1,21 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "dev-settings",
+  "description": "axn-term-hmr control window (axn://localhost/dev-settings): the dev_hmr_* commands and the folder picker only.",
+  "local": true,
+  "windows": [
+    "dev-settings"
+  ],
+  "permissions": [
+    "core:default",
+    "dialog:allow-open",
+    "allow-dev-hmr-status",
+    "allow-dev-hmr-set-repo",
+    "allow-dev-hmr-set-real-state",
+    "allow-dev-hmr-start",
+    "allow-dev-hmr-stop",
+    "allow-dev-hmr-free-port",
+    "allow-dev-hmr-install",
+    "allow-dev-hmr-open-main"
+  ]
+}

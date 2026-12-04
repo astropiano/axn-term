@@ -268,6 +268,16 @@ svg.lucide {
 }
 
 /* Rendered markup inside file-preview tabs (markdown/asciidoc/external). */
+/* Related folders: their title chips and card boxes carry a dashed outline
+   (RelatedFoldersSection, core.relatedChips) — the one visual mark that the
+   information is a related folder's, not the session's own. */
+.axn-related .axn-chip {
+  border-style: dashed;
+}
+.axn-related-box {
+  border: 1px dashed var(--border);
+}
+
 .axn-prose {
   padding: 1rem 1.25rem;
   max-width: 52rem;
