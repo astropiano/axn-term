@@ -226,7 +226,9 @@ export function SubShellView({
         // Agent tabs resume their conversation once the tab has run; the
         // seed `command` only ever runs on the very first spawn.
         command: subShellSpawnCommand(current),
-        shell: settings.defaultShell?.trim() || undefined,
+        shell: session.remote
+          ? undefined /* host's default shell */
+          : settings.defaultShell?.trim() || undefined,
         cwd: current.cwd ?? undefined,
         cols: t.cols,
         rows: t.rows,

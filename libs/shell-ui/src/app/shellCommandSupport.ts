@@ -85,7 +85,7 @@ export function shellTokens(arg: string): string[] {
   return out;
 }
 
-/** `axn-session`/`axn-session create` options — `-w`/`--workspace`, `-n`/`--name`, `--background`, `--create-ws`, `--summary`. */
+/** `axn-session`/`axn-session create` options — `-w`/`--workspace`, `-n`/`--name`, `--background`, `--create-ws`, `--summary`, `--remote`. */
 export const AXN_SESSION_FLAGS = [
   '-w',
   '--workspace',
@@ -95,6 +95,7 @@ export const AXN_SESSION_FLAGS = [
   '--create-ws',
   '--summary',
   '--command',
+  '--remote',
 ] as const;
 
 /** `axn-session set` options — every flag carries a value. */
@@ -132,6 +133,8 @@ export function parseSessionArgs(arg: string): {
   path?: string;
   /** Typed into the new session once its shell has started. */
   command?: string;
+  /** Spawn on the paired remote host instead of this machine. */
+  remote?: boolean;
   error?: string;
 } {
   const opts: {
@@ -142,6 +145,7 @@ export function parseSessionArgs(arg: string): {
     summary?: string;
     path?: string;
     command?: string;
+    remote?: boolean;
   } = {};
   const positional: string[] = [];
   const tokens = shellTokens(arg);
@@ -161,6 +165,8 @@ export function parseSessionArgs(arg: string): {
       else opts.name = value;
     } else if (t === '--background') {
       opts.background = true;
+    } else if (t === '--remote') {
+      opts.remote = true;
     } else if (t === '--create-ws') {
       opts.createWs = true;
     } else {

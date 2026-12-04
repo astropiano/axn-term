@@ -55,6 +55,10 @@
             description="A second paired device must see the app's axn/ mirrored session on the hub" >
         <assert that="contains" value="mirrored session visible" description="Authority published axn/&lt;session&gt; the foreign device can enumerate" />
       </step>
+      <step adapter="axn-term" action="remoteSession"
+            description="axn-session create --remote → a real PTY on the host, output routed back" >
+        <assert that="contains" value="remote session roundtrip" description="Write → host PTY → output round-trip through the routing backend" />
+      </step>
       <step adapter="axn-term" action="hostSidecarStop" description="Stop the sidecar through the app's seam" >
         <assert that="contains" value="stop dispatched" description="Sidecar stopped" />
       </step>
