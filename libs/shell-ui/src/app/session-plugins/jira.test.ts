@@ -50,7 +50,24 @@ describe('parseBoardId', () => {
   });
 });
 
+describe('parseStatusList', () => {
+  it('takes a comma/semicolon/newline list or a YAML list, lowercased and deduplicated', () => {
+    expect(parseStatusList('In Progress, In Review;in progress\nQA')).toEqual(['in progress', 'in review', 'qa']);
+    expect(parseStatusList(['In Progress', ' QA '])).toEqual(['in progress', 'qa']);
+    expect(parseStatusList('')).toEqual([]);
+    expect(parseStatusList(undefined)).toEqual([]);
+  });
+});
+
 describe('jiraConfig', () => {
+  it('reads in-flight-statuses, absent when empty', () => {
+    const some = jiraConfig({ ...base, token: 't', inFlightStatuses: 'In Progress, In Review' });
+    expect(some.ok && some.config.inFlightStatuses).toEqual(['in progress', 'in review']);
+    const none = jiraConfig({ ...base, token: 't' });
+    expect(none.ok && none.config.inFlightStatuses).toBeUndefined();
+  });
+
+
   it('reads the board, and rejects a value that is no board', () => {
     const ok = jiraConfig({ ...base, token: 't', board: 'https://example.atlassian.net/jira/software/c/projects/AIACC/boards/155' });
     expect(ok.ok && ok.config.boardId).toBe('155');
@@ -368,7 +385,7 @@ describe('session tickets', () => {
 });
 
 import { issueToTicket, parseStatusColors, statusColor } from './jira';
-import { parseBoardId } from './jira';
+import { parseBoardId, parseStatusList } from './jira';
 
 describe('status colors', () => {
   it('parses a YAML map and the one-line settings form, dropping bad colors', () => {

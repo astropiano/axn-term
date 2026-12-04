@@ -1,5 +1,5 @@
 import type { PluginSettings, PluginSettingsSection } from '../../pluginSettings';
-import { jiraConfig, jiraRequest, type JiraConfig } from '../jira';
+import { jiraConfig, jiraRequest, statusColor, type JiraConfig } from '../jira';
 import { axnLog } from '../../log';
 import { runCommand } from './exec';
 import type {
@@ -205,6 +205,15 @@ export const jiraProvider: TrackerProvider = {
   settingsKey: (settings) => {
     const r = jiraConfig(settings.jira as PluginSettingsSection | undefined);
     return r.ok ? `${r.config.baseUrl}|${r.config.projectKeys.join(',')}` : '';
+  },
+  isActive: (status, category, settings) => {
+    const r = jiraConfig(settings.jira as PluginSettingsSection | undefined);
+    const listed = r.ok ? r.config.inFlightStatuses : undefined;
+    return listed ? listed.includes(status.trim().toLowerCase()) : category === 'indeterminate';
+  },
+  statusColor: (status, category, settings) => {
+    const r = jiraConfig(settings.jira as PluginSettingsSection | undefined);
+    return r.ok ? statusColor(r.config.statusColors, status, category ?? '') : undefined;
   },
 
   async listBoards(settings) {

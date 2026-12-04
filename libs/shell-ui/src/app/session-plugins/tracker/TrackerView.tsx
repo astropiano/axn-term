@@ -28,6 +28,7 @@ import {
   type BoardRef,
   type ItemDetail,
   type LinkedSession,
+  type StateCategory,
   type TodoEntry,
   type TrackerItem,
   type TrackerProvider,
@@ -157,6 +158,16 @@ export function TrackerView({
     const s = linkedRef.current.get(itemKey)?.[0];
     if (s) selectSessionRef.current(s.id);
   }, []);
+  const isActive = useCallback(
+    (status: string, category: StateCategory | undefined) =>
+      provider?.isActive ? provider.isActive(status, category, settings) : category === 'indeterminate',
+    [provider, settings],
+  );
+  const statusColorOf = useCallback(
+    (status: string, category: StateCategory | undefined) => provider?.statusColor?.(status, category, settings),
+    [provider, settings],
+  );
+  const inboxCtx = useMemo(() => ({ linkedKeys, isActive }), [linkedKeys, isActive]);
   const sessionsFor = useCallback(
     (itemKey: string): LinkedSession[] =>
       (linkedRef.current.get(itemKey) ?? []).map((s) => ({ id: s.id, label: sessionDisplayName(s) })),
@@ -255,7 +266,7 @@ export function TrackerView({
         document.querySelector(`[data-item-key="${CSS.escape(next.key)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       }
     } else if (mode === 'inbox' && todos.data) {
-      const order = inboxShown(todos.data, inboxFilter, filter, linkedKeys).filter((td) => td.itemKey);
+      const order = inboxShown(todos.data, inboxFilter, filter, inboxCtx).filter((td) => td.itemKey);
       const at = order.findIndex((td) => td.id === selected?.todoId);
       const next = order[at < 0 ? 0 : Math.min(order.length - 1, Math.max(0, at + dir))];
       if (next) setSelected({ key: next.itemKey!, todoId: next.id });
@@ -315,7 +326,7 @@ export function TrackerView({
   const markAllDone = async () => {
     if (!confirmAll) return setConfirmAll(true);
     setConfirmAll(false);
-    const list = inboxShown(todos.data ?? [], inboxFilter, filter, linkedKeys);
+    const list = inboxShown(todos.data ?? [], inboxFilter, filter, inboxCtx);
     // A few at a time: fast, without a burst the tracker would throttle.
     for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map((td) => markDone(td)));
   };
@@ -356,7 +367,7 @@ export function TrackerView({
   const sessionsOf = shownItem ? (linked.get(shownItem.key) ?? []) : [];
 
   const unreadCount = (todos.data ?? []).filter((x) => x.unread).length;
-  const counts = (f: InboxFilter) => (todos.data ?? []).filter((x) => inboxIn(x, f, linkedKeys)).length;
+  const counts = (f: InboxFilter) => (todos.data ?? []).filter((x) => inboxIn(x, f, inboxCtx)).length;
   const reloading = mode === 'board' ? board.loading || boards.loading : todos.loading;
   // Pages still arriving for a board on screen (first load of a big board).
   const boardFilling = board.loading && !!board.data?.truncated;
@@ -528,11 +539,11 @@ export function TrackerView({
             ]}
           />
           <span className="flex-1" />
-          {provider.markTodoDone && inboxShown(todos.data ?? [], inboxFilter, filter, linkedKeys).length > 0 && (
+          {provider.markTodoDone && inboxShown(todos.data ?? [], inboxFilter, filter, inboxCtx).length > 0 && (
             <button type="button" className={confirmAll ? secondaryButtonClass : quietButtonClass} onClick={() => void markAllDone()}>
               <CheckCheck className="h-3.5 w-3.5" />
               {confirmAll
-                ? t`Mark ${inboxShown(todos.data ?? [], inboxFilter, filter, linkedKeys).length} done?`
+                ? t`Mark ${inboxShown(todos.data ?? [], inboxFilter, filter, inboxCtx).length} done?`
                 : t`Mark all done`}
             </button>
           )}
@@ -566,6 +577,7 @@ export function TrackerView({
                   onOpen={openItem}
                   onHover={onHover}
                   onJump={jumpToItem}
+                  statusColor={statusColorOf}
                 />
               ) : (
                 <BoardView
@@ -604,6 +616,8 @@ export function TrackerView({
                 doneIds={done}
                 canDone={!!provider.markTodoDone}
                 linkedKeys={linkedKeys}
+                isActive={isActive}
+                statusColor={statusColorOf}
                 sessionsOf={sessionsFor}
                 onJump={(id) => selectSession(id)}
                 onOpen={(td) =>

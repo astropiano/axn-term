@@ -33,16 +33,26 @@ describe('in flight', () => {
 
   it('is in progress in the tracker, or worked on by a session', () => {
     const linked = new Set(['A-3']);
-    expect(list.map((t) => inFlight(t, linked))).toEqual([false, true, true, false]);
-    expect(list.filter((t) => inboxIn(t, 'inflight', linked)).map((t) => t.id)).toEqual(['A-2', 'A-3']);
+    expect(list.map((t) => inFlight(t, { linkedKeys: linked }))).toEqual([false, true, true, false]);
+    expect(list.filter((t) => inboxIn(t, 'inflight', { linkedKeys: linked })).map((t) => t.id)).toEqual(['A-2', 'A-3']);
     expect(inboxIn(list[0], 'all')).toBe(true);
   });
 
   it('lists the ones with a session first, then the newest', () => {
-    const shown = inboxShown(list, 'inflight', '', new Set(['A-3']));
+    const shown = inboxShown(list, 'inflight', '', { linkedKeys: new Set(['A-3']) });
     expect(shown.map((t) => t.id)).toEqual(['A-3', 'A-2']);
     // the All tab keeps unread first, then newest, and ignores sessions: A-3 is the newest
-    expect(inboxShown(list, 'all', '', new Set(['A-2'])).map((t) => t.id)).toEqual(['A-3', 'A-1', 'A-2', 'A-4']);
+    expect(inboxShown(list, 'all', '', { linkedKeys: new Set(['A-2']) }).map((t) => t.id)).toEqual(['A-3', 'A-1', 'A-2', 'A-4']);
+  });
+
+  it('lets the tracker say which statuses are in progress', () => {
+    const two = [todo('B-1', { category: 'indeterminate', status: 'In Progress' }), todo('B-2', { category: 'indeterminate', status: 'Integrated' })];
+    // by default the whole "in progress" category counts, Integrated included
+    expect(inboxShown(two, 'inflight', '').map((t) => t.id)).toEqual(['B-1', 'B-2']);
+    // a configured list narrows it; a session still makes a ticket in flight
+    const isActive = (status: string) => status === 'In Progress';
+    expect(inboxShown(two, 'inflight', '', { isActive }).map((t) => t.id)).toEqual(['B-1']);
+    expect(inboxShown(two, 'inflight', '', { isActive, linkedKeys: new Set(['B-2']) }).map((t) => t.id)).toEqual(['B-2', 'B-1']);
   });
 
   it('finds a to-do by key, status or type', () => {
@@ -139,6 +149,8 @@ describe('InboxView', () => {
     const text = host.textContent ?? '';
     expect(text).toContain('PAY-9');
     expect(text).toContain('In Progress');
+    // the status is the session panel's chip, not plain text
+    expect(host.querySelector('.axn-chip')?.textContent).toBe('In Progress');
     // the project prefix of the key is not repeated on the second line
     expect(text).not.toMatch(/Assigned\s*·\s*PAY(?!-)/);
     const chip = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('payments · claude'))!;

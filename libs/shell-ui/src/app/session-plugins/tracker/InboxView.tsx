@@ -1,12 +1,20 @@
 import { t } from '@lingui/core/macro';
 import { Check, ExternalLink, SquareTerminal } from 'lucide-react';
 import { ghostButtonClass } from '../../chromeStyles';
-import { shortAge, type LinkedSession, type TodoEntry, type TodoReason } from './model';
-import { Skeleton, StatusDot, todoIcon } from './parts';
+import { shortAge, type LinkedSession, type StateCategory, type TodoEntry, type TodoReason } from './model';
+import { Skeleton, StatusPill, todoIcon } from './parts';
 
 export type InboxFilter = 'all' | 'inflight' | 'review' | 'assigned' | 'mentioned' | 'other';
 
 const NO_KEYS: ReadonlySet<string> = new Set();
+
+/** What the Inbox knows beyond the to-dos: the sessions' items and what the tracker calls in progress. */
+export interface InboxContext {
+  /** Item keys a session works on. */
+  linkedKeys?: ReadonlySet<string>;
+  /** Whether a status is in progress (default: the "in progress" category). */
+  isActive?: (status: string, category: StateCategory | undefined) => boolean;
+}
 
 const GROUP: Record<TodoReason, InboxFilter> = {
   review_requested: 'review',
@@ -23,14 +31,16 @@ const GROUP: Record<TodoReason, InboxFilter> = {
 export const inboxGroup = (todo: TodoEntry): InboxFilter => GROUP[todo.reason];
 
 /** In flight: in progress in the tracker, or a session works on it. */
-export function inFlight(todo: TodoEntry, linkedKeys: ReadonlySet<string>): boolean {
-  return todo.category === 'indeterminate' || (!!todo.itemKey && linkedKeys.has(todo.itemKey));
+export function inFlight(todo: TodoEntry, ctx: InboxContext = {}): boolean {
+  if (todo.itemKey && ctx.linkedKeys?.has(todo.itemKey)) return true;
+  if (ctx.isActive && todo.status !== undefined) return ctx.isActive(todo.status, todo.category);
+  return todo.category === 'indeterminate';
 }
 
 /** Whether `todo` belongs under `filter`. */
-export function inboxIn(todo: TodoEntry, filter: InboxFilter, linkedKeys: ReadonlySet<string> = NO_KEYS): boolean {
+export function inboxIn(todo: TodoEntry, filter: InboxFilter, ctx: InboxContext = {}): boolean {
   if (filter === 'all') return true;
-  return filter === 'inflight' ? inFlight(todo, linkedKeys) : inboxGroup(todo) === filter;
+  return filter === 'inflight' ? inFlight(todo, ctx) : inboxGroup(todo) === filter;
 }
 
 export function reasonLabel(reason: TodoReason): string {
@@ -100,6 +110,7 @@ function Row({
   showRef,
   sessions,
   reserveSessions,
+  statusColor,
   onOpen,
   onDone,
   onBrowser,
@@ -114,6 +125,8 @@ function Row({
   sessions: LinkedSession[];
   /** Some row has sessions: every row keeps the column, so the right edge lines up. */
   reserveSessions: boolean;
+  /** The configured colour of a status (Jira `status-colors`); absent = the category's tone. */
+  statusColor?: (status: string, category: StateCategory | undefined) => string | undefined;
   onOpen: () => void;
   onDone: () => void;
   onBrowser?: () => void;
@@ -128,19 +141,11 @@ function Row({
         selected ? 'bg-[var(--fill-accent)]' : 'hover:bg-[var(--fill-1)]'
       } ${done ? 'opacity-40' : ''}`}
     >
-      {/* Unread: a dot of its own — unless the status dot in front already says it. */}
-      {!todo.category && (
-        <span
-          aria-hidden
-          className={`absolute left-2 top-[15px] h-1.5 w-1.5 rounded-full ${todo.unread && !done ? 'bg-[var(--accent)]' : 'bg-transparent'}`}
-        />
-      )}
+      <span
+        aria-hidden
+        className={`absolute left-2 top-[15px] h-1.5 w-1.5 rounded-full ${todo.unread && !done ? 'bg-[var(--accent)]' : 'bg-transparent'}`}
+      />
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-start gap-2.5 py-2 text-left focus-visible:outline-none">
-        {todo.category && (
-          <span className="flex h-5 shrink-0 items-center">
-            <StatusDot category={todo.category} status={todo.status} />
-          </span>
-        )}
         <span className="mt-0.5 flex h-5 shrink-0 items-center">{todoIcon(todo)}</span>
         {showRef && (
           <span
@@ -173,10 +178,8 @@ function Row({
           </span>
         </span>
         {todo.status !== undefined && (
-          <span className="flex h-5 w-[7.5rem] shrink-0 items-center text-[11px] text-[var(--text-secondary)]">
-            <span className="truncate" data-tip={todo.status}>
-              {todo.status}
-            </span>
+          <span className="flex h-5 w-[8.5rem] shrink-0 items-center">
+            <StatusPill status={todo.status} category={todo.category} color={todo.status ? statusColor?.(todo.status, todo.category) : undefined} />
           </span>
         )}
         <span className="w-8 shrink-0 text-right text-[11px] leading-5 tabular-nums text-[var(--text-tertiary)]">{shortAge(todo.updatedAt)}</span>
@@ -210,12 +213,13 @@ export function inboxShown(
   todos: TodoEntry[],
   filter: InboxFilter,
   text: string,
-  linkedKeys: ReadonlySet<string> = NO_KEYS,
+  ctx: InboxContext = {},
 ): TodoEntry[] {
   const q = text.trim().toLowerCase();
+  const linkedKeys = ctx.linkedKeys ?? NO_KEYS;
   const linked = (td: TodoEntry) => Number(!!td.itemKey && linkedKeys.has(td.itemKey));
   return todos
-    .filter((td) => inboxIn(td, filter, linkedKeys))
+    .filter((td) => inboxIn(td, filter, ctx))
     .filter(
       (td) =>
         !q ||
@@ -254,6 +258,8 @@ export function InboxView({
   doneIds,
   canDone,
   linkedKeys = NO_KEYS,
+  isActive,
+  statusColor,
   sessionsOf,
   onOpen,
   onDone,
@@ -268,6 +274,8 @@ export function InboxView({
   canDone: boolean;
   /** Item keys a session works on (marks In flight and the session chips). */
   linkedKeys?: ReadonlySet<string>;
+  isActive?: InboxContext['isActive'];
+  statusColor?: (status: string, category: StateCategory | undefined) => string | undefined;
   sessionsOf?: (itemKey: string) => LinkedSession[];
   onOpen: (todo: TodoEntry) => void;
   onDone: (todo: TodoEntry) => void;
@@ -275,7 +283,7 @@ export function InboxView({
   /** Go to a session. */
   onJump?: (sessionId: string) => void;
 }) {
-  const shown = inboxShown(todos, filter, text, linkedKeys);
+  const shown = inboxShown(todos, filter, text, { linkedKeys, isActive });
   if (shown.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-1 p-8 text-center">
@@ -309,6 +317,7 @@ export function InboxView({
           showRef={showRef}
           sessions={sessionsFor(td)}
           reserveSessions={reserveSessions}
+          statusColor={statusColor}
           onOpen={() => onOpen(td)}
           onDone={() => onDone(td)}
           onBrowser={td.url ? () => onBrowser(td.url!) : undefined}

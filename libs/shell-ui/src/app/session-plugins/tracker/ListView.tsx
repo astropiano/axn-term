@@ -1,8 +1,8 @@
 import { memo, useMemo } from 'react';
 import { t } from '@lingui/core/macro';
-import { boardColumns, matchesFilter, shortAge, sortItems, type Board, type FilterTerm, type SortOrder, type TrackerItem } from './model';
+import { boardColumns, matchesFilter, shortAge, sortItems, type Board, type FilterTerm, type SortOrder, type StateCategory, type TrackerItem } from './model';
 import { useIncremental } from './incremental';
-import { AvatarStack, LabelPill, SessionJump, Skeleton, StatusDot, itemIcon } from './parts';
+import { AvatarStack, LabelPill, SessionJump, Skeleton, StatusPill, itemIcon } from './parts';
 
 /**
  * The board as one flat, full-width list — for boards too big to scan as
@@ -19,11 +19,13 @@ const ItemRow = memo(function ItemRow({
   onOpen,
   onHover,
   onJump,
+  statusColor,
 }: {
   item: TrackerItem;
   selected: boolean;
   linked: boolean;
   pending: boolean;
+  statusColor?: (status: string, category: StateCategory | undefined) => string | undefined;
   onOpen: (item: TrackerItem) => void;
   onHover?: (item: TrackerItem) => void;
   /** Go to the session working on this item. */
@@ -36,11 +38,10 @@ const ItemRow = memo(function ItemRow({
       onPointerEnter={onHover ? () => onHover(item) : undefined}
       aria-pressed={selected}
       data-item-key={item.key}
-      className={`grid h-9 w-full shrink-0 grid-cols-[8px_16px_132px_minmax(0,1fr)_auto_112px_64px_40px] items-center gap-3 rounded-[var(--radius-md)] px-3 text-left [contain:strict] focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--accent)] ${
+      className={`grid h-9 w-full shrink-0 grid-cols-[16px_132px_minmax(0,1fr)_auto_128px_64px_40px] items-center gap-3 rounded-[var(--radius-md)] px-3 text-left [contain:strict] focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--accent)] ${
         selected ? 'bg-[var(--fill-accent)]' : 'hover:bg-[var(--fill-1)]'
       } ${pending ? 'opacity-60' : ''}`}
     >
-      <StatusDot category={item.category} status={item.status} />
       {itemIcon(item, 'h-3.5 w-3.5')}
       <span className="truncate font-mono text-[11px] text-[var(--text-tertiary)]">{item.ref}</span>
       <span className="flex min-w-0 items-center gap-2">
@@ -61,8 +62,8 @@ const ItemRow = memo(function ItemRow({
         ))}
         {item.labels.length > 3 && <span className="shrink-0 text-[11px] text-[var(--text-tertiary)]">+{item.labels.length - 3}</span>}
       </span>
-      <span className="truncate text-[11px] text-[var(--text-secondary)]" data-tip={item.status}>
-        {item.status}
+      <span className="flex min-w-0">
+        <StatusPill status={item.status} category={item.category} color={item.status ? statusColor?.(item.status, item.category) : undefined} />
       </span>
       <span className="flex justify-end">
         <AvatarStack users={item.assignees} />
@@ -98,6 +99,7 @@ export function ListView({
   onOpen,
   onHover,
   onJump,
+  statusColor,
 }: {
   board: Board;
   terms: FilterTerm[];
@@ -110,6 +112,8 @@ export function ListView({
   onOpen: (item: TrackerItem) => void;
   onHover?: (item: TrackerItem) => void;
   onJump?: (itemKey: string) => void;
+  /** The configured colour of a status (Jira `status-colors`); absent = the category's tone. */
+  statusColor?: (status: string, category: StateCategory | undefined) => string | undefined;
 }) {
   const rows = useMemo(() => {
     // Column order first (the board's, empty columns drop out), then the
@@ -141,6 +145,7 @@ export function ListView({
             onOpen={onOpen}
             onHover={onHover}
             onJump={onJump}
+            statusColor={statusColor}
           />
         ))}
         {more && <div key={limit} ref={sentinel} className="h-px" aria-hidden />}

@@ -181,6 +181,10 @@ export interface TrackerProvider {
   enabled(settings: PluginSettings): boolean;
   /** Fingerprint of the settings a cached result was fetched under. */
   settingsKey?(settings: PluginSettings): string;
+  /** Whether a status counts as in progress for the Inbox's In flight tab; absent = the "in progress" category. */
+  isActive?(status: string, category: StateCategory | undefined, settings: PluginSettings): boolean;
+  /** The configured chip colour of a status (Jira `status-colors`); absent = the category's own tone. */
+  statusColor?(status: string, category: StateCategory | undefined, settings: PluginSettings): string | undefined;
 
   listBoards?(settings: PluginSettings): Promise<BoardRef[]>;
   /**

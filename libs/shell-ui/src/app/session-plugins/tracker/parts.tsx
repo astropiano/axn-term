@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { SessionIconGlyph } from '../../iconGlyph';
 import { useIconBag } from '../../iconModel';
+import { StatusChip } from '../../StatusChip';
+import { TONE_BY_CATEGORY } from '../jira';
 import {
   Bell,
   Bookmark,
@@ -119,19 +121,17 @@ export function IssueTypeIcon({
 }
 
 /**
- * The status dot in front of a row — the docker / MR-row pattern: a small
- * dot coloured by the status category, the status name as its tooltip.
+ * An item's status as the chip the session panel already uses for a Jira
+ * ticket (`StatusChip`): the status category's tone — to do gray, in progress
+ * yellow, done green — or the colour configured for that status
+ * (`status-colors`, via the provider's `statusColor`).
  */
-export function StatusDot({ category, status }: { category?: StateCategory; status?: string }) {
-  if (!category) return <span className="h-2 w-2 shrink-0" aria-hidden />;
+export function StatusPill({ status, category, color }: { status?: string; category?: StateCategory; color?: string }) {
+  if (!status) return null;
   return (
-    <span
-      className="h-2 w-2 shrink-0 rounded-full"
-      style={{ background: CATEGORY_COLOR[category] }}
-      data-tip={status}
-      role={status ? 'img' : undefined}
-      aria-label={status}
-    />
+    <StatusChip tone={TONE_BY_CATEGORY[category ?? ''] ?? 'neutral'} color={color} tip={status}>
+      <span className="truncate">{status}</span>
+    </StatusChip>
   );
 }
 

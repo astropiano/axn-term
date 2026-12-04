@@ -358,6 +358,20 @@ describe('jira', () => {
     expect(meta['col:1']).toBe('3,4');
   });
 
+  it('says which statuses are in progress and how to colour them', () => {
+    const base = { jira: { ...settings.jira } };
+    // default: the "in progress" category
+    expect(jiraProvider.isActive!('Integrated', 'indeterminate', base)).toBe(true);
+    expect(jiraProvider.isActive!('To Do', 'new', base)).toBe(false);
+    // a configured list wins over the category
+    const listed = { jira: { ...settings.jira, inFlightStatuses: 'In Progress, In Review', statusColors: 'Integrated: blue' } };
+    expect(jiraProvider.isActive!('Integrated', 'indeterminate', listed)).toBe(false);
+    expect(jiraProvider.isActive!('in review', 'indeterminate', listed)).toBe(true);
+    // status-colors: the status name first, else nothing (the category tone applies)
+    expect(jiraProvider.statusColor!('Integrated', 'indeterminate', listed)).toBe('blue');
+    expect(jiraProvider.statusColor!('QA', 'indeterminate', listed)).toBeUndefined();
+  });
+
   it('lists only the configured board, asking Jira for just that one', async () => {
     const one = { jira: { ...settings.jira, projectKeys: 'ABC, MGNL', board: 'https://acme.atlassian.net/jira/software/c/projects/ABC/boards/155' } };
     const calls = stubExec([[/board\/155/, `${JSON.stringify({ id: 155, name: 'ABC board', location: { projectKey: 'ABC' } })}\n200`]]);

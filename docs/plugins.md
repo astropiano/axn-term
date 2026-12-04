@@ -554,16 +554,20 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   `GET /rest/agile/1.0/board?projectKeyOrId=…`, one request per key; a key
   Jira rejects is skipped with a log line (all rejected → an error naming
   each key), so one stale key does not empty the Board tab.
-  Rows (Inbox, List, board cards) lead with the issue key, a status dot
-  (the status category's colour, the status name as tooltip — the docker /
-  MR-row pattern) and the issue type's icon. The type icons are built in for
+  Rows (Inbox, List, board cards) show the issue key and the issue type's
+  icon; Inbox and List show the status as the same `StatusChip` the session
+  panel uses for a ticket (the category's tone — to do gray, in progress
+  yellow, done green — or the `status-colors` entry). The type icons are built in for
   the usual Jira types (Bug, Story, Task, Epic, Sub-task, Improvement, New
   Feature, Incident, Spike) and overridden per type in the icon bag
   (`customIcons` in config.yaml): `ticket.<type>` (lower case, non-letters
   as `-`: `ticket.bug`, `ticket.new-feature`) → a Lucide name or an inline
   `<svg>`; a type with neither falls back to the generic issue glyph. The
-  Inbox has an **In flight** tab — issues in progress in Jira plus those a
-  session works on (branch or name names the key); a session working on an
+  Inbox has an **In flight** tab — issues in progress in Jira (every status
+  of the "in progress" category, or just the ones in `in-flight-statuses`,
+  e.g. `In Progress, In Review`, when a workflow has states such as
+  Integrated in that category) plus those a session works on (branch or name
+  names the key); a session working on an
   item shows as a chip (Inbox) or a terminal icon (List, board card) that
   goes to that session. The List is a flat, full-width list in board order
   (no collapsible status groups).
