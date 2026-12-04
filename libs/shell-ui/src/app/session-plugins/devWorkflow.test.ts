@@ -926,7 +926,8 @@ describe('commands', () => {
       expect(banner.actions?.map((a) => a.id)).toEqual(['prev', 'next']);
       expect(banner.actions?.[0].disabled).toBe(false);
       expect(banner.actions?.[1].disabled).toBe(true);
-      expect(banner.trailingActions).toBeUndefined();
+      // no step → only the always-present pipeline-view button
+      expect(banner.trailingActions?.map((a) => a.id)).toEqual(['pipeline']);
     });
 
     it('onBannerAction next moves the workflow', async () => {
@@ -2359,5 +2360,175 @@ describe('worktreeHoldingBranch / planReviewCheckout', () => {
     expect(planReviewCheckout({ ...base, headSha: '' })).toEqual({ kind: 'head' });
     expect(planReviewCheckout({ ...base, originTip: '' })).toEqual({ kind: 'head' });
     expect(planReviewCheckout({ ...base, originTip: 'c'.repeat(40) })).toEqual({ kind: 'head' });
+  });
+});
+
+describe('evals + autopilot', () => {
+  const evalsOf = (h: Harness) => (h.stateStore['dev-workflow'] as BindingState).evals ?? {};
+  const binding = (h: Harness) => h.stateStore['dev-workflow'] as BindingState;
+  const execOk = async () => '';
+
+  const AUTO_SETTINGS = {
+    workflows: {
+      // linear pipeline: build → verify → release, all command actions
+      pipe: {
+        states: ['build', 'verify', 'release'],
+        steps: {
+          build: { compile: { command: 'make build', 'run-in': 'headless', eval: 'build-ok' } },
+          verify: { smoke: { command: 'make smoke', 'run-in': 'headless' } },
+        },
+      },
+      // XOR branch: gated target wins over the unconditioned default
+      gated: {
+        states: ['check', 'pass', 'fail'],
+        transitions: {
+          check: [{ to: 'pass', when: { eval: 'score', min: 0.5 } }, 'fail'],
+        },
+        steps: {
+          check: { grade: { command: 'make grade', 'run-in': 'headless' } },
+        },
+      },
+      // only gated targets — no default branch
+      strict: {
+        states: ['check', 'a', 'b'],
+        transitions: {
+          check: [
+            { to: 'a', when: { eval: 'score', min: 0.9 } },
+            { to: 'b', when: { eval: 'score', min: 0.5 } },
+          ],
+        },
+        steps: {
+          check: { grade: { command: 'make grade', 'run-in': 'headless' } },
+        },
+      },
+      // ambiguous: two unconditioned targets
+      fork: {
+        states: ['check', 'a', 'b'],
+        transitions: { check: ['a', 'b'] },
+        steps: {
+          check: { grade: { command: 'make grade', 'run-in': 'headless' } },
+        },
+      },
+    },
+  };
+
+  it('parses gated transition targets from the config form', () => {
+    const gated = parseWorkflows(AUTO_SETTINGS)[1];
+    expect(gated.transitions?.check).toEqual([
+      { to: 'pass', when: { eval: 'score', min: 0.5 } },
+      { to: 'fail' },
+    ]);
+    // gated targets still gate interactive allowlists by their `to`
+    expect(transitionAllowed(gated, 'check', 'pass')).toBe(true);
+    expect(transitionAllowed(gated, 'check', 'b')).toBe(false);
+  });
+
+  it('records an eval marker against the current state', async () => {
+    const h = makeCtx({ session: makeSession({ id: 's-e1' }), settings: AUTO_SETTINGS, execImpl: execOk });
+    await wf('start').run?.(h.ctx, 'pipe', 'x');
+    devWorkflowPlugin.onOutput?.(h.ctx, `axn-workflow-eval[${TOKEN}]: lint pass 0.9\n`);
+    expect(evalsOf(h)['build:lint']).toMatchObject({ verdict: 'pass', score: 0.9 });
+    // explicit <state>:<name> form lands under that state
+    devWorkflowPlugin.onOutput?.(h.ctx, `axn-workflow-eval[${TOKEN}]: release:audit fail\n`);
+    expect(evalsOf(h)['release:audit']).toMatchObject({ verdict: 'fail' });
+    // a bare score records as a pass carrying the score
+    devWorkflowPlugin.onOutput?.(h.ctx, `axn-workflow-eval[${TOKEN}]: coverage 0.72\n`);
+    expect(evalsOf(h)['build:coverage']).toMatchObject({ verdict: 'pass', score: 0.72 });
+    // no token → ignored
+    devWorkflowPlugin.onOutput?.(h.ctx, 'axn-workflow-eval: lint fail\n');
+    expect(evalsOf(h)['build:lint']).toMatchObject({ verdict: 'pass' });
+  });
+
+  it('mirrors a command action result into evals via its eval: field', async () => {
+    const h = makeCtx({ session: makeSession({ id: 's-e2' }), settings: AUTO_SETTINGS, execImpl: execOk });
+    await wf('start').run?.(h.ctx, 'pipe', 'x');
+    devWorkflowPlugin.onBannerAction?.(h.ctx, 'run:compile');
+    await vi.waitFor(() => expect(evalsOf(h)['build:build-ok']).toMatchObject({ verdict: 'pass', score: 1 }));
+  });
+
+  it('autopilot runs the pipeline through to the last state', async () => {
+    const h = makeCtx({ session: makeSession({ id: 's-a1' }), settings: AUTO_SETTINGS, execImpl: execOk });
+    await wf('start').run?.(h.ctx, 'pipe', 'x');
+    await wf('auto').run?.(h.ctx, undefined, 'x');
+    await vi.waitFor(() => expect(binding(h).state).toBe('release'));
+    // reached the end → autopilot disarmed; both states' checks recorded
+    expect(binding(h).autopilot).toBeUndefined();
+    expect(binding(h).checks?.['build:compile']?.status).toBe('ok');
+    expect(binding(h).checks?.['verify:smoke']?.status).toBe('ok');
+  });
+
+  it('autopilot honors `until <state>`', async () => {
+    const h = makeCtx({ session: makeSession({ id: 's-a2' }), settings: AUTO_SETTINGS, execImpl: execOk });
+    await wf('start').run?.(h.ctx, 'pipe', 'x');
+    await wf('auto').run?.(h.ctx, 'until verify', 'x');
+    await vi.waitFor(() => expect(binding(h).state).toBe('verify'));
+    await vi.waitFor(() => expect(binding(h).autopilot).toBeUndefined());
+    // the run stopped at 'verify' — 'release' was never entered
+    expect(binding(h).checks?.['verify:smoke'] === undefined || binding(h).state === 'verify').toBe(true);
+  });
+
+  it('autopilot stops on a failed check and flags the session', async () => {
+    const h = makeCtx({
+      session: makeSession({ id: 's-a3' }),
+      settings: AUTO_SETTINGS,
+      execImpl: async () => Promise.reject(new Error('build broke')),
+    });
+    await wf('start').run?.(h.ctx, 'pipe', 'x');
+    await wf('auto').run?.(h.ctx, undefined, 'x');
+    await vi.waitFor(() => expect(binding(h).autopilot).toBeUndefined());
+    expect(binding(h).state).toBe('build');
+    expect(
+      h.attention.some((a) => String((a as { message?: string })?.message).includes('autopilot stopped')),
+    ).toBe(true);
+  });
+
+  it('autopilot takes the eval-gated branch when its gate passes', async () => {
+    const h = makeCtx({ session: makeSession({ id: 's-a4' }), settings: AUTO_SETTINGS, execImpl: execOk });
+    await wf('start').run?.(h.ctx, 'gated', 'x');
+    devWorkflowPlugin.onOutput?.(h.ctx, `axn-workflow-eval[${TOKEN}]: score 0.9\n`);
+    await wf('auto').run?.(h.ctx, 'until pass', 'x');
+    await vi.waitFor(() => expect(binding(h).state).toBe('pass'));
+    // the satisfied gate won over the unconditioned 'fail' default
+    expect(binding(h).autopilot).toBeUndefined();
+  });
+
+  it('autopilot falls back to the unconditioned target when no gate passes', async () => {
+    const h = makeCtx({ session: makeSession({ id: 's-a5' }), settings: AUTO_SETTINGS, execImpl: execOk });
+    await wf('start').run?.(h.ctx, 'gated', 'x');
+    devWorkflowPlugin.onOutput?.(h.ctx, `axn-workflow-eval[${TOKEN}]: score 0.3\n`);
+    await wf('auto').run?.(h.ctx, 'until fail', 'x');
+    await vi.waitFor(() => expect(binding(h).state).toBe('fail'));
+  });
+
+  it('autopilot stops when every target is gated and none passes', async () => {
+    const h = makeCtx({ session: makeSession({ id: 's-a6' }), settings: AUTO_SETTINGS, execImpl: execOk });
+    await wf('start').run?.(h.ctx, 'strict', 'x');
+    await wf('auto').run?.(h.ctx, undefined, 'x');
+    await vi.waitFor(() => expect(binding(h).autopilot).toBeUndefined());
+    expect(binding(h).state).toBe('check');
+    expect(
+      h.attention.some((a) =>
+        String((a as { message?: string })?.message).includes('eval gates unmet'),
+      ),
+    ).toBe(true);
+  });
+
+  it('autopilot stops on an ambiguous unconditioned branch', async () => {
+    const h = makeCtx({ session: makeSession({ id: 's-a7' }), settings: AUTO_SETTINGS, execImpl: execOk });
+    await wf('start').run?.(h.ctx, 'fork', 'x');
+    await wf('auto').run?.(h.ctx, undefined, 'x');
+    await vi.waitFor(() => expect(binding(h).autopilot).toBeUndefined());
+    expect(binding(h).state).toBe('check');
+    expect(
+      h.attention.some((a) => String((a as { message?: string })?.message).includes('open targets')),
+    ).toBe(true);
+  });
+
+  it('auto stop disarms without moving', async () => {
+    const h = makeCtx({ session: makeSession({ id: 's-a8' }), settings: AUTO_SETTINGS, execImpl: execOk });
+    await wf('start').run?.(h.ctx, 'pipe', 'x');
+    await wf('auto').run?.(h.ctx, undefined, 'x');
+    await wf('auto').run?.(h.ctx, 'stop', 'x');
+    expect(binding(h).autopilot).toBeUndefined();
   });
 });

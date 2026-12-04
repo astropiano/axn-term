@@ -140,7 +140,7 @@ import { broadcastSet, useBroadcastSet } from './broadcastSet';
 import { installDropGuard } from './dropGuard';
 import type { AgentCli, EditorTab, SessionAttention, SessionMainView, ShellSession, WindowState } from '../types';
 import type { AppSettings } from '../themes';
-import type { PluginConfirmRequest, SessionViewPlugin } from './session-plugins/plugin';
+import type { PluginConfirmRequest, SessionTabRequest, SessionViewPlugin } from './session-plugins/plugin';
 import { pushSandboxViewData, sandboxRuntime, syncSandboxes } from './session-plugins/sandbox';
 import {
   dropHookSpec,
@@ -773,13 +773,30 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
   const openSessionTab = useCallback(
     (
       sessionId: string,
-      tab: {
-        path: string;
-        kind: 'editor' | 'browser' | 'preview' | 'git';
-        base?: string;
-        selectFile?: string;
-      },
+      tab: SessionTabRequest,
     ) => {
+      // Plugin tabs are identified by plugin+view, not a filesystem path —
+      // reopening the same view just (re)activates its tab.
+      if (tab.kind === 'plugin') {
+        const newId = `pl-${crypto.randomUUID()}`;
+        updateSessionWith(sessionId, (session) => {
+          const editors = session.editors ?? [];
+          const existing = editors.find(
+            (e) => e.kind === 'plugin' && e.plugin === tab.plugin && e.view === tab.view,
+          );
+          const id = existing?.id ?? newId;
+          return {
+            editors: existing
+              ? editors
+              : [
+                  ...editors,
+                  { id, path: '', kind: 'plugin' as const, plugin: tab.plugin, view: tab.view, label: tab.label },
+                ],
+            activeTab: tab.activate === false ? session.activeTab : id,
+          };
+        });
+        return;
+      }
       const prefix =
         tab.kind === 'browser'
           ? 'br'
@@ -2740,7 +2757,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
   const moveTabToPlugin = useCallback(
     (session: ShellSession, tabId: string, pluginId: string) => {
       const tab = (session.editors ?? []).find((e) => e.id === tabId);
-      if (!tab || tab.kind === 'shell' || tab.kind === 'git') return;
+      if (!tab || tab.kind === 'shell' || tab.kind === 'git' || tab.kind === 'plugin') return;
       updateSessionWith(session.id, (latest) => {
         const patch: Partial<ShellSession> = {
           editors: (latest.editors ?? []).filter((e) => e.id !== tabId),
@@ -3017,6 +3034,19 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
                         }
                         onUpdateTab={(patch) => updateEditorTab(session.id, ed.id, patch)}
                       />
+                    ) : ed.kind === 'plugin' ? (
+                      (() => {
+                        const plugin = getSessionViewPlugins().find((p) => p.id === ed.plugin);
+                        return plugin?.renderSessionTab ? (
+                          plugin.renderSessionTab(buildPluginApi(session, plugin), ed)
+                        ) : (
+                          <div className="flex h-full items-center justify-center text-sm text-[var(--text-secondary)]">
+                            <Trans>
+                              Plugin '{ed.plugin}' does not render this tab
+                            </Trans>
+                          </div>
+                        );
+                      })()
                     ) : (
                       <EditorView
                         ref={(handle) => registerEditor(ed.id, handle)}
@@ -3715,10 +3745,12 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
           }
           moveTargets={
             tabMenu.session
-              ? // Sub-shell, acp chat and git inspect tabs stay bound to their session.
+              ? // Sub-shell, acp chat, git inspect and plugin-rendered tabs
+                // stay bound to their session.
                 tabMenu.tab.kind === 'shell' ||
                   tabMenu.tab.kind === 'acp' ||
-                  tabMenu.tab.kind === 'git'
+                  tabMenu.tab.kind === 'git' ||
+                  tabMenu.tab.kind === 'plugin'
                 ? []
                 : enabledPlugins
                     .filter((p) => p.hostsTabs && p.renderView)

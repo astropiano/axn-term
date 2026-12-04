@@ -51,7 +51,7 @@ msgid "{0} running {1} will be terminated"
 msgstr "実行中の{1} {0} 件が終了されます"
 
 #. placeholder {0}: bulkIds!.length
-#: libs/shell-ui/src/app/SessionPanel.tsx:898
+#: libs/shell-ui/src/app/SessionPanel.tsx:895
 msgid "{0} sessions selected"
 msgstr "{0} 個のセッションを選択中"
 
@@ -59,7 +59,7 @@ msgstr "{0} 個のセッションを選択中"
 msgid "{agent} is running in the main checkout — isolate it in a worktree?"
 msgstr "{agent} がメインチェックアウトで実行中 — worktree に隔離しますか？"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2485
+#: libs/shell-ui/src/app/SessionPanel.tsx:2479
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount} 件待機中"
 
@@ -99,8 +99,8 @@ msgstr "{min}分前"
 msgid "{n} files"
 msgstr "{n} ファイル"
 
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:140
-#: libs/shell-ui/src/app/ShellApp.tsx:3580
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:144
+#: libs/shell-ui/src/app/ShellApp.tsx:3610
 msgid "{name} · diagram {n}"
 msgstr "{name} · 図 {n}"
 
@@ -113,7 +113,7 @@ msgid "{unread} unread to-dos"
 msgstr "未読のTo-do {unread} 件"
 
 #. placeholder {0}: session.process
-#: libs/shell-ui/src/app/SessionPanel.tsx:849
+#: libs/shell-ui/src/app/SessionPanel.tsx:846
 msgid "<0>{0}</0> is still running — it will be terminated."
 msgstr "<0>{0}</0> はまだ実行中です — 終了します。"
 
@@ -157,7 +157,7 @@ msgstr "関連フォルダとして追加"
 msgid "Add icon"
 msgstr "アイコンを追加"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1015
+#: libs/shell-ui/src/app/SessionPanel.tsx:1012
 msgid "Add related folder…"
 msgstr "関連フォルダを追加…"
 
@@ -311,7 +311,7 @@ msgid "Branch"
 msgstr "ブランチ"
 
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:123
-#: libs/shell-ui/src/app/SessionPanel.tsx:1003
+#: libs/shell-ui/src/app/SessionPanel.tsx:1000
 msgid "Browse folder"
 msgstr "フォルダーを参照"
 
@@ -327,7 +327,7 @@ msgstr "内蔵フォント"
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:367
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:368
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:120
-#: libs/shell-ui/src/app/SessionPanel.tsx:860
+#: libs/shell-ui/src/app/SessionPanel.tsx:857
 #: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:68
 #: libs/shell-ui/src/app/SettingsModal.tsx:1279
 #: libs/shell-ui/src/app/TagModal.tsx:185
@@ -335,7 +335,7 @@ msgid "Cancel"
 msgstr "キャンセル"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3093
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3616
 msgid "Cannot move from {0} to {state}"
 msgstr "{0} から {state} へは移動できません"
 
@@ -397,11 +397,11 @@ msgstr "{label} をクリア"
 msgid "Clear a filter chip or the search to see more."
 msgstr "フィルターか検索を解除すると、さらに表示されます。"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:422
+#: libs/shell-ui/src/app/SessionPanel.tsx:419
 msgid "Clear default folder"
 msgstr "既定フォルダーをクリア"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:283
+#: libs/shell-ui/src/app/SessionPanel.tsx:280
 msgid "Clear filter"
 msgstr "フィルターをクリア"
 
@@ -441,27 +441,27 @@ msgstr "プログラムからのクリップボード書き込み"
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:246
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:429
-#: libs/shell-ui/src/app/SessionPanel.tsx:870
+#: libs/shell-ui/src/app/SessionPanel.tsx:867
 #: libs/shell-ui/src/app/SettingsModal.tsx:170
 msgid "Close"
 msgstr "閉じる"
 
 #. placeholder {0}: bulkIds!.length
-#: libs/shell-ui/src/app/SessionPanel.tsx:926
+#: libs/shell-ui/src/app/SessionPanel.tsx:923
 msgid "Close {0} sessions"
 msgstr "{0} 個のセッションを閉じる"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1109
+#: libs/shell-ui/src/app/SessionPanel.tsx:1106
 msgid "Close session"
 msgstr "セッションを閉じる"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:846
+#: libs/shell-ui/src/app/SessionPanel.tsx:843
 msgid "Close session?"
 msgstr "セッションを閉じますか？"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3471
-#: libs/shell-ui/src/app/ShellApp.tsx:3589
-#: libs/shell-ui/src/app/ShellApp.tsx:3590
+#: libs/shell-ui/src/app/ShellApp.tsx:3501
+#: libs/shell-ui/src/app/ShellApp.tsx:3619
+#: libs/shell-ui/src/app/ShellApp.tsx:3620
 msgid "Close tab"
 msgstr "タブを閉じる"
 
@@ -471,7 +471,7 @@ msgid "Close this view"
 msgstr "このビューを閉じる"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:254
-#: libs/shell-ui/src/app/SessionPanel.tsx:631
+#: libs/shell-ui/src/app/SessionPanel.tsx:628
 msgid "Collapse"
 msgstr "折りたたむ"
 
@@ -590,7 +590,7 @@ msgstr "キーをコピー"
 msgid "Copy link"
 msgstr "リンクをコピー"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1040
+#: libs/shell-ui/src/app/SessionPanel.tsx:1037
 msgid "Copy path"
 msgstr "パスをコピー"
 
@@ -668,7 +668,7 @@ msgid "Default folder"
 msgstr "デフォルトフォルダ"
 
 #. placeholder {0}: workspace.defaultFolder
-#: libs/shell-ui/src/app/SessionPanel.tsx:370
+#: libs/shell-ui/src/app/SessionPanel.tsx:367
 msgid "default folder: {0}"
 msgstr "既定フォルダー: {0}"
 
@@ -686,7 +686,7 @@ msgid "Delete {name}"
 msgstr "{name} を削除"
 
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:84
-#: libs/shell-ui/src/app/SessionPanel.tsx:674
+#: libs/shell-ui/src/app/SessionPanel.tsx:671
 msgid "Delete workspace"
 msgstr "ワークスペースを削除"
 
@@ -695,7 +695,7 @@ msgstr "ワークスペースを削除"
 msgid "Delete workspace “{0}”?"
 msgstr "ワークスペース「{0}」を削除しますか？"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2948
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3471
 msgid "Dev workflows"
 msgstr "開発ワークフロー"
 
@@ -732,7 +732,7 @@ msgid "done"
 msgstr "完了"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3092
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3615
 msgid "Drop here to move from {0} to {state}"
 msgstr "ここにドロップして {0} から {state} へ移動"
 
@@ -740,7 +740,7 @@ msgstr "ここにドロップして {0} から {state} へ移動"
 msgid "Due"
 msgstr "期限"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:968
+#: libs/shell-ui/src/app/SessionPanel.tsx:965
 msgid "Duplicate session"
 msgstr "セッションを複製"
 
@@ -756,7 +756,7 @@ msgstr "編集"
 msgid "Edit icon"
 msgstr "アイコンを編集"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:957
+#: libs/shell-ui/src/app/SessionPanel.tsx:954
 msgid "Edit summary…"
 msgstr "要約を編集…"
 
@@ -807,7 +807,7 @@ msgid "Estimate"
 msgstr "見積もり"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:223
-#: libs/shell-ui/src/app/SessionPanel.tsx:631
+#: libs/shell-ui/src/app/SessionPanel.tsx:628
 msgid "Expand"
 msgstr "展開"
 
@@ -828,7 +828,7 @@ msgstr "エクスポート…"
 msgid "Exported."
 msgstr "エクスポートしました。"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:941
+#: libs/shell-ui/src/app/SessionPanel.tsx:938
 msgid "F2 · double-click"
 msgstr "F2 · ダブルクリック"
 
@@ -845,7 +845,7 @@ msgstr "失敗"
 msgid "Failing"
 msgstr "失敗"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:939
+#: libs/shell-ui/src/app/SessionPanel.tsx:936
 msgid "Faster: F2 on the selected session, or double-click its name"
 msgstr "より速く: 選択中のセッションで F2、または名前をダブルクリック"
 
@@ -897,7 +897,7 @@ msgstr "プルリクエストをフィルター…"
 msgid "Filter scenarios…"
 msgstr "シナリオを絞り込み…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:276
+#: libs/shell-ui/src/app/SessionPanel.tsx:273
 msgid "Filter sessions…"
 msgstr "セッションを絞り込む…"
 
@@ -1020,7 +1020,7 @@ msgstr "{staleDays} 日間アクティビティのないマージリクエスト
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "{staleDays} 日間アクティビティのないプルリクエストを非表示"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2909
+#: libs/shell-ui/src/app/ShellApp.tsx:2926
 msgid "Hide sessions"
 msgstr "セッションを隠す"
 
@@ -1036,7 +1036,7 @@ msgstr "\\u30cf\\u30d6 URL"
 msgid "Icon"
 msgstr "アイコン"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1027
+#: libs/shell-ui/src/app/SessionPanel.tsx:1024
 msgid "IDE view"
 msgstr "IDE ビュー"
 
@@ -1267,7 +1267,7 @@ msgstr "自分"
 msgid "Move “{sessionName}” to workspace"
 msgstr "「{sessionName}」をワークスペースへ移動"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:494
+#: libs/shell-ui/src/app/SessionPanel.tsx:491
 msgid "Move down"
 msgstr "下へ移動"
 
@@ -1279,15 +1279,15 @@ msgstr "ここに移動"
 msgid "Move to"
 msgstr "移動先"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1089
+#: libs/shell-ui/src/app/SessionPanel.tsx:1086
 msgid "Move to new window"
 msgstr "新しいウィンドウへ移動"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1073
+#: libs/shell-ui/src/app/SessionPanel.tsx:1070
 msgid "Move to workspace…"
 msgstr "ワークスペースへ移動…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:483
+#: libs/shell-ui/src/app/SessionPanel.tsx:480
 msgid "Move up"
 msgstr "上へ移動"
 
@@ -1295,11 +1295,11 @@ msgstr "上へ移動"
 msgid "needs attention"
 msgstr "要対応"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1751
+#: libs/shell-ui/src/app/SessionPanel.tsx:1745
 msgid "Needs you"
 msgstr "要対応"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:435
+#: libs/shell-ui/src/app/SessionPanel.tsx:432
 msgid "New agent session…"
 msgstr "新しいエージェントセッション…"
 
@@ -1311,7 +1311,7 @@ msgstr "新しいコメント"
 msgid "New name for {name}"
 msgstr "{name} の新しい名前"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2676
+#: libs/shell-ui/src/app/SessionPanel.tsx:2670
 msgid "New session"
 msgstr "新しいセッション"
 
@@ -1319,11 +1319,11 @@ msgstr "新しいセッション"
 msgid "New session button"
 msgstr "新規セッションボタン"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2800
+#: libs/shell-ui/src/app/SessionPanel.tsx:2794
 msgid "New session in folder…"
 msgstr "フォルダーで新しいセッション…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:660
+#: libs/shell-ui/src/app/SessionPanel.tsx:657
 msgid "New session in workspace"
 msgstr "ワークスペースで新しいセッション"
 
@@ -1337,7 +1337,7 @@ msgstr "エージェントで新しいセッション…"
 msgid "New sessions in “{0}” start in this folder. Leave empty for your home directory."
 msgstr "「{0}」の新しいセッションはこのフォルダで開始されます。空欄でホームディレクトリを使用。"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:979
+#: libs/shell-ui/src/app/SessionPanel.tsx:976
 msgid "New sub-shell"
 msgstr "新しいサブシェル"
 
@@ -1345,7 +1345,7 @@ msgstr "新しいサブシェル"
 msgid "New tag colour"
 msgstr "新しいタグの色"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:296
+#: libs/shell-ui/src/app/SessionPanel.tsx:293
 msgid "New workspace"
 msgstr "新しいワークスペース"
 
@@ -1425,7 +1425,7 @@ msgstr "プロジェクトなし"
 msgid "No sessions inside."
 msgstr "セッションはありません。"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:454
+#: libs/shell-ui/src/app/SessionPanel.tsx:451
 msgid "No shells found"
 msgstr "シェルが見つかりません。"
 
@@ -1562,7 +1562,7 @@ msgstr "開く"
 msgid "Open {title}"
 msgstr "{title} を開く"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2780
+#: libs/shell-ui/src/app/SessionPanel.tsx:2774
 msgid "Open a saved workspace set file"
 msgstr "保存したワークスペースセットファイルを開く"
 
@@ -1625,11 +1625,11 @@ msgstr "ここでサブシェルを開く"
 msgid "Open the diff in the repo inspect view"
 msgstr "リポジトリ検査ビューで差分を開く"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2788
+#: libs/shell-ui/src/app/SessionPanel.tsx:2782
 msgid "Open workspace set from file…"
 msgstr "ファイルからワークスペースセットを開く…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2450
+#: libs/shell-ui/src/app/SessionPanel.tsx:2444
 msgid "Open…"
 msgstr "開く…"
 
@@ -1687,9 +1687,14 @@ msgstr "権限:"
 msgid "phones and browsers signed in as the same account can attach"
 msgstr "同じアカウントでサインインしたスマートフォンとブラウザーが接続できます"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2795
+#: libs/shell-ui/src/app/SessionPanel.tsx:2789
 msgid "Pick a folder — the new session starts in it"
 msgstr "フォルダーを選択 — 新しいセッションはそこで開始"
+
+#. placeholder {0}: ed.plugin
+#: libs/shell-ui/src/app/ShellApp.tsx:3044
+msgid "Plugin '{0}' does not render this tab"
+msgstr "プラグイン '{0}' はこのタブを描画できません"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:120
 msgid "Plugins"
@@ -1873,15 +1878,15 @@ msgstr "worktree を削除"
 msgid "Rename {name}"
 msgstr "{name} の名前を変更"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1688
+#: libs/shell-ui/src/app/SessionPanel.tsx:1682
 msgid "Rename session"
 msgstr "セッション名を変更"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:386
+#: libs/shell-ui/src/app/SessionPanel.tsx:383
 msgid "Rename workspace…"
 msgstr "ワークスペース名を変更…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:936
+#: libs/shell-ui/src/app/SessionPanel.tsx:933
 msgid "Rename…"
 msgstr "名前を変更…"
 
@@ -1909,8 +1914,8 @@ msgstr "{tag} の色をリセット"
 msgid "Reset to derived colour ({0})"
 msgstr "派生色に戻す ({0})"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:904
-#: libs/shell-ui/src/app/SessionPanel.tsx:905
+#: libs/shell-ui/src/app/SessionPanel.tsx:901
+#: libs/shell-ui/src/app/SessionPanel.tsx:902
 msgid "Reset to process name"
 msgstr "プロセス名に戻す"
 
@@ -1992,7 +1997,7 @@ msgid "Run the login in a shell, then check again."
 msgstr "シェルでログインを実行してから、再確認してください。"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:64
-#: libs/shell-ui/src/app/SessionPanel.tsx:2739
+#: libs/shell-ui/src/app/SessionPanel.tsx:2733
 msgid "Running"
 msgstr "実行中"
 
@@ -2008,7 +2013,7 @@ msgstr "サンドボックス — 権限なし（シェル、ファイル、タ�
 msgid "Save"
 msgstr "保存"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2446
+#: libs/shell-ui/src/app/SessionPanel.tsx:2440
 msgid "Save workspace set"
 msgstr "ワークスペースセットを保存"
 
@@ -2073,8 +2078,8 @@ msgstr "サーバーアドレス"
 #~ msgid "Server URL"
 #~ msgstr "サーバーURL"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1724
-#: libs/shell-ui/src/app/SessionPanel.tsx:1726
+#: libs/shell-ui/src/app/SessionPanel.tsx:1718
+#: libs/shell-ui/src/app/SessionPanel.tsx:1720
 msgid "Session actions"
 msgstr "セッションの操作"
 
@@ -2107,7 +2112,7 @@ msgid "Session: {0}"
 msgstr "セッション：{0}"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:285
-#: libs/shell-ui/src/app/SessionPanel.tsx:2734
+#: libs/shell-ui/src/app/SessionPanel.tsx:2728
 msgid "Sessions"
 msgstr "セッション"
 
@@ -2124,12 +2129,12 @@ msgstr "取り組み中のセッション — 1つ選択"
 #~ msgid "Set colour"
 #~ msgstr "色を設定"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:409
+#: libs/shell-ui/src/app/SessionPanel.tsx:406
 msgid "Set default folder to session dir"
 msgstr "セッションのフォルダーを既定フォルダーに設定"
 
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:59
-#: libs/shell-ui/src/app/SessionPanel.tsx:397
+#: libs/shell-ui/src/app/SessionPanel.tsx:394
 msgid "Set default folder…"
 msgstr "デフォルトフォルダを設定…"
 
@@ -2138,7 +2143,7 @@ msgid "Set the Jira URL, account email, project keys and an API token in the jir
 msgstr "設定 → プラグインの jira セクションで、Jira の URL、アカウントのメール、プロジェクトキー、API トークンを設定してください。"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3203
+#: libs/shell-ui/src/app/ShellApp.tsx:3233
 msgid "Settings"
 msgstr "設定"
 
@@ -2155,7 +2160,7 @@ msgstr "シェル"
 msgid "Shell font"
 msgstr "シェルフォント"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2478
+#: libs/shell-ui/src/app/SessionPanel.tsx:2472
 msgid "Show all sessions"
 msgstr "すべてのセッションを表示"
 
@@ -2194,7 +2199,7 @@ msgstr "非アクティブなマージリクエストを表示"
 msgid "Show inactive pull requests"
 msgstr "非アクティブなプルリクエストを表示"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2478
+#: libs/shell-ui/src/app/SessionPanel.tsx:2472
 msgid "Show only sessions that need you"
 msgstr "対応が必要なセッションのみ表示"
 
@@ -2203,7 +2208,7 @@ msgstr "対応が必要なセッションのみ表示"
 msgid "Show scenarios from linked worktrees"
 msgstr "リンクされたワークツリーのシナリオを表示"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2909
+#: libs/shell-ui/src/app/ShellApp.tsx:2926
 msgid "Show sessions"
 msgstr "セッションを表示"
 
@@ -2263,11 +2268,11 @@ msgstr "並び替え: 古い順"
 msgid "Start {0} in…"
 msgstr "{0} を開始する場所…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:446
+#: libs/shell-ui/src/app/SessionPanel.tsx:443
 msgid "Start session with…"
 msgstr "シェルを選んでセッション開始…"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3667
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:4249
 msgid "Start workflow…"
 msgstr "ワークフローを開始…"
 
@@ -2471,7 +2476,7 @@ msgstr "未完了"
 #~ msgid "Tracker"
 #~ msgstr "トラッカー"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:991
+#: libs/shell-ui/src/app/SessionPanel.tsx:988
 msgid "Turn into workspace"
 msgstr "ワークスペースに変換"
 

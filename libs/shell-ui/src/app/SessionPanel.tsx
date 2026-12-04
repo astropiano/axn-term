@@ -32,7 +32,7 @@ import { useContextMenuTrigger } from '../useContextMenuTrigger';
 import type { MenuPosition } from '../useContextMenuTrigger';
 import type { AgentCli, AttentionLevel, ShellSession, Workspace } from '../types';
 import { sessionDisplayName, ptyIdOf } from '../types';
-import type { RepoMenuItem, SessionViewPlugin } from './session-plugins/plugin';
+import type { RepoMenuItem, SessionTabRequest, SessionViewPlugin } from './session-plugins/plugin';
 import type { TaskStateSnapshot } from './useAgentTasks';
 import { SetDefaultFolderModal } from './SetDefaultFolderModal';
 import { pickAcpAgent } from './acp/acpAgentPicker';
@@ -84,10 +84,7 @@ interface SessionPanelProps {
   plugins: readonly SessionViewPlugin[];
   onOpenBrowser: (sessionId: string, path: string) => void;
   onOpenIde: (sessionId: string, path: string) => void;
-  onOpenTab: (
-    sessionId: string,
-    tab: { path: string; kind: 'editor' | 'browser' | 'preview' | 'git' },
-  ) => void;
+  onOpenTab: (sessionId: string, tab: SessionTabRequest) => void;
   onOpenSubShell: (
     sessionId: string,
     command?: string,
@@ -1219,10 +1216,7 @@ export function SessionItem({
   plugins: readonly SessionViewPlugin[];
   onOpenBrowser: (sessionId: string, path: string) => void;
   onOpenIde: (sessionId: string, path: string) => void;
-  onOpenTab: (
-    sessionId: string,
-    tab: { path: string; kind: 'editor' | 'browser' | 'preview' | 'git' },
-  ) => void;
+  onOpenTab: (sessionId: string, tab: SessionTabRequest) => void;
   pluginData: Record<string, unknown>;
   mergePluginData: (key: string, patch: Record<string, unknown>) => void;
   isDragging: boolean;

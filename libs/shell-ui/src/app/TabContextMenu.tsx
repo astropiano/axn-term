@@ -48,7 +48,9 @@ export function TabContextMenu({
   const tabLabel =
     tab.kind === 'shell'
       ? (tab.label ?? defaultTabLabel(tab))
-      : tab.path.split('/').pop() || tab.path;
+      : tab.kind === 'plugin'
+        ? (tab.label ?? tab.view ?? 'plugin')
+        : tab.path.split('/').pop() || tab.path;
 
   const commitRename = () => {
     const trimmed = name.trim();
@@ -93,7 +95,7 @@ export function TabContextMenu({
         ) : (
           <div
             className="min-w-0 flex-1 truncate px-2 py-1 text-[11px] text-[var(--text-secondary)]"
-            data-tip={tab.kind === 'shell' ? tabLabel : tab.path}
+            data-tip={tab.kind === 'shell' || tab.kind === 'plugin' ? tabLabel : tab.path}
           >
             {tabLabel}
           </div>

@@ -145,6 +145,12 @@ export interface WorkflowAction {
    * the same vars.
    */
   command?: string;
+  /**
+   * Eval name the command's exit code is also recorded under
+   * (`evals[<state>:<name>]` pass/fail) — feeds `when: { eval }` transition
+   * gates so autopilot picks the satisfied branch.
+   */
+  eval?: string;
 }
 
 /** Recorded outcome of a command action's last run. */
@@ -156,6 +162,31 @@ export interface ActionCheck {
   at: number;
   /** Short failure detail (stderr for headless runs). */
   message?: string;
+}
+
+/**
+ * Recorded eval outcome — a pass/fail verdict with an optional score. Comes
+ * from the `axn-workflow-eval[<token>]:` output marker or a command action's
+ * `eval:` field (rc → verdict, score 1/0).
+ */
+export interface EvalRecord {
+  verdict: 'pass' | 'fail';
+  /** Optional score — `when: { eval, min }` transition gates compare against it. */
+  score?: number;
+  /** Epoch ms. */
+  at: number;
+  message?: string;
+}
+
+/**
+ * A transition target — the state the move goes to, optionally gated on an
+ * eval result (`when.eval` names an eval recorded under `<from>:<name>`,
+ * `when.min` additionally requires its score). Gates constrain autopilot
+ * only — interactive moves stay free so the user can always override.
+ */
+export interface TransitionTarget {
+  to: string;
+  when?: { eval: string; min?: number };
 }
 
 /**
@@ -204,8 +235,12 @@ export interface WorkflowDef {
   start: string;
   /** Declared input variables (see WorkflowVarSpec). */
   vars?: WorkflowVarSpec[];
-  /** Optional allowlist: state -> states it may move to. Absent = free movement. */
-  transitions?: Record<string, string[]>;
+  /**
+   * Optional allowlist: state -> targets it may move to. Absent = free
+   * movement. A target is a state name, or `{ to, when: { eval, min? } }` in
+   * the config for an eval-gated branch (parsed to `TransitionTarget`).
+   */
+  transitions?: Record<string, TransitionTarget[]>;
   /**
    * Which clone an MR review hangs its worktree off. `first` (default): the
    * best clone of the MR's project from repo discovery — the axn-dev
@@ -288,6 +323,18 @@ export interface BindingState {
    * Informational only — checks never gate transitions.
    */
   checks?: Record<string, ActionCheck>;
+  /**
+   * Last eval result per eval, keyed `${state}:${name}` — feeds
+   * `when: { eval }` transition gates. Cleared per state like checks.
+   */
+  evals?: Record<string, EvalRecord>;
+  /**
+   * Autopilot: advance through the workflow until `until` (absent = the
+   * last state). Armed from the pipeline view's "run to end" or
+   * `axn-workflow auto`. `launched` tracks the current state's actions that
+   * already fired so settle events don't re-launch them.
+   */
+  autopilot?: { until?: string; launched?: string[] };
   /** Declared-var values for this binding (incl. kind-derived companions). */
   vars?: Record<string, string>;
   /**
@@ -332,7 +379,7 @@ function camelKey(k: string): string {
  * rather than a map of named actions — their presence selects the flat form,
  * so action names must not collide with them.
  */
-const ACTION_SPEC_KEYS = new Set(['agent', 'command', 'prompt', 'promptFile', 'runIn', 'auto']);
+const ACTION_SPEC_KEYS = new Set(['agent', 'command', 'prompt', 'promptFile', 'runIn', 'auto', 'eval']);
 
 /**
  * Parse one action spec — a map (`{ agent, command, prompt, … }`) or a bare
@@ -357,6 +404,7 @@ function parseActionSpec(raw: unknown): Omit<WorkflowAction, 'name'> | undefined
     promptFile: typeof s.promptFile === 'string' ? s.promptFile : undefined,
     command: typeof s.command === 'string' ? s.command : undefined,
     description: typeof s.description === 'string' ? s.description : undefined,
+    eval: typeof s.eval === 'string' && s.eval ? s.eval : undefined,
   };
   return action.agent || action.command ? action : undefined;
 }
@@ -437,12 +485,30 @@ export function parseWorkflows(settings: unknown): WorkflowDef[] {
     const tracking = camelKeys(w.tracking);
     const trackingFile =
       typeof tracking.file === 'string' && tracking.file ? tracking.file : undefined;
-    const transitions: Record<string, string[]> = {};
+    const transitions: Record<string, TransitionTarget[]> = {};
     const transitionsRaw = (w.transitions ?? {}) as Record<string, unknown>;
     for (const [from, to] of Object.entries(transitionsRaw)) {
-      transitions[from] = Array.isArray(to)
-        ? (to as unknown[]).filter((s): s is string => typeof s === 'string')
-        : [];
+      // A target is a state name or `{ to, when: { eval, min? } }` — the
+      // gated form lets autopilot pick the branch whose eval passed.
+      transitions[from] = (Array.isArray(to) ? (to as unknown[]) : [])
+        .map((t): TransitionTarget | undefined => {
+          if (typeof t === 'string') return { to: t };
+          if (!t || typeof t !== 'object' || Array.isArray(t)) return undefined;
+          const o = camelKeys(t);
+          if (typeof o.to !== 'string' || !o.to) return undefined;
+          const when = camelKeys(o.when);
+          return {
+            to: o.to,
+            when:
+              typeof when.eval === 'string' && when.eval
+                ? {
+                    eval: when.eval,
+                    min: typeof when.min === 'number' ? when.min : undefined,
+                  }
+                : undefined,
+          };
+        })
+        .filter((t): t is TransitionTarget => t !== undefined);
     }
     const cardRaw = w.card;
     const cardValues =
@@ -844,6 +910,20 @@ function showState(
     patch.checks = Object.fromEntries(
       Object.entries(bindingOf(ctx).checks ?? {}).filter(([k]) => !k.startsWith(prefix)),
     );
+    patch.evals = Object.fromEntries(
+      Object.entries(bindingOf(ctx).evals ?? {}).filter(([k]) => !k.startsWith(prefix)),
+    );
+    // The entered state's `auto` actions fire via runAutoActions right after
+    // — seed `launched` with them so autopilot doesn't fire them twice.
+    if (bound.autopilot) {
+      patch.autopilot = {
+        ...bound.autopilot,
+        launched: (def.steps[rec.state] ?? []).filter((a) => a.auto).map((a) => a.name),
+      };
+    }
+    // The pipeline tab rides along in the background — first (re)entry adds
+    // it, later entries just keep it (dedup is per plugin+view).
+    ctx.openTab({ kind: 'plugin', view: 'pipeline', label: 'pipeline', activate: false });
   }
   writeBinding(ctx, patch);
   const idx = def.states.indexOf(rec.state);
@@ -880,19 +960,20 @@ function showState(
         disabled: !nextOk,
       },
     ],
-    trailingActions: actions.length
-      ? actions.map((action) => {
-          const info = actionRunInfo(action, proc, rec.state);
-          const check = checks[checkKey(rec.state, action.name)];
-          return {
-            id: `run:${action.name}`,
-            icon: 'play' as const,
-            label: `${info.label}${checkBadge(check)}`,
-            title: check ? `${info.tip} — last run: ${checkTip(check)}` : info.tip,
-            disabled: info.kind === 'blocked',
-          };
-        })
-      : undefined,
+    trailingActions: [
+      ...actions.map((action) => {
+        const info = actionRunInfo(action, proc, rec.state);
+        const check = checks[checkKey(rec.state, action.name)];
+        return {
+          id: `run:${action.name}`,
+          icon: 'play' as const,
+          label: `${info.label}${checkBadge(check)}`,
+          title: check ? `${info.tip} — last run: ${checkTip(check)}` : info.tip,
+          disabled: info.kind === 'blocked',
+        };
+      }),
+      { id: 'pipeline', label: 'pipeline', title: 'open the pipeline view' },
+    ],
   });
   mirrorInstance(ctx, def, rec);
 }
@@ -910,8 +991,20 @@ function refreshBanner(ctx: Ctx, def: WorkflowDef): void {
 }
 
 /**
+ * Persist an eval result. Reads the live binding like `recordCheck` so two
+ * results resolving back-to-back can't clobber each other.
+ */
+function recordEval(ctx: Ctx, state: string, name: string, rec: EvalRecord): void {
+  const evals = { ...(bindingOf(ctx).evals ?? {}) };
+  evals[checkKey(state, name)] = rec;
+  writeBinding(ctx, { evals });
+}
+
+/**
  * Persist a command action's result and refresh the banner badge. Reads the
  * live binding so two checks resolving back-to-back can't clobber each other.
+ * An action declaring `eval:` mirrors its settled result into `evals` for
+ * the `when: { eval }` transition gates; every settle event feeds autopilot.
  */
 function recordCheck(
   ctx: Ctx,
@@ -923,7 +1016,17 @@ function recordCheck(
   const checks = { ...(bindingOf(ctx).checks ?? {}) };
   checks[checkKey(state, name)] = check;
   writeBinding(ctx, { checks });
+  const action = findAction(def, state, name);
+  if (action?.eval && check.status !== 'running') {
+    recordEval(ctx, state, action.eval, {
+      verdict: check.status === 'failed' ? 'fail' : 'pass',
+      score: check.status === 'failed' ? 0 : 1,
+      at: check.at,
+      message: check.message,
+    });
+  }
   refreshBanner(ctx, def);
+  maybeAutopilot(ctx, def);
 }
 
 /**
@@ -952,6 +1055,8 @@ function clearBinding(ctx: Ctx): void {
     updated: undefined,
     history: undefined,
     checks: undefined,
+    evals: undefined,
+    autopilot: undefined,
     vars: undefined,
     token: undefined,
   });
@@ -1693,8 +1798,40 @@ export function transitionAllowed(
   to: string,
 ): boolean {
   if (!def.states.includes(to)) return false;
-  if (from && def.transitions?.[from] && !def.transitions[from].includes(to)) return false;
+  if (from && def.transitions?.[from] && !def.transitions[from].some((t) => t.to === to))
+    return false;
   return true;
+}
+
+/**
+ * Targets autopilot may advance to from `state`: the declared transition
+ * list, or the next state in `states` order when `transitions` doesn't
+ * restrict the state — a state absent from `transitions` moves freely (the
+ * same rule `transitionAllowed` applies).
+ */
+export function transitionTargets(def: WorkflowDef, state: string): TransitionTarget[] {
+  const declared = def.transitions?.[state];
+  if (declared) return declared;
+  const idx = def.states.indexOf(state);
+  return idx >= 0 && idx < def.states.length - 1 ? [{ to: def.states[idx + 1] }] : [];
+}
+
+/**
+ * Whether a transition target's eval gate passes for the state the move
+ * would leave: `when.eval` names an eval recorded under `<from>:<name>` and
+ * `when.min` additionally requires `score >= min`. Unconditioned targets
+ * always qualify — in a multi-target list an unconditioned entry is the
+ * jBPM-style default branch.
+ */
+export function gateSatisfied(
+  when: TransitionTarget['when'],
+  evals: Record<string, EvalRecord> | undefined,
+  from: string,
+): boolean {
+  if (!when?.eval) return true;
+  const rec = evals?.[`${from}:${when.eval}`];
+  if (!rec || rec.verdict !== 'pass') return false;
+  return when.min === undefined || (rec.score ?? 0) >= when.min;
 }
 
 interface TransitionResult {
@@ -1742,6 +1879,7 @@ async function transitionTo(
   showState(ctx, def, rec, { freshEntry: true });
   axnLog('info', 'dev-workflow', `${ctx.session.id}: ${def.id} → ${target}`);
   runAutoActions(ctx, def, target, opts?.waitForPrompt === true);
+  maybeAutopilot(ctx, def);
   return { record: rec };
 }
 
@@ -1819,8 +1957,16 @@ const RUN_MARKER = /^axn-workflow-run\[([A-Za-z0-9]+)\]:\s*([A-Za-z0-9_-]+)\s*$/
  * verbatim.
  */
 const VAR_MARKER = /^axn-workflow-var\[([A-Za-z0-9]+)\]:\s*([A-Za-z0-9_-]+)\s+(.*)$/;
+/**
+ * Eval report: `axn-workflow-eval[<token>]: <name> <verdict> [<score>]` —
+ * `<verdict>` is `pass`/`fail` or a bare score (recorded as a pass with
+ * that score; `when: { min }` gates judge it), `<score>` an optional
+ * trailing number. Evals feed `when: { eval }` transition gates.
+ */
+const EVAL_MARKER =
+  /^axn-workflow-eval\[([A-Za-z0-9]+)\]:\s*([A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)?)\s+(\S+)(?:\s+(\d*\.?\d+))?\s*$/;
 /** Any marker-shaped line, token or not — to log the ones that don't count. */
-const ANY_MARKER = /^axn-workflow-(state|check|run|var)\b/;
+const ANY_MARKER = /^axn-workflow-(state|check|run|var|eval)\b/;
 
 /** 16 hex chars from the platform CSPRNG. */
 export function newWorkflowToken(): string {
@@ -1931,11 +2077,29 @@ function scanMarkers(ctx: Ctx, def: WorkflowDef, text: string): boolean {
       // Agent-driven transition — an entry like any other, so the entered
       // state's `auto` actions fire (e.g. axn-focus back to the shell).
       runAutoActions(ctx, def, target, false);
+      maybeAutopilot(ctx, def);
       return true;
     }
     const cm = marked(CHECK_MARKER.exec(line));
     if (cm) {
       recordCheckMarker(ctx, def, cm[2], parseInt(cm[3], 10));
+      continue;
+    }
+    const em = marked(EVAL_MARKER.exec(line));
+    if (em) {
+      const key = em[2];
+      const colon = key.indexOf(':');
+      const state = colon >= 0 ? key.slice(0, colon) : bindingOf(ctx).state;
+      const name = colon >= 0 ? key.slice(colon + 1) : key;
+      if (!state || !name) continue;
+      const verdict = em[3];
+      const numeric = /^\d*\.?\d+$/.test(verdict);
+      recordEval(ctx, state, name, {
+        verdict: !numeric && verdict === 'fail' ? 'fail' : 'pass',
+        score: numeric ? parseFloat(verdict) : em[4] !== undefined ? parseFloat(em[4]) : undefined,
+        at: Date.now(),
+      });
+      maybeAutopilot(ctx, def);
       continue;
     }
     const rm = marked(RUN_MARKER.exec(line));
@@ -2051,7 +2215,86 @@ function menuMove(ctx: Ctx, def: WorkflowDef, state: string): void {
     }
   })()
     .catch((e) => axnLog('warn', 'dev-workflow', `move to '${state}' failed: ${String(e)}`))
-    .finally(() => moveInFlight.delete(ctx.session.id));
+    .finally(() => {
+      moveInFlight.delete(ctx.session.id);
+      // Landing is a settle event too — an autopilot that was held back by
+      // the in-flight move continues from the entered state.
+      maybeAutopilot(ctx, def);
+    });
+}
+
+/**
+ * Autopilot settle check — runs after every event that can move the
+ * pipeline forward (a check or eval result landing, a transition landing).
+ * While `binding.autopilot` is armed: launch the current state's un-started
+ * actions, wait on running checks, stop on a failure, and advance through
+ * the single satisfied transition target. Agent (non-command) actions
+ * settle by printing a state marker — the workflow stays put until then.
+ * Multi-target states pick the branch whose eval gate passed; ambiguity
+ * stops the run rather than guessing.
+ */
+function maybeAutopilot(ctx: Ctx, def: WorkflowDef): void {
+  const bound = bindingOf(ctx);
+  const ap = bound.autopilot;
+  if (!ap || !bound.state || moveInFlight.has(ctx.session.id)) return;
+  const state = bound.state;
+  const stop = (message?: string) => {
+    writeBinding(ctx, { autopilot: undefined });
+    if (message) ctx.setAttention({ level: 'warning', message });
+  };
+  if (state === (ap.until ?? def.states[def.states.length - 1])) {
+    stop();
+    return;
+  }
+  const actions = def.steps[state] ?? [];
+  const checks = bound.checks ?? {};
+  const launched = new Set(ap.launched ?? []);
+  const failed = actions.find((a) => checks[checkKey(state, a.name)]?.status === 'failed');
+  if (failed) {
+    stop(`autopilot stopped — '${actionLabel(failed)}' failed in '${state}'`);
+    return;
+  }
+  // Launch what hasn't started, then wait for the settle events. `launched`
+  // covers non-command actions (no check channel); command actions also
+  // carry a check record once run.
+  const unlaunched = actions.filter(
+    (a) => !launched.has(a.name) && checks[checkKey(state, a.name)] === undefined,
+  );
+  if (unlaunched.length > 0) {
+    writeBinding(ctx, {
+      autopilot: { ...ap, launched: [...launched, ...unlaunched.map((a) => a.name)] },
+    });
+    for (const a of unlaunched) {
+      void runAction(ctx, def, state, a).catch((e) =>
+        axnLog('warn', 'dev-workflow', `autopilot run '${a.name}' failed: ${String(e)}`),
+      );
+    }
+    return;
+  }
+  const pending = actions.some(
+    (a) =>
+      checks[checkKey(state, a.name)]?.status === 'running' ||
+      (!a.command && launched.has(a.name)),
+  );
+  if (pending) return;
+  // XOR semantics: a satisfied eval gate wins; unconditioned targets are
+  // the default branch taken only when no gate passed.
+  const targets = transitionTargets(def, state);
+  const gated = targets.filter((t) => t.when && gateSatisfied(t.when, bound.evals, state));
+  const open = gated.length > 0 ? gated : targets.filter((t) => !t.when);
+  if (open.length === 0) {
+    stop(
+      targets.some((t) => t.when)
+        ? `autopilot stopped — no transition out of '${state}' is open (eval gates unmet)`
+        : undefined,
+    );
+    return;
+  }
+  if (open.length > 1) {
+    stop(`autopilot stopped — '${state}' has ${open.length} open targets, pick one`);
+    return;
+  }
+  menuMove(ctx, def, open[0].to);
 }
 
 /**
@@ -2743,6 +2986,286 @@ function MrReviewButton({ mr, env }: MrActionProps) {
 registerMrActions('dev-workflow', MrReviewButton);
 
 // ---------------------------------------------------------------------------
+// Pipeline view — the per-session tab (lanes, checks, evals, autopilot)
+// ---------------------------------------------------------------------------
+
+/**
+ * Arm autopilot from the binding's current state. Actions already under
+ * way count as launched — command actions via their check record,
+ * non-command (agent) ones when a foreground process is up — so arming
+ * mid-run doesn't re-fire them. `until` names the state to stop at;
+ * absent = run to the last state.
+ */
+function armAutopilot(ctx: Ctx, def: WorkflowDef, until?: string): void {
+  const bound = bindingOf(ctx);
+  const state = bound.state;
+  if (!state) return;
+  const launched = (def.steps[state] ?? [])
+    .filter((a) => !a.command && !!ctx.getSession().process)
+    .map((a) => a.name);
+  writeBinding(ctx, { autopilot: { until, launched } });
+  maybeAutopilot(ctx, def);
+}
+
+/** Last-settled check per lane, derived from its actions' check records. */
+function laneStatus(
+  def: WorkflowDef,
+  bound: BindingState,
+  state: string,
+): 'current' | 'running' | 'failed' | 'passed' | 'pending' {
+  const checks = bound.checks ?? {};
+  const checksOf = (def.steps[state] ?? []).map((a) => checks[checkKey(state, a.name)]);
+  if (state === bound.state) {
+    if (checksOf.some((c) => c?.status === 'failed')) return 'failed';
+    if (checksOf.some((c) => c?.status === 'running')) return 'running';
+    return 'current';
+  }
+  if (checksOf.some((c) => c?.status === 'failed')) return 'failed';
+  return (bound.history ?? []).some((h) => h.state === state) ? 'passed' : 'pending';
+}
+
+/**
+ * The session's pipeline tab (renderSessionTab, `axn-workflow view`, the
+ * banner's `pipeline` button): one lane per workflow state in `states`
+ * order — the n8n-style status glyph leads each lane (running pulses blue,
+ * failed red, passed green), the current lane gets the accent border.
+ * Lanes list their actions (Run button + last check on the current lane),
+ * their eval records as chips, and their declared transition targets —
+ * multi-target states are the XOR branch (jBPM), each chip jumping to a
+ * state and eval-gated edges showing their `when` condition. The header
+ * drives autopilot: run to end (or `until`), stopping on failure or an
+ * ambiguous branch.
+ */
+function WorkflowPipelineView({ ctx }: { ctx: Ctx }) {
+  const bound = bindingOf(ctx);
+  const def = bound.workflow ? workflowsOf(ctx).find((d) => d.id === bound.workflow) : undefined;
+  if (!bound.workflow || !def || !bound.state) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-1 p-4 text-center text-[13px] text-[var(--text-secondary)]">
+        <Workflow className="h-5 w-5 text-[var(--text-tertiary)]" />
+        <p>
+          {bound.workflow
+            ? `workflow '${bound.workflow}' is not defined in dev-workflow.workflows`
+            : 'no workflow bound — start one with axn-workflow start <workflow>'}
+        </p>
+      </div>
+    );
+  }
+  const state = bound.state;
+  const proc = ctx.getSession().process;
+  const checks = bound.checks ?? {};
+  const evals = bound.evals ?? {};
+  const ap = bound.autopilot;
+  const arm = () => armAutopilot(ctx, def);
+  const disarm = () => writeBinding(ctx, { autopilot: undefined });
+  return (
+    <div className="flex h-full flex-col overflow-hidden">
+      <div className="flex items-center gap-2 border-b border-[var(--hairline)] px-3 py-2">
+        <Workflow className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
+        <span className="truncate text-xs font-semibold text-[var(--text-primary)]">
+          {def.title}
+        </span>
+        <span className="text-[11px] text-[var(--accent)]">· {state}</span>
+        {(def.vars ?? []).map((spec) => {
+          const v = bound.vars?.[spec.key];
+          if (!v) return null;
+          return (
+            <span key={spec.key} className="truncate text-[11px] text-[var(--text-secondary)]">
+              {spec.label ?? spec.key}: <VarValue value={v} />
+            </span>
+          );
+        })}
+        <span className="ml-auto flex items-center gap-1.5">
+          {ap ? (
+            <>
+              <Loader2 className="h-3 w-3 animate-spin text-[var(--accent)]" />
+              <span className="text-[11px] text-[var(--accent)]">
+                running to {ap.until ?? 'end'}
+              </span>
+              <button
+                type="button"
+                data-tip="stop autopilot — manual moves stay possible"
+                onClick={disarm}
+                className="rounded px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)] transition hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)]"
+              >
+                stop
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              data-tip="run the workflow's actions and advance until the last state — stops on a failed check or an ambiguous branch"
+              onClick={arm}
+              className="rounded px-1.5 py-0.5 text-[11px] text-[var(--accent)] transition hover:bg-[var(--fill-2)]"
+            >
+              run to end
+            </button>
+          )}
+        </span>
+      </div>
+      <div className="flex min-h-0 flex-1 items-stretch gap-0 overflow-x-auto p-3">
+        {def.states.map((lane, i) => {
+          const status = laneStatus(def, bound, lane);
+          const isCurrent = lane === state;
+          const dot =
+            status === 'running'
+              ? 'bg-[var(--blue)] animate-pulse'
+              : status === 'failed'
+                ? 'bg-[var(--red)]'
+                : status === 'passed'
+                  ? 'bg-[var(--green)]'
+                  : status === 'current'
+                    ? 'bg-[var(--accent)]'
+                    : 'bg-[var(--text-tertiary)]';
+          const actions = def.steps[lane] ?? [];
+          const laneEvals = Object.entries(evals).filter(([k]) => k.startsWith(`${lane}:`));
+          const targets = def.transitions?.[lane] ?? [];
+          return (
+            <div key={lane} className="flex items-stretch">
+              {i > 0 && (
+                <span className="flex items-center px-1 text-[var(--text-tertiary)]">→</span>
+              )}
+              <div
+                className={`flex w-44 shrink-0 flex-col gap-1.5 rounded-lg border bg-[var(--surface)] p-2 ${
+                  isCurrent ? 'border-[var(--accent)]' : 'border-[var(--border)]'
+                }`}
+              >
+                <div className="flex items-center gap-1.5">
+                  <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
+                  <span className="truncate text-[11px] font-semibold text-[var(--text-primary)]">
+                    {lane}
+                  </span>
+                  {isCurrent && (
+                    <span className="ml-auto shrink-0 text-[11px] text-[var(--accent)]">
+                      current
+                    </span>
+                  )}
+                </div>
+                {def.descriptions?.[lane] && (
+                  <div className="line-clamp-2 text-[11px] text-[var(--text-tertiary)]" data-tip={def.descriptions[lane]}>
+                    {def.descriptions[lane]}
+                  </div>
+                )}
+                {actions.map((action) => {
+                  const check = checks[checkKey(lane, action.name)];
+                  const info = actionRunInfo(action, proc, lane);
+                  return (
+                    <div key={action.name} className="flex items-center gap-1.5 text-[11px]">
+                      <span
+                        data-tip={check ? `${info.tip} — last run: ${checkTip(check)}` : info.tip}
+                        className="min-w-0 flex-1 truncate text-[var(--text-secondary)]"
+                      >
+                        {actionLabel(action)}
+                        <span
+                          className={
+                            check?.status === 'failed'
+                              ? 'text-[var(--red)]'
+                              : check?.status === 'ok' || check?.status === 'done'
+                                ? 'text-[var(--green)]'
+                                : 'text-[var(--text-tertiary)]'
+                          }
+                        >
+                          {checkBadge(check)}
+                        </span>
+                      </span>
+                      {isCurrent && (
+                        <span data-tip={check ? checkTip(check) : `run '${action.name}'`}>
+                          <button
+                            type="button"
+                            aria-label={`run ${action.name}`}
+                            disabled={info.kind === 'blocked'}
+                            onClick={() =>
+                              void runAction(ctx, def, lane, action).catch((e) =>
+                                axnLog(
+                                  'warn',
+                                  'dev-workflow',
+                                  `run '${action.name}' failed: ${String(e)}`,
+                                ),
+                              )
+                            }
+                            className="text-[var(--text-secondary)] transition hover:text-[var(--accent)] disabled:opacity-40"
+                          >
+                            <Play className="h-3 w-3" />
+                          </button>
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+                {actions.length === 0 && (
+                  <div className="text-[11px] text-[var(--text-tertiary)]">no actions — gate</div>
+                )}
+                {laneEvals.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {laneEvals.map(([key, ev]) => (
+                      <span
+                        key={key}
+                        data-tip={`eval ${key.slice(lane.length + 1)}: ${ev.verdict}${
+                          ev.message ? ` — ${ev.message.split('\n')[0]}` : ''
+                        }`}
+                        className={`rounded bg-[var(--bg)] px-1.5 py-0.5 text-[11px] ${
+                          ev.verdict === 'pass' ? 'text-[var(--green)]' : 'text-[var(--red)]'
+                        }`}
+                      >
+                        {key.slice(lane.length + 1)}
+                        {ev.score !== undefined ? ` ${ev.score}` : ''}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {targets.length > 0 && (
+                  <div className="mt-auto flex flex-wrap gap-1 pt-1">
+                    {targets.map((tgt) => {
+                      const open = gateSatisfied(tgt.when, evals, lane);
+                      const allowed = transitionAllowed(def, state, tgt.to);
+                      return (
+                        <span
+                          key={tgt.to}
+                          data-tip={
+                            tgt.when
+                              ? `requires eval '${tgt.when.eval}'${
+                                  tgt.when.min !== undefined ? ` ≥ ${tgt.when.min}` : ''
+                                }${open ? '' : ' — unmet'}`
+                              : `move to ${tgt.to}`
+                          }
+                        >
+                          <button
+                            type="button"
+                            disabled={!isCurrent || !allowed}
+                            onClick={() => menuMove(ctx, def, tgt.to)}
+                            className={`rounded border px-1.5 py-0.5 text-[11px] transition ${
+                              tgt.when
+                                ? open
+                                  ? 'border-[var(--accent)] text-[var(--accent)]'
+                                  : 'border-dashed border-[var(--border)] text-[var(--text-tertiary)]'
+                                : 'border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                            } disabled:opacity-50`}
+                          >
+                            ◇ {tgt.to}
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {(bound.history?.length ?? 0) > 1 && (
+        <div
+          className="truncate border-t border-[var(--hairline)] px-3 py-1.5 text-[11px] text-[var(--text-tertiary)]"
+          data-tip={(bound.history ?? []).map((h) => h.state).join(' → ')}
+        >
+          {(bound.history ?? []).map((h) => h.state).join(' → ')}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Kanban view
 // ---------------------------------------------------------------------------
 
@@ -3207,6 +3730,24 @@ function DevWorkflowView({
                             >
                               {inst.sessionName ?? sessionId}
                             </span>
+                            {live && (
+                              <button
+                                type="button"
+                                data-tip="open the session's pipeline view"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  sessionApi(sessionId)?.openTab({
+                                    kind: 'plugin',
+                                    view: 'pipeline',
+                                    label: 'pipeline',
+                                  });
+                                  selectSession(sessionId);
+                                }}
+                                className="shrink-0 rounded px-1 text-[11px] text-[var(--text-secondary)] transition hover:bg-[var(--fill-2)] hover:text-[var(--accent)]"
+                              >
+                                pipeline
+                              </button>
+                            )}
                           </div>
                           {cardFields.has('summary') && session?.summary && (
                             <div
@@ -3507,7 +4048,9 @@ const WORKFLOW_SUBCOMMANDS: Record<string, WorkflowSubcommand> = {
             }`,
         );
       return echo(
-        `${bound.workflow}: ${bound.state ?? 'unknown'}${report.length ? ` — ${report.join(', ')}` : ''}`,
+        `${bound.workflow}: ${bound.state ?? 'unknown'}${
+          bound.autopilot ? ` (running to ${bound.autopilot.until ?? 'end'})` : ''
+        }${report.length ? ` — ${report.join(', ')}` : ''}`,
       );
     },
   },
@@ -3599,6 +4142,45 @@ const WORKFLOW_SUBCOMMANDS: Record<string, WorkflowSubcommand> = {
       const bound = bindingOf(ctx);
       clearBinding(ctx);
       return echo(bound.workflow ? `workflow '${bound.workflow}' stopped` : 'no workflow bound');
+    },
+  },
+  view: {
+    usage: 'view',
+    run: (ctx) => {
+      ctx.openTab({ kind: 'plugin', view: 'pipeline', label: 'pipeline' });
+      return echo('pipeline view opened');
+    },
+  },
+  auto: {
+    usage: 'auto [until <state>|stop]',
+    complete: (ctx, prefix) => {
+      const def = findBound(ctx);
+      const clean = (prefix ?? '').replace(/^["']/, '');
+      if (clean.startsWith('until ')) {
+        const s = clean.slice(6);
+        return (def?.states ?? [])
+          .filter((st) => st.startsWith(s) && st !== s)
+          .map((st) => `until ${st}`);
+      }
+      return ['until', 'stop'].filter((o) => o.startsWith(clean) && o !== clean);
+    },
+    run: (ctx, arg) => {
+      const def = findBound(ctx);
+      const bound = bindingOf(ctx);
+      if (!def || !bound.state) return unbound('auto');
+      const t = (arg ?? '').trim();
+      if (t === 'stop') {
+        writeBinding(ctx, { autopilot: undefined });
+        return echo(`workflow '${def.id}': autopilot stopped`);
+      }
+      const until = t.startsWith('until ') ? t.slice(6).trim() : t || undefined;
+      if (until && !def.states.includes(until)) {
+        return echo(
+          `axn-workflow auto: unknown state '${until}' — usage: axn-workflow auto [until <${def.states.join('|')}>|stop]`,
+        );
+      }
+      armAutopilot(ctx, def, until);
+      return echo(`workflow '${def.id}': running to ${until ?? 'end'}`);
     },
   },
 };
@@ -3752,6 +4334,10 @@ export const devWorkflowPlugin: SessionViewPlugin = {
   // Banner buttons declared by showState: ‹/› move through states, the
   // trailing `run:<name>` buttons launch the current state's actions.
   onBannerAction: (ctx, actionId) => {
+    if (actionId === 'pipeline') {
+      ctx.openTab({ kind: 'plugin', view: 'pipeline', label: 'pipeline' });
+      return;
+    }
     const def = findBound(ctx);
     const bound = bindingOf(ctx);
     if (!def || !bound.state) return;
@@ -3877,4 +4463,10 @@ export const devWorkflowPlugin: SessionViewPlugin = {
       close={close}
     />
   ),
+
+  // The per-session pipeline tab — opened via `axn-workflow view`, the
+  // banner's `pipeline` button, or automatically (background) on every
+  // state entry.
+  renderSessionTab: (ctx, tab) =>
+    tab.view === 'pipeline' ? <WorkflowPipelineView ctx={ctx} /> : null,
 };
