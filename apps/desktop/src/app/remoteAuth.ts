@@ -83,7 +83,12 @@ export type RemoteAuth = {
 };
 
 export function createRemoteAuth(
-  getConfig: () => Promise<{ issuer?: string; clientId?: string }>,
+  getConfig: () => Promise<{
+    issuer?: string;
+    clientId?: string;
+    /** Paired embedded host — set by a axn-term://pair# redemption. */
+    device?: { hostId: string; deviceId: string; url: string };
+  }>,
 ): RemoteAuth {
   let snapshot: RemoteAuthState = { state: 'signedOut' };
   const cbs = new Set<() => void>();
@@ -97,6 +102,39 @@ export function createRemoteAuth(
   let pollAbort: AbortController | undefined;
 
   const clientId = (cfg: { clientId?: string }) => cfg.clientId?.trim() || DEFAULT_CLIENT_ID;
+
+  /**
+   * Embedded-host token path (paired via link, no OIDC): refresh tokens
+   * are per-host in the keychain and rotate on every /token exchange —
+   * a superseded one revokes the device server-side.
+   */
+  const deviceRefresh = async (device: {
+    hostId: string;
+    deviceId: string;
+    url: string;
+  }): Promise<boolean> => {
+    const key = `host-refresh-${device.hostId}`;
+    const refreshToken = await secureGet(key).catch(() => null);
+    if (!refreshToken) return false;
+    const res = await invoke<{ status: number; body: string }>('remote_fetch', {
+      url: `${device.url.replace(/\/$/, '')}/token`,
+      method: 'POST',
+      headers: [['Content-Type', 'application/x-www-form-urlencoded']],
+      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken }).toString(),
+      timeoutMs: 15_000,
+    }).catch(() => null);
+    const tok = (res?.body ? JSON.parse(res.body) : {}) as TokenResponse;
+    if (!tok.access_token) {
+      if (res && res.status === 401) await secureSet(key, null).catch(() => {});
+      return false;
+    }
+    accessToken = tok.access_token;
+    const exp = (decodeJwtPayload(accessToken).exp as number | undefined) ?? 0;
+    accessExp = exp > 0 ? exp : Math.floor(Date.now() / 1000) + (tok.expires_in ?? 300);
+    if (tok.refresh_token) void secureSet(key, tok.refresh_token).catch(() => {});
+    set({ state: 'signedIn', user: device.deviceId });
+    return true;
+  };
 
   const endpoints = async () => {
     const issuer = (await getConfig()).issuer?.trim().replace(/\/$/, '');
@@ -120,6 +158,8 @@ export function createRemoteAuth(
   };
 
   const refresh = async (): Promise<boolean> => {
+    const cfg = await getConfig();
+    if (cfg.device) return deviceRefresh(cfg.device);
     const ep = await endpoints();
     const refreshToken = await secureGet(REFRESH_KEY).catch(() => null);
     if (!ep || !refreshToken) return false;
@@ -146,6 +186,13 @@ export function createRemoteAuth(
     },
 
     async signIn(opts?: { openBrowser?: boolean }) {
+      const cfg = await getConfig();
+      if (cfg.device) {
+        // Paired host: no device flow — the refresh token IS the sign-in.
+        if (await deviceRefresh(cfg.device)) return;
+        set({ state: 'error', error: 'Pairing token refused — pair again on the host' });
+        return;
+      }
       const ep = await endpoints();
       if (!ep) {
         set({ state: 'error', error: 'Set the Server URL first' });
@@ -205,7 +252,12 @@ export function createRemoteAuth(
       pollAbort?.abort();
       accessToken = undefined;
       accessExp = 0;
-      await secureSet(REFRESH_KEY, null).catch(() => {});
+      const { device } = await getConfig();
+      if (device) {
+        await secureSet(`host-refresh-${device.hostId}`, null).catch(() => {});
+      } else {
+        await secureSet(REFRESH_KEY, null).catch(() => {});
+      }
       set({ state: 'signedOut' });
     },
 
