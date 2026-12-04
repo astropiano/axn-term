@@ -23,7 +23,9 @@ import {
   placeIssues,
   todoToEntry,
 } from './gitlab';
-import { backlogAsBoard, swimlanesOf } from './model';
+import { backlogAsBoard, boardBands, swimlanesOf } from './model';
+import { boardSwimlanes, swimlaneStrategyOf } from './jira';
+import { jiraConfig } from '../jira';
 import { columnOfDropId } from './BoardView';
 import { sessionChipLabel, sessionChipLabels } from './sessions';
 import { adfToText, columnsOf as jiraColumns, issueToItem as jiraItem, jiraProvider, textToAdf } from './jira';
@@ -595,5 +597,77 @@ describe('swimlanes', () => {
     const i = jiraItem('https://x', { key: 'K-1', fields: { summary: 'S', parent: { key: 'K-9', fields: { summary: 'Epic nine' } } } });
     expect(i!.parent).toEqual({ key: 'K-9', title: 'Epic nine' });
     expect(jiraItem('https://x', { key: 'K-2', fields: { summary: 'S' } })!.parent).toBeUndefined();
+  });
+});
+
+describe('the swimlanes configured on a Jira board', () => {
+  const settings = { jira: { enabled: true, baseUrl: 'https://acme.atlassian.net', email: 'me@acme.io', projectKeys: 'KK', token: 'tok' } };
+  const cfgOf = () => {
+    const r = jiraConfig(settings.jira as never);
+    if (!r.ok) throw new Error('config');
+    return r.config;
+  };
+  const reply = (v: unknown) => `${JSON.stringify(v)}\n200`;
+  const lanes = [
+    { id: 4659, name: 'High score', query: '"Score" > 20', position: 1 },
+    { id: 782, name: 'Critical', query: 'priority >= Critical', position: 0 },
+    { id: 783, name: 'BAU', query: '', isDefault: true, position: 2 },
+  ];
+
+  it('maps Jira’s swimlane methods onto the view’s groupings', () => {
+    expect(swimlaneStrategyOf('assignee')).toBe('assignee');
+    expect(swimlaneStrategyOf('assigneeUnassignedFirst')).toBe('assignee');
+    expect(swimlaneStrategyOf('epic')).toBe('parent');
+    expect(swimlaneStrategyOf('parentChild')).toBe('parent');
+    expect(swimlaneStrategyOf('project')).toBe('project');
+    expect(swimlaneStrategyOf('none')).toBe('none');
+    expect(swimlaneStrategyOf(undefined)).toBe('none');
+    expect(swimlaneStrategyOf('somethingNew')).toBeUndefined();
+  });
+
+  it('reads JQL lanes in order, with Jira’s own assignment of the issues', async () => {
+    const calls = stubExec([
+      [/editmodel/, reply({ swimlanesConfig: { swimlaneStrategy: 'custom', swimlanes: lanes } })],
+      [/allData/, reply({
+        swimlanesData: { customSwimlanesData: { swimlanes: [
+          { id: 783, name: 'BAU', issueIds: [3, 4], defaultSwimlane: true, position: 2 },
+          { id: 782, name: 'Critical', issueIds: [1], defaultSwimlane: false, position: 0 },
+          { id: 4659, name: 'High score', issueIds: [2], defaultSwimlane: false, position: 1 },
+        ] } },
+        issuesData: { issues: [{ id: 1, key: 'K-1' }, { id: 2, key: 'K-2' }, { id: 3, key: 'K-3' }, { id: 4, key: 'K-4' }] },
+      })],
+    ]);
+    const sw = await boardSwimlanes(cfgOf(), '155');
+    expect(calls).toHaveLength(2);
+    expect(sw).toEqual({
+      strategy: 'custom',
+      lanes: [{ id: '782', name: 'Critical' }, { id: '4659', name: 'High score' }, { id: '783', name: 'BAU' }],
+      laneOf: { 'K-1': '782', 'K-2': '4659', 'K-3': '783', 'K-4': '783' },
+      defaultLane: '783',
+    });
+  });
+
+  it('a grouping method needs no second request', async () => {
+    const calls = stubExec([[/editmodel/, reply({ swimlanesConfig: { swimlaneStrategy: 'assignee' } })]]);
+    expect(await boardSwimlanes(cfgOf(), '155')).toEqual({ strategy: 'assignee' });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('is undefined when Jira does not answer (the view then offers its own grouping)', async () => {
+    stubExec([[/editmodel/, '{"message":"nope"}\n404']]);
+    expect(await boardSwimlanes(cfgOf(), '155')).toBeUndefined();
+  });
+
+  it('puts the items into the lanes — an unplaced one in the default lane', () => {
+    const item = (key: string) => ({ key, ref: key, kind: 'issue', title: key, status: 'S', category: 'new', assignees: [], labels: [] }) as import('./model').TrackerItem;
+    const sw = { strategy: 'custom' as const, lanes: [{ id: '1', name: 'Critical' }, { id: '2', name: 'BAU' }], laneOf: { 'K-1': '1', 'K-2': '2' }, defaultLane: '2' };
+    const bands = boardBands([item('K-1'), item('K-2'), item('K-9')], 'board', sw)!;
+    expect(bands.map((b) => [b.name, b.items.map((i) => i.key)])).toEqual([['Critical', ['K-1']], ['BAU', ['K-2', 'K-9']]]);
+    // a configured grouping, a chosen one, and none
+    expect(boardBands([item('K-1')], 'board', { strategy: 'assignee' })![0]!.grouping).toBe('assignee');
+    expect(boardBands([item('K-1')], 'type')![0]!.grouping).toBe('type');
+    expect(boardBands([item('K-1')], 'none')).toBeUndefined();
+    expect(boardBands([item('K-1')], 'board', undefined)).toBeUndefined();
+    expect(boardBands([item('K-1')], 'board', { strategy: 'none' })).toBeUndefined();
   });
 });

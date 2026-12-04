@@ -253,6 +253,24 @@ export function trackerStoryExec(command: string): Promise<string> {
   const json = (v: unknown) => Promise.resolve(JSON.stringify(v));
   const jira = (v: unknown) => Promise.resolve(`${JSON.stringify(v)}\n200`);
   if (command.includes('curl -K -')) {
+    // the swimlanes configured on the board (Jira's board settings): two JQL lanes and the default one
+    if (command.includes('/editmodel')) return jira({ swimlanesConfig: { swimlaneStrategy: 'custom', swimlanes: [
+      { id: 1, name: 'Critical priorities', query: 'priority >= Critical', position: 0 },
+      { id: 2, name: 'High support score', query: '"Support Score" > 20', position: 1 },
+      { id: 3, name: 'Standard delivery', query: '', isDefault: true, position: 2 },
+    ] } });
+    if (command.includes('/allData')) {
+      const id = (key: string) => JIRA_ISSUES.findIndex((i) => i.key === key) + 1;
+      const rest = JIRA_ISSUES.map((i) => id(i.key)).filter((n) => ![id('PAY-412'), id('PAY-399'), id('PAY-434')].includes(n));
+      return jira({
+        swimlanesData: { customSwimlanesData: { swimlanes: [
+          { id: 3, name: 'Standard delivery', issueIds: rest, defaultSwimlane: true, position: 2 },
+          { id: 1, name: 'Critical priorities', issueIds: [id('PAY-412'), id('PAY-399')], defaultSwimlane: false, position: 0 },
+          { id: 2, name: 'High support score', issueIds: [id('PAY-434')], defaultSwimlane: false, position: 1 },
+        ] } },
+        issuesData: { issues: JIRA_ISSUES.map((i) => ({ id: id(i.key), key: i.key })) },
+      });
+    }
     if (command.includes('/rest/agile/1.0/board?')) return jira({ values: [{ id: 12, name: 'PAY board', location: { projectKey: 'PAY' } }] });
     if (command.includes('/configuration')) return jira({ type: 'scrum', columnConfig: { columns: [
       { name: 'To Do', statuses: [{ id: '1' }] },

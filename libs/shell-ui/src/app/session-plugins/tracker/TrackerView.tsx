@@ -43,8 +43,7 @@ import { todosKey, todosLoader } from './todos';
 
 export { todosKey, todosLoader, unreadTodos } from './todos';
 
-/** Inbox, the board (lanes or list), and — where the tracker has one — its backlog, apart from the board as in Jira. */
-export type TrackerMode = 'inbox' | 'board' | 'backlog';
+export type TrackerMode = 'inbox' | 'board';
 
 /** A tracker plugin's view state (persisted per plugin). */
 export interface TrackerAppState {
@@ -52,9 +51,10 @@ export interface TrackerAppState {
   /** Last board per provider id. */
   boards?: Record<string, string>;
   /** Board shown as lanes or as a grouped list. */
-  layout?: 'board' | 'list';
-  /** The board's swimlanes (Jira's "Group by"). */
-  swimlanes?: SwimlaneKey;
+  /** `backlog` where the tracker keeps one apart from the board (Jira), shown left of Board and List. */
+  layout?: 'backlog' | 'board' | 'list';
+  /** The board's swimlanes: `board` = as configured on the board itself (default where it has some), else a grouping. */
+  swimlanes?: SwimlaneKey | 'board';
   sort?: SortOrder;
   hideEmpty?: boolean;
   /** Collapsed column ids per board key. */
@@ -115,13 +115,8 @@ export function TrackerView({
   const supportsInbox = !!provider?.listTodos;
   const supportsBacklog = !!provider?.hasBacklog && supportsBoard;
   const mode: TrackerMode =
-    appState.mode === 'backlog' && supportsBacklog
-      ? 'backlog'
-      : (appState.mode === 'board' && supportsBoard) || !supportsInbox
-        ? 'board'
-        : 'inbox';
-  // The views that read the board's data: the board itself and the backlog.
-  const onBoard = mode !== 'inbox';
+    (appState.mode === 'board' && supportsBoard) || !supportsInbox ? 'board' : 'inbox';
+  const onBoard = mode === 'board';
 
   const [filter, setFilter] = useState('');
   const [inboxFilter, setInboxFilter] = useState<InboxFilter>('all');
@@ -193,13 +188,20 @@ export function TrackerView({
   const terms = useMemo(() => parseFilter(filter), [filter]);
   // The backlog is shown as a one-column list; its filters offer what is in it.
   const backlogBoard = useMemo(() => (board.data?.backlog ? backlogAsBoard(board.data) : undefined), [board.data]);
-  const viewBoard = mode === 'backlog' ? backlogBoard : board.data;
+  // Backlog is a layout of the board view, left of Board and List — only where the tracker has one.
+  const layoutPref = appState.layout ?? 'board';
+  const layout: 'backlog' | 'board' | 'list' =
+    layoutPref === 'backlog' ? (supportsBacklog && (!board.data || backlogBoard) ? 'backlog' : 'board') : layoutPref;
+  const viewBoard = layout === 'backlog' ? backlogBoard : board.data;
   const facets = useMemo(() => boardFacets(viewBoard?.items ?? []), [viewBoard?.items]);
-  const layout = appState.layout ?? 'board';
   const sort: SortOrder = appState.sort ?? 'board';
   // Epic / parent lanes only make sense when the board's items have one.
   const hasParents = useMemo(() => (board.data?.items ?? []).some((i) => i.parent), [board.data?.items]);
-  const swimlane: SwimlaneKey = appState.swimlanes === 'parent' && !hasParents ? 'none' : (appState.swimlanes ?? 'none');
+  // The swimlanes the tracker configured on the board are the default — the board shows what its own settings say.
+  const boardSwimlanes = board.data?.swimlanes && board.data.swimlanes.strategy !== 'none' ? board.data.swimlanes : undefined;
+  const swimlanePref = appState.swimlanes ?? (boardSwimlanes ? 'board' : 'none');
+  const swimlane: SwimlaneKey | 'board' =
+    swimlanePref === 'board' && !boardSwimlanes ? 'none' : swimlanePref === 'parent' && !hasParents ? 'none' : swimlanePref;
   const collapsed = useMemo(() => new Set(boardKey ? (appState.collapsed?.[boardKey] ?? []) : []), [appState.collapsed, boardKey]);
   const filterInput = useRef<HTMLInputElement>(null);
 
@@ -401,19 +403,14 @@ export function TrackerView({
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
       <PanelHeader icon={headerIcon} title={title}>
-        {supportsBoard && (supportsInbox || supportsBacklog) && (
+        {supportsInbox && supportsBoard && (
           <Segmented
             ariaLabel={t`View`}
             value={mode}
             onChange={setMode}
             options={[
-              ...(supportsInbox
-                ? [{ value: 'inbox' as const, label: t`Inbox`, icon: <Inbox />, count: mode === 'inbox' ? unreadCount : undefined }]
-                : []),
+              { value: 'inbox', label: t`Inbox`, icon: <Inbox />, count: mode === 'inbox' ? unreadCount : undefined },
               { value: 'board', label: t`Board`, icon: <KanbanSquare /> },
-              ...(supportsBacklog
-                ? [{ value: 'backlog' as const, label: t`Backlog`, icon: <ListTodo />, count: board.data?.backlog?.length }]
-                : []),
             ]}
           />
         )}
@@ -455,13 +452,15 @@ export function TrackerView({
               <Dropdown
                 ariaLabel={t`Swimlanes`}
                 value={swimlane}
-                onChange={(v) => updateAppState({ swimlanes: v as SwimlaneKey })}
-                widthClass="w-52"
+                onChange={(v) => updateAppState({ swimlanes: v as SwimlaneKey | 'board' })}
+                widthClass="w-60"
                 options={[
+                  ...(boardSwimlanes ? [{ value: 'board', label: t`Swimlanes: as on the board` }] : []),
                   { value: 'none', label: t`No swimlanes` },
                   { value: 'assignee', label: t`Swimlanes: assignee` },
                   { value: 'type', label: t`Swimlanes: type` },
                   ...(hasParents ? [{ value: 'parent', label: t`Swimlanes: epic` }] : []),
+                  ...(facets.projects.length > 1 ? [{ value: 'project', label: t`Swimlanes: project` }] : []),
                 ]}
               />
             )}
@@ -471,6 +470,9 @@ export function TrackerView({
                 value={layout}
                 onChange={(v) => updateAppState({ layout: v })}
                 options={[
+                  ...(supportsBacklog
+                    ? [{ value: 'backlog' as const, label: t`Backlog`, icon: <ListTodo />, count: board.data?.backlog?.length }]
+                    : []),
                   { value: 'board', label: t`Board`, icon: <KanbanSquare /> },
                   { value: 'list', label: t`List`, icon: <List /> },
                 ]}
@@ -534,7 +536,7 @@ export function TrackerView({
                       : t`Loading ${board.data.items.length.toLocaleString()}…`}
                   </>
                 ) : (
-                  t`${board.data.items.length.toLocaleString()} items`
+                  t`${(viewBoard ?? board.data).items.length.toLocaleString()} items`
                 )}
               </span>
             )}
@@ -605,7 +607,7 @@ export function TrackerView({
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {onBoard ? (
             board.data ? (
-              mode === 'backlog' ? (
+              layout === 'backlog' ? (
                 backlogBoard ? (
                   <ListView
                     board={backlogBoard}
@@ -662,7 +664,7 @@ export function TrackerView({
               )
             ) : boards.data && boards.data.length === 0 ? (
               <EmptyBoards hint={boardsHint} />
-            ) : listError ? null : mode === 'backlog' || layout === 'list' ? (
+            ) : listError ? null : layout !== 'board' ? (
               <ListSkeleton />
             ) : (
               <BoardSkeleton />

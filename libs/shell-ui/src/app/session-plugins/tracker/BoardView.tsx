@@ -18,8 +18,8 @@ import {
   boardColumns,
   matchesFilter,
   shortAge,
+  boardBands,
   sortItems,
-  swimlanesOf,
   type Board,
   type BoardColumn,
   type FilterTerm,
@@ -326,7 +326,8 @@ function ColumnHead({ column, count, collapsed, onToggle }: { column: BoardColum
 }
 
 /** What the lane of items without a value is called, per grouping. */
-const noValueName = (by: SwimlaneKey) => (by === 'assignee' ? t`Unassigned` : by === 'type' ? t`No type` : t`No epic`);
+const noValueName = (by: SwimlaneKey) =>
+  by === 'assignee' ? t`Unassigned` : by === 'type' ? t`No type` : by === 'project' ? t`No project` : t`No epic`;
 
 /**
  * The board: one lane per column, cards draggable between droppable lanes.
@@ -371,8 +372,11 @@ export function BoardView({
   /** Go to the session working on an item. */
   jump?: SessionJumpApi;
   onMove: (item: TrackerItem, column: BoardColumn) => void;
-  /** Group the cards into horizontal swimlanes (Jira's "Group by"); `none` = the plain columns. */
-  swimlane?: SwimlaneKey;
+  /**
+   * Group the cards into horizontal swimlanes; `none` = the plain columns,
+   * `board` = the swimlanes configured on the board itself (`Board.swimlanes`).
+   */
+  swimlane?: SwimlaneKey | 'board';
 }) {
   const [drag, setDrag] = useState<{ item: TrackerItem; from: string } | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -401,10 +405,10 @@ export function BoardView({
     if (swimlane === 'none') return undefined;
     const colOf = new Map<string, string>();
     for (const l of lanes) for (const i of l.items) colOf.set(i.key, l.column.id);
-    return swimlanesOf(
-      board.items.filter((i) => matchesFilter(i, terms, board.viewer)),
-      swimlane,
-    ).map((g) => ({ ...g, name: g.name || noValueName(swimlane), colOf }));
+    const filtered = board.items.filter((i) => matchesFilter(i, terms, board.viewer));
+    const groups = boardBands(filtered, swimlane, board.swimlanes);
+    // The tracker's own lanes carry their names; a grouping names its no-value lane itself.
+    return groups?.map((g) => ({ ...g, name: g.name || (g.grouping ? noValueName(g.grouping) : ''), colOf }));
   }, [board, lanes, terms, swimlane]);
   const open = useMemo(
     () => (item: TrackerItem) => {

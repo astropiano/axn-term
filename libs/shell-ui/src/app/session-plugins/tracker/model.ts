@@ -81,6 +81,14 @@ export interface Board {
    * the board; `items` never include them.
    */
   backlog?: TrackerItem[];
+  /**
+   * The swimlanes the tracker itself has configured for the board (Jira's
+   * board settings → Layout → Swimlanes). `custom` — JQL lanes the tracker
+   * has already sorted the items into (`lanes` in order, the default one last,
+   * `laneOf` the lane of each item key); any other strategy is a grouping the
+   * view computes itself.
+   */
+  swimlanes?: BoardSwimlanes;
   /** True when the tracker returned more items than were loaded. */
   truncated?: boolean;
   /** Items the tracker reports for the board, when it says (may exceed `items` while loading). */
@@ -225,8 +233,19 @@ export interface TrackerProvider {
   assignMe?(key: string, assign: boolean, settings: PluginSettings): Promise<void>;
 }
 
+export type BoardSwimlanes =
+  | { strategy: 'none' }
+  | { strategy: Exclude<SwimlaneKey, 'none'> }
+  | {
+      strategy: 'custom';
+      lanes: { id: string; name: string }[];
+      /** Item key → lane id; an item missing from it belongs to `defaultLane`. */
+      laneOf: Record<string, string>;
+      defaultLane?: string;
+    };
+
 /** How the board's items are grouped into horizontal swimlanes (Jira's "Group by"). */
-export type SwimlaneKey = 'none' | 'assignee' | 'type' | 'parent';
+export type SwimlaneKey = 'none' | 'assignee' | 'type' | 'parent' | 'project';
 
 export interface Swimlane {
   /** Stable id; `''` is the lane of items without a value (unassigned, no epic …). */
@@ -249,6 +268,7 @@ export function swimlanesOf(items: TrackerItem[], by: SwimlaneKey): Swimlane[] {
       return a ? { id: a.login, name: a.name || a.login } : { id: '', name: '' };
     }
     if (by === 'type') return { id: i.type ?? '', name: i.type ?? '' };
+    if (by === 'project') return { id: i.project ?? '', name: i.project ?? '' };
     return i.parent ? { id: i.parent.key, name: i.parent.title ? `${i.parent.key} · ${i.parent.title}` : i.parent.key } : { id: '', name: '' };
   };
   const groups = new Map<string, Swimlane>();
@@ -259,6 +279,25 @@ export function swimlanesOf(items: TrackerItem[], by: SwimlaneKey): Swimlane[] {
     groups.set(v.id, g);
   }
   return [...groups.values()].sort((a, b) => (a.id === '' ? 1 : b.id === '' ? -1 : a.name.localeCompare(b.name)));
+}
+
+/**
+ * The bands a board shows for `swimlane`: `none` — no bands (undefined); `board` —
+ * the swimlanes the tracker configured (its own JQL lanes in its order, an
+ * item the tracker did not place in its default lane; or the configured
+ * grouping); any other key — that grouping.
+ */
+export function boardBands(items: TrackerItem[], swimlane: SwimlaneKey | 'board', configured?: BoardSwimlanes): (Swimlane & { grouping?: SwimlaneKey })[] | undefined {
+  if (swimlane === 'none') return undefined;
+  if (swimlane !== 'board') return swimlanesOf(items, swimlane).map((g) => ({ ...g, grouping: swimlane }));
+  if (!configured || configured.strategy === 'none') return undefined;
+  if (configured.strategy === 'custom') {
+    const groups: Swimlane[] = configured.lanes.map((l) => ({ id: l.id, name: l.name, items: [] }));
+    const fallback = groups.find((g) => g.id === configured.defaultLane) ?? groups[groups.length - 1];
+    for (const item of items) (groups.find((g) => g.id === configured.laneOf[item.key]) ?? fallback)?.items.push(item);
+    return groups;
+  }
+  return swimlanesOf(items, configured.strategy).map((g) => ({ ...g, grouping: configured.strategy as SwimlaneKey }));
 }
 
 /** The backlog as a one-column board, so the list view can show it like any other. */

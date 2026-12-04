@@ -131,10 +131,12 @@ export const JiraInboxInFlight: Story = { args: { plugin: 'jira', initial: { mod
 export const JiraInboxCustomIcons: Story = {
   args: { plugin: 'jira', initial: { mode: 'inbox' }, withSessions: true, icons: { 'ticket.spike': 'FlaskConical', 'ticket.epic': 'Rocket' } },
 };
-/** Backlog and board are separate views, as in Jira: the sprint's issues on the board, the rest in the backlog. */
-export const JiraBacklog: Story = { args: { plugin: 'jira', initial: { mode: 'backlog' }, withSessions: true } };
-/** Swimlanes ("Group by" in Jira): the same columns, one band per assignee / type / epic. */
-export const JiraSwimlanes: Story = { args: { plugin: 'jira', initial: { mode: 'board', swimlanes: 'assignee' }, withSessions: true } };
+/** Backlog, Board and List: the sprint's issues on the board, the rest in the backlog (the toggle left of Board and List). */
+export const JiraBacklog: Story = { args: { plugin: 'jira', initial: { mode: 'board', layout: 'backlog' }, withSessions: true } };
+/** The board shows the swimlanes configured on it (here JQL lanes with a default one, as Jira's board settings define them). */
+export const JiraSwimlanes: Story = { args: { plugin: 'jira', initial: { mode: 'board' }, withSessions: true } };
+/** Or a grouping picked in the toolbar: one band per assignee / type / epic. */
+export const JiraAssigneeSwimlanes: Story = { args: { plugin: 'jira', initial: { mode: 'board', swimlanes: 'assignee' }, withSessions: true } };
 export const JiraEpicSwimlanes: Story = { args: { plugin: 'jira', initial: { mode: 'board', swimlanes: 'parent' } } };
 export const JiraList: Story = { args: { plugin: 'jira', initial: { mode: 'board', layout: 'list' }, withSessions: true } };
 export const InAppFrame: Story = { args: { plugin: 'gh-issues', initial: { mode: 'inbox' }, withRail: true } };

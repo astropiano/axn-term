@@ -575,15 +575,21 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   reason line when every to-do has the same reason (all of Jira's do). The
   List is a flat, full-width list in board order (no collapsible status
   groups); dates keep their full ISO form in a column wide enough for it.
-  Like Jira, the **Backlog** is a view of its own next to Inbox and Board
-  (`TrackerProvider.hasBacklog`; `Board.backlog` — the board's `items` never
-  include it): a Scrum board's board is the active sprint and its backlog
-  the unfinished issues outside it (`fields.sprint`), a Kanban board's
-  backlog is a first column named "Backlog", which is then no lane. The
-  Board's **swimlanes** group the cards into horizontal bands under one
-  sticky column header row — by assignee, type or epic / parent
-  (`swimlanesOf`; Jira `parent`) — persisted as `swimlanes`; cards still
-  drag between columns inside and across bands (drop ids `<swimlane>::<column>`).
+  The **Backlog** belongs to the board: a toggle inside the board view, left
+  of Board and List, shown as a flat list (`TrackerProvider.hasBacklog`;
+  `Board.backlog` — the board's `items` never include it). A Scrum board's
+  board is the active sprint and its backlog the unfinished issues outside
+  it (`fields.sprint`); a Kanban board's backlog is its first column when it
+  is called "Backlog", which is then no lane. The Board's **swimlanes** are
+  the ones configured on the Jira board (Board settings → Layout →
+  Swimlanes): Jira's agile API does not expose them, so the provider reads
+  the `greenhopper` model its own board page uses (`rapidviewconfig/editmodel`
+  for the method; for JQL lanes `xboard/work/allData` for Jira's own
+  assignment of each issue to a lane, the default lane last). Any failure
+  means "none configured". The toolbar dropdown defaults to "as on the board"
+  and can group by assignee, type, epic or project instead (`boardBands`,
+  persisted as `swimlanes`); cards drag between columns inside and across
+  bands (drop ids `<swimlane>::<column>`).
 - **gh-issues** / **glab-issues** (opt-in) — GitHub / GitLab issues
   through `gh` / `glab` (`forgeIssues.tsx` factory, one adapter per CLI):
   repo-scoped issue numbers a session works on (branch `123-slug`,

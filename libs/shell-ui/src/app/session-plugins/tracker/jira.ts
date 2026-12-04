@@ -7,6 +7,7 @@ import type {
   DetailFact,
   BoardColumn,
   BoardRef,
+  BoardSwimlanes,
   ItemDetail,
   StateCategory,
   TrackerItem,
@@ -179,6 +180,63 @@ interface RawBoardConfig {
 }
 
 /** Board columns from the board configuration; `meta['col:<id>']` lists the column's status ids. */
+/** Jira's swimlane method → how the view groups (`Stories` = children under their parent, `Spaces` = projects). */
+export function swimlaneStrategyOf(raw: string | undefined): Exclude<BoardSwimlanes['strategy'], 'custom'> | undefined {
+  const s = raw?.toLowerCase() ?? '';
+  if (!s || s === 'none') return 'none';
+  if (s.includes('assignee')) return 'assignee';
+  if (s.includes('epic') || s.includes('parent') || s.includes('stories')) return 'parent';
+  if (s.includes('project') || s.includes('space')) return 'project';
+  return undefined;
+}
+
+interface RawSwimlaneModel {
+  swimlanesConfig?: { swimlaneStrategy?: string; swimlanes?: { id?: number | string; name?: string; isDefault?: boolean; position?: number }[] };
+}
+interface RawWorkData {
+  swimlanesData?: { customSwimlanesData?: { swimlanes?: { id?: number | string; name?: string; issueIds?: (number | string)[]; defaultSwimlane?: boolean; position?: number }[] } };
+  issuesData?: { issues?: { id?: number | string; key?: string }[] };
+}
+
+/**
+ * The swimlanes configured on the board. Jira's agile API does not expose
+ * them, its own board page reads `greenhopper` (unsupported, so every failure
+ * means "no configured swimlanes" and the view offers its own grouping):
+ * `rapidviewconfig/editmodel` names the method; for JQL lanes (`custom`)
+ * `xboard/work/allData` has Jira's own assignment of each issue to a lane.
+ */
+export async function boardSwimlanes(c: JiraConfig, boardId: string): Promise<BoardSwimlanes | undefined> {
+  try {
+    const model = (await call(c, 'GET', `/rest/greenhopper/1.0/rapidviewconfig/editmodel.json?rapidViewId=${encodeURIComponent(boardId)}`)) as RawSwimlaneModel;
+    const method = model?.swimlanesConfig?.swimlaneStrategy;
+    if (method !== 'custom') {
+      const strategy = swimlaneStrategyOf(method);
+      return strategy ? { strategy } : undefined;
+    }
+    const work = (await call(c, 'GET', `/rest/greenhopper/1.0/xboard/work/allData.json?rapidViewId=${encodeURIComponent(boardId)}`)) as RawWorkData;
+    const raw = work?.swimlanesData?.customSwimlanesData?.swimlanes ?? [];
+    if (raw.length === 0) return undefined;
+    const keyOfId = new Map((work.issuesData?.issues ?? []).map((i) => [String(i.id), i.key ?? '']));
+    const lanes = [...raw].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+    const laneOf: Record<string, string> = {};
+    for (const lane of lanes) {
+      for (const id of lane.issueIds ?? []) {
+        const key = keyOfId.get(String(id));
+        if (key) laneOf[key] = String(lane.id);
+      }
+    }
+    return {
+      strategy: 'custom',
+      lanes: lanes.map((l) => ({ id: String(l.id), name: l.name ?? '' })),
+      laneOf,
+      defaultLane: (lanes.find((l) => l.defaultSwimlane) ?? lanes[lanes.length - 1])?.id?.toString(),
+    };
+  } catch (e) {
+    axnLog('warn', 'jira', `swimlane config not read: ${e instanceof Error ? e.message : String(e)}`);
+    return undefined;
+  }
+}
+
 export function columnsOf(cfg: RawBoardConfig): { columns: BoardColumn[]; statusToColumn: Map<string, string>; meta: Record<string, string> } {
   const raw = cfg.columnConfig?.columns ?? [];
   const statusToColumn = new Map<string, string>();
@@ -282,9 +340,10 @@ export const jiraProvider: TrackerProvider = {
 
   async loadBoard(ref, settings, onProgress) {
     const c = config(settings);
-    const [cfg, self] = await Promise.all([
+    const [cfg, self, swimlanes] = await Promise.all([
       call(c, 'GET', `/rest/agile/1.0/board/${ref.id}/configuration`) as Promise<RawBoardConfig>,
       me(c).catch(() => undefined),
+      boardSwimlanes(c, ref.id),
     ]);
     const { columns: allColumns, statusToColumn, meta } = columnsOf(cfg);
     // Jira keeps the backlog apart from the board: a Scrum board shows the active sprint (the rest is the
@@ -300,7 +359,7 @@ export const jiraProvider: TrackerProvider = {
     const placement: Record<string, string> = {};
     let total = 0;
     let seen = 0;
-    const snapshot = (): Board => ({ ref, columns, items: [...items], backlog: hasBacklog ? [...backlog] : undefined, placement: { ...placement }, total, viewer: self?.accountId, truncated: seen < total, meta });
+    const snapshot = (): Board => ({ ref, columns, items: [...items], swimlanes, backlog: hasBacklog ? [...backlog] : undefined, placement: { ...placement }, total, viewer: self?.accountId, truncated: seen < total, meta });
     for (let startAt = 0; startAt < ISSUE_MAX; startAt += PAGE) {
       const page = (await call(
         c,
