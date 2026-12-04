@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { emit } from '@tauri-apps/api/event';
 import {
   buildConnectLink,
   endpointUrls,
@@ -135,6 +136,9 @@ const redeemPairLink = async (input: string): Promise<Partial<AppSettings>> => {
     accessToken: string;
     host: { id: string; publicKey: string; fingerprint: string };
   };
+  const log = (m: string) =>
+    void emit('log', { level: 'info', target: 'remote', message: `[pair] ${m}` }).catch(() => {});
+  log(`redeeming against ${candidates.length} addresses`);
   const attempts: { cand?: string; paired?: Paired; error?: Error }[] = await Promise.all(
     candidates.map(async (cand) => {
       try {
@@ -153,6 +157,7 @@ const redeemPairLink = async (input: string): Promise<Partial<AppSettings>> => {
       }
     }),
   );
+  log(`attempts settled: ${attempts.map((t) => (t.paired ? `ok:${t.cand}` : `err:${t.error?.message.slice(0, 40)}`)).join(' | ')}`);
   // First response that PROVES the pinned key — an answering server that
   // can't sign with it is not the host this link was issued for.
   let origin: string | null = null;
@@ -171,7 +176,9 @@ const redeemPairLink = async (input: string): Promise<Partial<AppSettings>> => {
       ? new Error('not the host this link was issued for — key mismatch')
       : (failure ?? new Error('none of the host addresses answer from here'));
   }
-  await secureSet(`host-refresh-${paired.host.id}`, paired.refreshToken).catch(() => {});
+  log(`paired via ${origin} as ${paired.deviceId} — storing refresh`);
+  await secureSet(`host-refresh-${paired.host.id}`, paired.refreshToken).catch((e) => log(`secureSet failed: ${e}`));
+  log('resolving endpoints');
   // Discovery still runs — the KnownServer keeps every advertised endpoint
   // so a LAN ↔ tailnet move re-resolves like any other connection.
   const doc = await fetchServerDiscovery(origin, { fetchImpl: remoteFetch });

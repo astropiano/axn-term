@@ -243,12 +243,18 @@ desktopPlatform.host = hostServer;
 // a Settings → Remote edit would (authority picks it up live).
 (window as unknown as { __axnRemoteConnect?: (link: string) => Promise<void> }).__axnRemoteConnect =
   async (link: string) => {
-    const patch = await connectServer(link);
-    const yaml = await desktopPlatform.configStore?.load().catch(() => null);
-    const cur = yaml ? (settingsFromYaml(yaml) ?? {}) : {};
-    await desktopPlatform.configStore?.save(
-      settingsToYaml({ ...cur, ...patch } as Parameters<typeof settingsToYaml>[0]),
-    );
+    try {
+      const patch = await connectServer(link);
+      const yaml = await desktopPlatform.configStore?.load().catch(() => null);
+      const cur = yaml ? (settingsFromYaml(yaml) ?? {}) : {};
+      await desktopPlatform.configStore?.save(
+        settingsToYaml({ ...cur, ...patch } as Parameters<typeof settingsToYaml>[0]),
+      );
+    } catch (e) {
+      // Eval rejections are invisible otherwise — surface on the log feed.
+      emit('log', { level: 'error', target: 'remote', message: `connect failed: ${e}` }).catch(() => {});
+      throw e;
+    }
   };
 // POST /host-start|/host-stop drive the sidecar the same way the
 // "Share this device" buttons do.
