@@ -240,7 +240,7 @@ function Lane(p: LaneProps) {
     <section
       ref={setNodeRef}
       aria-label={p.column.name}
-      className={`group/lane flex shrink-0 flex-col rounded-[var(--radius-lg)] transition-[background-color,box-shadow] duration-[var(--dur-1)] ${p.fill ? 'min-w-[15rem] flex-1' : 'w-[272px]'} ${dropTone}`}
+      className={`group/lane flex shrink-0 flex-col rounded-[var(--radius-lg)] transition-[background-color,box-shadow] duration-[var(--dur-1)] w-[272px] ${dropTone}`}
     >
       {(
         <div className="flex h-8 shrink-0 items-center gap-2 pl-3 pr-1">
