@@ -11,8 +11,8 @@ import {
   useSensors,
   type CollisionDetection,
 } from '@dnd-kit/core';
-import { t } from '@lingui/core/macro';
-import { ChevronsLeftRight, ChevronsRightLeft, Plus } from 'lucide-react';
+import { plural, t } from '@lingui/core/macro';
+import { ChevronDown, ChevronsLeftRight, ChevronsRightLeft, Plus } from 'lucide-react';
 import { ghostButtonClass } from '../../chromeStyles';
 import {
   boardColumns,
@@ -39,7 +39,7 @@ function CardFace({ item, linked, jump }: { item: TrackerItem; linked: boolean; 
     <>
       <span className="flex min-w-0 items-center gap-1.5">
         {itemIcon(item, 'h-3.5 w-3.5 shrink-0')}
-        <span className="min-w-0 truncate font-mono text-[11px] text-[var(--text-tertiary)]">{item.ref}</span>
+        <span className={`min-w-0 truncate font-mono text-[11px] text-[var(--text-tertiary)] ${item.category === 'done' ? 'line-through' : ''}`}>{item.ref}</span>
         {linked &&
           (jump ? (
             <SessionJump sessionsOf={() => jump.sessionsOf(item.key)} onJump={jump.go} />
@@ -49,9 +49,17 @@ function CardFace({ item, linked, jump }: { item: TrackerItem; linked: boolean; 
         <span className="ml-auto shrink-0 text-[11px] tabular-nums text-[var(--text-tertiary)]">{shortAge(item.updatedAt)}</span>
       </span>
       <span className="line-clamp-3 text-[12.5px] leading-snug text-[var(--text-primary)]">{item.title || t`Untitled`}</span>
-      {(item.labels.length > 0 || item.assignees.length > 0 || item.type) && (
+      {(item.labels.length > 0 || item.assignees.length > 0 || item.type || item.parent) && (
         <span className="flex min-w-0 items-center gap-1">
           <span className="flex min-w-0 flex-1 flex-wrap gap-1 overflow-hidden [max-height:38px]">
+            {item.parent && (
+              <span
+                className="inline-flex h-[18px] max-w-full items-center truncate rounded-[var(--radius-sm)] bg-[var(--fill-1)] px-1.5 text-[11px] text-[var(--text-secondary)] shadow-[inset_0_0_0_1px_var(--hairline-strong)]"
+                data-tip={`${item.parent.key} · ${item.parent.title}`}
+              >
+                {item.parent.title || item.parent.key}
+              </span>
+            )}
             {item.type && (
               <span className="inline-flex h-[18px] items-center rounded-full bg-[var(--fill-1)] px-1.5 text-[11px] text-[var(--text-secondary)]">{item.type}</span>
             )}
@@ -189,8 +197,8 @@ interface LaneProps {
   jump?: SessionJumpApi;
   /** Droppable id when the column repeats (one cell per swimlane): `<swimlane>::<column>`. */
   dropId?: string;
-  /** A swimlane cell: no header of its own (the board's sticky column header row has it), capped in height. */
-  headless?: boolean;
+  /** A swimlane cell: the column stretches to share the width with its siblings, and is capped in height. */
+  fill?: boolean;
 }
 
 /** The column a droppable id names — the plain column id, or the column part of a swimlane cell's. */
@@ -205,9 +213,6 @@ function Lane(p: LaneProps) {
       ? 'bg-[var(--fill-1)] shadow-[inset_0_0_0_1px_var(--hairline)]'
       : 'bg-[color-mix(in_srgb,var(--fill-1)_60%,transparent)]';
 
-  if (p.collapsed && p.headless) {
-    return <section ref={setNodeRef} aria-label={p.column.name} className={`w-10 shrink-0 rounded-[var(--radius-lg)] ${dropTone}`} />;
-  }
   if (p.collapsed) {
     return (
       <section
@@ -235,9 +240,9 @@ function Lane(p: LaneProps) {
     <section
       ref={setNodeRef}
       aria-label={p.column.name}
-      className={`group/lane flex w-[272px] shrink-0 flex-col rounded-[var(--radius-lg)] transition-[background-color,box-shadow] duration-[var(--dur-1)] ${dropTone}`}
+      className={`group/lane flex shrink-0 flex-col rounded-[var(--radius-lg)] transition-[background-color,box-shadow] duration-[var(--dur-1)] ${p.fill ? 'min-w-[15rem] flex-1' : 'w-[272px]'} ${dropTone}`}
     >
-      {!p.headless && (
+      {(
         <div className="flex h-8 shrink-0 items-center gap-2 pl-3 pr-1">
           <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: columnDot(p.column) }} />
           <span className="min-w-0 truncate text-xs font-semibold text-[var(--text-primary)]">{p.column.name}</span>
@@ -253,7 +258,7 @@ function Lane(p: LaneProps) {
           </button>
         </div>
       )}
-      <div className={`axn-tracker-scroll flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-1.5 pb-1.5 ${p.headless ? 'max-h-[26rem] pt-1.5' : ''}`}>
+      <div className={`axn-tracker-scroll flex min-h-0 flex-1 flex-col gap-1.5 px-1.5 pb-1.5 ${p.fill ? '' : 'overflow-y-auto'}`}>
         {p.shown.slice(0, limit).map((item) => (
           <Card
             key={item.key}
@@ -295,36 +300,6 @@ function Lane(p: LaneProps) {
   );
 }
 
-/** A column's header in the swimlane board — shown once, above all the swimlanes. */
-function ColumnHead({ column, count, collapsed, onToggle }: { column: BoardColumn; count: string; collapsed: boolean; onToggle: () => void }) {
-  if (collapsed) {
-    return (
-      <div className="flex w-10 shrink-0 flex-col items-center gap-1 py-1">
-        <button type="button" onClick={onToggle} className={ghostButtonClass} data-tip={t`Expand`} aria-label={t`Expand ${column.name}`}>
-          <ChevronsLeftRight className="h-3.5 w-3.5" />
-        </button>
-        <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: columnDot(column) }} />
-      </div>
-    );
-  }
-  return (
-    <div className="group/lane flex h-8 w-[272px] shrink-0 items-center gap-2 pl-3 pr-1">
-      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: columnDot(column) }} />
-      <span className="min-w-0 truncate text-xs font-semibold text-[var(--text-primary)]">{column.name}</span>
-      <span className="text-[11px] tabular-nums text-[var(--text-tertiary)]">{count}</span>
-      <button
-        type="button"
-        onClick={onToggle}
-        className={`${ghostButtonClass} ml-auto opacity-0 transition-opacity focus-visible:opacity-100 group-hover/lane:opacity-100`}
-        data-tip={t`Collapse`}
-        aria-label={t`Collapse ${column.name}`}
-      >
-        <ChevronsRightLeft className="h-3.5 w-3.5" />
-      </button>
-    </div>
-  );
-}
-
 /** What the lane of items without a value is called, per grouping. */
 const noValueName = (by: SwimlaneKey) =>
   by === 'assignee' ? t`Unassigned` : by === 'type' ? t`No type` : by === 'project' ? t`No project` : t`No epic`;
@@ -351,7 +326,7 @@ export function BoardView({
   onHover,
   jump,
   onMove,
-  swimlane = 'none',
+  swimlane = 'board',
 }: {
   board: Board;
   terms: FilterTerm[];
@@ -445,31 +420,30 @@ export function BoardView({
       }}
     >
       {bands ? (
-        <div className="axn-tracker-scroll flex min-h-0 flex-1 flex-col overflow-auto px-3 pb-3 pt-1">
-          <div className="flex min-w-max flex-col gap-2">
-            <div className="sticky top-0 z-[2] flex gap-2.5 bg-[var(--bg)] pb-0.5">
-              {visible.map(({ column, items, shown }) => (
-                <ColumnHead
-                  key={column.id}
-                  column={column}
-                  count={countLabel(shown.length, items.length)}
-                  collapsed={collapsed.has(column.id)}
-                  onToggle={() => onToggleLane(column.id)}
-                />
-              ))}
-            </div>
-            {bands.map((band) => {
-              const cells = visible.map(({ column }) => ({
-                column,
-                shown: sortItems(band.items.filter((i) => band.colOf.get(i.key) === column.id), sort),
-              }));
-              if (!drag && cells.every((c) => c.shown.length === 0)) return null;
-              return (
-                <section key={band.id} aria-label={band.name} className="flex flex-col gap-1">
-                  <div className="sticky left-0 flex h-6 w-max items-center gap-2 px-1 text-xs font-semibold text-[var(--text-primary)]">
-                    <span className="truncate">{band.name}</span>
-                    <span className="text-[11px] font-normal tabular-nums text-[var(--text-tertiary)]">{band.items.length}</span>
-                  </div>
+        <div className="axn-tracker-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-3 pb-3 pt-1">
+          {bands.map((band) => {
+            const cells = visible.map(({ column }) => ({
+              column,
+              shown: sortItems(band.items.filter((i) => band.colOf.get(i.key) === column.id), sort),
+            }));
+            if (!drag && cells.every((c) => c.shown.length === 0)) return null;
+            const bandId = `lane:${band.id}`;
+            const bandCollapsed = band.name !== '' && collapsed.has(bandId) && !drag;
+            return (
+              <section key={band.id} aria-label={band.name} className="flex min-w-max flex-col gap-1.5">
+                {band.name !== '' && (<button
+                  type="button"
+                  onClick={() => onToggleLane(bandId)}
+                  aria-expanded={!bandCollapsed}
+                  className="sticky left-0 flex h-7 w-max items-center gap-2 rounded-[var(--radius-sm)] px-1 text-left text-[13px] font-semibold text-[var(--text-primary)] hover:bg-[var(--fill-1)] focus-visible:outline-none"
+                >
+                  <ChevronDown className={`h-3.5 w-3.5 text-[var(--text-tertiary)] transition-transform duration-[var(--dur-1)] ${bandCollapsed ? '-rotate-90' : ''}`} />
+                  <span className="truncate">{band.name}</span>
+                  <span className="text-xs font-normal text-[var(--text-tertiary)]">
+                    ({plural(band.items.length, { one: '# work item', other: '# work items' })})
+                  </span>
+                </button>)}
+                {(!bandCollapsed || band.name === '') && (
                   <div className="flex gap-2.5">
                     {cells.map(({ column, shown }) => {
                       const dropId = `${band.id}::${column.id}`;
@@ -478,7 +452,7 @@ export function BoardView({
                         <Lane
                           key={dropId}
                           dropId={dropId}
-                          headless
+                          fill
                           column={column}
                           items={shown}
                           shown={shown}
@@ -499,10 +473,10 @@ export function BoardView({
                       );
                     })}
                   </div>
-                </section>
-              );
-            })}
-          </div>
+                )}
+              </section>
+            );
+          })}
         </div>
       ) : (
       <div className="axn-tracker-scroll flex min-h-0 flex-1 gap-2.5 overflow-x-auto overflow-y-hidden px-3 pb-3 pt-1">

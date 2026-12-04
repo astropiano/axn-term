@@ -195,13 +195,8 @@ export function TrackerView({
   const viewBoard = layout === 'backlog' ? backlogBoard : board.data;
   const facets = useMemo(() => boardFacets(viewBoard?.items ?? []), [viewBoard?.items]);
   const sort: SortOrder = appState.sort ?? 'board';
-  // Epic / parent lanes only make sense when the board's items have one.
-  const hasParents = useMemo(() => (board.data?.items ?? []).some((i) => i.parent), [board.data?.items]);
-  // The swimlanes the tracker configured on the board are the default — the board shows what its own settings say.
-  const boardSwimlanes = board.data?.swimlanes && board.data.swimlanes.strategy !== 'none' ? board.data.swimlanes : undefined;
-  const swimlanePref = appState.swimlanes ?? (boardSwimlanes ? 'board' : 'none');
-  const swimlane: SwimlaneKey | 'board' =
-    swimlanePref === 'board' && !boardSwimlanes ? 'none' : swimlanePref === 'parent' && !hasParents ? 'none' : swimlanePref;
+  // The board always shows its own swimlanes (one unnamed band where it has none).
+  const swimlane = 'board' as const;
   const collapsed = useMemo(() => new Set(boardKey ? (appState.collapsed?.[boardKey] ?? []) : []), [appState.collapsed, boardKey]);
   const filterInput = useRef<HTMLInputElement>(null);
 
@@ -446,22 +441,6 @@ export function TrackerView({
                 onChange={setBoard}
                 widthClass="w-72"
                 options={boards.data.map((b) => ({ value: b.id, label: b.scope ? `${b.title} · ${b.scope}` : b.title }))}
-              />
-            )}
-            {mode === 'board' && layout === 'board' && (
-              <Dropdown
-                ariaLabel={t`Swimlanes`}
-                value={swimlane}
-                onChange={(v) => updateAppState({ swimlanes: v as SwimlaneKey | 'board' })}
-                widthClass="w-60"
-                options={[
-                  ...(boardSwimlanes ? [{ value: 'board', label: t`Swimlanes: as on the board` }] : []),
-                  { value: 'none', label: t`No swimlanes` },
-                  { value: 'assignee', label: t`Swimlanes: assignee` },
-                  { value: 'type', label: t`Swimlanes: type` },
-                  ...(hasParents ? [{ value: 'parent', label: t`Swimlanes: epic` }] : []),
-                  ...(facets.projects.length > 1 ? [{ value: 'project', label: t`Swimlanes: project` }] : []),
-                ]}
               />
             )}
             {mode === 'board' && (

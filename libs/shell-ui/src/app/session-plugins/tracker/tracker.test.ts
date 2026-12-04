@@ -667,7 +667,7 @@ describe('the swimlanes configured on a Jira board', () => {
     expect(boardBands([item('K-1')], 'board', { strategy: 'assignee' })![0]!.grouping).toBe('assignee');
     expect(boardBands([item('K-1')], 'type')![0]!.grouping).toBe('type');
     expect(boardBands([item('K-1')], 'none')).toBeUndefined();
-    expect(boardBands([item('K-1')], 'board', undefined)).toBeUndefined();
-    expect(boardBands([item('K-1')], 'board', { strategy: 'none' })).toBeUndefined();
+    expect(boardBands([item('K-1')], 'board', undefined)).toEqual([expect.objectContaining({ name: '' })]);
+    expect(boardBands([item('K-1')], 'board', { strategy: 'none' })).toHaveLength(1);
   });
 });

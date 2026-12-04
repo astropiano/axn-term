@@ -290,7 +290,7 @@ export function swimlanesOf(items: TrackerItem[], by: SwimlaneKey): Swimlane[] {
 export function boardBands(items: TrackerItem[], swimlane: SwimlaneKey | 'board', configured?: BoardSwimlanes): (Swimlane & { grouping?: SwimlaneKey })[] | undefined {
   if (swimlane === 'none') return undefined;
   if (swimlane !== 'board') return swimlanesOf(items, swimlane).map((g) => ({ ...g, grouping: swimlane }));
-  if (!configured || configured.strategy === 'none') return undefined;
+  if (!configured || configured.strategy === 'none') return [{ id: '', name: '', items }];
   if (configured.strategy === 'custom') {
     const groups: Swimlane[] = configured.lanes.map((l) => ({ id: l.id, name: l.name, items: [] }));
     const fallback = groups.find((g) => g.id === configured.defaultLane) ?? groups[groups.length - 1];
