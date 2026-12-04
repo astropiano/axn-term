@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { renderSVG } from 'uqr';
 import { createPortal } from 'react-dom';
-import { shellPlatform } from '../../platform';
+import { shellPlatform, type HostDevice, type HostStatus, type PairIssue } from '../../platform';
 import { useShellPlatform } from '../../services';
 import { useSettings } from '../../SettingsProvider';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -424,6 +424,7 @@ function ServerConnectRow({
                 remoteAuthorityUrl: undefined,
                 remoteAuthIssuer: undefined,
                 remoteAuthClientId: undefined,
+                remoteDevice: undefined,
               })
             }
           >
@@ -646,6 +647,149 @@ function PhonePairing({ link }: { link: string | null }) {
   );
 }
 
+/**
+ * "Share this device": this machine as a host — start/stop the local
+ * sidecar, mint one-time pairing links (QR/copy), and manage the paired
+ * device roster. Renders for both roles — a device can host and be a
+ * viewer elsewhere at the same time.
+ */
+function ShareDeviceSection() {
+  const { t } = useLingui();
+  const host = useShellPlatform().host;
+  const [status, setStatus] = useState<HostStatus | null>(null);
+  const [issue, setIssue] = useState<PairIssue | null>(null);
+  const [devices, setDevices] = useState<HostDevice[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now());
+
+  const refresh = useCallback(() => {
+    if (!host) return;
+    host.status().then(setStatus).catch(() => setStatus(null));
+    host.listDevices().then(setDevices).catch(() => setDevices([]));
+  }, [host]);
+  useEffect(refresh, [refresh]);
+
+  // Live countdown while an unspent link is on screen.
+  useEffect(() => {
+    if (!issue) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [issue]);
+
+  const qr = useMemo(() => {
+    if (!issue?.link) return null;
+    try {
+      return renderSVG(issue.link, { border: 2, whiteColor: '#ffffff', blackColor: '#000000' });
+    } catch {
+      return null;
+    }
+  }, [issue]);
+
+  if (!host) return null;
+
+  const running = status?.state === 'running';
+  const remaining = issue ? Math.max(0, Math.ceil((Date.parse(issue.expiresAt) - now) / 1000)) : 0;
+
+  const toggle = () => {
+    setBusy(true);
+    setError(null);
+    (running ? host.stop() : host.start())
+      .then(setStatus)
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+      .finally(() => setBusy(false));
+  };
+  const mint = () => {
+    setBusy(true);
+    setError(null);
+    host.issuePairLink()
+      .then(setIssue)
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+      .finally(() => setBusy(false));
+  };
+  const copy = () => {
+    if (!issue) return;
+    void navigator.clipboard.writeText(issue.link).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    });
+  };
+  const revoke = (id: string) =>
+    host.revokeDevice(id).then(refresh).catch(() => refresh());
+
+  return (
+    <div className="mt-5">
+      <div className="mb-2 text-[13px] font-medium text-[var(--text-secondary)]">
+        <Trans>Share this device</Trans>
+      </div>
+      <div className="flex flex-col gap-1.5 text-[13px] text-[var(--text-secondary)]">
+        <div className="flex flex-wrap items-center gap-2">
+          <span>
+            {running
+              ? t`Hosting — others can pair and open a shell here`
+              : t`Not hosting — this device only connects out`}
+          </span>
+          <button type="button" className={authBtnCls} disabled={busy} onClick={toggle}>
+            {running ? <Trans>Stop hosting</Trans> : <Trans>Start hosting</Trans>}
+          </button>
+          {running && (
+            <button type="button" className={authBtnCls} disabled={busy} onClick={mint}>
+              <Trans>New share link</Trans>
+            </button>
+          )}
+        </div>
+        {running && status?.url && (
+          <div className="select-all break-all text-[11px] text-[var(--text-secondary)]">{status.url}</div>
+        )}
+        {error && <p role="alert" className="text-xs text-[var(--error,#e5534b)]">{error}</p>}
+
+        {issue && remaining > 0 && (
+          <div className="flex flex-wrap items-center gap-3">
+            {qr && (
+              // uqr returns a self-contained <svg>; the link is the only input.
+              <span
+                className="inline-block overflow-hidden rounded bg-white p-1 [&_svg]:block [&_svg]:h-28 [&_svg]:w-28"
+                dangerouslySetInnerHTML={{ __html: qr }}
+              />
+            )}
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className="select-all break-all text-[11px]">{issue.link}</span>
+              <span className="text-[11px]">
+                <Trans>Expires in {remaining}s — one-time use</Trans>
+              </span>
+              <button type="button" className={`${authBtnCls} self-start`} onClick={copy}>
+                {copied ? <Trans>Copied</Trans> : <Trans>Copy link</Trans>}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {devices.length > 0 && (
+          <div className="mt-1 flex flex-col gap-1">
+            <span className="text-[11px] font-medium"><Trans>Paired devices</Trans></span>
+            {devices.map((d) => (
+              <div key={d.id} className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate">
+                  {d.name}
+                  <span className="opacity-60"> · {t`last seen ${new Date(d.lastSeenAt).toLocaleString()}`}</span>
+                </span>
+                <button
+                  type="button"
+                  className={authBtnCls}
+                  onClick={() => void revoke(d.id)}
+                >
+                  <Trans>Revoke</Trans>
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function RemoteConsoleView() {
   const console_ = shellPlatform()?.remoteConsole;
   const snap = useSyncExternalStore(
@@ -821,6 +965,8 @@ function RemoteConsoleView() {
           </span>
         )}
       </div>
+
+      <ShareDeviceSection />
 
       {snap.role === 'viewer' ? (
         // Client view: where this device is attached to + account sign-out.
