@@ -358,6 +358,38 @@ describe('jira', () => {
     expect(meta['col:1']).toBe('3,4');
   });
 
+  it('lists only the configured board, asking Jira for just that one', async () => {
+    const one = { jira: { ...settings.jira, projectKeys: 'ABC, MGNL', board: 'https://acme.atlassian.net/jira/software/c/projects/ABC/boards/155' } };
+    const calls = stubExec([[/board\/155/, `${JSON.stringify({ id: 155, name: 'ABC board', location: { projectKey: 'ABC' } })}\n200`]]);
+    const refs = await jiraProvider.listBoards!(one);
+    expect(refs).toEqual([{ id: '155', title: 'ABC board', scope: 'ABC', url: 'https://acme.atlassian.net/jira/software/projects/ABC/boards/155' }]);
+    // no per-project board search, so a stale project key cannot matter
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).not.toContain('projectKeyOrId');
+  });
+
+  it('lists the boards of the good project keys when one key is rejected', async () => {
+    const multi = { jira: { ...settings.jira, projectKeys: 'ABC, MGNL, XYZ' } };
+    const rejected = `{"errorMessages":["No project could be found with key 'MGNL'."],"errors":{}}\n400`;
+    stubExec([
+      [/projectKeyOrId=ABC/, `${JSON.stringify({ values: [{ id: 1, name: 'ABC board', location: { projectKey: 'ABC' } }] })}\n200`],
+      [/projectKeyOrId=MGNL/, rejected],
+      [/projectKeyOrId=XYZ/, `${JSON.stringify({ values: [{ id: 2, name: 'XYZ board', location: { projectKey: 'XYZ' } }, { id: 1, name: 'ABC board' }] })}\n200`],
+    ]);
+    const refs = await jiraProvider.listBoards!(multi);
+    // in key order, a board two keys share only once, nothing from the rejected key
+    expect(refs.map((r) => [r.id, r.scope])).toEqual([['1', 'ABC'], ['2', 'XYZ']]);
+  });
+
+  it('names the rejected keys when no key works', async () => {
+    const multi = { jira: { ...settings.jira, projectKeys: 'ABC, MGNL' } };
+    stubExec([
+      [/projectKeyOrId=ABC/, '{"errorMessages":["Unauthorized"]}\n401'],
+      [/projectKeyOrId=MGNL/, `{"errorMessages":["No project could be found with key 'MGNL'."],"errors":{}}\n400`],
+    ]);
+    await expect(jiraProvider.listBoards!(multi)).rejects.toThrow(/ABC: .*401.*; MGNL: .*No project could be found/);
+  });
+
   it('maps issues', () => {
     const i = jiraItem('https://acme.atlassian.net', {
       key: 'ABC-1',

@@ -59,6 +59,8 @@ export interface JiraConfig {
   baseUrl: string;
   email: string;
   projectKeys: string[];
+  /** The one board to show (`board`); absent = every board of the project keys. */
+  boardId?: string;
   auth: JiraAuth;
   /**
    * `status-colors`: lowercased status name or status-category key (`new`,
@@ -78,6 +80,17 @@ export function parseProjectKeys(raw: unknown): string[] {
       parts.map((p) => p.trim().toUpperCase()).filter((p) => /^[A-Z][A-Z0-9_]+$/.test(p)),
     ),
   ];
+}
+
+/**
+ * `board`: a board id (`155`) or the URL of its page
+ * (`https://acme.atlassian.net/jira/software/c/projects/AIACC/boards/155`,
+ * a classic `…RapidBoard.jspa?rapidView=155`). Anything else is no board.
+ */
+export function parseBoardId(raw: unknown): string | undefined {
+  const v = typeof raw === 'number' ? String(raw) : str(raw);
+  if (/^\d+$/.test(v)) return v;
+  return /\/boards\/(\d+)(?:[/?#]|$)/.exec(v)?.[1] ?? /[?&]rapidView=(\d+)/.exec(v)?.[1];
 }
 
 /**
@@ -145,9 +158,13 @@ export function jiraConfig(section: PluginSettingsSection | undefined): JiraConf
   } else {
     return { ok: false, reason: 'no token: set token or token-from: keychain' };
   }
+  const boardId = parseBoardId(section.board);
+  if (str(section.board) && !boardId) {
+    return { ok: false, reason: `board '${str(section.board)}' is neither a board id nor a board URL` };
+  }
   return {
     ok: true,
-    config: { baseUrl, email, projectKeys, auth, statusColors: parseStatusColors(section.statusColors) },
+    config: { baseUrl, email, projectKeys, boardId, auth, statusColors: parseStatusColors(section.statusColors) },
   };
 }
 
@@ -768,6 +785,13 @@ export const jiraPlugin: SessionViewPlugin = {
       label: 'Project keys',
       description:
         'Comma-separated (e.g. AIACC, MGNL). Only keys of these projects are looked up, so text like UTF-8 never matches.',
+      type: 'string',
+    },
+    {
+      key: 'board',
+      label: 'Board',
+      description:
+        'The board to show, as its id or page URL (…/boards/155). Empty: every board of the project keys, one at a time.',
       type: 'string',
     },
     {

@@ -1,5 +1,6 @@
 import type { PluginSettings, PluginSettingsSection } from '../../pluginSettings';
 import { jiraConfig, jiraRequest, type JiraConfig } from '../jira';
+import { axnLog } from '../../log';
 import { runCommand } from './exec';
 import type {
   Board,
@@ -208,18 +209,55 @@ export const jiraProvider: TrackerProvider = {
 
   async listBoards(settings) {
     const c = config(settings);
-    const out: BoardRef[] = [];
-    for (const project of c.projectKeys) {
-      const res = (await call(c, 'GET', `/rest/agile/1.0/board?maxResults=50&projectKeyOrId=${encodeURIComponent(project)}`)) as {
-        values?: { id?: number; name?: string; type?: string; location?: { projectKey?: string } }[];
+    // One configured board: ask for just that one (its name and project).
+    if (c.boardId) {
+      const b = (await call(c, 'GET', `/rest/agile/1.0/board/${encodeURIComponent(c.boardId)}`)) as {
+        id?: number;
+        name?: string;
+        location?: { projectKey?: string };
       };
-      for (const b of res?.values ?? []) {
+      const project = b?.location?.projectKey ?? c.projectKeys[0];
+      return [
+        {
+          id: String(b?.id ?? c.boardId),
+          title: b?.name ?? `Board ${c.boardId}`,
+          scope: project,
+          url: `${c.baseUrl}/jira/software/projects/${project}/boards/${c.boardId}`,
+        },
+      ];
+    }
+    // One request per project key, side by side. A key Jira rejects (a typo,
+    // a project the account cannot see: HTTP 400 "No project could be found")
+    // must not take the other projects' boards down with it.
+    const results = await Promise.all(
+      c.projectKeys.map(async (project) => {
+        try {
+          const res = (await call(c, 'GET', `/rest/agile/1.0/board?maxResults=50&projectKeyOrId=${encodeURIComponent(project)}`)) as {
+            values?: { id?: number; name?: string; type?: string; location?: { projectKey?: string } }[];
+          };
+          return { project, values: res?.values ?? [] };
+        } catch (e) {
+          return { project, error: e instanceof Error ? e.message : String(e) };
+        }
+      }),
+    );
+    const failed = results.filter((r): r is { project: string; error: string } => 'error' in r);
+    if (failed.length > 0) {
+      const detail = failed.map((f) => `${f.project}: ${f.error}`).join('; ');
+      // Everything failed: that is a real error (auth, network) — say which keys.
+      if (failed.length === results.length) throw new Error(`Jira: no board list for ${detail}`);
+      axnLog('warn', 'jira', `boards skipped — ${detail}`);
+    }
+    const out: BoardRef[] = [];
+    for (const r of results) {
+      if ('error' in r) continue;
+      for (const b of r.values) {
         if (!b.id || out.some((o) => o.id === String(b.id))) continue;
         out.push({
           id: String(b.id),
           title: b.name ?? `Board ${b.id}`,
-          scope: b.location?.projectKey ?? project,
-          url: `${c.baseUrl}/jira/software/projects/${b.location?.projectKey ?? project}/boards/${b.id}`,
+          scope: b.location?.projectKey ?? r.project,
+          url: `${c.baseUrl}/jira/software/projects/${b.location?.projectKey ?? r.project}/boards/${b.id}`,
         });
       }
     }

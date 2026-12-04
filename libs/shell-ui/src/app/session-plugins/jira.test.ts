@@ -33,7 +33,35 @@ describe('parseProjectKeys', () => {
   });
 });
 
+describe('parseBoardId', () => {
+  it('takes an id, a number or the URL of the board page', () => {
+    expect(parseBoardId('155')).toBe('155');
+    expect(parseBoardId(155)).toBe('155');
+    expect(parseBoardId('https://magnolia-cms.atlassian.net/jira/software/c/projects/AIACC/boards/155')).toBe('155');
+    expect(parseBoardId('https://x.atlassian.net/jira/software/projects/ABC/boards/7/backlog?selectedIssue=ABC-1')).toBe('7');
+    expect(parseBoardId('https://x.atlassian.net/secure/RapidBoard.jspa?rapidView=42&projectKey=ABC')).toBe('42');
+  });
+
+  it('is undefined for anything else', () => {
+    expect(parseBoardId('')).toBeUndefined();
+    expect(parseBoardId(undefined)).toBeUndefined();
+    expect(parseBoardId('AIACC board')).toBeUndefined();
+    expect(parseBoardId('https://x.atlassian.net/jira/software/projects/ABC')).toBeUndefined();
+  });
+});
+
 describe('jiraConfig', () => {
+  it('reads the board, and rejects a value that is no board', () => {
+    const ok = jiraConfig({ ...base, token: 't', board: 'https://example.atlassian.net/jira/software/c/projects/AIACC/boards/155' });
+    expect(ok.ok && ok.config.boardId).toBe('155');
+    expect(jiraConfig({ ...base, token: 't' }).ok && (jiraConfig({ ...base, token: 't' }) as { config: { boardId?: string } }).config.boardId).toBeUndefined();
+    expect(jiraConfig({ ...base, token: 't', board: 'my board' })).toEqual({
+      ok: false,
+      reason: "board 'my board' is neither a board id nor a board URL",
+    });
+  });
+
+
   it('is inactive unless enabled', () => {
     expect(jiraConfig({ ...base, enabled: false, token: 't' })).toEqual({ ok: false, reason: 'disabled' });
     expect(jiraConfig(undefined).ok).toBe(false);
@@ -340,6 +368,7 @@ describe('session tickets', () => {
 });
 
 import { issueToTicket, parseStatusColors, statusColor } from './jira';
+import { parseBoardId } from './jira';
 
 describe('status colors', () => {
   it('parses a YAML map and the one-line settings form, dropping bad colors', () => {

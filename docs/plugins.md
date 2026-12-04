@@ -548,7 +548,12 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   category (`status-colors` overrides). Session field `jira.tickets` reads
   keys from MR/PR titles → branch → name → cwd basename
   (`sessionTicketKeys`); also a `ticketSources.ts` source for dev-workflow
-  backlog queries.
+  backlog queries. The rail view (Inbox / Board, `tracker/`) lists boards
+  from `board` (an id or the board page URL — only that board) or, when
+  unset, every board of the `project-keys` through
+  `GET /rest/agile/1.0/board?projectKeyOrId=…`, one request per key; a key
+  Jira rejects is skipped with a log line (all rejected → an error naming
+  each key), so one stale key does not empty the Board tab.
 - **gh-issues** / **glab-issues** (opt-in) — GitHub / GitLab issues
   through `gh` / `glab` (`forgeIssues.tsx` factory, one adapter per CLI):
   repo-scoped issue numbers a session works on (branch `123-slug`,
