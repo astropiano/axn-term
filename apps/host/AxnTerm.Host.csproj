@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <!-- net10 only — session-host's Porta.Pty and Ramphastos.Server target net10. -->
+    <TargetFrameworks>net10.0</TargetFrameworks>
+    <RootNamespace>AxnTerm.Host</RootNamespace>
+    <AssemblyName>AxnTerm.Host</AssemblyName>
+    <PackageId>AxnTerm.Host</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>axn-term</Authors>
+    <Company>axn-term</Company>
+    <Description>Standalone axn-term host — merged gateway + session-host with embedded auth</Description>
+    <GenerateOpenApiDocuments>false</GenerateOpenApiDocuments>
+    <OpenApiGenerateDocuments>false</OpenApiGenerateDocuments>
+    <AllowMissingPrunePackageData>true</AllowMissingPrunePackageData>
+    <UseAppHost>false</UseAppHost>
+    <!-- No wwwroot — referencing web-SDK projects otherwise trips the
+         static-web-assets bundler. -->
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Both are executables; referencing them reuses their surfaces
+         (SessionHostService/PtyHost/ControlListener, ServerDiscovery,
+         WebSocketAuth, OriginPolicy, RemoteRateLimit, RemoteDiagnostics,
+         GatewayAuth) without forking code. -->
+    <ProjectReference Include="..\session-host\AxnTerm.SessionHost.csproj" />
+    <ProjectReference Include="..\gateway\AxnTerm.Gateway.csproj" />
+  </ItemGroup>
+
+</Project>
