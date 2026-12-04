@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t } from '@lingui/core/macro';
-import { CheckCheck, ExternalLink, FolderGit2, Inbox, KanbanSquare, List, RefreshCw, Search, Shapes, Tag, User, UserCheck, X } from 'lucide-react';
+import { CheckCheck, ExternalLink, FolderGit2, Inbox, KanbanSquare, List, ListTodo, RefreshCw, Search, Shapes, Tag, User, UserCheck, X } from 'lucide-react';
 import { fieldClass, ghostButtonClass, quietButtonClass, secondaryButtonClass } from '../../chromeStyles';
 import { Dropdown } from '../../Dropdown';
 import { PanelHeader, PanelHeaderButton, PanelHeaderSpacer } from '../../PanelHeader';
@@ -12,9 +12,10 @@ import { BoardSkeleton, BoardView, NO_STATUS_ID } from './BoardView';
 import { FacetMenu, ToggleChip } from './FilterBar';
 import { ListSkeleton, ListView } from './ListView';
 import { DetailDrawer } from './DetailDrawer';
-import { InboxSkeleton, InboxView, inboxGroup, inboxShown, type InboxFilter } from './InboxView';
+import { InboxSkeleton, InboxView, inboxIn, inboxShown, type InboxFilter } from './InboxView';
 import {
   boardColumns,
+  backlogAsBoard,
   boardFacets,
   filterTerm,
   matchesFilter,
@@ -27,13 +28,17 @@ import {
   type BoardColumn,
   type BoardRef,
   type ItemDetail,
+  type LinkedSession,
+  type SessionJumpApi,
+  type SwimlaneKey,
+  type StateCategory,
   type TodoEntry,
   type TrackerItem,
   type TrackerProvider,
 } from './model';
 import { Segmented } from './parts';
 import { invalidate, load, patch, peek, useResource } from './store';
-import { sessionItemKeys } from './sessions';
+import { sessionChipLabels, sessionItemKeys } from './sessions';
 import { todosKey, todosLoader } from './todos';
 
 export { todosKey, todosLoader, unreadTodos } from './todos';
@@ -46,7 +51,10 @@ export interface TrackerAppState {
   /** Last board per provider id. */
   boards?: Record<string, string>;
   /** Board shown as lanes or as a grouped list. */
-  layout?: 'board' | 'list';
+  /** `backlog` where the tracker keeps one apart from the board (Jira), shown left of Board and List. */
+  layout?: 'backlog' | 'board' | 'list';
+  /** The board's swimlanes: `board` = as configured on the board itself (default where it has some), else a grouping. */
+  swimlanes?: SwimlaneKey | 'board';
   sort?: SortOrder;
   hideEmpty?: boolean;
   /** Collapsed column ids per board key. */
@@ -105,8 +113,10 @@ export function TrackerView({
   const sk = provider?.settingsKey?.(settings) ?? '';
   const supportsBoard = !!provider?.listBoards;
   const supportsInbox = !!provider?.listTodos;
+  const supportsBacklog = !!provider?.hasBacklog && supportsBoard;
   const mode: TrackerMode =
     (appState.mode === 'board' && supportsBoard) || !supportsInbox ? 'board' : 'inbox';
+  const onBoard = mode === 'board';
 
   const [filter, setFilter] = useState('');
   const [inboxFilter, setInboxFilter] = useState<InboxFilter>('all');
@@ -123,7 +133,7 @@ export function TrackerView({
   );
   const boardId = appState.boards?.[provider?.id ?? ''];
   const boardRef = boards.data?.find((b) => b.id === boardId) ?? boards.data?.[0];
-  const boardKey = provider && boardRef && mode === 'board' ? `board:${provider.id}:${boardRef.id}` : undefined;
+  const boardKey = provider && boardRef && onBoard ? `board:${provider.id}:${boardRef.id}` : undefined;
   // A big board is a page per 100 items: refetch it less often (rate limits, CPU).
   const boardSize = peek<Board>(boardKey ?? '').data?.items.length ?? 0;
   const boardPoll = boardSize > 2000 ? 10 * BOARD_TTL : boardSize > 500 ? 3 * BOARD_TTL : BOARD_TTL;
@@ -146,11 +156,47 @@ export function TrackerView({
 
   const linked = useMemo(() => sessionItemKeys(sessions, settings), [sessions, settings]);
   const linkedKeys = useMemo(() => new Set(linked.keys()), [linked]);
-
+  // The sessions that work on an item, and going to one. Both read the latest map through refs,
+  // so the callbacks stay stable and memoised cards/rows do not re-render with every session update.
+  const linkedRef = useRef(linked);
+  linkedRef.current = linked;
+  const selectSessionRef = useRef(selectSession);
+  selectSessionRef.current = selectSession;
+  const sessionsFor = useCallback((itemKey: string): LinkedSession[] => {
+    const list = linkedRef.current.get(itemKey) ?? [];
+    const labels = sessionChipLabels(list);
+    return list.map((s, i) => ({
+      id: s.id,
+      label: labels[i]!,
+      tip: [sessionDisplayName(s), s.repo?.branch, s.cwd].filter(Boolean).join('\n'),
+    }));
+  }, []);
+  const jump = useMemo<SessionJumpApi>(
+    () => ({ sessionsOf: sessionsFor, go: (id) => selectSessionRef.current(id) }),
+    [sessionsFor],
+  );
+  const isActive = useCallback(
+    (status: string, category: StateCategory | undefined) =>
+      provider?.isActive ? provider.isActive(status, category, settings) : category === 'indeterminate',
+    [provider, settings],
+  );
+  const statusColorOf = useCallback(
+    (status: string, category: StateCategory | undefined) => provider?.statusColor?.(status, category, settings),
+    [provider, settings],
+  );
+  const inboxCtx = useMemo(() => ({ linkedKeys, isActive }), [linkedKeys, isActive]);
   const terms = useMemo(() => parseFilter(filter), [filter]);
-  const facets = useMemo(() => boardFacets(board.data?.items ?? []), [board.data?.items]);
-  const layout = appState.layout ?? 'board';
+  // The backlog is shown as a one-column list; its filters offer what is in it.
+  const backlogBoard = useMemo(() => (board.data?.backlog ? backlogAsBoard(board.data) : undefined), [board.data]);
+  // Backlog is a layout of the board view, left of Board and List — only where the tracker has one.
+  const layoutPref = appState.layout ?? 'board';
+  const layout: 'backlog' | 'board' | 'list' =
+    layoutPref === 'backlog' ? (supportsBacklog && (!board.data || backlogBoard) ? 'backlog' : 'board') : layoutPref;
+  const viewBoard = layout === 'backlog' ? backlogBoard : board.data;
+  const facets = useMemo(() => boardFacets(viewBoard?.items ?? []), [viewBoard?.items]);
   const sort: SortOrder = appState.sort ?? 'board';
+  // The board always shows its own swimlanes (one unnamed band where it has none).
+  const swimlane = 'board' as const;
   const collapsed = useMemo(() => new Set(boardKey ? (appState.collapsed?.[boardKey] ?? []) : []), [appState.collapsed, boardKey]);
   const filterInput = useRef<HTMLInputElement>(null);
 
@@ -226,9 +272,9 @@ export function TrackerView({
   };
   // j / k walk the cards in the order shown (lane by lane, or the inbox list).
   stepRef.current = (dir) => {
-    if (mode === 'board' && board.data) {
-      const order = boardColumns(board.data).flatMap((l) =>
-        collapsed.has(l.column.id) ? [] : sortItems(l.items.filter((i) => matchesFilter(i, terms, board.data!.viewer)), sort),
+    if (onBoard && viewBoard) {
+      const order = boardColumns(viewBoard).flatMap((l) =>
+        collapsed.has(l.column.id) ? [] : sortItems(l.items.filter((i) => matchesFilter(i, terms, viewBoard.viewer)), sort),
       );
       const at = order.findIndex((i) => i.key === selected?.key);
       const next = order[at < 0 ? 0 : Math.min(order.length - 1, Math.max(0, at + dir))];
@@ -237,7 +283,7 @@ export function TrackerView({
         document.querySelector(`[data-item-key="${CSS.escape(next.key)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       }
     } else if (mode === 'inbox' && todos.data) {
-      const order = inboxShown(todos.data, inboxFilter, filter).filter((td) => td.itemKey);
+      const order = inboxShown(todos.data, inboxFilter, filter, inboxCtx).filter((td) => td.itemKey);
       const at = order.findIndex((td) => td.id === selected?.todoId);
       const next = order[at < 0 ? 0 : Math.min(order.length - 1, Math.max(0, at + dir))];
       if (next) setSelected({ key: next.itemKey!, todoId: next.id });
@@ -297,7 +343,7 @@ export function TrackerView({
   const markAllDone = async () => {
     if (!confirmAll) return setConfirmAll(true);
     setConfirmAll(false);
-    const list = inboxShown(todos.data ?? [], inboxFilter, filter);
+    const list = inboxShown(todos.data ?? [], inboxFilter, filter, inboxCtx);
     // A few at a time: fast, without a burst the tracker would throttle.
     for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map((td) => markDone(td)));
   };
@@ -306,7 +352,7 @@ export function TrackerView({
     if (detailKey) void load(detailKey, () => provider.loadDetail!(selected!.key, settings), { ttl: DETAIL_TTL, sk, force: true });
     invalidate(`board:${provider.id}:`);
     invalidate(todosKey(provider));
-    if (mode === 'board') board.reload();
+    if (onBoard) board.reload();
     else todos.reload();
   };
   refreshRef.current = refreshDetailAndLists;
@@ -338,16 +384,16 @@ export function TrackerView({
   const sessionsOf = shownItem ? (linked.get(shownItem.key) ?? []) : [];
 
   const unreadCount = (todos.data ?? []).filter((x) => x.unread).length;
-  const counts = (f: InboxFilter) => (todos.data ?? []).filter((x) => f === 'all' || inboxGroup(x) === f).length;
-  const reloading = mode === 'board' ? board.loading || boards.loading : todos.loading;
+  const counts = (f: InboxFilter) => (todos.data ?? []).filter((x) => inboxIn(x, f, inboxCtx)).length;
+  const reloading = onBoard ? board.loading || boards.loading : todos.loading;
   // Pages still arriving for a board on screen (first load of a big board).
   const boardFilling = board.loading && !!board.data?.truncated;
-  const boardTotal = board.data ? Math.max(board.data.total ?? 0, board.data.items.length) : 0;
+  const boardTotal = viewBoard ? Math.max(viewBoard.total ?? 0, viewBoard.items.length) : 0;
   const filterKey = `${boardKey}|${filter}|${sort}`;
   const assigneeValue = filterTerm(filter, 'assignee');
   const anyFilter = terms.length > 0;
   const placementOf = selected && board.data ? board.data.placement[selected.key] : undefined;
-  const listError = mode === 'board' ? (boards.error ?? board.error) : todos.error;
+  const listError = onBoard ? (boards.error ?? board.error) : todos.error;
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
@@ -371,7 +417,7 @@ export function TrackerView({
             onChange={(e) => setFilter(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && setFilter('')}
             ref={filterInput}
-            placeholder={mode === 'board' ? t`Filter — try label:bug is:pr` : t`Filter to-dos`}
+            placeholder={onBoard ? t`Filter — try label:bug is:pr` : t`Filter to-dos`}
             aria-label={t`Filter`}
             className={`${fieldClass} w-64 !pl-7`}
             data-tip={t`Press / to focus. Qualifiers: assignee:@me, label:, repo:, type:, status:, is:open|closed|pr|issue — prefix - to exclude.`}
@@ -386,7 +432,7 @@ export function TrackerView({
       </PanelHeader>
 
       <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-1.5 px-3 py-1.5">
-        {mode === 'board' ? (
+        {onBoard ? (
           <>
             {boards.data && boards.data.length > 0 && boardRef && (
               <Dropdown
@@ -397,15 +443,20 @@ export function TrackerView({
                 options={boards.data.map((b) => ({ value: b.id, label: b.scope ? `${b.title} · ${b.scope}` : b.title }))}
               />
             )}
-            <Segmented
-              ariaLabel={t`Layout`}
-              value={layout}
-              onChange={(v) => updateAppState({ layout: v })}
-              options={[
-                { value: 'board', label: t`Board`, icon: <KanbanSquare /> },
-                { value: 'list', label: t`List`, icon: <List /> },
-              ]}
-            />
+            {mode === 'board' && (
+              <Segmented
+                ariaLabel={t`Layout`}
+                value={layout}
+                onChange={(v) => updateAppState({ layout: v })}
+                options={[
+                  ...(supportsBacklog
+                    ? [{ value: 'backlog' as const, label: t`Backlog`, icon: <ListTodo />, count: board.data?.backlog?.length }]
+                    : []),
+                  { value: 'board', label: t`Board`, icon: <KanbanSquare /> },
+                  { value: 'list', label: t`List`, icon: <List /> },
+                ]}
+              />
+            )}
             <span className="mx-0.5 h-4 w-px bg-[var(--hairline)]" aria-hidden />
             {board.data?.viewer && (
               <ToggleChip
@@ -464,7 +515,7 @@ export function TrackerView({
                       : t`Loading ${board.data.items.length.toLocaleString()}…`}
                   </>
                 ) : (
-                  t`${board.data.items.length.toLocaleString()} items`
+                  t`${(viewBoard ?? board.data).items.length.toLocaleString()} items`
                 )}
               </span>
             )}
@@ -502,6 +553,7 @@ export function TrackerView({
             onChange={setInboxFilter}
             options={[
               { value: 'all', label: t`All`, count: counts('all') },
+              { value: 'inflight', label: t`In flight`, count: counts('inflight') },
               { value: 'review', label: t`Reviews`, count: counts('review') },
               { value: 'assigned', label: t`Assigned`, count: counts('assigned') },
               { value: 'mentioned', label: t`Mentions`, count: counts('mentioned') },
@@ -509,11 +561,11 @@ export function TrackerView({
             ]}
           />
           <span className="flex-1" />
-          {provider.markTodoDone && inboxShown(todos.data ?? [], inboxFilter, filter).length > 0 && (
+          {provider.markTodoDone && inboxShown(todos.data ?? [], inboxFilter, filter, inboxCtx).length > 0 && (
             <button type="button" className={confirmAll ? secondaryButtonClass : quietButtonClass} onClick={() => void markAllDone()}>
               <CheckCheck className="h-3.5 w-3.5" />
               {confirmAll
-                ? t`Mark ${inboxShown(todos.data ?? [], inboxFilter, filter).length} done?`
+                ? t`Mark ${inboxShown(todos.data ?? [], inboxFilter, filter, inboxCtx).length} done?`
                 : t`Mark all done`}
             </button>
           )}
@@ -532,23 +584,41 @@ export function TrackerView({
 
       <div className="flex min-h-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {mode === 'board' ? (
+          {onBoard ? (
             board.data ? (
-              layout === 'list' ? (
+              layout === 'backlog' ? (
+                backlogBoard ? (
+                  <ListView
+                    board={backlogBoard}
+                    terms={terms}
+                    filterKey={filterKey}
+                    sort={sort}
+                    loading={boardFilling}
+                    selectedKey={selected?.key}
+                    pendingKeys={pending}
+                    linkedKeys={linkedKeys}
+                    onOpen={openItem}
+                    onHover={onHover}
+                    jump={jump}
+                    statusColor={statusColorOf}
+                  />
+                ) : (
+                  <EmptyBoards hint={t`This board has no backlog apart from its columns.`} />
+                )
+              ) : layout === 'list' ? (
                 <ListView
                   board={board.data}
                   terms={terms}
                   filterKey={filterKey}
                   sort={sort}
                   loading={boardFilling}
-                  collapsed={collapsed}
-                  hideEmpty={!!appState.hideEmpty}
                   selectedKey={selected?.key}
                   pendingKeys={pending}
                   linkedKeys={linkedKeys}
-                  onToggleGroup={toggleLane}
                   onOpen={openItem}
                   onHover={onHover}
+                  jump={jump}
+                  statusColor={statusColorOf}
                 />
               ) : (
                 <BoardView
@@ -566,12 +636,14 @@ export function TrackerView({
                   onToggleLane={toggleLane}
                   onOpen={openItem}
                   onHover={onHover}
+                  jump={jump}
+                  swimlane={swimlane}
                   onMove={(item, column) => void move(item, column)}
                 />
               )
             ) : boards.data && boards.data.length === 0 ? (
               <EmptyBoards hint={boardsHint} />
-            ) : listError ? null : layout === 'list' ? (
+            ) : listError ? null : layout !== 'board' ? (
               <ListSkeleton />
             ) : (
               <BoardSkeleton />
@@ -585,6 +657,11 @@ export function TrackerView({
                 selectedId={selected?.todoId}
                 doneIds={done}
                 canDone={!!provider.markTodoDone}
+                linkedKeys={linkedKeys}
+                isActive={isActive}
+                statusColor={statusColorOf}
+                sessionsOf={sessionsFor}
+                onJump={jump.go}
                 onOpen={(td) =>
                   td.itemKey && provider.loadDetail
                     ? setSelected({ key: td.itemKey, todoId: td.id })

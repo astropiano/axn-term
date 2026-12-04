@@ -59,6 +59,13 @@ export interface JiraConfig {
   baseUrl: string;
   email: string;
   projectKeys: string[];
+  /** The one board to show (`board`); absent = every board of the project keys. */
+  boardId?: string;
+  /**
+   * `in-flight-statuses`: lowercased status names that count as in flight in
+   * the tracker's Inbox. Absent = every status of the "in progress" category.
+   */
+  inFlightStatuses?: string[];
   auth: JiraAuth;
   /**
    * `status-colors`: lowercased status name or status-category key (`new`,
@@ -78,6 +85,23 @@ export function parseProjectKeys(raw: unknown): string[] {
       parts.map((p) => p.trim().toUpperCase()).filter((p) => /^[A-Z][A-Z0-9_]+$/.test(p)),
     ),
   ];
+}
+
+/** `In Progress, In Review` / a YAML list → lowercased, deduplicated status names. */
+export function parseStatusList(raw: unknown): string[] {
+  const parts = Array.isArray(raw) ? raw.map(String) : str(raw).split(/[;,\n]/);
+  return [...new Set(parts.map((p) => p.trim().toLowerCase()).filter(Boolean))];
+}
+
+/**
+ * `board`: a board id (`155`) or the URL of its page
+ * (`https://acme.atlassian.net/jira/software/c/projects/AIACC/boards/155`,
+ * a classic `…RapidBoard.jspa?rapidView=155`). Anything else is no board.
+ */
+export function parseBoardId(raw: unknown): string | undefined {
+  const v = typeof raw === 'number' ? String(raw) : str(raw);
+  if (/^\d+$/.test(v)) return v;
+  return /\/boards\/(\d+)(?:[/?#]|$)/.exec(v)?.[1] ?? /[?&]rapidView=(\d+)/.exec(v)?.[1];
 }
 
 /**
@@ -145,9 +169,22 @@ export function jiraConfig(section: PluginSettingsSection | undefined): JiraConf
   } else {
     return { ok: false, reason: 'no token: set token or token-from: keychain' };
   }
+  const boardId = parseBoardId(section.board);
+  if (str(section.board) && !boardId) {
+    return { ok: false, reason: `board '${str(section.board)}' is neither a board id nor a board URL` };
+  }
+  const inFlightStatuses = parseStatusList(section.inFlightStatuses);
   return {
     ok: true,
-    config: { baseUrl, email, projectKeys, auth, statusColors: parseStatusColors(section.statusColors) },
+    config: {
+      baseUrl,
+      email,
+      projectKeys,
+      boardId,
+      inFlightStatuses: inFlightStatuses.length > 0 ? inFlightStatuses : undefined,
+      auth,
+      statusColors: parseStatusColors(section.statusColors),
+    },
   };
 }
 
@@ -303,7 +340,8 @@ export interface JiraIssue {
   };
 }
 
-const TONE_BY_CATEGORY: Record<string, CardChip['tone']> = {
+/** Chip tone per status category — the session panel's ticket chip and the tracker's status chip share it. */
+export const TONE_BY_CATEGORY: Record<string, CardChip['tone']> = {
   new: 'neutral',
   indeterminate: 'progress',
   done: 'done',
@@ -768,6 +806,20 @@ export const jiraPlugin: SessionViewPlugin = {
       label: 'Project keys',
       description:
         'Comma-separated (e.g. AIACC, MGNL). Only keys of these projects are looked up, so text like UTF-8 never matches.',
+      type: 'string',
+    },
+    {
+      key: 'board',
+      label: 'Board',
+      description:
+        'The board to show, as its id or page URL (…/boards/155). Empty: every board of the project keys, one at a time.',
+      type: 'string',
+    },
+    {
+      key: 'inFlightStatuses',
+      label: 'In-flight statuses',
+      description:
+        'Statuses that count as in flight in the Inbox, comma-separated (e.g. In Progress, In Review). Empty: every status of the "in progress" category — which may include states such as Integrated. A ticket a session works on is always in flight.',
       type: 'string',
     },
     {

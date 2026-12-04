@@ -553,7 +553,48 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   category (`status-colors` overrides). Session field `jira.tickets` reads
   keys from MR/PR titles → branch → name → cwd basename
   (`sessionTicketKeys`); also a `ticketSources.ts` source for dev-workflow
-  backlog queries.
+  backlog queries. The rail view (Inbox / Board, `tracker/`) lists boards
+  from `board` (an id or the board page URL — only that board) or, when
+  unset, every board of the `project-keys` through
+  `GET /rest/agile/1.0/board?projectKeyOrId=…`, one request per key; a key
+  Jira rejects is skipped with a log line (all rejected → an error naming
+  each key), so one stale key does not empty the Board tab.
+  Rows (Inbox, List, board cards) show the issue key and the issue type's
+  icon; Inbox and List show the status as the same `StatusChip` the session
+  panel uses for a ticket (the category's tone — to do gray, in progress
+  yellow, done green — or the `status-colors` entry). The type icons are built in for
+  the usual Jira types (Bug, Story, Task, Epic, Sub-task, Improvement, New
+  Feature, Incident, Spike) and overridden per type in the icon bag
+  (`customIcons` in config.yaml): `ticket.<type>` (lower case, non-letters
+  as `-`: `ticket.bug`, `ticket.new-feature`) → a Lucide name or an inline
+  `<svg>`; a type with neither falls back to the generic issue glyph. The
+  Inbox has an **In flight** tab — issues in progress in Jira (every status
+  of the "in progress" category, or just the ones in `in-flight-statuses`,
+  e.g. `In Progress, In Review`, when a workflow has states such as
+  Integrated in that category) plus those a session works on (branch or name
+  names the key); a row whose item has a session shows one terminal icon
+  (Inbox, List, board card): one session — it goes straight there; several
+  (count beside the icon) — a menu to pick from, labelled by the name the
+  user gave the session, else its branch, with the folder or `#n` added when
+  two read alike (`sessionChipLabels`). The Inbox leaves out the "Assigned"
+  reason line when every to-do has the same reason (all of Jira's do). The
+  List is a flat, full-width list in board order (no collapsible status
+  groups); dates keep their full ISO form in a column wide enough for it.
+  The **Backlog** belongs to the board: a toggle inside the board view, left
+  of Board and List, shown as a flat list (`TrackerProvider.hasBacklog`;
+  `Board.backlog` — the board's `items` never include it). A Scrum board's
+  board is the active sprint and its backlog the unfinished issues outside
+  it (`fields.sprint`); a Kanban board's backlog is its first column when it
+  is called "Backlog", which is then no lane. The Board's **swimlanes** are
+  the ones configured on the Jira board (Board settings → Layout →
+  Swimlanes): Jira's agile API does not expose them, so the provider reads
+  the `greenhopper` model its own board page uses (`rapidviewconfig/editmodel`
+  for the method; for JQL lanes `xboard/work/allData` for Jira's own
+  assignment of each issue to a lane, the default lane last). Any failure
+  means "none configured". The toolbar dropdown defaults to "as on the board"
+  and can group by assignee, type, epic or project instead (`boardBands`,
+  persisted as `swimlanes`); cards drag between columns inside and across
+  bands (drop ids `<swimlane>::<column>`).
 - **gh-issues** / **glab-issues** (opt-in) — GitHub / GitLab issues
   through `gh` / `glab` (`forgeIssues.tsx` factory, one adapter per CLI):
   repo-scoped issue numbers a session works on (branch `123-slug`,

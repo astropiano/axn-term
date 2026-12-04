@@ -1,11 +1,13 @@
 import type { PluginSettings, PluginSettingsSection } from '../../pluginSettings';
-import { jiraConfig, jiraRequest, type JiraConfig } from '../jira';
+import { jiraConfig, jiraRequest, statusColor, type JiraConfig } from '../jira';
+import { axnLog } from '../../log';
 import { runCommand } from './exec';
 import type {
   Board,
   DetailFact,
   BoardColumn,
   BoardRef,
+  BoardSwimlanes,
   ItemDetail,
   StateCategory,
   TrackerItem,
@@ -27,7 +29,7 @@ const ISSUE_MAX = 50_000;
 const PAGE = 100;
 /** Done work older than this is history, not board state (the board's last column is no archive). */
 const DONE_DAYS = 30;
-const FIELDS = 'summary,status,assignee,issuetype,labels,updated,project';
+const FIELDS = 'summary,status,assignee,issuetype,labels,updated,project,parent';
 
 function config(settings: PluginSettings): JiraConfig {
   const r = jiraConfig(settings.jira as PluginSettingsSection | undefined);
@@ -56,6 +58,8 @@ interface RawIssue {
     reporter?: RawUser | null;
     issuetype?: { name?: string };
     labels?: string[];
+    /** The issue's sprint (agile endpoints) — `active` / `future` / `closed`. */
+    sprint?: { state?: string } | null;
     updated?: string;
     created?: string;
     project?: { key?: string };
@@ -64,6 +68,7 @@ interface RawIssue {
     priority?: { name?: string } | null;
     duedate?: string | null;
     fixVersions?: { name?: string }[];
+    /** The epic / parent issue. */
     parent?: { key?: string; fields?: { summary?: string } } | null;
     timetracking?: { originalEstimate?: string; remainingEstimate?: string } | null;
   };
@@ -103,6 +108,7 @@ export function issueToItem(baseUrl: string, raw: RawIssue): TrackerItem | undef
     labels: (f.labels ?? []).map((name) => ({ name })),
     updatedAt: f.updated,
     type: f.issuetype?.name,
+    parent: f.parent?.key ? { key: f.parent.key, title: f.parent.fields?.summary ?? '' } : undefined,
     handle: f.status?.id,
   };
 }
@@ -168,10 +174,69 @@ export function textToAdf(text: string): unknown {
 }
 
 interface RawBoardConfig {
+  /** `scrum` or `kanban`. */
+  type?: string;
   columnConfig?: { columns?: { name?: string; statuses?: { id?: string }[] }[] };
 }
 
 /** Board columns from the board configuration; `meta['col:<id>']` lists the column's status ids. */
+/** Jira's swimlane method → how the view groups (`Stories` = children under their parent, `Spaces` = projects). */
+export function swimlaneStrategyOf(raw: string | undefined): Exclude<BoardSwimlanes['strategy'], 'custom'> | undefined {
+  const s = raw?.toLowerCase() ?? '';
+  if (!s || s === 'none') return 'none';
+  if (s.includes('assignee')) return 'assignee';
+  if (s.includes('epic') || s.includes('parent') || s.includes('stories')) return 'parent';
+  if (s.includes('project') || s.includes('space')) return 'project';
+  return undefined;
+}
+
+interface RawSwimlaneModel {
+  swimlanesConfig?: { swimlaneStrategy?: string; swimlanes?: { id?: number | string; name?: string; isDefault?: boolean; position?: number }[] };
+}
+interface RawWorkData {
+  swimlanesData?: { customSwimlanesData?: { swimlanes?: { id?: number | string; name?: string; issueIds?: (number | string)[]; defaultSwimlane?: boolean; position?: number }[] } };
+  issuesData?: { issues?: { id?: number | string; key?: string }[] };
+}
+
+/**
+ * The swimlanes configured on the board. Jira's agile API does not expose
+ * them, its own board page reads `greenhopper` (unsupported, so every failure
+ * means "no configured swimlanes" and the view offers its own grouping):
+ * `rapidviewconfig/editmodel` names the method; for JQL lanes (`custom`)
+ * `xboard/work/allData` has Jira's own assignment of each issue to a lane.
+ */
+export async function boardSwimlanes(c: JiraConfig, boardId: string): Promise<BoardSwimlanes | undefined> {
+  try {
+    const model = (await call(c, 'GET', `/rest/greenhopper/1.0/rapidviewconfig/editmodel.json?rapidViewId=${encodeURIComponent(boardId)}`)) as RawSwimlaneModel;
+    const method = model?.swimlanesConfig?.swimlaneStrategy;
+    if (method !== 'custom') {
+      const strategy = swimlaneStrategyOf(method);
+      return strategy ? { strategy } : undefined;
+    }
+    const work = (await call(c, 'GET', `/rest/greenhopper/1.0/xboard/work/allData.json?rapidViewId=${encodeURIComponent(boardId)}`)) as RawWorkData;
+    const raw = work?.swimlanesData?.customSwimlanesData?.swimlanes ?? [];
+    if (raw.length === 0) return undefined;
+    const keyOfId = new Map((work.issuesData?.issues ?? []).map((i) => [String(i.id), i.key ?? '']));
+    const lanes = [...raw].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+    const laneOf: Record<string, string> = {};
+    for (const lane of lanes) {
+      for (const id of lane.issueIds ?? []) {
+        const key = keyOfId.get(String(id));
+        if (key) laneOf[key] = String(lane.id);
+      }
+    }
+    return {
+      strategy: 'custom',
+      lanes: lanes.map((l) => ({ id: String(l.id), name: l.name ?? '' })),
+      laneOf,
+      defaultLane: (lanes.find((l) => l.defaultSwimlane) ?? lanes[lanes.length - 1])?.id?.toString(),
+    };
+  } catch (e) {
+    axnLog('warn', 'jira', `swimlane config not read: ${e instanceof Error ? e.message : String(e)}`);
+    return undefined;
+  }
+}
+
 export function columnsOf(cfg: RawBoardConfig): { columns: BoardColumn[]; statusToColumn: Map<string, string>; meta: Record<string, string> } {
   const raw = cfg.columnConfig?.columns ?? [];
   const statusToColumn = new Map<string, string>();
@@ -199,27 +264,74 @@ export const jiraProvider: TrackerProvider = {
   id: 'jira',
   name: 'Jira',
   logo: 'Ticket',
+  hasBacklog: true,
   enabled: (settings) =>
     jiraConfig(settings.jira as PluginSettingsSection | undefined).ok,
   settingsKey: (settings) => {
     const r = jiraConfig(settings.jira as PluginSettingsSection | undefined);
     return r.ok ? `${r.config.baseUrl}|${r.config.projectKeys.join(',')}` : '';
   },
+  isActive: (status, category, settings) => {
+    const r = jiraConfig(settings.jira as PluginSettingsSection | undefined);
+    const listed = r.ok ? r.config.inFlightStatuses : undefined;
+    return listed ? listed.includes(status.trim().toLowerCase()) : category === 'indeterminate';
+  },
+  statusColor: (status, category, settings) => {
+    const r = jiraConfig(settings.jira as PluginSettingsSection | undefined);
+    return r.ok ? statusColor(r.config.statusColors, status, category ?? '') : undefined;
+  },
 
   async listBoards(settings) {
     const c = config(settings);
-    const out: BoardRef[] = [];
-    for (const project of c.projectKeys) {
-      const res = (await call(c, 'GET', `/rest/agile/1.0/board?maxResults=50&projectKeyOrId=${encodeURIComponent(project)}`)) as {
-        values?: { id?: number; name?: string; type?: string; location?: { projectKey?: string } }[];
+    // One configured board: ask for just that one (its name and project).
+    if (c.boardId) {
+      const b = (await call(c, 'GET', `/rest/agile/1.0/board/${encodeURIComponent(c.boardId)}`)) as {
+        id?: number;
+        name?: string;
+        location?: { projectKey?: string };
       };
-      for (const b of res?.values ?? []) {
+      const project = b?.location?.projectKey ?? c.projectKeys[0];
+      return [
+        {
+          id: String(b?.id ?? c.boardId),
+          title: b?.name ?? `Board ${c.boardId}`,
+          scope: project,
+          url: `${c.baseUrl}/jira/software/projects/${project}/boards/${c.boardId}`,
+        },
+      ];
+    }
+    // One request per project key, side by side. A key Jira rejects (a typo,
+    // a project the account cannot see: HTTP 400 "No project could be found")
+    // must not take the other projects' boards down with it.
+    const results = await Promise.all(
+      c.projectKeys.map(async (project) => {
+        try {
+          const res = (await call(c, 'GET', `/rest/agile/1.0/board?maxResults=50&projectKeyOrId=${encodeURIComponent(project)}`)) as {
+            values?: { id?: number; name?: string; type?: string; location?: { projectKey?: string } }[];
+          };
+          return { project, values: res?.values ?? [] };
+        } catch (e) {
+          return { project, error: e instanceof Error ? e.message : String(e) };
+        }
+      }),
+    );
+    const failed = results.filter((r): r is { project: string; error: string } => 'error' in r);
+    if (failed.length > 0) {
+      const detail = failed.map((f) => `${f.project}: ${f.error}`).join('; ');
+      // Everything failed: that is a real error (auth, network) — say which keys.
+      if (failed.length === results.length) throw new Error(`Jira: no board list for ${detail}`);
+      axnLog('warn', 'jira', `boards skipped — ${detail}`);
+    }
+    const out: BoardRef[] = [];
+    for (const r of results) {
+      if ('error' in r) continue;
+      for (const b of r.values) {
         if (!b.id || out.some((o) => o.id === String(b.id))) continue;
         out.push({
           id: String(b.id),
           title: b.name ?? `Board ${b.id}`,
-          scope: b.location?.projectKey ?? project,
-          url: `${c.baseUrl}/jira/software/projects/${b.location?.projectKey ?? project}/boards/${b.id}`,
+          scope: b.location?.projectKey ?? r.project,
+          url: `${c.baseUrl}/jira/software/projects/${b.location?.projectKey ?? r.project}/boards/${b.id}`,
         });
       }
     }
@@ -228,30 +340,49 @@ export const jiraProvider: TrackerProvider = {
 
   async loadBoard(ref, settings, onProgress) {
     const c = config(settings);
-    const [cfg, self] = await Promise.all([
+    const [cfg, self, swimlanes] = await Promise.all([
       call(c, 'GET', `/rest/agile/1.0/board/${ref.id}/configuration`) as Promise<RawBoardConfig>,
       me(c).catch(() => undefined),
+      boardSwimlanes(c, ref.id),
     ]);
-    const { columns, statusToColumn, meta } = columnsOf(cfg);
+    const { columns: allColumns, statusToColumn, meta } = columnsOf(cfg);
+    // Jira keeps the backlog apart from the board: a Scrum board shows the active sprint (the rest is the
+    // backlog), a Kanban board's "Backlog" column is not a lane. Here too: `items` are the board's, `backlog` the rest.
+    const scrum = cfg.type === 'scrum';
+    const backlogCol = !scrum && /^backlog$/i.test(allColumns[0]?.name ?? '') ? allColumns[0]!.id : undefined;
+    const columns = backlogCol ? allColumns.filter((col) => col.id !== backlogCol) : allColumns;
+    const hasBacklog = scrum || !!backlogCol;
+    const backlog: TrackerItem[] = [];
+    const fields = scrum ? `${FIELDS},sprint` : FIELDS;
     const jql = encodeURIComponent(`statusCategory != Done OR updated >= -${DONE_DAYS}d ORDER BY Rank ASC`);
     const items: TrackerItem[] = [];
     const placement: Record<string, string> = {};
     let total = 0;
     let seen = 0;
-    const snapshot = (): Board => ({ ref, columns, items: [...items], placement: { ...placement }, total, viewer: self?.accountId, truncated: seen < total, meta });
+    const snapshot = (): Board => ({ ref, columns, items: [...items], swimlanes, backlog: hasBacklog ? [...backlog] : undefined, placement: { ...placement }, total, viewer: self?.accountId, truncated: seen < total, meta });
     for (let startAt = 0; startAt < ISSUE_MAX; startAt += PAGE) {
       const page = (await call(
         c,
         'GET',
-        `/rest/agile/1.0/board/${ref.id}/issue?maxResults=${PAGE}&startAt=${startAt}&fields=${FIELDS}&jql=${jql}`,
+        `/rest/agile/1.0/board/${ref.id}/issue?maxResults=${PAGE}&startAt=${startAt}&fields=${fields}&jql=${jql}`,
       )) as { issues?: RawIssue[]; total?: number };
       const batch = page?.issues ?? [];
       seen += batch.length;
       total = page?.total ?? seen;
       for (const r of batch) {
         const item = issueToItem(c.baseUrl, r);
-        const col = item?.handle ? statusToColumn.get(item.handle) : undefined;
-        if (!item || !col) continue; // statuses the board does not map are not on it
+        if (!item) continue;
+        const col = item.handle ? statusToColumn.get(item.handle) : undefined;
+        if (scrum && r.fields?.sprint?.state !== 'active') {
+          // Outside the active sprint: the backlog (finished work is no backlog).
+          if (item.category !== 'done') backlog.push(item);
+          continue;
+        }
+        if (!col) continue; // statuses the board does not map are not on it
+        if (col === backlogCol) {
+          backlog.push(item);
+          continue;
+        }
         items.push(item);
         placement[item.key] = col;
       }
@@ -292,6 +423,10 @@ export const jiraProvider: TrackerProvider = {
         project: i.project,
         url: i.url,
         itemKey: i.key,
+        ref: i.ref,
+        type: i.type,
+        status: i.status,
+        category: i.category,
         unread: i.category === 'new',
         updatedAt: i.updatedAt ?? '',
       }));
@@ -301,7 +436,7 @@ export const jiraProvider: TrackerProvider = {
     const c = config(settings);
     const k = encodeURIComponent(key);
     const [raw, tr, self] = await Promise.all([
-      call(c, 'GET', `/rest/api/3/issue/${k}?fields=${FIELDS},description,reporter,created,comment,priority,duedate,fixVersions,parent,timetracking`) as Promise<RawIssue>,
+      call(c, 'GET', `/rest/api/3/issue/${k}?fields=${FIELDS},description,reporter,created,comment,priority,duedate,fixVersions,timetracking`) as Promise<RawIssue>,
       call(c, 'GET', `/rest/api/3/issue/${k}/transitions`) as Promise<{
         transitions?: { id?: string; name?: string; to?: { statusCategory?: { key?: string } } }[];
       }>,
