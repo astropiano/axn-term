@@ -335,7 +335,7 @@ msgid "Cancel"
 msgstr "取消"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3093
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3548
 msgid "Cannot move from {0} to {state}"
 msgstr "无法从 {0} 移至 {state}"
 
@@ -695,7 +695,7 @@ msgstr "删除工作区"
 msgid "Delete workspace “{0}”?"
 msgstr "删除工作区“{0}”？"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2948
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3393
 msgid "Dev workflows"
 msgstr "开发工作流"
 
@@ -732,7 +732,7 @@ msgid "done"
 msgstr "已完成"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3092
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3547
 msgid "Drop here to move from {0} to {state}"
 msgstr "拖放到此处，从 {0} 移至 {state}"
 
@@ -2267,7 +2267,7 @@ msgstr "在…中开始 {0}"
 msgid "Start session with…"
 msgstr "选择 Shell 启动会话…"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3667
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:4123
 msgid "Start workflow…"
 msgstr "启动工作流…"
 
