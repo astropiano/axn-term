@@ -538,6 +538,9 @@ pub fn run() {
                 if let Some(state) = app_handle.try_state::<devhmr::DevHmrState>() {
                     devhmr::stop_vite(&state);
                 }
+                // The host sidecar must not outlive the app either — an
+                // orphaned process would keep serving /ws and /pair.
+                host::host_stop(app_handle.state::<AppState>());
             }
         });
 }
