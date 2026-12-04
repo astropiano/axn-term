@@ -23,6 +23,11 @@ import {
   placeIssues,
   todoToEntry,
 } from './gitlab';
+import { backlogAsBoard, boardBands, swimlanesOf } from './model';
+import { boardSwimlanes, swimlaneStrategyOf } from './jira';
+import { jiraConfig } from '../jira';
+import { columnOfDropId } from './BoardView';
+import { sessionChipLabel, sessionChipLabels } from './sessions';
 import { adfToText, columnsOf as jiraColumns, issueToItem as jiraItem, jiraProvider, textToAdf } from './jira';
 import { boardColumns, matchesFilter, shortAge, withPlacement, type Board, type TrackerItem } from './model';
 import { sessionItemKeys } from './sessions';
@@ -358,6 +363,104 @@ describe('jira', () => {
     expect(meta['col:1']).toBe('3,4');
   });
 
+  it('says which statuses are in progress and how to colour them', () => {
+    const base = { jira: { ...settings.jira } };
+    // default: the "in progress" category
+    expect(jiraProvider.isActive!('Integrated', 'indeterminate', base)).toBe(true);
+    expect(jiraProvider.isActive!('To Do', 'new', base)).toBe(false);
+    // a configured list wins over the category
+    const listed = { jira: { ...settings.jira, inFlightStatuses: 'In Progress, In Review', statusColors: 'Integrated: blue' } };
+    expect(jiraProvider.isActive!('Integrated', 'indeterminate', listed)).toBe(false);
+    expect(jiraProvider.isActive!('in review', 'indeterminate', listed)).toBe(true);
+    // status-colors: the status name first, else nothing (the category tone applies)
+    expect(jiraProvider.statusColor!('Integrated', 'indeterminate', listed)).toBe('blue');
+    expect(jiraProvider.statusColor!('QA', 'indeterminate', listed)).toBeUndefined();
+  });
+
+  describe('backlog apart from the board', () => {
+    const issue = (key: string, statusId: string, cat: string, sprint?: string) => ({
+      key,
+      fields: { summary: key, status: { id: statusId, name: `S${statusId}`, statusCategory: { key: cat } }, issuetype: { name: 'Task' }, project: { key: 'K' }, ...(sprint ? { sprint: { state: sprint } } : {}) },
+    });
+    const board = (type: string, columns: { name: string; statuses: { id: string }[] }[], issues: unknown[]) => {
+      const reply = (v: unknown) => `${JSON.stringify(v)}\n200`;
+      stubExec([
+        [/\/configuration/, reply({ type, columnConfig: { columns } })],
+        [/\/myself/, reply({ accountId: 'me' })],
+        [/board\/7\/issue/, reply({ issues, total: issues.length })],
+      ]);
+      return jiraProvider.loadBoard!({ id: '7', title: 'B' }, settings);
+    };
+
+    it('scrum: the active sprint is the board, the rest of the unfinished work the backlog', async () => {
+      const b = await board(
+        'scrum',
+        [{ name: 'To Do', statuses: [{ id: '1' }] }, { name: 'Doing', statuses: [{ id: '3' }] }, { name: 'Done', statuses: [{ id: '5' }] }],
+        [issue('K-1', '3', 'indeterminate', 'active'), issue('K-2', '1', 'new', 'future'), issue('K-3', '1', 'new'), issue('K-4', '5', 'done')],
+      );
+      expect(b.items.map((i) => i.key)).toEqual(['K-1']);
+      expect(b.backlog!.map((i) => i.key)).toEqual(['K-2', 'K-3']); // K-4 is finished work, no backlog
+      expect(b.placement).toEqual({ 'K-1': 'col:1' });
+    });
+
+    it('kanban: a Backlog column is the backlog, not a lane', async () => {
+      const b = await board(
+        'kanban',
+        [{ name: 'Backlog', statuses: [{ id: '10' }] }, { name: 'To Do', statuses: [{ id: '1' }] }, { name: 'Done', statuses: [{ id: '5' }] }],
+        [issue('K-1', '10', 'new'), issue('K-2', '1', 'new'), issue('K-5', '99', 'new')],
+      );
+      expect(b.columns.map((c) => c.name)).toEqual(['To Do', 'Done']);
+      expect(b.items.map((i) => i.key)).toEqual(['K-2']);
+      expect(b.backlog!.map((i) => i.key)).toEqual(['K-1']);
+      // a status the board does not map is on neither
+    });
+
+    it('kanban without a Backlog column has no backlog view', async () => {
+      const b = await board('kanban', [{ name: 'To Do', statuses: [{ id: '1' }] }], [issue('K-1', '1', 'new')]);
+      expect(b.backlog).toBeUndefined();
+      expect(b.items).toHaveLength(1);
+    });
+
+    it('shows the backlog as a one-column board for the list view', () => {
+      const bl = backlogAsBoard({ ref: { id: '1', title: 'B' }, columns: [], placement: {}, items: [], backlog: [jiraItem('https://x', { key: 'K-1', fields: { summary: 'S' } }) as never] });
+      expect(bl.items.map((i) => i.key)).toEqual(['K-1']);
+      expect(bl.columns.map((c) => c.name)).toEqual(['Backlog']);
+      expect(bl.placement).toEqual({ 'K-1': 'backlog' });
+    });
+  });
+
+  it('lists only the configured board, asking Jira for just that one', async () => {
+    const one = { jira: { ...settings.jira, projectKeys: 'ABC, MGNL', board: 'https://acme.atlassian.net/jira/software/c/projects/ABC/boards/155' } };
+    const calls = stubExec([[/board\/155/, `${JSON.stringify({ id: 155, name: 'ABC board', location: { projectKey: 'ABC' } })}\n200`]]);
+    const refs = await jiraProvider.listBoards!(one);
+    expect(refs).toEqual([{ id: '155', title: 'ABC board', scope: 'ABC', url: 'https://acme.atlassian.net/jira/software/projects/ABC/boards/155' }]);
+    // no per-project board search, so a stale project key cannot matter
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).not.toContain('projectKeyOrId');
+  });
+
+  it('lists the boards of the good project keys when one key is rejected', async () => {
+    const multi = { jira: { ...settings.jira, projectKeys: 'ABC, MGNL, XYZ' } };
+    const rejected = `{"errorMessages":["No project could be found with key 'MGNL'."],"errors":{}}\n400`;
+    stubExec([
+      [/projectKeyOrId=ABC/, `${JSON.stringify({ values: [{ id: 1, name: 'ABC board', location: { projectKey: 'ABC' } }] })}\n200`],
+      [/projectKeyOrId=MGNL/, rejected],
+      [/projectKeyOrId=XYZ/, `${JSON.stringify({ values: [{ id: 2, name: 'XYZ board', location: { projectKey: 'XYZ' } }, { id: 1, name: 'ABC board' }] })}\n200`],
+    ]);
+    const refs = await jiraProvider.listBoards!(multi);
+    // in key order, a board two keys share only once, nothing from the rejected key
+    expect(refs.map((r) => [r.id, r.scope])).toEqual([['1', 'ABC'], ['2', 'XYZ']]);
+  });
+
+  it('names the rejected keys when no key works', async () => {
+    const multi = { jira: { ...settings.jira, projectKeys: 'ABC, MGNL' } };
+    stubExec([
+      [/projectKeyOrId=ABC/, '{"errorMessages":["Unauthorized"]}\n401'],
+      [/projectKeyOrId=MGNL/, `{"errorMessages":["No project could be found with key 'MGNL'."],"errors":{}}\n400`],
+    ]);
+    await expect(jiraProvider.listBoards!(multi)).rejects.toThrow(/ABC: .*401.*; MGNL: .*No project could be found/);
+  });
+
   it('maps issues', () => {
     const i = jiraItem('https://acme.atlassian.net', {
       key: 'ABC-1',
@@ -422,5 +525,149 @@ describe('sessions', () => {
     const keys = sessionItemKeys([a, b], { jira: { enabled: true, baseUrl: 'https://x.atlassian.net', email: 'e', projectKeys: 'ABC', token: 't' } });
     expect([...keys.keys()].sort()).toEqual(['ABC-7', 'github.com/o/r#12']);
     expect(keys.get('github.com/o/r#12')?.[0].id).toBe('a');
+  });
+});
+
+describe('session chip labels', () => {
+  const s = (over: object) => ({ name: '✳ AIACC-683', ...over }) as never;
+
+  it('uses the name the user gave, else the branch, else the title without its status glyph', () => {
+    expect(sessionChipLabel(s({ customName: 'swarm review' }))).toBe('swarm review');
+    expect(sessionChipLabel(s({ repo: { branch: 'fix/AIACC-683-x' } }))).toBe('fix/AIACC-683-x');
+    expect(sessionChipLabel(s({}))).toBe('AIACC-683');
+    expect(sessionChipLabel(s({ name: '' }))).toBe('…');
+  });
+
+  it('tells several sessions on one ticket apart', () => {
+    const same = [
+      s({ repo: { branch: 'fix/A-1', name: 'repo-a' } }),
+      s({ repo: { branch: 'fix/A-1', name: 'repo-b' } }),
+      s({ customName: 'other' }),
+    ];
+    expect(sessionChipLabels(same)).toEqual(['fix/A-1 · repo-a', 'fix/A-1 · repo-b', 'other']);
+    // identical even by folder: numbered
+    const twin = [s({ repo: { branch: 'fix/A-1', name: 'r' } }), s({ repo: { branch: 'fix/A-1', name: 'r' } })];
+    expect(sessionChipLabels(twin)).toEqual(['fix/A-1 · r #1', 'fix/A-1 · r #2']);
+  });
+});
+
+describe('swimlanes', () => {
+  const item = (key: string, over: Partial<import('./model').TrackerItem> = {}) =>
+    ({ key, ref: key, kind: 'issue', title: key, status: 'S', category: 'new', assignees: [], labels: [], ...over }) as import('./model').TrackerItem;
+  const items = [
+    item('A-1', { assignees: [{ login: 'zed', name: 'Zed' }], type: 'Bug', parent: { key: 'E-2', title: 'Beta' } }),
+    item('A-2', { assignees: [{ login: 'amy', name: 'Amy' }], type: 'Task', parent: { key: 'E-1', title: 'Alpha' } }),
+    item('A-3', { type: 'Bug' }),
+    item('A-4', { assignees: [{ login: 'amy', name: 'Amy' }, { login: 'zed' }], type: 'Bug' }),
+  ];
+
+  it('none is one nameless lane with everything', () => {
+    const [only, ...rest] = swimlanesOf(items, 'none');
+    expect(rest).toHaveLength(0);
+    expect(only!.name).toBe('');
+    expect(only!.items).toHaveLength(4);
+  });
+
+  it('groups by assignee (first one), named lanes alphabetically, the unassigned last', () => {
+    const lanes = swimlanesOf(items, 'assignee');
+    expect(lanes.map((l) => [l.name, l.items.map((i) => i.key)])).toEqual([
+      ['Amy', ['A-2', 'A-4']],
+      ['Zed', ['A-1']],
+      ['', ['A-3']],
+    ]);
+  });
+
+  it('groups by type and by epic / parent', () => {
+    expect(swimlanesOf(items, 'type').map((l) => [l.name, l.items.length])).toEqual([['Bug', 3], ['Task', 1]]);
+    expect(swimlanesOf(items, 'parent').map((l) => [l.name, l.items.map((i) => i.key)])).toEqual([
+      ['E-1 · Alpha', ['A-2']],
+      ['E-2 · Beta', ['A-1']],
+      ['', ['A-3', 'A-4']],
+    ]);
+  });
+
+  it('names a drop target by its column, for plain lanes and swimlane cells', () => {
+    expect(columnOfDropId('col:1')).toBe('col:1');
+    expect(columnOfDropId('amy::col:1')).toBe('col:1');
+    expect(columnOfDropId('::col:2')).toBe('col:2'); // the no-value swimlane
+    expect(columnOfDropId(undefined)).toBeUndefined();
+  });
+
+  it('maps a Jira parent onto the item', () => {
+    const i = jiraItem('https://x', { key: 'K-1', fields: { summary: 'S', parent: { key: 'K-9', fields: { summary: 'Epic nine' } } } });
+    expect(i!.parent).toEqual({ key: 'K-9', title: 'Epic nine' });
+    expect(jiraItem('https://x', { key: 'K-2', fields: { summary: 'S' } })!.parent).toBeUndefined();
+  });
+});
+
+describe('the swimlanes configured on a Jira board', () => {
+  const settings = { jira: { enabled: true, baseUrl: 'https://acme.atlassian.net', email: 'me@acme.io', projectKeys: 'KK', token: 'tok' } };
+  const cfgOf = () => {
+    const r = jiraConfig(settings.jira as never);
+    if (!r.ok) throw new Error('config');
+    return r.config;
+  };
+  const reply = (v: unknown) => `${JSON.stringify(v)}\n200`;
+  const lanes = [
+    { id: 4659, name: 'High score', query: '"Score" > 20', position: 1 },
+    { id: 782, name: 'Critical', query: 'priority >= Critical', position: 0 },
+    { id: 783, name: 'BAU', query: '', isDefault: true, position: 2 },
+  ];
+
+  it('maps Jira’s swimlane methods onto the view’s groupings', () => {
+    expect(swimlaneStrategyOf('assignee')).toBe('assignee');
+    expect(swimlaneStrategyOf('assigneeUnassignedFirst')).toBe('assignee');
+    expect(swimlaneStrategyOf('epic')).toBe('parent');
+    expect(swimlaneStrategyOf('parentChild')).toBe('parent');
+    expect(swimlaneStrategyOf('project')).toBe('project');
+    expect(swimlaneStrategyOf('none')).toBe('none');
+    expect(swimlaneStrategyOf(undefined)).toBe('none');
+    expect(swimlaneStrategyOf('somethingNew')).toBeUndefined();
+  });
+
+  it('reads JQL lanes in order, with Jira’s own assignment of the issues', async () => {
+    const calls = stubExec([
+      [/editmodel/, reply({ swimlanesConfig: { swimlaneStrategy: 'custom', swimlanes: lanes } })],
+      [/allData/, reply({
+        swimlanesData: { customSwimlanesData: { swimlanes: [
+          { id: 783, name: 'BAU', issueIds: [3, 4], defaultSwimlane: true, position: 2 },
+          { id: 782, name: 'Critical', issueIds: [1], defaultSwimlane: false, position: 0 },
+          { id: 4659, name: 'High score', issueIds: [2], defaultSwimlane: false, position: 1 },
+        ] } },
+        issuesData: { issues: [{ id: 1, key: 'K-1' }, { id: 2, key: 'K-2' }, { id: 3, key: 'K-3' }, { id: 4, key: 'K-4' }] },
+      })],
+    ]);
+    const sw = await boardSwimlanes(cfgOf(), '155');
+    expect(calls).toHaveLength(2);
+    expect(sw).toEqual({
+      strategy: 'custom',
+      lanes: [{ id: '782', name: 'Critical' }, { id: '4659', name: 'High score' }, { id: '783', name: 'BAU' }],
+      laneOf: { 'K-1': '782', 'K-2': '4659', 'K-3': '783', 'K-4': '783' },
+      defaultLane: '783',
+    });
+  });
+
+  it('a grouping method needs no second request', async () => {
+    const calls = stubExec([[/editmodel/, reply({ swimlanesConfig: { swimlaneStrategy: 'assignee' } })]]);
+    expect(await boardSwimlanes(cfgOf(), '155')).toEqual({ strategy: 'assignee' });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('is undefined when Jira does not answer (the view then offers its own grouping)', async () => {
+    stubExec([[/editmodel/, '{"message":"nope"}\n404']]);
+    expect(await boardSwimlanes(cfgOf(), '155')).toBeUndefined();
+  });
+
+  it('puts the items into the lanes — an unplaced one in the default lane', () => {
+    const item = (key: string) => ({ key, ref: key, kind: 'issue', title: key, status: 'S', category: 'new', assignees: [], labels: [] }) as import('./model').TrackerItem;
+    const sw = { strategy: 'custom' as const, lanes: [{ id: '1', name: 'Critical' }, { id: '2', name: 'BAU' }], laneOf: { 'K-1': '1', 'K-2': '2' }, defaultLane: '2' };
+    const bands = boardBands([item('K-1'), item('K-2'), item('K-9')], 'board', sw)!;
+    expect(bands.map((b) => [b.name, b.items.map((i) => i.key)])).toEqual([['Critical', ['K-1']], ['BAU', ['K-2', 'K-9']]]);
+    // a configured grouping, a chosen one, and none
+    expect(boardBands([item('K-1')], 'board', { strategy: 'assignee' })![0]!.grouping).toBe('assignee');
+    expect(boardBands([item('K-1')], 'type')![0]!.grouping).toBe('type');
+    expect(boardBands([item('K-1')], 'none')).toBeUndefined();
+    expect(boardBands([item('K-1')], 'board', undefined)).toEqual([expect.objectContaining({ name: '' })]);
+    expect(boardBands([item('K-1')], 'board', { strategy: 'none' })).toHaveLength(1);
   });
 });

@@ -7,6 +7,11 @@ msgstr ""
 msgid "{0, plural, one {# running scenario is hidden by the worktree filter — show worktrees} other {# running scenarios are hidden by the worktree filter — show worktrees}}"
 msgstr "{0, plural, other {# 个正在运行的场景被工作树过滤器隐藏 — 显示工作树}}"
 
+#. placeholder {0}: band.items.length
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:443
+msgid "{0, plural, one {# work item} other {# work items}}"
+msgstr "{0, plural, other {# 个工作项}}"
+
 #. placeholder {0}: server.name
 #. placeholder {1}: endpoint.label
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:416
@@ -24,7 +29,7 @@ msgid "{0} found — enable this plugin?"
 msgstr "检测到 {0} — 要启用此插件吗？"
 
 #. placeholder {0}: scoped.name
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:206
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:252
 msgid "{0} is not set up"
 msgstr "{0} 尚未设置"
 
@@ -34,8 +39,8 @@ msgstr "{0} 尚未设置"
 #~ msgid "{0} issues"
 #~ msgstr "{0} 议题"
 
-#. placeholder {0}: board.data.items.length.toLocaleString()
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:467
+#. placeholder {0}: (viewBoard ?? board.data).items.length.toLocaleString()
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:518
 msgid "{0} items"
 msgstr "{0} 项"
 
@@ -90,16 +95,12 @@ msgstr "{label}：主题 {slot}"
 msgid "{min}m ago"
 msgstr "{min} 分钟前"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:279
-msgid "{missingCount} referenced paths do not exist in this checkout."
-msgstr "引用的 {missingCount} 个路径在此检出中不存在。"
-
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:80
 msgid "{n} files"
 msgstr "{n} 个文件"
 
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:147
-#: libs/shell-ui/src/app/ShellApp.tsx:3578
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:140
+#: libs/shell-ui/src/app/ShellApp.tsx:3580
 msgid "{name} · diagram {n}"
 msgstr "{name} · 图 {n}"
 
@@ -116,14 +117,6 @@ msgstr "{unread} 条未读待办"
 msgid "<0>{0}</0> is still running — it will be terminated."
 msgstr "<0>{0}</0> 仍在运行 — 将被终止。"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:712
-msgid "<0>{cwd}</0> is not inside a Git repository."
-msgstr "<0>{cwd}</0> 不在 Git 仓库中。"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:497
-msgid "<0>axn-dev c4model scan</0> reads the file tree, manifests and README of this commit. The result is kept until the commit changes."
-msgstr "<0>axn-dev c4model scan</0> 读取此提交的文件树、清单文件和 README。结果会保留到提交变化为止。"
-
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:80
 msgid "1 file"
 msgstr "1 个文件"
@@ -132,8 +125,8 @@ msgstr "1 个文件"
 msgid "A Lucide icon name (e.g. <0>GitFork</0>) or an inline SVG tag, e.g. <1>{SVG_HINT_EXAMPLE}</1>"
 msgstr "一个 Lucide 图标名称（如 <0>GitFork</0>）或内联 SVG 标签，例如 <1>{SVG_HINT_EXAMPLE}</1>"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:40
-#: libs/shell-ui/src/app/session-plugins/tracker/ListView.tsx:47
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:47
+#: libs/shell-ui/src/app/session-plugins/tracker/ListView.tsx:53
 msgid "A session works on this"
 msgstr "有会话正在处理"
 
@@ -185,11 +178,11 @@ msgstr "添加视图"
 msgid "Advanced"
 msgstr "高级"
 
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:71
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:68
 msgid "agent"
 msgstr "智能体"
 
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:61
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:58
 msgid "Agent"
 msgstr "智能体"
 
@@ -202,13 +195,9 @@ msgid "Agents"
 msgstr "代理"
 
 #: libs/shell-ui/src/app/session-plugins/TagFilter.tsx:66
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:504
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:555
 msgid "All"
 msgstr "全部"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:426
-msgid "All levels in one document, as assembled by Render"
-msgstr "由渲染汇总的、包含所有层级的单个文档"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:1097
 msgid "Also used as the session icon while this process is foreground."
@@ -230,16 +219,6 @@ msgstr "已批准"
 msgid "Approximate RSS of this session's process tree"
 msgstr "此会话进程树的近似 RSS"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:689
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:744
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:772
-msgid "Architecture"
-msgstr "架构"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:680
-msgid "Architecture agent"
-msgstr "架构代理"
-
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:150
 msgid "Asking <0>{asked}</0>, the default. Enter another host if yours is self-hosted."
 msgstr "正在查询默认主机 <0>{asked}</0>。如果使用自托管实例，请输入其他主机。"
@@ -252,8 +231,8 @@ msgstr "正在查询 <0>{asked}</0>。"
 msgid "Assign me"
 msgstr "分配给我"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:28
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:506
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:51
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:558
 msgid "Assigned"
 msgstr "已分配"
 
@@ -262,7 +241,7 @@ msgstr "已分配"
 msgid "Assigned to me / authored without assignee"
 msgstr "分配给我 / 无受理人由我创建"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:419
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:470
 msgid "Assignee"
 msgstr "负责人"
 
@@ -301,6 +280,10 @@ msgstr "axn-term 遇到了意外错误"
 msgid "Back to the session"
 msgstr "返回会话"
 
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:453
+msgid "Backlog"
+msgstr "待办事项列表"
+
 #: libs/shell-ui/src/PathActionMenu.tsx:89
 msgid "Binary file"
 msgstr "二进制文件"
@@ -309,13 +292,13 @@ msgstr "二进制文件"
 msgid "Blocked"
 msgstr "已阻止"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:362
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:393
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:405
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:408
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:439
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:455
 msgid "Board"
 msgstr "看板"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:477
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:528
 msgid "Board order"
 msgstr "看板顺序"
 
@@ -336,18 +319,11 @@ msgstr "浏览文件夹"
 msgid "Built-in font"
 msgstr "内置字体"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:670
-msgid "C4 agent"
-msgstr "C4 代理"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:385
-msgid "C4 decompositions"
-msgstr "C4 分解"
-
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:77
 #: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:116
 #: libs/shell-ui/src/app/FilePickerModal.tsx:232
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:52
+#: libs/shell-ui/src/app/PluginConfirmModal.tsx:37
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:367
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:368
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:120
@@ -359,7 +335,7 @@ msgid "Cancel"
 msgstr "取消"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2978
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3093
 msgid "Cannot move from {0} to {state}"
 msgstr "无法从 {0} 移至 {state}"
 
@@ -401,7 +377,7 @@ msgstr "检查"
 msgid "Choose your {forgeName} host"
 msgstr "选择 {forgeName} 主机"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:36
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:59
 msgid "CI activity"
 msgstr "CI 动态"
 
@@ -409,7 +385,7 @@ msgstr "CI 动态"
 msgid "Clean up old drafts…"
 msgstr "清理旧草稿…"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:448
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:499
 msgid "Clear"
 msgstr "清除"
 
@@ -417,7 +393,7 @@ msgstr "清除"
 msgid "Clear {label}"
 msgstr "清除{label}"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/ListView.tsx:128
+#: libs/shell-ui/src/app/session-plugins/tracker/ListView.tsx:130
 msgid "Clear a filter chip or the search to see more."
 msgstr "清除筛选或搜索以查看更多。"
 
@@ -463,8 +439,8 @@ msgstr "程序写入剪贴板"
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1952
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:213
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:200
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:383
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:246
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:429
 #: libs/shell-ui/src/app/SessionPanel.tsx:870
 #: libs/shell-ui/src/app/SettingsModal.tsx:170
 msgid "Close"
@@ -483,9 +459,9 @@ msgstr "关闭会话"
 msgid "Close session?"
 msgstr "关闭会话？"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3469
-#: libs/shell-ui/src/app/ShellApp.tsx:3587
-#: libs/shell-ui/src/app/ShellApp.tsx:3588
+#: libs/shell-ui/src/app/ShellApp.tsx:3471
+#: libs/shell-ui/src/app/ShellApp.tsx:3589
+#: libs/shell-ui/src/app/ShellApp.tsx:3590
 msgid "Close tab"
 msgstr "关闭标签页"
 
@@ -494,13 +470,13 @@ msgstr "关闭标签页"
 msgid "Close this view"
 msgstr "关闭此视图"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:226
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:254
 #: libs/shell-ui/src/app/SessionPanel.tsx:631
 msgid "Collapse"
 msgstr "折叠"
 
 #. placeholder {0}: p.column.name
-#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:227
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:255
 msgid "Collapse {0}"
 msgstr "折叠 {0}"
 
@@ -520,12 +496,6 @@ msgstr "评论"
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:393
 msgid "Comments"
 msgstr "评论"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:214
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:222
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:259
-msgid "Components"
-msgstr "组件"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:717
 msgid "Config file"
@@ -575,6 +545,10 @@ msgstr "连接"
 msgid "Connection lost"
 msgstr "连接已断开"
 
+#: libs/shell-ui/src/app/PluginConfirmModal.tsx:45
+msgid "Continue"
+msgstr "继续"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:640
 msgid "Copied"
 msgstr "已复制"
@@ -589,11 +563,6 @@ msgstr "已复制"
 #: libs/shell-ui/src/PathActionMenu.tsx:354
 msgid "Copy"
 msgstr "复制"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:248
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:321
-msgid "Copy agent prompt"
-msgstr "复制代理提示词"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:109
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:109
@@ -686,10 +655,6 @@ msgstr "深色"
 msgid "Dark theme"
 msgstr "深色主题"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:368
-msgid "Decompose with agent"
-msgstr "用代理分解"
-
 #: libs/shell-ui/src/app/SettingsModal.tsx:229
 msgid "Decrease font size"
 msgstr "减小字号"
@@ -730,11 +695,7 @@ msgstr "删除工作区"
 msgid "Delete workspace “{0}”?"
 msgstr "删除工作区“{0}”？"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:176
-msgid "Depends on {id}"
-msgstr "依赖 {id}"
-
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2833
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2948
 msgid "Dev workflows"
 msgstr "开发工作流"
 
@@ -750,8 +711,8 @@ msgstr "目录"
 msgid "disabled"
 msgstr "已禁用"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:527
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:527
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:579
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:579
 #: libs/shell-ui/src/app/ShellApp.tsx:360
 msgid "Dismiss"
 msgstr "忽略"
@@ -771,7 +732,7 @@ msgid "done"
 msgstr "已完成"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2977
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3092
 msgid "Drop here to move from {0} to {state}"
 msgstr "拖放到此处，从 {0} 移至 {state}"
 
@@ -791,10 +752,6 @@ msgstr "每个视图在侧栏中都有自己的项目。请填写 URL，或填�
 msgid "Edit"
 msgstr "编辑"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:331
-msgid "Edit file"
-msgstr "编辑文件"
-
 #: libs/shell-ui/src/app/SettingsModal.tsx:1222
 msgid "Edit icon"
 msgstr "编辑图标"
@@ -807,7 +764,7 @@ msgstr "编辑摘要…"
 msgid "empty"
 msgstr "空"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:264
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:294
 msgid "Empty"
 msgstr "空"
 
@@ -827,7 +784,7 @@ msgstr "启用 Devin 任务解析器"
 msgid "Enable remote — show the Remote console in the rail"
 msgstr " — "
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:333
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:379
 msgid "Enable the worktrees plugin and open a session to start a worktree."
 msgstr "启用 worktrees 插件并打开一个会话以开始 worktree。"
 
@@ -849,13 +806,13 @@ msgstr "会话列表末尾"
 msgid "Estimate"
 msgstr "估算"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:196
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:223
 #: libs/shell-ui/src/app/SessionPanel.tsx:631
 msgid "Expand"
 msgstr "展开"
 
 #. placeholder {0}: p.column.name
-#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:196
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:223
 msgid "Expand {0}"
 msgstr "展开 {0}"
 
@@ -900,11 +857,11 @@ msgstr "文件预览"
 msgid "File previews"
 msgstr "文件预览"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:375
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:421
 msgid "Filter"
 msgstr "筛选"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:374
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:420
 msgid "Filter — try label:bug is:pr"
 msgstr "筛选 — 例如 label:bug is:pr"
 
@@ -948,7 +905,7 @@ msgstr "筛选会话…"
 msgid "Filter settings…"
 msgstr "筛选设置…"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:374
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:420
 msgid "Filter to-dos"
 msgstr "筛选待办"
 
@@ -1008,10 +965,6 @@ msgstr "忘记"
 msgid "Found in the remote of an open session"
 msgstr "来自某个已打开会话的远程仓库"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:431
-msgid "Full document"
-msgstr "完整文档"
-
 #: libs/shell-ui/src/app/PreviewView.tsx:121
 #: libs/shell-ui/src/app/PreviewView.tsx:122
 msgid "Full width"
@@ -1035,7 +988,9 @@ msgid "Go to page"
 msgstr "跳转到页面"
 
 #. placeholder {0}: session.name
+#. placeholder {0}: sessions[0]!.label
 #: libs/shell-ui/src/app/session-plugins/MrActionColumn.tsx:124
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:169
 msgid "Go to session {0}"
 msgstr "转到会话 {0}"
 
@@ -1044,12 +999,16 @@ msgstr "转到会话 {0}"
 msgid "Go to session {0} — related folder {folder}"
 msgstr "转到会话 {0} — 相关文件夹 {folder}"
 
+#: libs/shell-ui/src/app/session-plugins/tracker/parts.tsx:184
+msgid "Go to the session working on this"
+msgstr "转到正在处理它的会话"
+
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1459
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1910
 msgid "Hide drafts"
 msgstr "隐藏草稿"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:484
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:535
 msgid "Hide empty"
 msgstr "隐藏空列"
 
@@ -1061,7 +1020,7 @@ msgstr "隐藏 {staleDays} 天无活动的合并请求"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "隐藏 {staleDays} 天无活动的拉取请求"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2895
+#: libs/shell-ui/src/app/ShellApp.tsx:2909
 msgid "Hide sessions"
 msgstr "隐藏会话"
 
@@ -1093,19 +1052,23 @@ msgstr "导入…"
 msgid "Imported."
 msgstr "已导入。"
 
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:556
+msgid "In flight"
+msgstr "进行中"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:338
 msgid "in progress"
 msgstr "进行中"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:361
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:407
 msgid "Inbox"
 msgstr "收件箱"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:500
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:551
 msgid "Inbox filter"
 msgstr "收件箱筛选"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:172
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:275
 msgid "Inbox zero"
 msgstr "收件箱已清空"
 
@@ -1116,14 +1079,6 @@ msgstr "增大字号"
 #: libs/shell-ui/src/app/SettingsModal.tsx:311
 msgid "Increase line height"
 msgstr "增大行高"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:114
-msgid "Inferred"
-msgstr "推断"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:543
-msgid "Infrastructure files found in the repository"
-msgstr "在仓库中找到的基础设施文件"
 
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:126
 msgid "Install {cli}"
@@ -1146,8 +1101,8 @@ msgstr "Issue 详情"
 #~ msgid "items"
 #~ msgstr "项"
 
-#: libs/shell-ui/src/app/session-plugins/jira.tsx:700
-#: libs/shell-ui/src/app/session-plugins/jira.tsx:709
+#: libs/shell-ui/src/app/session-plugins/jira.tsx:738
+#: libs/shell-ui/src/app/session-plugins/jira.tsx:747
 msgid "Jira"
 msgstr "Jira"
 
@@ -1155,7 +1110,7 @@ msgstr "Jira"
 #~ msgid "Jira tickets"
 #~ msgstr "Jira 工单"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:427
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:478
 msgid "Label"
 msgstr "标签"
 
@@ -1171,11 +1126,11 @@ msgstr "标签"
 msgid "Language"
 msgstr "语言"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:401
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:448
 msgid "Layout"
 msgstr "布局"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:479
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:530
 msgid "Least recently updated"
 msgstr "最早更新"
 
@@ -1190,11 +1145,6 @@ msgstr "留空则使用系统 $SHELL。"
 #: libs/shell-ui/src/app/SettingsModal.tsx:598
 msgid "Let other programs start commands in new sessions"
 msgstr "允许其他程序在新会话中启动命令"
-
-#. placeholder {0}: l.label
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:450
-msgid "Level {n} · {0}"
-msgstr "层级 {n} · {0}"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:67
 msgid "Light"
@@ -1212,7 +1162,7 @@ msgstr "行高"
 msgid "Linked"
 msgstr "关联"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:406
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:456
 msgid "List"
 msgstr "列表"
 
@@ -1235,12 +1185,12 @@ msgstr "列表视图"
 
 #. placeholder {0}: board.data.items.length.toLocaleString()
 #. placeholder {1}: boardTotal.toLocaleString()
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:463
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:514
 msgid "Loading {0} of {1}"
 msgstr "正在加载 {0} / {1}"
 
 #. placeholder {0}: board.data.items.length.toLocaleString()
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:464
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:515
 msgid "Loading {0}…"
 msgstr "正在加载 {0}…"
 
@@ -1274,25 +1224,25 @@ msgstr "将可执行文件名或插件 ID 映射到 Lucide 图标（如 Bot、Sq
 #~ msgid "Map executable names to a Lucide icon (e.g., Bot, SquareTerminal) or an SVG tag."
 #~ msgstr "将可执行文件名映射到 Lucide 图标（如 Bot、SquareTerminal）或 SVG 标签。"
 
-#. placeholder {0}: inboxShown(todos.data ?? [], inboxFilter, filter).length
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:516
+#. placeholder {0}: inboxShown(todos.data ?? [], inboxFilter, filter, inboxCtx).length
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:568
 msgid "Mark {0} done?"
 msgstr "将 {0} 项标记为完成?"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:517
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:569
 msgid "Mark all done"
 msgstr "全部标记完成"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:111
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:111
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:182
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:182
 msgid "Mark done"
 msgstr "标为完成"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:30
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:53
 msgid "Mentioned"
 msgstr "被提及"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:507
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:559
 msgid "Mentions"
 msgstr "提及"
 
@@ -1309,7 +1259,7 @@ msgstr "合并请求"
 msgid "Milestone"
 msgstr "里程碑"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:412
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:463
 msgid "Mine"
 msgstr "我的"
 
@@ -1321,7 +1271,7 @@ msgstr "将“{sessionName}”移到工作区"
 msgid "Move down"
 msgstr "下移"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:259
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:289
 msgid "Move here"
 msgstr "移到这里"
 
@@ -1353,7 +1303,7 @@ msgstr "需要处理"
 msgid "New agent session…"
 msgstr "新建代理会话…"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:32
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:55
 msgid "New comment"
 msgstr "新评论"
 
@@ -1418,11 +1368,11 @@ msgstr "下一页"
 #~ msgid "No board was found for the Jira project keys in your jira settings."
 #~ msgstr "未找到与 jira 设置中 Jira 项目键对应的看板。"
 
-#: libs/shell-ui/src/app/session-plugins/jira.tsx:712
+#: libs/shell-ui/src/app/session-plugins/jira.tsx:750
 msgid "No board was found for the project keys in your jira settings."
 msgstr "未找到与 jira 设置中项目键对应的看板。"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:649
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:726
 msgid "No boards yet"
 msgstr "还没有看板"
 
@@ -1430,19 +1380,19 @@ msgstr "还没有看板"
 msgid "no clients"
 msgstr "无客户端"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:285
-msgid "No components listed."
-msgstr "未列出组件。"
-
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:380
 msgid "No description."
 msgstr "没有描述。"
+
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:305
+msgid "No epic"
+msgstr "无史诗"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:1232
 msgid "No icons configured — every session shows the default terminal icon."
 msgstr "未配置图标 — 每个会话都显示默认终端图标。"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:431
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:482
 msgid "No label"
 msgstr "无标签"
 
@@ -1462,6 +1412,10 @@ msgstr "没有匹配的字体"
 msgid "No preview available for this file."
 msgstr "此文件没有可用的预览。"
 
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:305
+msgid "No project"
+msgstr "无项目"
+
 #. placeholder {0}: adapter.forgeName
 #: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:617
 #~ msgid "No session carries a {0} issue."
@@ -1479,10 +1433,6 @@ msgstr "未找到 Shell。"
 msgid "No such path: {path}"
 msgstr "路径不存在：{path}"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:565
-msgid "No supported manifests found."
-msgstr "未找到受支持的清单文件。"
-
 #: libs/shell-ui/src/app/session-plugins/TagColorSettings.tsx:50
 msgid "No tags yet — right-click a session or workspace and choose Tag…."
 msgstr "还没有标签 — 右键点击会话或工作区并选择“标签…”。"
@@ -1495,13 +1445,17 @@ msgstr "还没有标签 — 请在上方输入。"
 #~ msgid "No tags yet."
 #~ msgstr "还没有标签。"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:177
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:282
 msgid "No to-do matches this filter."
 msgstr "没有符合此筛选的待办。"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:189
 #~ msgid "No tracker is connected"
 #~ msgstr "未连接任何 tracker"
+
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:305
+msgid "No type"
+msgstr "无类型"
 
 #: libs/shell-ui/src/WorkspacePicker.tsx:51
 msgid "no workspaces"
@@ -1514,10 +1468,6 @@ msgstr "无工作区"
 msgid "Nobody"
 msgstr "无人"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:392
-msgid "None yet. <0>axn-dev c4model init</0> creates one under <1>.axn-dev/c4model/</1>; the c4-decomposition skill fills its levels."
-msgstr "暂无。<0>axn-dev c4model init</0> 会在 <1>.axn-dev/c4model/</1> 下创建一个；c4-decomposition 技能负责填写各层级。"
-
 #: libs/shell-ui/src/app/SettingsModal.tsx:337
 msgid "Not a valid config.yaml — expected a YAML mapping."
 msgstr "不是有效的 config.yaml — 应为 YAML 映射。"
@@ -1525,14 +1475,6 @@ msgstr "不是有效的 config.yaml — 应为 YAML 映射。"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:548
 msgid "not connected — enter the server address above"
 msgstr "未连接——请在上方输入服务器地址"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:154
-msgid "Not found in this checkout"
-msgstr "在此检出中未找到"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:711
-msgid "Not inside a Git repository"
-msgstr "不在 Git 仓库中"
 
 #: libs/shell-ui/src/app/PluginDetectModal.tsx:99
 #~ msgid "Not now"
@@ -1555,12 +1497,16 @@ msgstr "未登录"
 msgid "not yet"
 msgstr "尚未"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:172
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:275
 msgid "Nothing here"
 msgstr "这里什么都没有"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:262
-#: libs/shell-ui/src/app/session-plugins/tracker/ListView.tsx:127
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:281
+msgid "Nothing is in progress, and no session works on a to-do."
+msgstr "没有进行中的事项，也没有会话在处理待办。"
+
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:292
+#: libs/shell-ui/src/app/session-plugins/tracker/ListView.tsx:129
 msgid "Nothing matches the filter"
 msgstr "没有符合筛选的内容"
 
@@ -1568,7 +1514,7 @@ msgstr "没有符合筛选的内容"
 msgid "now"
 msgstr "刚刚"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:480
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:531
 msgid "Number"
 msgstr "编号"
 
@@ -1635,22 +1581,18 @@ msgid "Open image in its own tab"
 msgstr "在单独的标签页中打开图片"
 
 #. placeholder {0}: provider.name
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:490
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:491
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:541
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:542
 msgid "Open in {0}"
 msgstr "在 {0} 中打开"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:162
-msgid "Open in a tab"
-msgstr "在标签页中打开"
 
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:171
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:172
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:202
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:209
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:209
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:106
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:106
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:177
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:177
 msgid "Open in browser"
 msgstr "在浏览器中打开"
 
@@ -1691,18 +1633,6 @@ msgstr "从文件打开工作区集…"
 msgid "Open…"
 msgstr "打开…"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:235
-msgid "Opens a tab running the agent in the repository root"
-msgstr "打开一个在仓库根目录运行代理的标签页"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:308
-msgid "Opens a tab where the agent checks the file against the source and fixes what changed"
-msgstr "打开一个标签页，由代理将文件与源代码比对并修正变化之处"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:365
-msgid "Opens a tab where the agent runs axn-dev c4model init, fills the levels and renders them"
-msgstr "打开一个标签页，由代理运行 axn-dev c4model init、填写各层级并渲染"
-
 #: libs/shell-ui/src/app/SettingsModal.tsx:743
 #: libs/shell-ui/src/app/SettingsModal.tsx:755
 #~ msgid "optional"
@@ -1712,7 +1642,7 @@ msgstr "打开一个标签页，由代理运行 axn-dev c4model init、填写各
 msgid "or a command printing the URL, e.g. launchpad url mr"
 msgstr "或输出 URL 的命令，例如 launchpad url mr"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:508
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:560
 msgid "Other"
 msgstr "其他"
 
@@ -1741,11 +1671,6 @@ msgstr "通过"
 msgid "Paste"
 msgstr "粘贴"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:245
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:318
-msgid "Paste it into an agent session in this repository"
-msgstr "粘贴到此仓库的代理会话中"
-
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:766
 msgid "Pause viewport"
 msgstr "暂停视口"
@@ -1766,19 +1691,11 @@ msgstr "使用同一账号登录的手机和浏览器可以连接"
 msgid "Pick a folder — the new session starts in it"
 msgstr "选择文件夹 — 新会话在其中启动"
 
-#: libs/shell-ui/src/app/PluginTabView.tsx:37
-msgid "Plugin not available"
-msgstr "插件不可用"
-
 #: libs/shell-ui/src/app/SettingsModal.tsx:120
 msgid "Plugins"
 msgstr "插件"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:238
-msgid "Prepare with agent"
-msgstr "用代理准备"
-
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:377
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:423
 msgid "Press / to focus. Qualifiers: assignee:@me, label:, repo:, type:, status:, is:open|closed|pr|issue — prefix - to exclude."
 msgstr "按 / 聚焦。限定符：assignee:@me、label:、repo:、type:、status:、is:open|closed|pr|issue — 前缀 - 表示排除。"
 
@@ -1812,10 +1729,6 @@ msgstr "Claude Code 等程序通过 OSC 52 复制文本。来自你当前未使�
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:260
 msgid "Project"
 msgstr "项目"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:551
-msgid "Projects and source files"
-msgstr "项目与源文件"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:764
 #~ msgid "Publish this window's terminals to a /remote hub — other devices attach via the web app with ?remote=<session>."
@@ -1852,24 +1765,16 @@ msgstr "边栏项"
 msgid "RAM usage"
 msgstr "内存使用"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:111
-msgid "Read off the file tree by axn-dev — facts, not design"
-msgstr "由 axn-dev 从文件树读取 — 是事实，而非设计"
-
 #: libs/shell-ui/src/app/PreviewView.tsx:121
 #: libs/shell-ui/src/app/PreviewView.tsx:122
 msgid "Readable width"
 msgstr "阅读宽度"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:706
-msgid "Reading the repository…"
-msgstr "正在读取仓库…"
-
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:69
 msgid "Ready to merge"
 msgstr "可合并"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:478
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:529
 msgid "Recently updated"
 msgstr "最近更新"
 
@@ -1882,7 +1787,7 @@ msgstr "最近更新"
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1942
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1943
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:253
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:380
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:426
 msgid "Refresh"
 msgstr "刷新"
 
@@ -1905,10 +1810,6 @@ msgstr "相关文件夹：{0}"
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:164
 msgid "Reload"
 msgstr "重新加载"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:699
-msgid "Reload the architecture files"
-msgstr "重新加载架构文件"
 
 #: libs/shell-ui/src/app/ErrorBoundary.tsx:72
 msgid "Reload view"
@@ -1984,41 +1885,20 @@ msgstr "重命名工作区…"
 msgid "Rename…"
 msgstr "重命名…"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:415
-msgid "Render"
-msgstr "渲染"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:415
-msgid "Render again"
-msgstr "重新渲染"
-
 #: libs/shell-ui/src/app/SettingsModal.tsx:584
 msgid "Render session summaries (set via axn-session-summary)"
 msgstr "显示会话摘要（通过 axn-session-summary 设置）"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:518
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:436
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:487
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx:411
 msgid "Repository"
 msgstr "仓库"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:578
-msgid "Repository map"
-msgstr "仓库结构"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:487
-msgid "Repository scan"
-msgstr "仓库扫描"
 
 #. placeholder {0}: dep.id
 #. placeholder {1}: dep.version ? ` ${dep.version}` : ''
 #: libs/shell-ui/src/app/SettingsModal.tsx:937
 msgid "requires {0}{1}"
 msgstr "需要 {0}{1}"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:531
-msgid "Rescan"
-msgstr "重新扫描"
 
 #: libs/shell-ui/src/app/session-plugins/TagColorSettings.tsx:66
 msgid "Reset colour of {tag}"
@@ -2064,8 +1944,8 @@ msgstr "恢复视口"
 
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:198
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:372
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:527
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:527
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:579
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:579
 msgid "Retry"
 msgstr "重试"
 
@@ -2083,11 +1963,11 @@ msgstr "评审"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1583
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2025
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:26
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:49
 msgid "Review requested"
 msgstr "请求审阅"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:176
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:279
 msgid "Review requests, assignments and mentions land here."
 msgstr "评审请求、分配和提及会出现在这里。"
 
@@ -2099,13 +1979,9 @@ msgstr "需要评审"
 msgid "Review worktree changes"
 msgstr "检查 worktree 更改"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:505
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:557
 msgid "Reviews"
 msgstr "评审"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:528
-msgid "Run axn-dev c4model scan again"
-msgstr "再次运行 axn-dev c4model scan"
 
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:226
 msgid "Run in a shell tab"
@@ -2119,14 +1995,6 @@ msgstr "在 Shell 中运行登录命令，然后重新检查。"
 #: libs/shell-ui/src/app/SessionPanel.tsx:2739
 msgid "Running"
 msgstr "运行中"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:376
-msgid "Runs axn-dev c4model init — empty level stubs to fill yourself"
-msgstr "运行 axn-dev c4model init — 生成待你自己填写的空层级模板"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:412
-msgid "Runs axn-dev c4model render — assembles the levels into c4-decomposition.md"
-msgstr "运行 axn-dev c4model render — 将各层级合并为 c4-decomposition.md"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:951
 msgid "sandboxed — no permissions (no shell, files or terminal access)"
@@ -2144,25 +2012,9 @@ msgstr "保存"
 msgid "Save workspace set"
 msgstr "保存工作区集"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:457
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:508
 msgid "Saved copy · refreshing"
 msgstr "已保存的副本 · 正在刷新"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:379
-msgid "Scaffold"
-msgstr "生成骨架"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:505
-msgid "Scan repository"
-msgstr "扫描仓库"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:522
-msgid "scanned {ago}"
-msgstr "{ago}扫描"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:505
-msgid "Scanning…"
-msgstr "扫描中…"
 
 #: libs/shell-ui/src/app/session-plugins/scratchpad.tsx:774
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:232
@@ -2264,6 +2116,10 @@ msgstr "会话"
 msgid "Sessions ({0})"
 msgstr " ({0})"
 
+#: libs/shell-ui/src/app/session-plugins/tracker/parts.tsx:184
+msgid "Sessions working on this — choose one"
+msgstr "正在处理它的会话 — 选择一个"
+
 #: libs/shell-ui/src/app/session-plugins/TagColorSettings.tsx:78
 #~ msgid "Set colour"
 #~ msgstr "设置颜色"
@@ -2277,12 +2133,12 @@ msgstr "将会话目录设为默认文件夹"
 msgid "Set default folder…"
 msgstr "设置默认文件夹…"
 
-#: libs/shell-ui/src/app/session-plugins/jira.tsx:711
+#: libs/shell-ui/src/app/session-plugins/jira.tsx:749
 msgid "Set the Jira URL, account email, project keys and an API token in the jira section of Settings → Plugins."
 msgstr "在 设置 → 插件 的 jira 部分填写 Jira URL、账户邮箱、项目键和 API 令牌。"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3197
+#: libs/shell-ui/src/app/ShellApp.tsx:3203
 msgid "Settings"
 msgstr "设置"
 
@@ -2290,8 +2146,8 @@ msgstr "设置"
 #~ msgid "shell"
 #~ msgstr "shell"
 
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:61
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:71
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:58
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:68
 msgid "Shell"
 msgstr "Shell"
 
@@ -2347,7 +2203,7 @@ msgstr "仅显示需要处理的会话"
 msgid "Show scenarios from linked worktrees"
 msgstr "显示链接工作树的场景"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2895
+#: libs/shell-ui/src/app/ShellApp.tsx:2909
 msgid "Show sessions"
 msgstr "显示会话"
 
@@ -2383,7 +2239,7 @@ msgstr "已登录"
 msgid "Signed in as {0}"
 msgstr "已登录为 {0}"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:472
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:523
 msgid "Sort"
 msgstr "排序"
 
@@ -2411,7 +2267,7 @@ msgstr "在…中开始 {0}"
 msgid "Start session with…"
 msgstr "选择 Shell 启动会话…"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3552
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3667
 msgid "Start workflow…"
 msgstr "启动工作流…"
 
@@ -2420,7 +2276,7 @@ msgstr "启动工作流…"
 msgid "Start worktree"
 msgstr "启动工作树"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:34
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:57
 msgid "State changed"
 msgstr "状态已更改"
 
@@ -2432,10 +2288,6 @@ msgstr "状态"
 #: libs/shell-ui/src/app/SettingsModal.tsx:991
 msgid "Status display"
 msgstr "状态显示"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:445
-msgid "Still the stub from init"
-msgstr "仍是 init 生成的占位内容"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:744
 msgid "Stored in ~/.axn-term/config.yaml"
@@ -2449,11 +2301,7 @@ msgstr "存储于 ~/.axn-term/plugins.yaml"
 msgid "Stored in browser localStorage"
 msgstr "存储于浏览器 localStorage"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:456
-msgid "stub"
-msgstr "存根"
-
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:40
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:63
 msgid "Subscribed"
 msgstr "已订阅"
 
@@ -2553,10 +2401,6 @@ msgstr " — ？"
 msgid "The saved server is not answering — connect again"
 msgstr "已保存的服务器无响应 — 请重新连接"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:492
-msgid "The scan needs a current axn-dev on the PATH of the session's login shell."
-msgstr "扫描需要会话登录 shell 的 PATH 中有最新的 axn-dev。"
-
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:196
 msgid "The server is reachable, but the remote channel failed."
 msgstr "，。"
@@ -2573,6 +2417,10 @@ msgstr "主题"
 #~ msgid "These tools were found where your sessions run."
 #~ msgstr ""
 
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:606
+msgid "This board has no backlog apart from its columns."
+msgstr "此看板在其列之外没有待办事项列表。"
+
 #. placeholder {0}: sessions.length
 #. placeholder {1}: sessions.length === 1 ? 'session' : 'sessions'
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:51
@@ -2586,14 +2434,6 @@ msgstr "本机是主机"
 #: libs/shell-ui/src/app/SettingsModal.tsx:1024
 msgid "This plugin declares no settings."
 msgstr "此插件未声明任何设置。"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:224
-msgid "This repository has no <0>{CURATED_FILE}</0> yet. Ask an agent to write it — it names the components, what each is responsible for, the paths that implement it and what it depends on."
-msgstr "此仓库还没有 <0>{CURATED_FILE}</0>。让代理来编写它 — 它列出各组件、各自的职责、实现它们的路径以及依赖关系。"
-
-#: libs/shell-ui/src/app/PluginTabView.tsx:39
-msgid "This tab belongs to the <0>{id}</0> plugin, which is disabled or not installed. Enable it in Settings → Plugins, or close the tab."
-msgstr "此标签页属于 <0>{id}</0> 插件，该插件已停用或未安装。请在 设置 → 插件 中启用，或关闭此标签页。"
 
 #: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:90
 msgid "This text is longer than three lines — it will be shortened in the session list."
@@ -2616,7 +2456,7 @@ msgid "This window"
 msgstr "此窗口"
 
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:246
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:481
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:532
 msgid "Title"
 msgstr "标题"
 
@@ -2640,7 +2480,7 @@ msgstr "转换为工作区"
 #~ msgstr "在 设置 → 插件 的 tracker 部分启用 GitHub 或 GitLab(使用你的 gh / glab 登录),或配置 Jira 插件。"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:276
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:444
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:495
 msgid "Type"
 msgstr "类型"
 
@@ -2665,7 +2505,8 @@ msgstr "无法读取文件"
 msgid "Unassign me"
 msgstr "取消分配"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:423
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:305
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:474
 msgid "Unassigned"
 msgstr "未分配"
 
@@ -2673,20 +2514,16 @@ msgstr "未分配"
 msgid "unmet, plugin disabled"
 msgstr "未满足，插件已禁用"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:43
+#: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:51
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:222
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:82
-#: libs/shell-ui/src/app/session-plugins/tracker/ListView.tsx:46
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:131
+#: libs/shell-ui/src/app/session-plugins/tracker/ListView.tsx:48
 msgid "Untitled"
 msgstr "无标题"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:42
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:65
 msgid "Update"
 msgstr "更新"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:311
-msgid "Update with agent"
-msgstr "用代理更新"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:313
 msgid "Updated"
@@ -2700,10 +2537,6 @@ msgstr "使用系统默认"
 msgid "Use this host"
 msgstr "使用此主机"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:182
-msgid "Used by {user}"
-msgstr "被 {user} 使用"
-
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:703
 msgid "User token"
 msgstr "\\u7528\\u6237\\u4ee4\\u724c"
@@ -2711,7 +2544,7 @@ msgstr "\\u7528\\u6237\\u4ee4\\u724c"
 #~ msgid "User token (optional)"
 #~ msgstr "\\u7528\\u6237\\u4ee4\\u724c\\uff08\\u53ef\\u9009\\uff09"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:357
+#: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:403
 msgid "View"
 msgstr "视图"
 
@@ -2750,19 +2583,11 @@ msgstr "worktree 移除失败（有未提交更改？）：{0}"
 msgid "worktree removed — branch {0} kept"
 msgstr "worktree 已移除 — 分支 {0} 已保留"
 
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:445
-msgid "Written"
-msgstr "已编写"
-
-#: libs/shell-ui/src/app/session-plugins/architecture.tsx:445
-msgid "Written, with a diagram"
-msgstr "已编写，含图表"
-
 #: libs/shell-ui/src/app/PluginDetectModal.tsx:91
 #~ msgid "You can enable plugins any time in Settings → Plugins."
 #~ msgstr ""
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:38
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:61
 msgid "Your thread"
 msgstr "你的讨论"
 

@@ -1,10 +1,20 @@
 import { t } from '@lingui/core/macro';
 import { Check, ExternalLink } from 'lucide-react';
 import { ghostButtonClass } from '../../chromeStyles';
-import { shortAge, type TodoEntry, type TodoReason } from './model';
-import { KindIcon, Skeleton } from './parts';
+import { shortAge, type LinkedSession, type StateCategory, type TodoEntry, type TodoReason } from './model';
+import { SessionJump, Skeleton, StatusPill, todoIcon } from './parts';
 
-export type InboxFilter = 'all' | 'review' | 'assigned' | 'mentioned' | 'other';
+export type InboxFilter = 'all' | 'inflight' | 'review' | 'assigned' | 'mentioned' | 'other';
+
+const NO_KEYS: ReadonlySet<string> = new Set();
+
+/** What the Inbox knows beyond the to-dos: the sessions' items and what the tracker calls in progress. */
+export interface InboxContext {
+  /** Item keys a session works on. */
+  linkedKeys?: ReadonlySet<string>;
+  /** Whether a status is in progress (default: the "in progress" category). */
+  isActive?: (status: string, category: StateCategory | undefined) => boolean;
+}
 
 const GROUP: Record<TodoReason, InboxFilter> = {
   review_requested: 'review',
@@ -19,6 +29,19 @@ const GROUP: Record<TodoReason, InboxFilter> = {
 };
 
 export const inboxGroup = (todo: TodoEntry): InboxFilter => GROUP[todo.reason];
+
+/** In flight: in progress in the tracker, or a session works on it. */
+export function inFlight(todo: TodoEntry, ctx: InboxContext = {}): boolean {
+  if (todo.itemKey && ctx.linkedKeys?.has(todo.itemKey)) return true;
+  if (ctx.isActive && todo.status !== undefined) return ctx.isActive(todo.status, todo.category);
+  return todo.category === 'indeterminate';
+}
+
+/** Whether `todo` belongs under `filter`. */
+export function inboxIn(todo: TodoEntry, filter: InboxFilter, ctx: InboxContext = {}): boolean {
+  if (filter === 'all') return true;
+  return filter === 'inflight' ? inFlight(todo, ctx) : inboxGroup(todo) === filter;
+}
 
 export function reasonLabel(reason: TodoReason): string {
   switch (reason) {
@@ -51,21 +74,40 @@ function Row({
   selected,
   done,
   canDone,
+  showRef,
+  showReason,
+  sessions,
+  reserveSessions,
+  statusColor,
   onOpen,
   onDone,
   onBrowser,
+  onJump,
 }: {
   todo: TodoEntry;
   selected: boolean;
   done: boolean;
   canDone: boolean;
+  /** Some row of the list has a key: every row keeps its column, so titles line up. */
+  showRef: boolean;
+  /** The inbox mixes reasons (review requested, mentioned, …): say why this one is here. */
+  showReason: boolean;
+  sessions: LinkedSession[];
+  /** Some row has sessions: every row keeps the column, so the right edge lines up. */
+  reserveSessions: boolean;
+  /** The configured colour of a status (Jira `status-colors`); absent = the category's tone. */
+  statusColor?: (status: string, category: StateCategory | undefined) => string | undefined;
   onOpen: () => void;
   onDone: () => void;
   onBrowser?: () => void;
+  onJump?: (sessionId: string) => void;
 }) {
+  const key = todo.ref ?? todo.itemKey;
+  // `ABC` after `ABC-1` says nothing twice.
+  const project = todo.project && key?.toUpperCase().startsWith(`${todo.project.toUpperCase()}-`) ? undefined : todo.project;
   return (
     <li
-      className={`group relative flex items-center gap-3 rounded-[var(--radius-md)] pl-5 pr-1.5 transition-[background-color,opacity] duration-[var(--dur-1)] ${
+      className={`group relative flex items-start gap-3 rounded-[var(--radius-md)] pl-5 pr-1.5 transition-[background-color,opacity] duration-[var(--dur-1)] ${
         selected ? 'bg-[var(--fill-accent)]' : 'hover:bg-[var(--fill-1)]'
       } ${done ? 'opacity-40' : ''}`}
     >
@@ -73,35 +115,64 @@ function Row({
         aria-hidden
         className={`absolute left-2 top-[15px] h-1.5 w-1.5 rounded-full ${todo.unread && !done ? 'bg-[var(--accent)]' : 'bg-transparent'}`}
       />
-      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-start gap-2.5 py-2 text-left focus-visible:outline-none">
-        <span className="mt-px flex shrink-0">
-          <KindIcon kind={todo.kind} neutral />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className={`truncate text-[13px] ${todo.unread ? 'font-medium text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}>
+      {/* Not flex-1: the columns after the title sit right behind it, and the chips right behind those. */}
+      <button type="button" onClick={onOpen} className="flex min-w-0 flex-[0_1_auto] items-start gap-2.5 py-2 text-left focus-visible:outline-none">
+        <span className="mt-0.5 flex h-5 shrink-0 items-center">{todoIcon(todo)}</span>
+        {showRef && (
+          <span
+            data-tip={key}
+            className="w-[6.5rem] shrink-0 truncate font-mono text-[11px] leading-5 text-[var(--text-secondary)]"
+          >
+            {key}
+          </span>
+        )}
+        <span className="flex min-w-0 flex-[0_1_46rem] flex-col gap-0.5">
+          <span className={`truncate text-[13px] leading-5 ${todo.unread ? 'font-medium text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}>
             {todo.title || t`Untitled`}
           </span>
-          <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-[var(--text-tertiary)]">
-            <span className={actionable(todo.reason) ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)]'}>
-              {reasonLabel(todo.reason)}
+          {(showReason || project || todo.actor) && (
+            <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-[var(--text-tertiary)]">
+              {showReason && (
+                <span className={actionable(todo.reason) ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)]'}>
+                  {reasonLabel(todo.reason)}
+                </span>
+              )}
+              {project && (
+                <>
+                  {showReason && <span aria-hidden>·</span>}
+                  <span className="min-w-0 truncate font-mono">{project}</span>
+                </>
+              )}
+              {todo.actor && (
+                <>
+                  {(showReason || project) && <span aria-hidden>·</span>}
+                  <span className="truncate">{todo.actor}</span>
+                </>
+              )}
             </span>
-            {todo.project && (
-              <>
-                <span aria-hidden>·</span>
-                <span className="min-w-0 truncate font-mono">{todo.project}</span>
-              </>
-            )}
-            {todo.actor && (
-              <>
-                <span aria-hidden>·</span>
-                <span className="truncate">{todo.actor}</span>
-              </>
-            )}
-          </span>
+          )}
         </span>
-        <span className="mt-0.5 shrink-0 text-[11px] tabular-nums text-[var(--text-tertiary)]">{shortAge(todo.updatedAt)}</span>
+        {todo.status !== undefined && (
+          <span className="flex h-5 w-[8.5rem] shrink-0 items-center">
+            <StatusPill status={todo.status} category={todo.category} color={todo.status ? statusColor?.(todo.status, todo.category) : undefined} />
+          </span>
+        )}
+        <span className="w-[4.75rem] shrink-0 whitespace-nowrap text-right text-[11px] leading-5 tabular-nums text-[var(--text-tertiary)]">{shortAge(todo.updatedAt)}</span>
       </button>
-      <span className="flex shrink-0 items-center opacity-0 transition-opacity duration-[var(--dur-1)] focus-within:opacity-100 group-hover:opacity-100">
+      {reserveSessions && (
+        <span className="mt-2 flex h-5 w-9 shrink-0 items-center justify-center">
+          {sessions.length > 0 && onJump && (
+            <SessionJump
+              sessionsOf={() => sessions}
+              onJump={onJump}
+              count={sessions.length}
+              tip={sessions.length === 1 ? t`Go to session ${sessions[0]!.label}` : undefined}
+              className="h-3.5 w-3.5"
+            />
+          )}
+        </span>
+      )}
+      <span className="mt-1.5 flex shrink-0 items-center opacity-0 transition-opacity duration-[var(--dur-1)] focus-within:opacity-100 group-hover:opacity-100">
         {onBrowser && (
           <button type="button" onClick={onBrowser} className={ghostButtonClass} data-tip={t`Open in browser`} aria-label={t`Open in browser`}>
             <ExternalLink className="h-3.5 w-3.5" />
@@ -117,13 +188,33 @@ function Row({
   );
 }
 
-/** The to-dos the inbox shows, in order: unread first, then newest. */
-export function inboxShown(todos: TodoEntry[], filter: InboxFilter, text: string): TodoEntry[] {
+/**
+ * The to-dos the inbox shows, in order: unread first, then newest — in the
+ * In flight tab those with a session first, so the work in hand leads.
+ */
+export function inboxShown(
+  todos: TodoEntry[],
+  filter: InboxFilter,
+  text: string,
+  ctx: InboxContext = {},
+): TodoEntry[] {
   const q = text.trim().toLowerCase();
+  const linkedKeys = ctx.linkedKeys ?? NO_KEYS;
+  const linked = (td: TodoEntry) => Number(!!td.itemKey && linkedKeys.has(td.itemKey));
   return todos
-    .filter((td) => filter === 'all' || inboxGroup(td) === filter)
-    .filter((td) => !q || `${td.title}\n${td.project ?? ''}\n${td.actor ?? ''}`.toLowerCase().includes(q))
-    .sort((a, b) => Number(b.unread) - Number(a.unread) || b.updatedAt.localeCompare(a.updatedAt));
+    .filter((td) => inboxIn(td, filter, ctx))
+    .filter(
+      (td) =>
+        !q ||
+        `${td.ref ?? td.itemKey ?? ''}\n${td.title}\n${td.project ?? ''}\n${td.actor ?? ''}\n${td.type ?? ''}\n${td.status ?? ''}`
+          .toLowerCase()
+          .includes(q),
+    )
+    .sort((a, b) =>
+      filter === 'inflight'
+        ? linked(b) - linked(a) || b.updatedAt.localeCompare(a.updatedAt)
+        : Number(b.unread) - Number(a.unread) || b.updatedAt.localeCompare(a.updatedAt),
+    );
 }
 
 export function InboxSkeleton() {
@@ -149,9 +240,14 @@ export function InboxView({
   selectedId,
   doneIds,
   canDone,
+  linkedKeys = NO_KEYS,
+  isActive,
+  statusColor,
+  sessionsOf,
   onOpen,
   onDone,
   onBrowser,
+  onJump,
 }: {
   todos: TodoEntry[];
   filter: InboxFilter;
@@ -159,11 +255,18 @@ export function InboxView({
   selectedId?: string;
   doneIds: Set<string>;
   canDone: boolean;
+  /** Item keys a session works on (marks In flight and the session chips). */
+  linkedKeys?: ReadonlySet<string>;
+  isActive?: InboxContext['isActive'];
+  statusColor?: (status: string, category: StateCategory | undefined) => string | undefined;
+  sessionsOf?: (itemKey: string) => LinkedSession[];
   onOpen: (todo: TodoEntry) => void;
   onDone: (todo: TodoEntry) => void;
   onBrowser: (url: string) => void;
+  /** Go to a session. */
+  onJump?: (sessionId: string) => void;
 }) {
-  const shown = inboxShown(todos, filter, text);
+  const shown = inboxShown(todos, filter, text, { linkedKeys, isActive });
   if (shown.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-1 p-8 text-center">
@@ -174,13 +277,22 @@ export function InboxView({
         <p className="max-w-xs text-xs text-[var(--text-secondary)]">
           {todos.length === 0
             ? t`Review requests, assignments and mentions land here.`
-            : t`No to-do matches this filter.`}
+            : filter === 'inflight'
+              ? t`Nothing is in progress, and no session works on a to-do.`
+              : t`No to-do matches this filter.`}
         </p>
       </div>
     );
   }
+  const sessionsFor = (td: TodoEntry) => (td.itemKey && sessionsOf ? sessionsOf(td.itemKey) : []);
+  const showRef = shown.some((td) => td.ref ?? td.itemKey);
+  // The reason line says why a to-do is in your inbox. When every to-do has the same reason
+  // (Jira: all "assigned") it says nothing — decided over all to-dos, so rows do not change between tabs.
+  const showReason = new Set(todos.map((td) => td.reason)).size > 1;
+  const reserveSessions = !!onJump && shown.some((td) => sessionsFor(td).length > 0);
+  // The full width, left-aligned with the filter bar above.
   return (
-    <ul className="axn-tracker-scroll mx-auto flex w-full max-w-[920px] flex-col gap-px overflow-y-auto p-3">
+    <ul className="flex w-full flex-col gap-px p-3">
       {shown.map((td) => (
         <Row
           key={td.id}
@@ -188,9 +300,15 @@ export function InboxView({
           selected={td.id === selectedId}
           done={doneIds.has(td.id)}
           canDone={canDone}
+          showRef={showRef}
+          showReason={showReason}
+          sessions={sessionsFor(td)}
+          reserveSessions={reserveSessions}
+          statusColor={statusColor}
           onOpen={() => onOpen(td)}
           onDone={() => onDone(td)}
           onBrowser={td.url ? () => onBrowser(td.url!) : undefined}
+          onJump={onJump}
         />
       ))}
     </ul>

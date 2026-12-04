@@ -211,7 +211,7 @@ const GL_TODOS = [
 
 // --- Jira ------------------------------------------------------------------
 
-const jiraIssue = (key: string, summary: string, status: [string, string, string], type: string, who?: string) => ({
+const jiraIssue = (key: string, summary: string, status: [string, string, string], type: string, who?: string, extra: { sprint?: string; parent?: [string, string] } = {}) => ({
   key,
   fields: {
     summary,
@@ -221,18 +221,31 @@ const jiraIssue = (key: string, summary: string, status: [string, string, string
     labels: [],
     updated: ago(key.length),
     project: { key: 'PAY' },
+    ...(extra.sprint ? { sprint: { state: extra.sprint } } : {}),
+    ...(extra.parent ? { parent: { key: extra.parent[0], fields: { summary: extra.parent[1] } } } : {}),
   },
 });
 const TODO: [string, string, string] = ['1', 'To Do', 'new'];
 const PROG: [string, string, string] = ['3', 'In Progress', 'indeterminate'];
 const QA: [string, string, string] = ['10001', 'QA', 'indeterminate'];
 const DONE: [string, string, string] = ['5', 'Done', 'done'];
+const SPRINT = { sprint: 'active' };
+const EPIC: [string, string] = ['PAY-430', 'Payments 2.0'];
 const JIRA_ISSUES = [
-  jiraIssue('PAY-412', 'Card tokenization fails for 3DS2 challenge flow', PROG, 'Bug', 'sara'),
-  jiraIssue('PAY-418', 'Settlement report: add currency breakdown', TODO, 'Story'),
-  jiraIssue('PAY-420', 'Retry webhooks with exponential backoff', TODO, 'Task'),
-  jiraIssue('PAY-399', 'Refund API returns 500 on partial refunds', QA, 'Bug', 'jonas'),
-  jiraIssue('PAY-371', 'Dashboard: dispute timeline', DONE, 'Story', 'sara'),
+  // the active sprint: the board
+  jiraIssue('PAY-412', 'Card tokenization fails for 3DS2 challenge flow', PROG, 'Bug', 'sara', SPRINT),
+  jiraIssue('PAY-420', 'Retry webhooks with exponential backoff', TODO, 'Task', undefined, SPRINT),
+  jiraIssue('PAY-399', 'Refund API returns 500 on partial refunds', QA, 'Bug', 'jonas', { ...SPRINT, parent: EPIC }),
+  jiraIssue('PAY-371', 'Dashboard: dispute timeline', DONE, 'Story', 'sara', SPRINT),
+  jiraIssue('PAY-430', 'Payments 2.0: self-service refunds', PROG, 'Epic', 'jonas', SPRINT),
+  jiraIssue('PAY-431', 'Refund form: validate the currency of partial amounts', PROG, 'Sub-task', 'jonas', { ...SPRINT, parent: EPIC }),
+  jiraIssue('PAY-434', 'Cursor jumps when a refund note is pasted', QA, 'Bug', 'jonas', { ...SPRINT, parent: EPIC }),
+  jiraIssue('PAY-436', 'Refund confirmation email', TODO, 'Story', 'sara', { ...SPRINT, parent: EPIC }),
+  // not in the sprint: the backlog
+  jiraIssue('PAY-418', 'Settlement report: add currency breakdown', TODO, 'Story', undefined, { sprint: 'future' }),
+  jiraIssue('PAY-432', 'Make the settlement export resumable', TODO, 'Improvement', 'jonas'),
+  jiraIssue('PAY-433', 'Spike: can we drop the card vault?', TODO, 'Spike', 'jonas'),
+  jiraIssue('PAY-435', 'Chargeback webhook sometimes arrives twice', TODO, 'Bug', 'sara'),
 ];
 
 /** The fake exec: gh / glab / curl command lines → canned output. */
@@ -240,8 +253,26 @@ export function trackerStoryExec(command: string): Promise<string> {
   const json = (v: unknown) => Promise.resolve(JSON.stringify(v));
   const jira = (v: unknown) => Promise.resolve(`${JSON.stringify(v)}\n200`);
   if (command.includes('curl -K -')) {
+    // the swimlanes configured on the board (Jira's board settings): two JQL lanes and the default one
+    if (command.includes('/editmodel')) return jira({ swimlanesConfig: { swimlaneStrategy: 'custom', swimlanes: [
+      { id: 1, name: 'Critical priorities', query: 'priority >= Critical', position: 0 },
+      { id: 2, name: 'High support score', query: '"Support Score" > 20', position: 1 },
+      { id: 3, name: 'Standard delivery', query: '', isDefault: true, position: 2 },
+    ] } });
+    if (command.includes('/allData')) {
+      const id = (key: string) => JIRA_ISSUES.findIndex((i) => i.key === key) + 1;
+      const rest = JIRA_ISSUES.map((i) => id(i.key)).filter((n) => ![id('PAY-412'), id('PAY-399'), id('PAY-434')].includes(n));
+      return jira({
+        swimlanesData: { customSwimlanesData: { swimlanes: [
+          { id: 3, name: 'Standard delivery', issueIds: rest, defaultSwimlane: true, position: 2 },
+          { id: 1, name: 'Critical priorities', issueIds: [id('PAY-412'), id('PAY-399')], defaultSwimlane: false, position: 0 },
+          { id: 2, name: 'High support score', issueIds: [id('PAY-434')], defaultSwimlane: false, position: 1 },
+        ] } },
+        issuesData: { issues: JIRA_ISSUES.map((i) => ({ id: id(i.key), key: i.key })) },
+      });
+    }
     if (command.includes('/rest/agile/1.0/board?')) return jira({ values: [{ id: 12, name: 'PAY board', location: { projectKey: 'PAY' } }] });
-    if (command.includes('/configuration')) return jira({ columnConfig: { columns: [
+    if (command.includes('/configuration')) return jira({ type: 'scrum', columnConfig: { columns: [
       { name: 'To Do', statuses: [{ id: '1' }] },
       { name: 'In Progress', statuses: [{ id: '3' }] },
       { name: 'QA', statuses: [{ id: '10001' }] },
