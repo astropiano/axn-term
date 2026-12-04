@@ -175,3 +175,44 @@ it('host view: any HTTP answer (even 401) counts as reachable', async () => {
   expect(btn).toBeTruthy();
   expect(btn!.disabled).toBe(false);
 });
+
+const PAIRED_CONFIG = [
+  'remoteEnabled: true',
+  'remoteDevice:',
+  '  hostId: axn-AbCdEf0123456789',
+  '  deviceId: dev_1234abcd',
+  '  url: http://192.168.1.10:7683',
+  "  name: 'workstation'",
+].join('\n');
+
+const SIGNED_IN = { state: 'signedIn', user: 'dev_1234abcd' };
+const CONNECTED_STATUS = { state: 'connected' };
+
+it('paired host: card shows the host, its state, and a forget action', async () => {
+  const hostSnapshot: RemoteConsoleSnapshot = { ...VIEWER_SNAPSHOT, role: 'authority', state: 'idle', viewers: {} };
+  const el = renderView(
+    {
+      remoteConsole: { get: () => hostSnapshot, subscribe: () => () => {} },
+      remoteAuthorityStatus: { get: () => CONNECTED_STATUS, subscribe: () => () => {} },
+      remoteAuth: {
+        get: () => SIGNED_IN,
+        subscribe: () => () => {},
+        signIn: vi.fn(),
+        signOut: vi.fn(),
+      },
+    } as unknown as ShellPlatform,
+    PAIRED_CONFIG,
+  );
+  await act(async () => {});
+  expect(el.textContent).toContain('This device');
+  expect(el.textContent).toContain('Hosts');
+  expect(el.textContent).toContain('workstation');
+  expect(el.textContent).toContain('axn-AbCdEf0123456789');
+  expect(el.textContent).toContain('connected');
+  expect(el.textContent).toContain('dev_1234abcd');
+  expect(el.textContent).toContain('publishing sessions');
+  const forget = [...el.querySelectorAll('button')].find(
+    (b) => b.textContent?.trim() === 'Forget',
+  );
+  expect(forget).toBeTruthy();
+});
