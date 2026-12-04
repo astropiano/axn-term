@@ -274,9 +274,9 @@ app.MapPost("/token", async (HttpRequest request) =>
     {
         return Results.Json(new
         {
-            refreshToken,
-            accessToken = auth.MintAccessToken("dev_insecure"),
-            expiresIn = (int)EmbeddedAuth.AccessTokenTtl.TotalSeconds,
+            refresh_token = refreshToken,
+            access_token = auth.MintAccessToken("dev_insecure"),
+            expires_in = (int)EmbeddedAuth.AccessTokenTtl.TotalSeconds,
         });
     }
     var (result, device, next) = devices.Rotate(refreshToken);
@@ -284,9 +284,10 @@ app.MapPost("/token", async (HttpRequest request) =>
     {
         DeviceStore.RotateResult.Ok => Results.Json(new
         {
-            refreshToken = next,
-            accessToken = auth.MintAccessToken(device!.Id),
-            expiresIn = (int)EmbeddedAuth.AccessTokenTtl.TotalSeconds,
+            // OAuth2 response shape — snake_case, so stock clients parse it.
+            refresh_token = next,
+            access_token = auth.MintAccessToken(device!.Id),
+            expires_in = (int)EmbeddedAuth.AccessTokenTtl.TotalSeconds,
         }),
         DeviceStore.RotateResult.TokenReuse => Results.Json(
             new { error = "refresh token reuse — device revoked" }, statusCode: StatusCodes.Status401Unauthorized),
