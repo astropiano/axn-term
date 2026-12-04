@@ -335,7 +335,7 @@ msgid "Cancel"
 msgstr "Annuleren"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3093
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3548
 msgid "Cannot move from {0} to {state}"
 msgstr "Verplaatsen van {0} naar {state} is niet mogelijk"
 
@@ -695,7 +695,7 @@ msgstr "Workspace verwijderen"
 msgid "Delete workspace “{0}”?"
 msgstr "Workspace “{0}” verwijderen?"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2948
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3393
 msgid "Dev workflows"
 msgstr "Dev-workflows"
 
@@ -732,7 +732,7 @@ msgid "done"
 msgstr "klaar"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3092
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3547
 msgid "Drop here to move from {0} to {state}"
 msgstr "Hier neerzetten om van {0} naar {state} te verplaatsen"
 
@@ -2267,7 +2267,7 @@ msgstr "{0} starten in…"
 msgid "Start session with…"
 msgstr "Sessie starten met…"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3667
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:4123
 msgid "Start workflow…"
 msgstr "Workflow starten…"
 

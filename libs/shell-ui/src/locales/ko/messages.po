@@ -335,7 +335,7 @@ msgid "Cancel"
 msgstr "취소"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3093
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3548
 msgid "Cannot move from {0} to {state}"
 msgstr "{0}에서 {state}(으)로 이동할 수 없습니다"
 
@@ -695,7 +695,7 @@ msgstr "워크스페이스 삭제"
 msgid "Delete workspace “{0}”?"
 msgstr "워크스페이스 “{0}”을(를) 삭제하시겠습니까?"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2948
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3393
 msgid "Dev workflows"
 msgstr "개발 워크플로"
 
@@ -732,7 +732,7 @@ msgid "done"
 msgstr "완료"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3092
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3547
 msgid "Drop here to move from {0} to {state}"
 msgstr "여기에 놓아 {0}에서 {state}(으)로 이동"
 
@@ -2269,7 +2269,7 @@ msgstr "{0} 시작 위치…"
 msgid "Start session with…"
 msgstr "셸 선택하여 세션 시작…"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3667
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:4123
 msgid "Start workflow…"
 msgstr "워크플로 시작…"
 
