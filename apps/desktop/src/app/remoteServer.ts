@@ -73,7 +73,7 @@ export function settingsFor(server: KnownServer, endpoint: DiscoveryEndpoint): P
  */
 const PAIR_RE = /^axn-term:\/\/pair#(.+)$/;
 
-const decodePairLink = (link: string): { u: string; s: string; k: string; n?: string } => {
+const decodePairLink = (link: string): { u: string; a?: string[]; s: string; k: string; n?: string } => {
   const m = PAIR_RE.exec(link.trim());
   if (!m) throw new Error('not a pairing link');
   try {
@@ -81,11 +81,41 @@ const decodePairLink = (link: string): { u: string; s: string; k: string; n?: st
       decodeURIComponent(
         escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))),
       ),
-    ) as { u?: string; s?: string; k?: string; n?: string };
+    ) as { u?: string; a?: string[]; s?: string; k?: string; n?: string };
     if (!json.u || !json.s) throw new Error();
-    return { u: json.u, s: json.s, k: json.k ?? '', n: json.n };
+    return { u: json.u, a: json.a, s: json.s, k: json.k ?? '', n: json.n };
   } catch {
     throw new Error('The pairing link is malformed');
+  }
+};
+
+const b64urlDecode = (s: string): Uint8Array =>
+  Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+
+/**
+ * TOFU pin check (like SSH known_hosts): the link carries the host's full
+ * public key — a server that redeemed the pairing must prove it holds the
+ * private half, which the signed access token does for free.
+ */
+const verifyEs256 = async (jwt: string, publicKeyB64Url: string): Promise<boolean> => {
+  try {
+    const [h, p, sig] = jwt.split('.');
+    if (!h || !p || !sig) return false;
+    const key = await crypto.subtle.importKey(
+      'raw',
+      b64urlDecode(publicKeyB64Url).buffer as ArrayBuffer,
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      false,
+      ['verify'],
+    );
+    return await crypto.subtle.verify(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      key,
+      b64urlDecode(sig).buffer as ArrayBuffer,
+      new TextEncoder().encode(`${h}.${p}`),
+    );
+  } catch {
+    return false;
   }
 };
 
@@ -93,22 +123,54 @@ const secureSet = (key: string, value: string | null) =>
   invoke<void>('secure_set', { key, value });
 
 const redeemPairLink = async (input: string): Promise<Partial<AppSettings>> => {
-  const { u, s, n } = decodePairLink(input);
-  const origin = u.replace(/\/$/, '');
-  const res = await remoteFetch(`${origin}/pair`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ key: s, name: 'axn-term desktop' }),
-  });
-  if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(body?.error ?? `pairing refused (${res.status})`);
-  }
-  const paired = (await res.json()) as {
+  const { u, a, s, k, n } = decodePairLink(input);
+  // Every advertised address — the link was minted on the host's view of
+  // its interfaces; only some are reachable from here (LAN vs tailnet).
+  // All are tried in parallel: the key is single-use, so whichever host
+  // legitimately holds it wins the race regardless of order.
+  const candidates = [...new Set([u, ...(a ?? [])].map((x) => x.replace(/\/+$/, '')))];
+  type Paired = {
     deviceId: string;
     refreshToken: string;
-    host: { id: string; fingerprint: string };
+    accessToken: string;
+    host: { id: string; publicKey: string; fingerprint: string };
   };
+  const attempts: { cand?: string; paired?: Paired; error?: Error }[] = await Promise.all(
+    candidates.map(async (cand) => {
+      try {
+        const res = await remoteFetch(`${cand}/pair`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key: s, name: 'axn-term desktop' }),
+        });
+        if (!res.ok) {
+          const body = (await res.json().catch(() => null)) as { error?: string } | null;
+          return { error: new Error(body?.error ?? `pairing refused (${res.status})`) };
+        }
+        return { cand, paired: (await res.json()) as Paired };
+      } catch (e) {
+        return { error: e instanceof Error ? e : new Error(String(e)) };
+      }
+    }),
+  );
+  // First response that PROVES the pinned key — an answering server that
+  // can't sign with it is not the host this link was issued for.
+  let origin: string | null = null;
+  let paired: Paired | null = null;
+  for (const t of attempts) {
+    if (t.paired && t.paired.host.publicKey === k && (await verifyEs256(t.paired.accessToken, k))) {
+      paired = t.paired;
+      origin = t.cand!;
+      break;
+    }
+  }
+  if (!paired || !origin) {
+    const failure = attempts.find((t) => t.error)?.error;
+    const answered = attempts.some((t) => t.paired);
+    throw answered
+      ? new Error('not the host this link was issued for — key mismatch')
+      : (failure ?? new Error('none of the host addresses answer from here'));
+  }
   await secureSet(`host-refresh-${paired.host.id}`, paired.refreshToken).catch(() => {});
   // Discovery still runs — the KnownServer keeps every advertised endpoint
   // so a LAN ↔ tailnet move re-resolves like any other connection.
@@ -138,7 +200,9 @@ export async function connectServer(input: string): Promise<Partial<AppSettings>
   if (!doc.features.remote) throw new Error('This server has remote access turned off');
   const resolved = await resolveKnownServer(knownServerFrom(target.server, doc), { fetchImpl: remoteFetch });
   if (!resolved.endpoint) throw new Error('Server found, but none of its addresses answer from here');
-  return { ...settingsFor(resolved.server, resolved.endpoint), remoteEnabled: true };
+  // Switching to an OIDC server ends the embedded pairing — otherwise the
+  // device-refresh path would fire /token against a server that has none.
+  return { ...settingsFor(resolved.server, resolved.endpoint), remoteEnabled: true, remoteDevice: undefined };
 }
 
 /**
