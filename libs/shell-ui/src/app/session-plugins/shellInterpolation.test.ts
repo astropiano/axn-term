@@ -26,7 +26,9 @@ const ALLOWED: Record<string, string[]> = {
   'awesomeList.tsx': ["typeof res === 'string' ? res : item.path"],
   // workflow lines: env via envPrefix (shellWord), cmd via renderCommandTemplate;
   // prompt goes into the agent as a bracketed paste, not to a shell
-  'devWorkflow.tsx': ['env', 'cmd', 'bracketedPaste(prompt)', "shellLine(action, state, line, bindingOf(ctx).token ?? '')"],
+  // `args` is reviewMr's git subcommand line: every value in it is shellQuote'd
+  // at the call site, the only bare one is a sha checked against /^[0-9a-f]{7,64}$/
+  'devWorkflow.tsx': ['env', 'cmd', 'args', 'bracketedPaste(prompt)', "shellLine(action, state, line, bindingOf(ctx).token ?? '')"],
   // `b` is shellQuote(`branch.${branch}`)
   'ghPr.tsx': ['b'],
   // numeric MR iids (Math.trunc(Number(…)))

@@ -127,6 +127,7 @@ import {
 } from './railOrder';
 import { ptyIdOf } from '../types';
 import { CloseConfirmModal } from './CloseConfirmModal';
+import { PluginConfirmModal } from './PluginConfirmModal';
 import { TabContextMenu } from './TabContextMenu';
 import { useSessionCommands } from './useSessionCommands';
 import { useRelatedFolderChecks } from './useRelatedFolderChecks';
@@ -139,7 +140,7 @@ import { broadcastSet, useBroadcastSet } from './broadcastSet';
 import { installDropGuard } from './dropGuard';
 import type { AgentCli, EditorTab, SessionAttention, SessionMainView, ShellSession, WindowState } from '../types';
 import type { AppSettings } from '../themes';
-import type { SessionViewPlugin } from './session-plugins/plugin';
+import type { PluginConfirmRequest, SessionViewPlugin } from './session-plugins/plugin';
 import { pushSandboxViewData, sandboxRuntime, syncSandboxes } from './session-plugins/sandbox';
 import {
   dropHookSpec,
@@ -658,6 +659,21 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
     el: HTMLElement | null;
   }>({ timer: null, fired: false, origin: { x: 0, y: 0 }, el: null });
   const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
+  // `PluginApi.confirm`: one dialog at a time — a newer request cancels the one still open.
+  const [pluginConfirm, setPluginConfirm] = useState<{
+    request: PluginConfirmRequest;
+    resolve: (confirmed: boolean) => void;
+  } | null>(null);
+  const pluginConfirmRef = useRef(pluginConfirm);
+  pluginConfirmRef.current = pluginConfirm;
+  const confirmForPlugin = useCallback(
+    (request: PluginConfirmRequest) =>
+      new Promise<boolean>((resolve) => {
+        pluginConfirmRef.current?.resolve(false);
+        setPluginConfirm({ request, resolve });
+      }),
+    [],
+  );
   const [closing, setClosing] = useState(false);
   // Progress through the plugin onClose hooks (plus sub-shell closers and the
   // final save) while the "collecting session state" modal is up.
@@ -952,8 +968,9 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
         getLiveSession: liveSessionWithPending,
         getSessionCount: () => sessionsRef.current.length,
         onAttention: notifyAttention,
+        confirm: confirmForPlugin,
       }),
-    [updateSession, mergePluginState, mergePluginData, openSessionTab, openSubShell, openSession, notifyAttention, liveSessionWithPending],
+    [updateSession, mergePluginState, mergePluginData, openSessionTab, openSubShell, openSession, notifyAttention, liveSessionWithPending, confirmForPlugin],
   );
 
   // A rail plugin's rendered item: the heavier `renderRailDetail` when the
@@ -3833,6 +3850,15 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
             )}
           </div>
         </div>
+      )}
+      {pluginConfirm && (
+        <PluginConfirmModal
+          request={pluginConfirm.request}
+          onResolve={(confirmed) => {
+            pluginConfirm.resolve(confirmed);
+            setPluginConfirm(null);
+          }}
+        />
       )}
       {closeConfirmOpen && (
         <CloseConfirmModal
