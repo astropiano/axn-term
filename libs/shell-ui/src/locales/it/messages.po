@@ -174,7 +174,7 @@ msgstr "Aggiungi alla awesome list"
 msgid "Add view"
 msgstr "Aggiungi vista"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:907
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:912
 msgid "Advanced"
 msgstr "Avanzate"
 
@@ -405,6 +405,10 @@ msgstr "Cancella cartella predefinita"
 msgid "Clear filter"
 msgstr "Cancella filtro"
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1038
+msgid "Client — this device connects out only"
+msgstr "Client — questo dispositivo si collega solo in uscita"
+
 #~ msgid "Client ID"
 #~ msgstr "ID client"
 
@@ -521,11 +525,11 @@ msgstr "Collega {forgeName}"
 msgid "Connect a phone"
 msgstr "Collega un telefono"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1039
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1059
 msgid "Connect to a different host"
 msgstr "Connetti a un altro host"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:822
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:823
 msgid "connected"
 msgstr "connesso"
 
@@ -534,7 +538,7 @@ msgstr "connesso"
 #~ msgstr "Connesso a"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:539
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:847
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:852
 msgid "connecting…"
 msgstr "connessione…"
 
@@ -710,7 +714,7 @@ msgid "Dev workflows"
 msgstr "Workflow di sviluppo"
 
 #. placeholder {0}: viewers.length
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1082
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1102
 msgid "Devices: {0}"
 msgstr "Dispositivi: {0}"
 
@@ -977,7 +981,7 @@ msgid "Force remove"
 msgstr "Forza rimozione"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:431
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:837
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:842
 msgid "Forget"
 msgstr "Dimentica"
 
@@ -1052,11 +1056,11 @@ msgstr "Nascondi sessioni"
 msgid "Hosting — others can pair and open a shell here"
 msgstr "Hosting attivo — altri possono associarsi e aprire una shell qui"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1025
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1045
 msgid "Hosts"
 msgstr "Host"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:911
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:916
 msgid "Hub URL"
 msgstr "URL dell\\u2019hub"
 
@@ -1413,7 +1417,7 @@ msgstr "Nessuna board trovata per le chiavi di progetto nelle impostazioni jira.
 msgid "No boards yet"
 msgstr "Ancora nessuna bacheca"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1104
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1124
 msgid "no clients"
 msgstr "nessun client"
 
@@ -1509,13 +1513,13 @@ msgstr "Nessuno"
 msgid "Not a valid config.yaml — expected a YAML mapping."
 msgstr "config.yaml non valido — atteso un mapping YAML."
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1029
-#~ msgid "not connected"
-#~ msgstr "non connesso"
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:549
+msgid "not connected"
+msgstr "non connesso"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:549
-msgid "not connected — enter the server address above"
-msgstr "non connesso — inserisci sopra l'indirizzo del server"
+#~ msgid "not connected — enter the server address above"
+#~ msgstr "non connesso — inserisci sopra l'indirizzo del server"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1023
 #~ msgid "Not connected — paste a pairing link or a server address"
@@ -1571,11 +1575,11 @@ msgstr "Numero"
 msgid "Off"
 msgstr "Disattivato"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:947
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:952
 msgid "OIDC client"
 msgstr "Client OIDC"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:935
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:940
 msgid "OIDC issuer"
 msgstr "Issuer OIDC"
 
@@ -1595,7 +1599,7 @@ msgstr "Mostra solo container in esecuzione"
 msgid "Only list running scenarios"
 msgstr "Mostra solo scenari in esecuzione"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1104
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1124
 msgid "only this device, not viewing a session"
 msgstr "solo questo dispositivo, nessuna sessione aperta"
 
@@ -1666,7 +1670,7 @@ msgstr "Apri cartella dei log…"
 msgid "Open preview in a tab"
 msgstr "Apri l'anteprima in una scheda"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:859
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:864
 msgid "Open remote session"
 msgstr "Apri sessione remota"
 
@@ -1728,7 +1732,7 @@ msgstr "Superati"
 msgid "Paste"
 msgstr "Incolla"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:986
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:995
 msgid "Pause viewport"
 msgstr "Metti in pausa la vista"
 
@@ -1805,11 +1809,11 @@ msgstr "Pubblicazione"
 #~ msgid "Publishing \\u2014 connected"
 #~ msgstr "Pubblicato \\u2014 connesso"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:849
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:854
 msgid "publishing failed"
 msgstr "pubblicazione non riuscita"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:845
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:850
 msgid "publishing sessions"
 msgstr "sessioni in pubblicazione"
 
@@ -1895,11 +1899,16 @@ msgstr "Ricarica finestra"
 #~ msgid "Remote — {0} · {1} · {count} client(s)"
 #~ msgstr "Remote — {0} · {1} · {count} client"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:972
+#. placeholder {0}: settings.remoteDevice.name ?? settings.remoteDevice.url
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:978
+msgid "Remote — paired with {0}"
+msgstr "Remote — associato a {0}"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:980
 msgid "Remote — this machine is the host"
 msgstr "Remote — questa macchina è l'host"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:972
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:981
 msgid "Remote — viewing"
 msgstr "Remote — visualizzazione"
 
@@ -2003,7 +2012,7 @@ msgstr "Riprendi {quoted}"
 msgid "Resume an earlier {agent} session"
 msgstr "Riprendi una sessione {agent} precedente"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:986
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:995
 msgid "Resume viewport"
 msgstr "Riprendi la vista"
 
@@ -2175,7 +2184,7 @@ msgid "Session summary"
 msgstr "Riepilogo della sessione"
 
 #. placeholder {0}: snap.sessionId.includes('/') ? snap.sessionId.slice(snap.sessionId.indexOf('/') + 1) : snap.sessionId
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1061
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1081
 msgid "Session: {0}"
 msgstr "Sessione: {0}"
 
@@ -2185,7 +2194,7 @@ msgid "Sessions"
 msgstr "Sessioni"
 
 #. placeholder {0}: snap.sessions.length
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:996
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1005
 msgid "Sessions ({0})"
 msgstr "Sessioni ({0})"
 
@@ -2303,7 +2312,7 @@ msgstr "Accedi…"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:87
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:231
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1071
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1091
 msgid "Sign out"
 msgstr "Esci"
 
@@ -2512,16 +2521,16 @@ msgstr "Questa bacheca non ha un backlog oltre alle sue colonne."
 msgid "This closes {0} {1} inside it."
 msgstr "Chiude {0} {1} al suo interno."
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1019
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1029
 msgid "This device"
 msgstr "Questo dispositivo"
 
 #. placeholder {0}: device.deviceId
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:843
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:848
 msgid "this device is {0} · tokens renew automatically"
 msgstr "questo dispositivo è {0} · i token si rinnovano automaticamente"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1087
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1107
 msgid "This machine is the host"
 msgstr "Questa macchina è l'host"
 
@@ -2631,7 +2640,7 @@ msgstr "Usa impostazione di sistema"
 msgid "Use this host"
 msgstr "Usa questo host"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:923
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:928
 msgid "User token"
 msgstr "Token utente"
 
@@ -2641,6 +2650,11 @@ msgstr "Token utente"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:403
 msgid "View"
 msgstr "Vista"
+
+#. placeholder {0}: snap.selfViewerId ? ` · ${snap.selfViewerId}` : ''
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1036
+msgid "Viewer{0}"
+msgstr "Visualizzatore{0}"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:440
 #~ msgid "waiting for the browser sign-in…"

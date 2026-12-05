@@ -6,6 +6,7 @@ import { forEndpoint, setServerConfig } from '../app/serverConfig';
 import { revokeSession } from '@axn-term/session-backend';
 import { clearSession, storedRefreshToken } from './session';
 import { DeviceAuthProvider } from './DeviceAuthProvider';
+import { EmbeddedAuthProvider } from './EmbeddedAuthProvider';
 import { ConnectScreen, UnreachableScreen } from './ConnectScreen';
 import { forgetServer, loadServer, saveServer } from './native';
 import '../styles.css';
@@ -23,11 +24,24 @@ const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement)
 
 function changeServer() {
   // End the session on the server too (best effort), then unpair.
+  // Embedded hosts revoke devices from their roster — nothing to call.
   const config = currentIssuer;
   const stored = storedRefreshToken();
-  if (config && stored?.refreshToken) void revokeSession(config, stored.clientId, stored.refreshToken);
+  if (config && stored?.refreshToken && stored.clientId !== 'embedded') {
+    void revokeSession(config, stored.clientId, stored.refreshToken);
+  }
   clearSession();
   forgetServer();
+  // The pairing seeded remoteDevice into the settings blob — drop it so a
+  // stale host card doesn't survive the next pairing.
+  try {
+    const KEY = 'axn-term:settings';
+    const settings = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
+    delete settings.remoteDevice;
+    localStorage.setItem(KEY, JSON.stringify(settings));
+  } catch {
+    // cosmetic only
+  }
   window.location.replace(window.location.pathname);
 }
 
@@ -41,10 +55,16 @@ async function startViewer(server: KnownServer, endpoint: DiscoveryEndpoint) {
   currentIssuer = config.keycloak ? `${config.keycloak.url}/realms/${config.keycloak.realm}` : undefined;
   watchNetwork(endpoint.gateway);
   const { default: App } = await import('../app/App');
-  // Device-code sign-in, keyed to this server's id (not an address).
-  const Auth = ({ children }: { children: ReactNode }) => (
-    <DeviceAuthProvider serverId={server.id}>{children}</DeviceAuthProvider>
-  );
+  // Auth provider follows the server's mode: device-code sign-in for OIDC
+  // servers, the held pairing refresh token for embedded hosts — both
+  // keyed to this server's id (not an address).
+  const embedded = server.auth?.mode === 'embedded';
+  const Auth = ({ children }: { children: ReactNode }) =>
+    embedded ? (
+      <EmbeddedAuthProvider serverId={server.id}>{children}</EmbeddedAuthProvider>
+    ) : (
+      <DeviceAuthProvider serverId={server.id}>{children}</DeviceAuthProvider>
+    );
   root.render(
     <StrictMode>
       <SettingsProvider>

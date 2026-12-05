@@ -6,6 +6,9 @@ import {
   fetchServerDiscovery,
   knownServerFrom,
   parseConnectInput,
+  parsePairLink,
+  PAIR_LINK_RE,
+  redeemPairLink,
   resolveKnownServer,
   serverAddresses,
   type DiscoveryEndpoint,
@@ -66,126 +69,32 @@ export function settingsFor(server: KnownServer, endpoint: DiscoveryEndpoint): P
 
 /**
  * `axn-term://pair#<b64url {u,k,s,n}>` — a one-time pairing link issued by
- * an embedded-mode host. `u` is the endpoint, `s` the secret spent once
- * here, `k` the host's full public key (pinned — no TOFU prompt), `n` a
- * display name. Redeeming yields a device id + refresh token; the refresh
- * lives in the keychain and the JWT path runs through remoteAuth's
- * embedded branch.
+ * an embedded-mode host. `u`/`a` are its addresses, `s` the secret spent
+ * once here, `k` the host's full public key (pinned — no TOFU prompt),
+ * `n` a display name. The shared redeem lives in session-backend
+ * (`redeemPairLink`); this wrapper keeps the desktop's storage (keychain
+ * refresh) and emits progress into the app log.
  */
-const PAIR_RE = /^axn-term:\/\/pair#(.+)$/;
-
-const decodePairLink = (link: string): { u: string; a?: string[]; s: string; k: string; n?: string } => {
-  const m = PAIR_RE.exec(link.trim());
-  if (!m) throw new Error('not a pairing link');
-  try {
-    const json = JSON.parse(
-      decodeURIComponent(
-        escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))),
-      ),
-    ) as { u?: string; a?: string[]; s?: string; k?: string; n?: string };
-    if (!json.u || !json.s) throw new Error();
-    return { u: json.u, a: json.a, s: json.s, k: json.k ?? '', n: json.n };
-  } catch {
-    throw new Error('The pairing link is malformed');
-  }
-};
-
-const b64urlDecode = (s: string): Uint8Array =>
-  Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-
-/**
- * TOFU pin check (like SSH known_hosts): the link carries the host's full
- * public key — a server that redeemed the pairing must prove it holds the
- * private half, which the signed access token does for free.
- */
-const verifyEs256 = async (jwt: string, publicKeyB64Url: string): Promise<boolean> => {
-  try {
-    const [h, p, sig] = jwt.split('.');
-    if (!h || !p || !sig) return false;
-    const key = await crypto.subtle.importKey(
-      'raw',
-      b64urlDecode(publicKeyB64Url).buffer as ArrayBuffer,
-      { name: 'ECDSA', namedCurve: 'P-256' },
-      false,
-      ['verify'],
-    );
-    return await crypto.subtle.verify(
-      { name: 'ECDSA', hash: 'SHA-256' },
-      key,
-      b64urlDecode(sig).buffer as ArrayBuffer,
-      new TextEncoder().encode(`${h}.${p}`),
-    );
-  } catch {
-    return false;
-  }
-};
-
 const secureSet = (key: string, value: string | null) =>
   invoke<void>('secure_set', { key, value });
 
-const redeemPairLink = async (input: string): Promise<Partial<AppSettings>> => {
-  const { u, a, s, k, n } = decodePairLink(input);
-  // Every advertised address — the link was minted on the host's view of
-  // its interfaces; only some are reachable from here (LAN vs tailnet).
-  // All are tried in parallel: the key is single-use, so whichever host
-  // legitimately holds it wins the race regardless of order.
-  const candidates = [...new Set([u, ...(a ?? [])].map((x) => x.replace(/\/+$/, '')))];
-  type Paired = {
-    deviceId: string;
-    refreshToken: string;
-    accessToken: string;
-    host: { id: string; publicKey: string; fingerprint: string };
-  };
+const redeemPairLinkDesktop = async (input: string): Promise<Partial<AppSettings>> => {
+  const link = parsePairLink(input);
+  if (!link) throw new Error('The pairing link is malformed');
   const log = (m: string) =>
     void emit('log', { level: 'info', target: 'remote', message: `[pair] ${m}` }).catch(() => {});
-  log(`redeeming against ${candidates.length} addresses`);
-  const attempts: { cand?: string; paired?: Paired; error?: Error }[] = await Promise.all(
-    candidates.map(async (cand) => {
-      try {
-        const res = await remoteFetch(`${cand}/pair`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ key: s, name: 'axn-term desktop' }),
-        });
-        if (!res.ok) {
-          const body = (await res.json().catch(() => null)) as { error?: string } | null;
-          return { error: new Error(body?.error ?? `pairing refused (${res.status})`) };
-        }
-        return { cand, paired: (await res.json()) as Paired };
-      } catch (e) {
-        return { error: e instanceof Error ? e : new Error(String(e)) };
-      }
-    }),
-  );
-  log(`attempts settled: ${attempts.map((t) => (t.paired ? `ok:${t.cand}` : `err:${t.error?.message.slice(0, 40)}`)).join(' | ')}`);
-  // First response that PROVES the pinned key — an answering server that
-  // can't sign with it is not the host this link was issued for.
-  let origin: string | null = null;
-  let paired: Paired | null = null;
-  for (const t of attempts) {
-    if (t.paired && t.paired.host.publicKey === k && (await verifyEs256(t.paired.accessToken, k))) {
-      paired = t.paired;
-      origin = t.cand!;
-      break;
-    }
-  }
-  if (!paired || !origin) {
-    const failure = attempts.find((t) => t.error)?.error;
-    const answered = attempts.some((t) => t.paired);
-    throw answered
-      ? new Error('not the host this link was issued for — key mismatch')
-      : (failure ?? new Error('none of the host addresses answer from here'));
-  }
-  log(`paired via ${origin} as ${paired.deviceId} — storing refresh`);
+  log(`redeeming against ${1 + (link.a?.length ?? 0)} addresses`);
+  const paired = await redeemPairLink(link, { fetchImpl: remoteFetch, name: 'axn-term desktop' });
+  log(`paired via ${paired.origin} as ${paired.deviceId} — storing refresh`);
   await secureSet(`host-refresh-${paired.host.id}`, paired.refreshToken).catch((e) => log(`secureSet failed: ${e}`));
   log('resolving endpoints');
   // Discovery still runs — the KnownServer keeps every advertised endpoint
   // so a LAN ↔ tailnet move re-resolves like any other connection.
-  const doc = await fetchServerDiscovery(origin, { fetchImpl: remoteFetch });
-  const resolved = await resolveKnownServer(knownServerFrom(origin, doc), { fetchImpl: remoteFetch });
+  const doc = await fetchServerDiscovery(paired.origin, { fetchImpl: remoteFetch });
+  const resolved = await resolveKnownServer(knownServerFrom(paired.origin, doc), { fetchImpl: remoteFetch });
   const patch: Partial<AppSettings> = resolved.endpoint
     ? settingsFor(resolved.server, resolved.endpoint)
-    : { remoteAuthorityUrl: `${origin}/remote` };
+    : { remoteAuthorityUrl: `${paired.origin}/remote` };
   return {
     ...patch,
     remoteEnabled: true,
@@ -194,13 +103,13 @@ const redeemPairLink = async (input: string): Promise<Partial<AppSettings>> => {
     // sign-in (refresh token already in the keychain).
     remoteAuthIssuer: undefined,
     remoteAuthClientId: undefined,
-    remoteDevice: { hostId: paired.host.id, deviceId: paired.deviceId, url: origin, name: n },
+    remoteDevice: { hostId: paired.host.id, deviceId: paired.deviceId, url: paired.origin, name: link.n },
   };
 };
 
 /** Connect to a typed/pasted address: fetch discovery, pick an endpoint. */
 export async function connectServer(input: string): Promise<Partial<AppSettings>> {
-  if (PAIR_RE.test(input.trim())) return redeemPairLink(input);
+  if (PAIR_LINK_RE.test(input.trim())) return redeemPairLinkDesktop(input);
   const target = parseConnectInput(input);
   if (!target) throw new Error('Enter a server address, e.g. https://term.example.com');
   const doc = await fetchServerDiscovery(target.server, { fetchImpl: remoteFetch });

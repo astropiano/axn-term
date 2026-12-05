@@ -45,7 +45,10 @@ function AppContent() {
   // the explicit deep-link for tests and pinning.
   const [mirrorDiscovered, setMirrorDiscovered] = useState(false);
   useEffect(() => {
-    if (!authenticated || mirrorModeParam || mirrorDiscovered || !remoteHubUrl)
+    // Embedded pairing never auto-mirrors: the phone's own sessions are
+    // real shells on the host via /ws — flipping to viewer would hide them.
+    // (?remote deep-links still mirror.)
+    if (!authenticated || mirrorModeParam || mirrorDiscovered || !remoteHubUrl || config.embedded)
       return;
     let alive = true;
     void updateToken(30)
@@ -98,7 +101,11 @@ function AppContent() {
   );
 
   const platform = useMemo(() => {
-    const p = browserPlatform(username, logout);
+    const p = browserPlatform(
+      username,
+      logout,
+      authenticated === null ? undefined : authenticated ? 'signedIn' : 'signedOut',
+    );
     if (backend instanceof RemoteBackend) {
       // The session list is the authority's model (desktop via /remote, or
       // the session host's AxnHostVm in hosted mode), not browser state —
@@ -122,7 +129,7 @@ function AppContent() {
       };
     }
     return p;
-  }, [username, logout, backend]);
+  }, [username, logout, backend, authenticated]);
 
   // Web fileReader routes through the owning session's WS connection.
   const fileReader = useCallback(
