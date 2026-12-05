@@ -1001,6 +1001,18 @@ export interface SessionViewPlugin {
      */
     selectSession: (sessionId: string) => void;
     /**
+     * Open a new session — same path as `axn-session create` and the
+     * panel's New button. `remote: true` opens it on the paired embedded
+     * host (a shell on the other machine); resolves its id, undefined
+     * when no valid workspace exists.
+     */
+    openSession?: (opts?: {
+      cwd?: string;
+      name?: string;
+      workspaceId?: string;
+      remote?: boolean;
+    }) => string | undefined;
+    /**
      * This plugin's session-bound api for another session — lets a
      * session-less view drive per-session state (pluginState, banners,
      * PTY writes). Undefined when the session no longer exists.

@@ -241,6 +241,27 @@ export interface ShellPlatform {
     status?(hubUrl: string): Promise<RemoteStatus>;
   };
   /**
+   * This device can spawn its own sessions (desktop always can; Android
+   * via the LocalPty plugin). The remote view's "This device" section
+   * uses it to show the real role instead of "connects out only".
+   */
+  localShell?: boolean;
+  /**
+   * Local host sidecar ("Share this device") — desktop only. The
+   * standalone AxnTerm.Host process serving /ws + /remote + pairing on
+   * this machine; absent everywhere else.
+   */
+  host?: {
+    status(): Promise<HostStatus>;
+    start(port?: number): Promise<HostStatus>;
+    stop(): Promise<HostStatus>;
+    /** Mint a one-time pairing key + link (admin call on the local host). */
+    issuePairLink(): Promise<PairIssue>;
+    /** Paired-device roster + revoke. */
+    listDevices(): Promise<HostDevice[]>;
+    revokeDevice(id: string): Promise<void>;
+  };
+  /**
    * Close the window when the last session is closed. True on desktop;
    * false/absent on web (a browser tab should never self-close).
    */
@@ -286,6 +307,32 @@ export interface ShellPlatform {
    */
   peers?: PeerChannel;
 }
+
+/** Snapshot of the local host sidecar ("Share this device"). */
+export type HostStatus = {
+  state: 'stopped' | 'running' | 'error';
+  pid?: number;
+  port?: number;
+  url?: string;
+  error?: string;
+  logTail: string[];
+};
+
+/** A fresh pairing key + shareable link from `POST /pair-issue`. */
+export type PairIssue = {
+  key: string;
+  link: string;
+  expiresAt: string;
+  fingerprint: string;
+};
+
+/** One paired device from `GET /devices`. */
+export type HostDevice = {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastSeenAt: string;
+};
 
 export interface PeerChannel {
   publish(topic: string, payload: unknown): void;

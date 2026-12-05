@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { renderSVG } from 'uqr';
 import { createPortal } from 'react-dom';
-import { shellPlatform } from '../../platform';
+import { shellPlatform, type HostDevice, type HostStatus, type PairIssue } from '../../platform';
 import { useShellPlatform } from '../../services';
 import { useSettings } from '../../SettingsProvider';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -398,11 +398,11 @@ function ServerConnectRow({
           type="text"
           value={draft}
           onChange={(e) => setDraft(e.currentTarget.value)}
-          placeholder="https://term.example.com"
+          placeholder="server or axn-term://pair#…"
           spellCheck={false}
           autoCapitalize="none"
           className={`${inputCls} min-w-0`}
-          aria-label={t`Server address`}
+          aria-label={t`Server address or pairing link`}
         />
         <button type="submit" className={`${authBtnCls} shrink-0`} disabled={!draft.trim() || busy}>
           {busy ? <Trans>Connecting…</Trans> : <Trans>Connect</Trans>}
@@ -424,6 +424,7 @@ function ServerConnectRow({
                 remoteAuthorityUrl: undefined,
                 remoteAuthIssuer: undefined,
                 remoteAuthClientId: undefined,
+                remoteDevice: undefined,
               })
             }
           >
@@ -545,7 +546,7 @@ function SetupSteps({
           <ServerConnectRow connect={connect} inputCls={inputCls} />
         ) : (
           <p className="break-all text-xs text-[var(--text-secondary)]">
-            {hub ?? t`not connected — enter the server address above`}
+            {hub ?? t`not connected`}
           </p>
         )}
         {hubReachable === false ? (
@@ -646,7 +647,233 @@ function PhonePairing({ link }: { link: string | null }) {
   );
 }
 
-function RemoteConsoleView() {
+/**
+ * "Share this device": this machine as a host — start/stop the local
+ * sidecar, mint one-time pairing links (QR/copy), and manage the paired
+ * device roster. Renders for both roles — a device can host and be a
+ * viewer elsewhere at the same time.
+ */
+function ShareDeviceSection() {
+  const { t } = useLingui();
+  const host = useShellPlatform().host;
+  const [status, setStatus] = useState<HostStatus | null>(null);
+  const [issue, setIssue] = useState<PairIssue | null>(null);
+  const [devices, setDevices] = useState<HostDevice[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now());
+
+  const refresh = useCallback(() => {
+    if (!host) return;
+    host.status().then(setStatus).catch(() => setStatus(null));
+    host.listDevices().then(setDevices).catch(() => setDevices([]));
+  }, [host]);
+  useEffect(refresh, [refresh]);
+
+  // Live countdown while an unspent link is on screen.
+  useEffect(() => {
+    if (!issue) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [issue]);
+
+  const qr = useMemo(() => {
+    if (!issue?.link) return null;
+    try {
+      return renderSVG(issue.link, { border: 2, whiteColor: '#ffffff', blackColor: '#000000' });
+    } catch {
+      return null;
+    }
+  }, [issue]);
+
+  if (!host) return null;
+
+  const running = status?.state === 'running';
+  const remaining = issue ? Math.max(0, Math.ceil((Date.parse(issue.expiresAt) - now) / 1000)) : 0;
+
+  const toggle = () => {
+    setBusy(true);
+    setError(null);
+    (running ? host.stop() : host.start())
+      .then(setStatus)
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+      .finally(() => setBusy(false));
+  };
+  const mint = () => {
+    setBusy(true);
+    setError(null);
+    host.issuePairLink()
+      .then(setIssue)
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+      .finally(() => setBusy(false));
+  };
+  const copy = () => {
+    if (!issue) return;
+    void navigator.clipboard.writeText(issue.link).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    });
+  };
+  const revoke = (id: string) =>
+    host.revokeDevice(id).then(refresh).catch(() => refresh());
+
+  return (
+    <div className="flex flex-col gap-1.5 text-[13px] text-[var(--text-secondary)]">
+        <div className="flex flex-wrap items-center gap-2">
+          <span>
+            {running
+              ? t`Hosting — others can pair and open a shell here`
+              : t`Not hosting — this device only connects out`}
+          </span>
+          <button type="button" className={authBtnCls} disabled={busy} onClick={toggle}>
+            {running ? <Trans>Stop hosting</Trans> : <Trans>Start hosting</Trans>}
+          </button>
+          {running && (
+            <button type="button" className={authBtnCls} disabled={busy} onClick={mint}>
+              <Trans>New share link</Trans>
+            </button>
+          )}
+        </div>
+        {running && status?.url && (
+          <div className="select-all break-all text-[11px] text-[var(--text-secondary)]">{status.url}</div>
+        )}
+        {error && <p role="alert" className="text-xs text-[var(--error,#e5534b)]">{error}</p>}
+
+        {issue && remaining > 0 && (
+          <div className="flex flex-wrap items-center gap-3">
+            {qr && (
+              // uqr returns a self-contained <svg>; the link is the only input.
+              <span
+                className="inline-block overflow-hidden rounded bg-white p-1 [&_svg]:block [&_svg]:h-28 [&_svg]:w-28"
+                dangerouslySetInnerHTML={{ __html: qr }}
+              />
+            )}
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className="select-all break-all text-[11px]">{issue.link}</span>
+              <span className="text-[11px]">
+                <Trans>Expires in {remaining}s — one-time use</Trans>
+              </span>
+              <button type="button" className={`${authBtnCls} self-start`} onClick={copy}>
+                {copied ? <Trans>Copied</Trans> : <Trans>Copy link</Trans>}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {devices.length > 0 && (
+          <div className="mt-1 flex flex-col gap-1">
+            <span className="text-[11px] font-medium"><Trans>Paired devices</Trans></span>
+            {devices.map((d) => (
+              <div key={d.id} className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate">
+                  {d.name}
+                  <span className="opacity-60"> · {t`last seen ${new Date(d.lastSeenAt).toLocaleString()}`}</span>
+                </span>
+                <button
+                  type="button"
+                  className={authBtnCls}
+                  onClick={() => void revoke(d.id)}
+                >
+                  <Trans>Revoke</Trans>
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+  );
+}
+
+/**
+ * A paired embedded host — name, identity, live connection state. The
+ * pairing IS the sign-in, so "connected" means: refresh token held,
+ * access token minting, authority channel up.
+ */
+function PairedHostCard({
+  device,
+  auth,
+  onOpenRemoteSession,
+}: {
+  device: NonNullable<AppSettings['remoteDevice']>;
+  auth: RemoteAuthSnap;
+  onOpenRemoteSession?: () => void;
+}) {
+  const { t } = useLingui();
+  const { updateSettings } = useSettings();
+  const platform = useShellPlatform();
+  const statusStore = platform.remoteAuthorityStatus;
+  const subscribe = useCallback(
+    (cb: () => void) => statusStore?.subscribe(cb) ?? (() => {}),
+    [statusStore],
+  );
+  const get = useCallback(() => statusStore?.get() ?? IDLE_PUBLISH, [statusStore]);
+  const publish = useSyncExternalStore(subscribe, get);
+  return (
+    <div className="flex flex-col gap-1.5 rounded border border-[var(--border)] p-2.5 text-[13px]">
+      <div className="flex flex-wrap items-center gap-x-2">
+        <span className="font-medium text-[var(--text-primary)]">{device.name || device.url}</span>
+        <span className="text-xs text-[var(--text-secondary)]">{device.hostId}</span>
+        <span className="ml-auto flex items-center gap-2">
+          <span
+            className={
+              auth.state === 'signedIn' ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)]'
+            }
+          >
+            {auth.state === 'signedIn' ? t`connected` : auth.state === 'error' ? (auth.error ?? auth.state) : auth.state}
+          </span>
+          <button
+            type="button"
+            className="underline decoration-dotted underline-offset-2 hover:text-[var(--text-primary)] hover:decoration-solid"
+            onClick={() =>
+              // Web/mobile: the pairing lives outside the settings blob —
+              // sign-out clears the session and lands on Change server.
+              platform.signOut
+                ? platform.signOut()
+                : updateSettings({
+                    remoteServer: undefined,
+                    remoteAuthorityUrl: undefined,
+                    remoteAuthIssuer: undefined,
+                    remoteAuthClientId: undefined,
+                    remoteDevice: undefined,
+                  })
+            }
+          >
+            <Trans>Forget</Trans>
+          </button>
+        </span>
+      </div>
+      <div className="select-all break-all text-xs text-[var(--text-secondary)]">{device.url}</div>
+      <div className="text-xs text-[var(--text-secondary)]">
+        {t`this device is ${device.deviceId} · tokens renew automatically`}
+        {publish.state === 'connected'
+          ? ` · ${t`publishing sessions`}`
+          : publish.state === 'connecting'
+            ? ` · ${t`connecting…`}`
+            : publish.state === 'failed'
+              ? ` · ${t`publishing failed`}`
+              : ''}
+      </div>
+      {onOpenRemoteSession && (
+        <div>
+          <button
+            type="button"
+            className="rounded border border-[var(--border)] px-2 py-1 text-xs text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+            onClick={onOpenRemoteSession}
+          >
+            <Trans>Open remote session</Trans>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RemoteConsoleView({
+  openSession,
+}: {
+  openSession?: (opts?: { remote?: boolean; name?: string }) => string | undefined;
+}) {
   const console_ = shellPlatform()?.remoteConsole;
   const snap = useSyncExternalStore(
     console_?.subscribe ?? (() => () => {}),
@@ -670,11 +897,9 @@ function RemoteConsoleView() {
   const labelCls = 'w-28 shrink-0 text-[13px] text-[var(--text-secondary)]';
 
   const remoteServer = platform.remoteServer;
+  const connect = platform.remoteServer?.connect;
   const configSection = (
-    <div className="mt-5">
-      <div className="mb-2 text-[13px] font-medium text-[var(--text-secondary)]">
-        <Trans>Connection</Trans>
-      </div>
+    <div>
       <SetupSteps auth={auth} remoteAuth={remoteAuth} inputCls={inputCls} />
       <div className="mt-4 flex flex-col gap-1.5">
         <details
@@ -749,7 +974,11 @@ function RemoteConsoleView() {
       <div className="mb-4 flex items-center justify-between">
         <div>
           <div className="text-sm font-semibold">
-            {snap.role === 'authority' ? t`Remote — this machine is the host` : t`Remote — viewing`}
+            {settings.remoteDevice
+              ? t`Remote — paired with ${settings.remoteDevice.name ?? settings.remoteDevice.url}`
+              : snap.role === 'authority'
+                ? t`Remote — this machine is the host`
+                : t`Remote — viewing`}
           </div>
           <div className="text-[13px] text-[var(--text-secondary)]">
             {snap.hostName && <span>{snap.hostDevice ? `${snap.hostDevice} · ` : ''}{snap.hostName} · </span>}
@@ -794,11 +1023,88 @@ function RemoteConsoleView() {
         </>
       )}
 
-      <div className="mb-3 text-[13px] font-medium text-[var(--text-secondary)]">
-        <Trans>Clients: {viewers.length}</Trans>
+      {/* ── This device ── host controls on desktop; role line on
+          web/phone (viewer now, local shell once Android lands) ─── */}
+      <div className="mb-2 text-[13px] font-medium text-[var(--text-secondary)]">
+        <Trans>This device</Trans>
+      </div>
+      {platform.host ? (
+        <ShareDeviceSection />
+      ) : (
+        <div className="mb-2 text-[13px] text-[var(--text-secondary)]">
+          {snap.role === 'viewer' ? (
+            <Trans>Viewer{snap.selfViewerId ? ` · ${snap.selfViewerId}` : ''}</Trans>
+          ) : platform.localShell ? (
+            <Trans>Local shell</Trans>
+          ) : (
+            <Trans>Client — this device connects out only</Trans>
+          )}
+        </div>
+      )}
+
+      {/* ── Hosts ── this machine's outbound connections ─────────── */}
+      <div className="mb-2 mt-5 text-[13px] font-medium text-[var(--text-secondary)]">
+        <Trans>Hosts</Trans>
+      </div>
+      {settings.remoteDevice ? (
+        <div className="flex flex-col gap-1.5">
+          <PairedHostCard
+            device={settings.remoteDevice}
+            auth={auth}
+            onOpenRemoteSession={
+              openSession ? () => openSession({ remote: true, name: settings.remoteDevice?.name }) : undefined
+            }
+          />
+          {connect && (
+            <details className="mt-1">
+              <summary className="cursor-pointer select-none text-xs text-[var(--text-secondary)]">
+                <Trans>Connect to a different host</Trans>
+              </summary>
+              <div className="mt-1.5">
+                <ServerConnectRow connect={connect} inputCls={inputCls} />
+              </div>
+            </details>
+          )}
+        </div>
+      ) : snap.role === 'viewer' ? (
+        // Client view: where this device is attached to + account sign-out.
+        // The host config form is meaningless here (it configures publishing).
+        <div className="flex flex-col gap-1.5 text-[13px] text-[var(--text-secondary)]">
+          {snap.authorityUrl && (
+            <div className="select-all break-all">{snap.authorityUrl}</div>
+          )}
+          {snap.hostName && (
+            <div>
+              {snap.hostDevice ? `${snap.hostDevice} · ` : ''}{snap.hostName}
+            </div>
+          )}
+          {snap.sessionId && (
+            <div>
+              <Trans>Session: {snap.sessionId.includes('/') ? snap.sessionId.slice(snap.sessionId.indexOf('/') + 1) : snap.sessionId}</Trans>
+            </div>
+          )}
+          {platform.signOut && (
+            <div className="mt-1">
+              <button
+                type="button"
+                className={authBtnCls}
+                onClick={() => platform.signOut?.()}
+              >
+                <Trans>Sign out</Trans>
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        configSection
+      )}
+
+      {/* ── Devices ── live viewers on this account's sessions ────── */}
+      <div className="mb-3 mt-5 text-[13px] font-medium text-[var(--text-secondary)]">
+        <Trans>Devices: {viewers.length}</Trans>
       </div>
       <div className="mb-5 flex flex-wrap gap-1.5">
-        {snap.role === 'authority' && (
+        {console_ && snap.role === 'authority' && (
           <span className="rounded border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-2 py-0.5 text-[13px] text-[var(--accent)]">
             <Trans>This machine is the host</Trans>
           </span>
@@ -821,46 +1127,6 @@ function RemoteConsoleView() {
           </span>
         )}
       </div>
-
-      {snap.role === 'viewer' ? (
-        // Client view: where this device is attached to + account sign-out.
-        // The host config form is meaningless here (it configures publishing).
-        <div className="mt-5">
-          <div className="mb-2 text-[13px] font-medium text-[var(--text-secondary)]">
-            <Trans>Connected to</Trans>
-          </div>
-          <div className="flex flex-col gap-1.5 text-[13px] text-[var(--text-secondary)]">
-            {snap.authorityUrl && (
-              <div className="select-all break-all">{snap.authorityUrl}</div>
-            )}
-            {snap.hostName && (
-              <div>
-                {snap.hostDevice ? `${snap.hostDevice} · ` : ''}{snap.hostName}
-              </div>
-            )}
-            {snap.sessionId && (
-              <div>
-                <Trans>Session: {snap.sessionId.includes('/') ? snap.sessionId.slice(snap.sessionId.indexOf('/') + 1) : snap.sessionId}</Trans>
-              </div>
-            )}
-            {platform.signOut && (
-              <div className="mt-1">
-                <button
-                  type="button"
-                  className={authBtnCls}
-                  onClick={() => platform.signOut?.()}
-                >
-                  <Trans>Sign out</Trans>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      ) : (
-        // Host-side connection config — the hub/auth fields that used to
-        // live in the Settings modal.
-        configSection
-      )}
     </div>
   );
 }
@@ -874,5 +1140,5 @@ export const remoteLinkPlugin: SessionViewPlugin = {
   renderRail: ({ viewActive, toggleView }) => (
     <RemoteRailItem active={viewActive} onToggle={toggleView} />
   ),
-  renderView: () => <RemoteConsoleView />,
+  renderView: (ctx) => <RemoteConsoleView openSession={ctx.openSession} />,
 };

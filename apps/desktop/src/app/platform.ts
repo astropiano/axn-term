@@ -9,6 +9,7 @@ import {
   loadExternalPlugins,
   parseBootIntent,
   settingsFromYaml,
+  settingsToYaml,
   type ShellPlatform,
   type LogLevel,
   type ThemeFile,
@@ -17,6 +18,7 @@ import type { Unsubscribe } from '@axn-term/session-backend';
 import { createRemoteAuth } from './remoteAuth';
 import { desktopWorkspaceSetStorage } from './workspaceSetStorage';
 import { connectServer, pairingLink, serverStatus } from './remoteServer';
+import { hostServer } from './hostServer';
 
 const appWindow = getCurrentWindow();
 
@@ -228,12 +230,35 @@ desktopPlatform.remoteServer = {
 desktopPlatform.remoteAuth = createRemoteAuth(async () => {
   const yaml = await desktopPlatform.configStore?.load().catch(() => null);
   const s = yaml ? (settingsFromYaml(yaml) ?? {}) : {};
-  return { issuer: s.remoteAuthIssuer, clientId: s.remoteAuthClientId };
+  return { issuer: s.remoteAuthIssuer, clientId: s.remoteAuthClientId, device: s.remoteDevice };
 });
+desktopPlatform.host = hostServer;
 // Remote-control seam: flow tests trigger signIn() and read the state via
 // the app's remote-control server (POST /remote-auth, GET /remote-auth).
 (window as unknown as { __axnRemoteAuth?: typeof desktopPlatform.remoteAuth }).__axnRemoteAuth =
   desktopPlatform.remoteAuth;
+// Same seam for the flow-test control server: POST /remote-connect evals
+// __axnRemoteConnect(link) — the real connectServer path, persisted
+// through config.yaml so the SettingsProvider watch applies it exactly as
+// a Settings → Remote edit would (authority picks it up live).
+(window as unknown as { __axnRemoteConnect?: (link: string) => Promise<void> }).__axnRemoteConnect =
+  async (link: string) => {
+    try {
+      const patch = await connectServer(link);
+      const yaml = await desktopPlatform.configStore?.load().catch(() => null);
+      const cur = yaml ? (settingsFromYaml(yaml) ?? {}) : {};
+      await desktopPlatform.configStore?.save(
+        settingsToYaml({ ...cur, ...patch } as Parameters<typeof settingsToYaml>[0]),
+      );
+    } catch (e) {
+      // Eval rejections are invisible otherwise — surface on the log feed.
+      emit('log', { level: 'error', target: 'remote', message: `connect failed: ${e}` }).catch(() => {});
+      throw e;
+    }
+  };
+// POST /host-start|/host-stop drive the sidecar the same way the
+// "Share this device" buttons do.
+(window as unknown as { __axnHost?: typeof hostServer }).__axnHost = hostServer;
 desktopPlatform.remoteAuth.subscribe(() => {
   void invoke('remote_auth_report', {
     snapshot: JSON.stringify(desktopPlatform.remoteAuth!.get()),

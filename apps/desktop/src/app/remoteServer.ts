@@ -1,10 +1,14 @@
 import { invoke } from '@tauri-apps/api/core';
+import { emit } from '@tauri-apps/api/event';
 import {
   buildConnectLink,
   endpointUrls,
   fetchServerDiscovery,
   knownServerFrom,
   parseConnectInput,
+  parsePairLink,
+  PAIR_LINK_RE,
+  redeemPairLink,
   resolveKnownServer,
   serverAddresses,
   type DiscoveryEndpoint,
@@ -37,7 +41,9 @@ export const remoteFetch = (async (input: string | URL | Request, init?: Request
   try {
     res = await invoke<{ status: number; body: string }>('remote_fetch', {
       url,
+      method: typeof init?.method === 'string' ? init.method : undefined,
       headers: [...extra.entries()],
+      body: typeof init?.body === 'string' ? init.body : undefined,
       // Abort signals can't reach the call; a hard cap keeps probes short.
       timeoutMs: 4_000,
     });
@@ -61,15 +67,58 @@ export function settingsFor(server: KnownServer, endpoint: DiscoveryEndpoint): P
   };
 }
 
+/**
+ * `axn-term://pair#<b64url {u,k,s,n}>` — a one-time pairing link issued by
+ * an embedded-mode host. `u`/`a` are its addresses, `s` the secret spent
+ * once here, `k` the host's full public key (pinned — no TOFU prompt),
+ * `n` a display name. The shared redeem lives in session-backend
+ * (`redeemPairLink`); this wrapper keeps the desktop's storage (keychain
+ * refresh) and emits progress into the app log.
+ */
+const secureSet = (key: string, value: string | null) =>
+  invoke<void>('secure_set', { key, value });
+
+const redeemPairLinkDesktop = async (input: string): Promise<Partial<AppSettings>> => {
+  const link = parsePairLink(input);
+  if (!link) throw new Error('The pairing link is malformed');
+  const log = (m: string) =>
+    void emit('log', { level: 'info', target: 'remote', message: `[pair] ${m}` }).catch(() => {});
+  log(`redeeming against ${1 + (link.a?.length ?? 0)} addresses`);
+  const paired = await redeemPairLink(link, { fetchImpl: remoteFetch, name: 'axn-term desktop' });
+  log(`paired via ${paired.origin} as ${paired.deviceId} — storing refresh`);
+  await secureSet(`host-refresh-${paired.host.id}`, paired.refreshToken).catch((e) => log(`secureSet failed: ${e}`));
+  log('resolving endpoints');
+  // Discovery still runs — the KnownServer keeps every advertised endpoint
+  // so a LAN ↔ tailnet move re-resolves like any other connection.
+  const doc = await fetchServerDiscovery(paired.origin, { fetchImpl: remoteFetch });
+  const resolved = await resolveKnownServer(knownServerFrom(paired.origin, doc), { fetchImpl: remoteFetch });
+  const patch: Partial<AppSettings> = resolved.endpoint
+    ? settingsFor(resolved.server, resolved.endpoint)
+    : { remoteAuthorityUrl: `${paired.origin}/remote` };
+  return {
+    ...patch,
+    remoteEnabled: true,
+    // Not an OIDC issuer — leaving remoteAuthIssuer set would make the
+    // authority gate itself on awaitingSignIn forever: the pairing IS the
+    // sign-in (refresh token already in the keychain).
+    remoteAuthIssuer: undefined,
+    remoteAuthClientId: undefined,
+    remoteDevice: { hostId: paired.host.id, deviceId: paired.deviceId, url: paired.origin, name: link.n },
+  };
+};
+
 /** Connect to a typed/pasted address: fetch discovery, pick an endpoint. */
 export async function connectServer(input: string): Promise<Partial<AppSettings>> {
+  if (PAIR_LINK_RE.test(input.trim())) return redeemPairLinkDesktop(input);
   const target = parseConnectInput(input);
   if (!target) throw new Error('Enter a server address, e.g. https://term.example.com');
   const doc = await fetchServerDiscovery(target.server, { fetchImpl: remoteFetch });
   if (!doc.features.remote) throw new Error('This server has remote access turned off');
   const resolved = await resolveKnownServer(knownServerFrom(target.server, doc), { fetchImpl: remoteFetch });
   if (!resolved.endpoint) throw new Error('Server found, but none of its addresses answer from here');
-  return { ...settingsFor(resolved.server, resolved.endpoint), remoteEnabled: true };
+  // Switching to an OIDC server ends the embedded pairing — otherwise the
+  // device-refresh path would fire /token against a server that has none.
+  return { ...settingsFor(resolved.server, resolved.endpoint), remoteEnabled: true, remoteDevice: undefined };
 }
 
 /**
@@ -79,13 +128,20 @@ export async function connectServer(input: string): Promise<Partial<AppSettings>
  * authority's own retry keeps going against the last endpoint).
  */
 export async function refreshServer(
-  current: Pick<AppSettings, 'remoteServer' | 'remoteAuthorityUrl' | 'remoteAuthIssuer'>,
+  current: Pick<AppSettings, 'remoteServer' | 'remoteAuthorityUrl' | 'remoteAuthIssuer' | 'remoteDevice'>,
 ): Promise<Partial<AppSettings> | null> {
   const known = current.remoteServer;
   if (!known) return null;
   const resolved = await resolveKnownServer(known, { fetchImpl: remoteFetch });
   if (!resolved.endpoint) return null;
   const next = settingsFor(resolved.server, resolved.endpoint);
+  // Paired host: the endpoint's issuer field is the host origin, not an
+  // OIDC realm — re-deriving it would gate the authority on a sign-in
+  // that has no flow (the refresh token IS the sign-in).
+  if (current.remoteDevice) {
+    next.remoteAuthIssuer = undefined;
+    next.remoteAuthClientId = undefined;
+  }
   const changed =
     next.remoteAuthorityUrl !== current.remoteAuthorityUrl ||
     next.remoteAuthIssuer !== current.remoteAuthIssuer ||

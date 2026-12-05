@@ -1,0 +1,51 @@
+import { invoke } from '@tauri-apps/api/core';
+import { remoteFetch } from './remoteServer';
+import type { HostDevice, HostStatus, PairIssue } from '@axn-term/shell-ui';
+
+/**
+ * Desktop side of "Share this device": lifecycle of the local
+ * AxnTerm.Host sidecar (spawn/stop/status via Tauri commands) and the
+ * admin calls on it (/pair-issue, /devices) authenticated with the
+ * admin-token file the host wrote into the state dir — the local proof
+ * that this UI owns the host.
+ */
+
+const hostUrl = async (): Promise<string> => {
+  const status = await invoke<HostStatus>('host_status');
+  if (!status.url) throw new Error('host is not running');
+  return status.url;
+};
+
+const adminHeaders = async (): Promise<[string, string][]> => [
+  ['X-Axn-Host-Admin', (await invoke<string>('host_admin_token')).trim()],
+];
+
+const adminFetch = async (path: string, init?: RequestInit): Promise<Response> => {
+  const base = await hostUrl();
+  const headers = new Headers(init?.headers);
+  for (const [k, v] of await adminHeaders()) headers.set(k, v);
+  return remoteFetch(`${base}${path}`, { ...init, headers });
+};
+
+export const hostServer = {
+  status: () => invoke<HostStatus>('host_status'),
+  start: (port?: number) => invoke<HostStatus>('host_start', { port }),
+  stop: () => invoke<HostStatus>('host_stop'),
+
+  async issuePairLink(): Promise<PairIssue> {
+    const res = await adminFetch('/pair-issue', { method: 'POST' });
+    if (!res.ok) throw new Error(`pair-issue failed (${res.status})`);
+    return (await res.json()) as PairIssue;
+  },
+
+  async listDevices(): Promise<HostDevice[]> {
+    const res = await adminFetch('/devices');
+    if (!res.ok) throw new Error(`devices failed (${res.status})`);
+    return (await res.json()) as HostDevice[];
+  },
+
+  async revokeDevice(id: string): Promise<void> {
+    const res = await adminFetch(`/devices/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (!res.ok && res.status !== 404) throw new Error(`revoke failed (${res.status})`);
+  },
+};

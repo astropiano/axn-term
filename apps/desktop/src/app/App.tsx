@@ -15,6 +15,7 @@ import {
   isMac,
 } from '@axn-term/shell-ui';
 import { tauriBackend, tauriServices, tauriFileReader } from '@axn-term/session-backend/tauri';
+import { RoutingBackend, WsBackend } from '@axn-term/session-backend';
 import type { RemoteAuthority } from '@axn-term/session-backend/remote';
 import { desktopPlatform } from './platform';
 import { DevHmrWindow } from './DevHmr';
@@ -239,6 +240,9 @@ export default function App() {
   // (a static dev token still publishes right away).
   const awaitingSignIn =
     Boolean(settings.remoteAuthIssuer) &&
+    // Paired hosts need no OIDC sign-in — the keychain refresh token is
+    // the session, and getAccessToken() mints JWTs from it directly.
+    !settings.remoteDevice &&
     !settings.remoteAuthorityToken &&
     Boolean(desktopPlatform.remoteAuth) &&
     remoteAuthState !== 'signedIn';
@@ -325,12 +329,38 @@ export default function App() {
     [authority],
   );
 
+  // Per-session backend routing: local sessions hit the arbitrated local
+  // backend; sessions marked `session.remote` (opened on the paired host)
+  // route to a WsBackend against that host's /ws, authenticated with the
+  // device JWT. Identity is stable (ptyLifetime keys leases on it).
+  const routingBackend = useMemo(() => new RoutingBackend(arbitratedBackend), [arbitratedBackend]);
+  const remoteBackendsRef = useRef(new Map<string, WsBackend>());
+  const remoteBackendFor = useCallback(
+    (hostId: string) => {
+      const device = remoteServerRef.current.remoteDevice;
+      if (!device || device.hostId !== hostId) return undefined;
+      let b = remoteBackendsRef.current.get(hostId);
+      if (!b) {
+        b = new WsBackend({
+          url: `${device.url.replace(/^http/, 'ws')}/ws`,
+          getToken: () =>
+            desktopPlatform.remoteAuth?.getAccessToken?.().catch(() => undefined),
+        });
+        remoteBackendsRef.current.set(hostId, b);
+        routingBackend.addRemote(b);
+      }
+      return b;
+    },
+    [routingBackend],
+  );
+
   if (isDevWindow) return <DevHmrWindow />;
   if (isSettingsWindow) return <SettingsWindow />;
 
   return (
     <ShellApp
-      backend={arbitratedBackend}
+      backend={routingBackend}
+      remoteBackendFor={remoteBackendFor}
       services={tauriServices}
       platform={platform}
       fileReader={fileReader}

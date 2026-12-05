@@ -261,6 +261,12 @@ async function startApp(env) {
         ? { SHELL: env.AXN_TERM_SHELL_PATH }
         : existsSync(shellShim) ? { SHELL: shellShim } : {}),
       ...(env.AXN_TERM_INPUTRC ? { INPUTRC: env.AXN_TERM_INPUTRC } : {}),
+      // Host sidecar: AXN_HOST_DLL points host.rs at a locally built
+      // AxnTerm.Host.dll instead of a bundled binary.
+      ...(env.AXN_HOST_DLL
+        ? { AXN_HOST_DLL: isAbsolute(env.AXN_HOST_DLL)
+            ? env.AXN_HOST_DLL : resolve(__dirname, "../..", env.AXN_HOST_DLL) }
+        : {}),
       // startTestWayland: run on the private headless Weston socket — the
       // declared XDG_CURRENT_DESKTOP steers the headerbar decision
       // (server_side_decorations), GNOME meaning no server-side decorations.
@@ -2843,6 +2849,149 @@ export async function run(step, env) {
         await sleep(500);
       }
       throw new Error(`remote auth never reached ${want}: ${JSON.stringify(last)} ${logTail(env)}`);
+    }
+
+    // Start the app's host sidecar (POST /host-start evals __axnHost.start
+    // in the webview — the same path "Start hosting" runs), then wait for
+    // its discovery document to announce embedded auth. AXN_HOST_DLL must
+    // point at a built AxnTerm.Host.dll (dotnet build apps/host).
+    case "hostSidecarStart": {
+      if (!env.AXN_HOST_DLL) {
+        throw new Error("AXN_HOST_DLL not set — build the host first: dotnet build apps/host");
+      }
+      const dll = isAbsolute(env.AXN_HOST_DLL) ? env.AXN_HOST_DLL : resolve(__dirname, "../..", env.AXN_HOST_DLL);
+      if (!existsSync(dll)) throw new Error(`host dll not found: ${dll} — run: dotnet build apps/host`);
+      const port = env.AXN_HOST_PORT ?? (await findFreePort());
+      env.AXN_TERM_HOST_URL = `http://127.0.0.1:${port}`;
+      await rc(env, `/host-start?port=${port}`, { method: "POST" });
+      const deadline = Date.now() + 30000;
+      let doc;
+      while (Date.now() < deadline) {
+        try {
+          const res = await fetch(`${env.AXN_TERM_HOST_URL}/.well-known/axn-term`);
+          if (res.ok) { doc = await res.json(); break; }
+        } catch { /* sidecar still booting */ }
+        await sleep(500);
+      }
+      if (!doc) throw new Error(`host sidecar never answered on ${env.AXN_TERM_HOST_URL} ${logTail(env)}`);
+      if (doc.auth?.mode !== "embedded") {
+        throw new Error(`host discovery lacks embedded auth: ${JSON.stringify(doc.auth)}`);
+      }
+      return `host sidecar up: ${env.AXN_TERM_HOST_URL} (host ${doc.host?.id ?? doc.id ?? "?"})`;
+    }
+
+    // Mint a one-time pairing link on the app's own sidecar: the admin
+    // token lives at <state>/host/admin-token (0600, same-user proof) —
+    // the file the desktop bridge reads for its "New share link" button.
+    case "hostPairIssue": {
+      if (!env.AXN_TERM_HOST_URL) throw new Error("AXN_TERM_HOST_URL not set — run hostSidecarStart first");
+      const tokenPath = join(env.AXN_TERM_STATE_DIR, "host", "admin-token");
+      let admin;
+      const deadline = Date.now() + 10000;
+      while (Date.now() < deadline) {
+        try { admin = readFileSync(tokenPath, "utf8").trim(); break; } catch { await sleep(300); }
+      }
+      if (!admin) throw new Error(`admin token never appeared at ${tokenPath}`);
+      const res = await fetch(`${env.AXN_TERM_HOST_URL}/pair-issue`, {
+        method: "POST",
+        headers: { "X-Axn-Host-Admin": admin },
+      });
+      if (!res.ok) throw new Error(`pair-issue failed (${res.status}): ${await res.text()}`);
+      const issued = await res.json();
+      if (!issued.link?.startsWith("axn-term://pair#")) {
+        throw new Error(`unexpected pair-issue payload: ${JSON.stringify(issued)}`);
+      }
+      env.AXN_TERM_PAIR_LINK = issued.link;
+      return `pair link issued (fingerprint ${issued.fingerprint}, expires ${issued.expiresAt})`;
+    }
+
+    // Feed the pair link to the app's real connect path (POST
+    // /remote-connect evals __axnRemoteConnect → connectServer → /pair
+    // redeem → keychain → config.yaml patch → authority starts).
+    case "remoteConnect": {
+      const link = env.AXN_TERM_PAIR_LINK;
+      if (!link) throw new Error("AXN_TERM_PAIR_LINK not set — run hostPairIssue first");
+      const res = await rc(env, "/remote-connect", { method: "POST", body: link });
+      const text = await res.text();
+      if (!res.ok) throw new Error(`remote-connect refused (${res.status}): ${text}`);
+      return `connect dispatched to app (${text})`;
+    }
+
+    // Pair a SECOND device against the app's sidecar and read the hub's
+    // session roster with its device JWT — proves the app's authority
+    // published into the embedded-issuer namespace (axn/<session>) and
+    // that a foreign paired device can enumerate it.
+    case "hostSessions": {
+      if (!env.AXN_TERM_HOST_URL) throw new Error("AXN_TERM_HOST_URL not set — run hostSidecarStart first");
+      const tokenPath = join(env.AXN_TERM_STATE_DIR, "host", "admin-token");
+      const admin = readFileSync(tokenPath, "utf8").trim();
+      const issue = await fetch(`${env.AXN_TERM_HOST_URL}/pair-issue`, {
+        method: "POST", headers: { "X-Axn-Host-Admin": admin },
+      }).then((r) => r.json());
+      const paired = await fetch(`${env.AXN_TERM_HOST_URL}/pair`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: issue.key, name: "flow-viewer" }),
+      }).then((r) => r.json());
+      if (!paired.accessToken) throw new Error(`viewer pair failed: ${JSON.stringify(paired)}`);
+      const want = env.AXN_TERM_REMOTE_SESSION ?? "axn/";
+      const deadline = Date.now() + 20000;
+      let sessions = [];
+      while (Date.now() < deadline) {
+        const res = await fetch(`${env.AXN_TERM_HOST_URL}/remote/sessions`, {
+          headers: { Authorization: `Bearer ${paired.accessToken}` },
+        });
+        if (res.ok) {
+          sessions = await res.json();
+          const ids = (Array.isArray(sessions) ? sessions : sessions.sessions ?? [])
+            .map((s) => (typeof s === "string" ? s : s.id ?? ""));
+          if (ids.some((id) => id.startsWith("axn/"))) {
+            return `mirrored session visible to paired viewer: ${ids.join(", ")}`;
+          }
+        }
+        await sleep(1000);
+      }
+      throw new Error(`no axn/ session on the hub: ${JSON.stringify(sessions)} ${logTail(env)}`);
+    }
+
+    case "hostSidecarStop": {
+      await rc(env, "/host-stop", { method: "POST" });
+      return "host sidecar stop dispatched";
+    }
+
+    // Remote session end-to-end: axn-session create --remote through the
+    // real hidden-command dispatch → the session binds the RoutingBackend
+    // route to the paired host's /ws (bearer device JWT) → a PTY spawns on
+    // the HOST, --command types the marker, and its output travels back —
+    // proving write → host PTY → output round-trip through the mux.
+    case "remoteSession": {
+      const shellId = env.AXN_TERM_SESSION_ID;
+      if (!shellId) throw new Error("no shell session — run 'start' first");
+      const marker =
+        env.AXN_TERM_REMOTE_MARKER ?? `axn-host-ok-${Math.random().toString(36).slice(2, 8)}`;
+      await sendCommand(
+        env,
+        shellId,
+        `axn-session create --remote -n axn-remote-e2e --command 'echo ${marker}'`,
+      );
+      // state.json must show the session carrying its remote binding.
+      await waitForState(env, (state) =>
+        (state.windows ?? [])
+          .flatMap((w) => w.sessions ?? [])
+          .some((s) => s.remote?.hostId),
+      );
+      // The marker's echo lands in session.output only if the host really
+      // spawned and ran the PTY — the /sessions control map is Rust-side
+      // and knows nothing about WS-bound PTYs, so state.json is the truth.
+      await waitForState(
+        env,
+        (state) =>
+          (state.windows ?? [])
+            .flatMap((w) => w.sessions ?? [])
+            .some((s) => s.remote?.hostId && (s.output ?? "").includes(marker)),
+        60000,
+      );
+      return `remote session roundtrip: ${marker}`;
     }
 
     // Hidden command `axn-acp-session <agent>` through the frontend command

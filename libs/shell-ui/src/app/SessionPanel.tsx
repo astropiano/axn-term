@@ -181,15 +181,17 @@ export function cwdLabel(cwd: string | undefined): string | null {
  * needs no second line).
  */
 export function sessionMetaLine(
-  session: Pick<ShellSession, 'name' | 'cwd'>,
+  session: Pick<ShellSession, 'name' | 'cwd' | 'remote'>,
   attentionTitle?: string,
 ): string | null {
   if (attentionTitle) return attentionTitle.split('\n')[0];
+  // Remote sessions run on the paired host — the host name is the "where".
+  const remote = session.remote ? `⇄ ${session.remote.name ?? session.remote.hostId}` : null;
   const label = cwdLabel(session.cwd);
-  if (!label) return null;
+  if (!label) return remote;
   const folder = label.split('/').filter(Boolean).pop();
-  if (!folder || folder === '~' || session.name.toLowerCase().includes(folder.toLowerCase())) return null;
-  return label;
+  if (!folder || folder === '~' || session.name.toLowerCase().includes(folder.toLowerCase())) return remote;
+  return remote ? `${remote} · ${label}` : label;
 }
 
 // Inline rename editing for the workspace header — triggered programmatically

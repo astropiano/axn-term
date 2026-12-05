@@ -141,6 +141,10 @@ function ptysFromWindowState(state: unknown): PublishedPty[] {
   const sessions = (state as { sessions?: ShellSession[] })?.sessions ?? [];
   const out: PublishedPty[] = [];
   for (const s of sessions) {
+    // Remote sessions' PTYs live on the paired host — mirroring them back
+    // to that host's hub would publish the host's own terminal through
+    // this desktop as a pointless relay.
+    if (s.remote) continue;
     out.push({
       id: ptyIdOf(s),
       name: s.customName ?? s.name,
