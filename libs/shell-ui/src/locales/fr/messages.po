@@ -405,7 +405,7 @@ msgstr "Effacer le dossier par défaut"
 msgid "Clear filter"
 msgstr "Effacer le filtre"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1038
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1040
 msgid "Client — this device connects out only"
 msgstr "Client — cet appareil ne fait que des connexions sortantes"
 
@@ -525,7 +525,7 @@ msgstr "Connecter {forgeName}"
 msgid "Connect a phone"
 msgstr "Connecter un téléphone"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1059
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1061
 msgid "Connect to a different host"
 msgstr "Se connecter à un autre hôte"
 
@@ -714,7 +714,7 @@ msgid "Dev workflows"
 msgstr "Workflows de dev"
 
 #. placeholder {0}: viewers.length
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1102
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1104
 msgid "Devices: {0}"
 msgstr "Appareils : {0}"
 
@@ -1056,7 +1056,7 @@ msgstr "Masquer les sessions"
 msgid "Hosting — others can pair and open a shell here"
 msgstr "Hébergement actif — d'autres appareils peuvent s'appairer et ouvrir un shell ici"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1045
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1047
 msgid "Hosts"
 msgstr "Hôtes"
 
@@ -1241,6 +1241,10 @@ msgstr "chargement…"
 msgid "Loading…"
 msgstr "Chargement…"
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1038
+msgid "Local shell"
+msgstr "Shell local"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:752
 msgid "Log level"
 msgstr "Niveau de journalisation"
@@ -1417,7 +1421,7 @@ msgstr "Aucun tableau trouvé pour les clés de projet de vos réglages jira."
 msgid "No boards yet"
 msgstr "Aucun tableau"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1124
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1126
 msgid "no clients"
 msgstr "aucun client"
 
@@ -1599,7 +1603,7 @@ msgstr "N'afficher que les conteneurs en cours"
 msgid "Only list running scenarios"
 msgstr "N'afficher que les scénarios en cours"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1124
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1126
 msgid "only this device, not viewing a session"
 msgstr "uniquement cet appareil, aucune session affichée"
 
@@ -2184,7 +2188,7 @@ msgid "Session summary"
 msgstr "Résumé de la session"
 
 #. placeholder {0}: snap.sessionId.includes('/') ? snap.sessionId.slice(snap.sessionId.indexOf('/') + 1) : snap.sessionId
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1081
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1083
 msgid "Session: {0}"
 msgstr "Session : {0}"
 
@@ -2312,7 +2316,7 @@ msgstr "Se connecter…"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:87
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:231
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1091
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1093
 msgid "Sign out"
 msgstr "Se déconnecter"
 
@@ -2530,7 +2534,7 @@ msgstr "Cet appareil"
 msgid "this device is {0} · tokens renew automatically"
 msgstr "cet appareil est {0} · les jetons se renouvellent automatiquement"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1107
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1109
 msgid "This machine is the host"
 msgstr "Cette machine est l'hôte"
 

@@ -64,6 +64,7 @@ RUN mkdir -p /work /cache/pnpm /cache/gradle /cache/android /out && \
 USER ${USER_ID}
 
 RUN yes | sdkmanager --licenses >/dev/null && \
-    sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+    sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" \
+      "ndk;27.0.12077973" "cmake;3.22.1"
 
 WORKDIR /work

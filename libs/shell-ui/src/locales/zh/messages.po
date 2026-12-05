@@ -405,7 +405,7 @@ msgstr "清除默认文件夹"
 msgid "Clear filter"
 msgstr "清除筛选"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1038
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1040
 msgid "Client — this device connects out only"
 msgstr "客户端 — 此设备仅向外连接"
 
@@ -525,7 +525,7 @@ msgstr "连接 {forgeName}"
 msgid "Connect a phone"
 msgstr "连接手机"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1059
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1061
 msgid "Connect to a different host"
 msgstr "连接到其他主机"
 
@@ -714,7 +714,7 @@ msgid "Dev workflows"
 msgstr "开发工作流"
 
 #. placeholder {0}: viewers.length
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1102
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1104
 msgid "Devices: {0}"
 msgstr "设备: {0}"
 
@@ -1056,7 +1056,7 @@ msgstr "隐藏会话"
 msgid "Hosting — others can pair and open a shell here"
 msgstr "正在托管 — 其他设备可以配对并在此打开 Shell"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1045
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1047
 msgid "Hosts"
 msgstr "主机"
 
@@ -1241,6 +1241,10 @@ msgstr "加载中…"
 msgid "Loading…"
 msgstr "加载中…"
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1038
+msgid "Local shell"
+msgstr "本地 Shell"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:752
 msgid "Log level"
 msgstr "日志级别"
@@ -1417,7 +1421,7 @@ msgstr "未找到与 jira 设置中项目键对应的看板。"
 msgid "No boards yet"
 msgstr "还没有看板"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1124
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1126
 msgid "no clients"
 msgstr "无客户端"
 
@@ -1599,7 +1603,7 @@ msgstr "仅显示运行中的容器"
 msgid "Only list running scenarios"
 msgstr "仅显示运行中的场景"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1124
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1126
 msgid "only this device, not viewing a session"
 msgstr "，"
 
@@ -2184,7 +2188,7 @@ msgid "Session summary"
 msgstr "会话摘要"
 
 #. placeholder {0}: snap.sessionId.includes('/') ? snap.sessionId.slice(snap.sessionId.indexOf('/') + 1) : snap.sessionId
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1081
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1083
 msgid "Session: {0}"
 msgstr "会话：{0}"
 
@@ -2312,7 +2316,7 @@ msgstr "登录…"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:87
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:231
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1091
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1093
 msgid "Sign out"
 msgstr "退出登录"
 
@@ -2530,7 +2534,7 @@ msgstr "本设备"
 msgid "this device is {0} · tokens renew automatically"
 msgstr "本设备为 {0} · 令牌自动续期"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1107
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1109
 msgid "This machine is the host"
 msgstr "本机是主机"
 

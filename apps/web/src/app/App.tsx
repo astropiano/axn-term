@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ShellApp } from '@axn-term/shell-ui';
-import type { FileReader } from '@axn-term/session-backend';
-import { browserServices, WsBackend, wsTarget } from '@axn-term/session-backend';
+import type { FileReader, SessionBackend } from '@axn-term/session-backend';
+import { browserServices, RoutingBackend, WsBackend, wsTarget } from '@axn-term/session-backend';
 import { RemoteBackend, createMirrorStateStore, listRemoteSessions } from '@axn-term/session-backend/remote';
 import { KeycloakProvider, useKeycloak } from './KeycloakContext';
 import { ConnectionGate } from './ConnectionGate';
@@ -9,6 +9,7 @@ import { RemoteWaiting } from './RemoteWaiting';
 import { LoginScreen } from './LoginScreen';
 import { browserPlatform } from './platform';
 import { serverConfig } from './serverConfig';
+import { hasLocalShell, localBackend } from '../mobile/localPty';
 
 // Server addresses come from the server's discovery document (or the
 // VITE_* build env as fallback) — see serverConfig.ts.
@@ -69,6 +70,9 @@ function AppContent() {
   // the cloud hub — that endpoint creates container PTYs, which is
   // exactly the wrong thing for a viewer.
   const hubUrl = mirrorMode ? remoteHubUrl : cloudUrl;
+  // Android has a real local shell — sessions default to on-device PTYs;
+  // a paired host is a *remote* (--remote / the host card) on its /ws.
+  const local = useMemo(() => (hasLocalShell ? localBackend() : null), []);
   const backend = useMemo(
     () =>
       hubUrl
@@ -84,11 +88,41 @@ function AppContent() {
             // The gateway proxies raw WS only — no negotiate POST.
             webSocketOnly: true,
           })
-        : new WsBackend({
-            url: wsUrlBase ?? '',
-            getToken: () => updateToken(30),
-          }),
-    [hubUrl, updateToken],
+        : local
+          ? new RoutingBackend(local)
+          : new WsBackend({
+              url: wsUrlBase ?? '',
+              getToken: () => updateToken(30),
+            }),
+    [hubUrl, updateToken, local],
+  );
+  // Session PTYs bound to the paired host's /ws — same model as the
+  // desktop: one cached WsBackend per host id, keyed by remoteDevice.
+  const remoteBackendsRef = useRef(new Map<string, WsBackend>());
+  const remoteBackendFor = useCallback(
+    (hostId: string): SessionBackend | undefined => {
+      let b = remoteBackendsRef.current.get(hostId);
+      if (!b) {
+        let dev: { hostId?: string; url?: string } | undefined;
+        try {
+          dev = (
+            JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as {
+              remoteDevice?: { hostId?: string; url?: string };
+            }
+          ).remoteDevice;
+        } catch {
+          dev = undefined;
+        }
+        if (!dev?.hostId || dev.hostId !== hostId || !dev.url) return undefined;
+        b = new WsBackend({
+          url: `${dev.url.replace(/\/+$/, '')}/ws`,
+          getToken: () => updateToken(30),
+        });
+        remoteBackendsRef.current.set(hostId, b);
+      }
+      return b;
+    },
+    [updateToken],
   );
   // A replaced RemoteBackend (discovery switched the hub) must drop its hub
   // connection and heartbeat. disconnect() leaves it lazily reusable, so the
@@ -106,6 +140,7 @@ function AppContent() {
       logout,
       authenticated === null ? undefined : authenticated ? 'signedIn' : 'signedOut',
     );
+    p.localShell = hasLocalShell;
     if (backend instanceof RemoteBackend) {
       // The session list is the authority's model (desktop via /remote, or
       // the session host's AxnHostVm in hosted mode), not browser state —
@@ -201,6 +236,7 @@ function AppContent() {
       ) : null}
       <ShellApp
         backend={backend}
+        remoteBackendFor={local ? remoteBackendFor : undefined}
         services={browserServices}
         platform={platform}
         fileReader={fileReader}
