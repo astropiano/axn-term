@@ -9,10 +9,15 @@ import type { TokenSet } from '@axn-term/session-backend';
 
 const KEY = 'axn-mobile:session';
 
+/** clientId slot for embedded-host sessions — there is no OAuth client. */
+export const EMBEDDED_CLIENT_ID = 'embedded';
+
 interface Stored {
   serverId: string;
   clientId: string;
   tokens: TokenSet;
+  /** Embedded pairing: which device the host knows this install as. */
+  deviceId?: string;
 }
 
 export function loadSession(serverId: string, clientId: string): TokenSet | null {
@@ -24,11 +29,26 @@ export function loadSession(serverId: string, clientId: string): TokenSet | null
   }
 }
 
-export function saveSession(serverId: string, clientId: string, tokens: TokenSet): void {
+export function saveSession(
+  serverId: string,
+  clientId: string,
+  tokens: TokenSet,
+  deviceId?: string,
+): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ serverId, clientId, tokens } satisfies Stored));
+    localStorage.setItem(KEY, JSON.stringify({ serverId, clientId, tokens, deviceId } satisfies Stored));
   } catch {
     // storage unavailable — the sign-in lasts for this run only
+  }
+}
+
+/** Embedded pairing: which device the stored session belongs to. */
+export function storedDeviceId(): string | undefined {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Stored | null;
+    return s?.deviceId;
+  } catch {
+    return undefined;
   }
 }
 

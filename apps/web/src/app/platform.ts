@@ -37,6 +37,7 @@ function pickTextFile(accept: string): Promise<string | null> {
 export function browserPlatform(
   username: string | null,
   signOut?: () => void,
+  authState?: 'signedIn' | 'signedOut',
 ): ShellPlatform {
   const queryLocalFonts = (window as unknown as {
     queryLocalFonts?: () => Promise<{ family: string }[]>;
@@ -55,6 +56,18 @@ export function browserPlatform(
   return {
     ...(listFonts ? { listFonts } : {}),
     ...(signOut ? { signOut } : {}),
+    // The web shell's sign-in lives in KeycloakContext (OIDC or embedded
+    // pairing) — the remote view reads its state through this seam.
+    ...(authState
+      ? {
+          remoteAuth: {
+            get: () => ({ state: authState, user: username ?? undefined }),
+            subscribe: () => () => {},
+            signIn: () => Promise.resolve(),
+            signOut: () => Promise.resolve(signOut?.()),
+          },
+        }
+      : {}),
     homeDir: () => Promise.resolve(username ? `/home/${username}` : '/'),
     emitLog: (level: LogLevel, target: string, message: string) => {
       const fn = level === 'error' ? 'error' : level === 'warn' ? 'warn' : 'debug';

@@ -31,6 +31,10 @@ export interface WebServerConfig {
   changeServer?: () => void;
   /** Display name of the server in use. */
   serverName?: string;
+  /** http(s) origin of the endpoint in use — embedded hosts take `/token` here. */
+  origin?: string;
+  /** The server authenticates by pairing, not OIDC sign-in (embedded host). */
+  embedded?: boolean;
 }
 
 // `||` not `??`: compose injects unset vars as '' and '' must not win.
@@ -62,22 +66,27 @@ export async function fromDiscovery(doc: ServerDiscovery): Promise<WebServerConf
 
 /** Config for one already-chosen endpoint of a server. */
 export function forEndpoint(
-  doc: Pick<ServerDiscovery, 'clients' | 'features' | 'name'> | KnownServer,
+  doc: Pick<ServerDiscovery, 'clients' | 'features' | 'name' | 'auth'> | KnownServer,
   endpoint: DiscoveryEndpoint,
 ): WebServerConfig {
   const urls = endpointUrls(endpoint);
-  const kc = splitKeycloakIssuer(endpoint.issuer);
+  const embedded = doc.auth?.mode === 'embedded';
+  const kc = embedded ? null : splitKeycloakIssuer(endpoint.issuer);
   const clientId = doc.clients.web;
   return {
     source: 'discovery',
     keycloak: kc && clientId ? { ...kc, clientId } : undefined,
-    shellWsUrl: doc.features.cloud ? urls.shellWs : undefined,
+    // Embedded hosts serve /ws for paired devices — on a phone with no
+    // local PTY, every session IS a remote shell on the host.
+    shellWsUrl: doc.features.cloud || embedded ? urls.shellWs : undefined,
     remoteHubUrl: doc.features.remote ? urls.remoteHub : undefined,
     cloudUrl: doc.features.cloud ? (env('VITE_CLOUD_URL') ?? env('VITE_RAMPHASTOS_URL')) : undefined,
-    // /tasks lives on the session host — a remote-only gateway does not map it.
-    tasksWsBase: doc.features.cloud ? urls.ws : undefined,
-    remoteOnly: !doc.features.cloud || truthy(env('VITE_REMOTE_ONLY')),
+    // /tasks lives on the session host — and on embedded hosts for devices.
+    tasksWsBase: doc.features.cloud || embedded ? urls.ws : undefined,
+    remoteOnly: !doc.features.cloud && !embedded ? true : truthy(env('VITE_REMOTE_ONLY')),
     serverName: doc.name,
+    origin: endpoint.gateway,
+    embedded,
   };
 }
 

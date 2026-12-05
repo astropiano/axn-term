@@ -546,7 +546,7 @@ function SetupSteps({
           <ServerConnectRow connect={connect} inputCls={inputCls} />
         ) : (
           <p className="break-all text-xs text-[var(--text-secondary)]">
-            {hub ?? t`not connected — enter the server address above`}
+            {hub ?? t`not connected`}
           </p>
         )}
         {hubReachable === false ? (
@@ -801,7 +801,8 @@ function PairedHostCard({
 }) {
   const { t } = useLingui();
   const { updateSettings } = useSettings();
-  const statusStore = useShellPlatform().remoteAuthorityStatus;
+  const platform = useShellPlatform();
+  const statusStore = platform.remoteAuthorityStatus;
   const subscribe = useCallback(
     (cb: () => void) => statusStore?.subscribe(cb) ?? (() => {}),
     [statusStore],
@@ -825,13 +826,17 @@ function PairedHostCard({
             type="button"
             className="underline decoration-dotted underline-offset-2 hover:text-[var(--text-primary)] hover:decoration-solid"
             onClick={() =>
-              updateSettings({
-                remoteServer: undefined,
-                remoteAuthorityUrl: undefined,
-                remoteAuthIssuer: undefined,
-                remoteAuthClientId: undefined,
-                remoteDevice: undefined,
-              })
+              // Web/mobile: the pairing lives outside the settings blob —
+              // sign-out clears the session and lands on Change server.
+              platform.signOut
+                ? platform.signOut()
+                : updateSettings({
+                    remoteServer: undefined,
+                    remoteAuthorityUrl: undefined,
+                    remoteAuthIssuer: undefined,
+                    remoteAuthClientId: undefined,
+                    remoteDevice: undefined,
+                  })
             }
           >
             <Trans>Forget</Trans>
@@ -969,7 +974,11 @@ function RemoteConsoleView({
       <div className="mb-4 flex items-center justify-between">
         <div>
           <div className="text-sm font-semibold">
-            {snap.role === 'authority' ? t`Remote — this machine is the host` : t`Remote — viewing`}
+            {settings.remoteDevice
+              ? t`Remote — paired with ${settings.remoteDevice.name ?? settings.remoteDevice.url}`
+              : snap.role === 'authority'
+                ? t`Remote — this machine is the host`
+                : t`Remote — viewing`}
           </div>
           <div className="text-[13px] text-[var(--text-secondary)]">
             {snap.hostName && <span>{snap.hostDevice ? `${snap.hostDevice} · ` : ''}{snap.hostName} · </span>}
@@ -1014,11 +1023,22 @@ function RemoteConsoleView({
         </>
       )}
 
-      {/* ── This device ─────────────────────────────────────────── */}
+      {/* ── This device ── host controls on desktop; role line on
+          web/phone (viewer now, local shell once Android lands) ─── */}
       <div className="mb-2 text-[13px] font-medium text-[var(--text-secondary)]">
         <Trans>This device</Trans>
       </div>
-      <ShareDeviceSection />
+      {platform.host ? (
+        <ShareDeviceSection />
+      ) : (
+        <div className="mb-2 text-[13px] text-[var(--text-secondary)]">
+          {snap.role === 'viewer' ? (
+            <Trans>Viewer{snap.selfViewerId ? ` · ${snap.selfViewerId}` : ''}</Trans>
+          ) : (
+            <Trans>Client — this device connects out only</Trans>
+          )}
+        </div>
+      )}
 
       {/* ── Hosts ── this machine's outbound connections ─────────── */}
       <div className="mb-2 mt-5 text-[13px] font-medium text-[var(--text-secondary)]">
@@ -1082,7 +1102,7 @@ function RemoteConsoleView({
         <Trans>Devices: {viewers.length}</Trans>
       </div>
       <div className="mb-5 flex flex-wrap gap-1.5">
-        {snap.role === 'authority' && (
+        {console_ && snap.role === 'authority' && (
           <span className="rounded border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-2 py-0.5 text-[13px] text-[var(--accent)]">
             <Trans>This machine is the host</Trans>
           </span>

@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ChevronRight, Monitor, QrCode, RefreshCw } from 'lucide-react';
-import { parseConnectInput, type AnnouncedDesktop, type KnownServer } from '@axn-term/session-backend';
+import { parseConnectInput, PAIR_LINK_RE, type AnnouncedDesktop, type KnownServer } from '@axn-term/session-backend';
+import { Capacitor } from '@capacitor/core';
 import { discoverDesktops, isNative, scanPairingCode } from './native';
-import { pairWith } from './connect';
+import { pairEmbedded, pairWith } from './connect';
+
+/** Device label the host roster shows for this phone. */
+function deviceName(): string {
+  const platform = Capacitor.getPlatform();
+  return platform === 'web' ? 'axn-term web' : `axn-term ${platform}`;
+}
 
 /**
  * First-run (and "Change server") screen. Three ways in, most automatic
@@ -36,6 +43,17 @@ export function ConnectScreen({
   useEffect(scanWifi, [scanWifi]);
 
   const pair = (input: string, label: string) => {
+    if (PAIR_LINK_RE.test(input.trim())) {
+      // axn-term://pair# from "Share this device" — redeem the one-time
+      // key, no sign-in. The returned server flows through onPaired.
+      setBusy(label);
+      setError(null);
+      pairEmbedded(input, deviceName())
+        .then(onPaired)
+        .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+        .finally(() => setBusy(null));
+      return;
+    }
     const target = parseConnectInput(input);
     if (!target) {
       setError('Enter a server address, e.g. https://term.example.com');
