@@ -52,11 +52,11 @@ public sealed class SessionHostService : BackgroundService
     /// directory — used for sub-shell tabs.
     /// </summary>
     public async Task RunSessionAsync(
-        WebSocket socket, string? cmd, string? cwd, CancellationToken cancellationToken)
+        WebSocket socket, string? cmd, string? cwd, string? sandboxContainer, CancellationToken cancellationToken)
     {
         var sender = new SocketSender(socket);
         var sessionId = Guid.NewGuid().ToString("N");
-        var session = await _host.SpawnAsync(sessionId, cmd, cwd, 80, 24, cancellationToken);
+        var session = await _host.SpawnAsync(sessionId, cmd, cwd, 80, 24, cancellationToken, sandboxContainer);
         if (session is null)
         {
             await CloseSocketAsync(socket, WebSocketCloseStatus.InternalServerError, cancellationToken);

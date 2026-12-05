@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, Fra
 import { useIconBag, resolveProcessIcon } from './iconModel';
 import { ContextMenu, menuItemClass } from '../ContextMenu';
 import { broadcastSet, useBroadcastMarked, useBroadcastSet } from './broadcastSet';
-import { Plus, Save, FolderOpen, FolderCog, FolderPlus, Search, Bot, ChevronRight, ChevronDown, ChevronUp, Trash2, SquareTerminal, Copy, Pencil, BrushCleaning, LayoutGrid, X, MoveRight, AppWindow, FileText, PanelLeft, Radio, Check, AlertTriangle, MoreHorizontal } from 'lucide-react';
+import { Plus, Save, FolderOpen, FolderCog, FolderPlus, Search, Bot, ChevronRight, ChevronDown, ChevronUp, Trash2, SquareTerminal, Copy, Pencil, BrushCleaning, LayoutGrid, X, MoveRight, AppWindow, FileText, PanelLeft, Radio, Check, AlertTriangle, MoreHorizontal, Container } from 'lucide-react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useSessionBackend, useShellPlatform, useShellServices } from '../services';
 import { pluginSessionFields } from './session-plugins/plugin';
@@ -36,6 +36,7 @@ import type { RepoMenuItem, SessionTabRequest, SessionViewPlugin } from './sessi
 import type { TaskStateSnapshot } from './useAgentTasks';
 import { SetDefaultFolderModal } from './SetDefaultFolderModal';
 import { pickAcpAgent } from './acp/acpAgentPicker';
+import { WorkspaceSandboxModal } from './WorkspaceSandboxModal';
 import { EditSessionSummaryModal } from './EditSessionSummaryModal';
 import { InvalidDefaultFolderModal } from './InvalidDefaultFolderModal';
 import { DeleteWorkspaceModal } from './DeleteWorkspaceModal';
@@ -317,6 +318,8 @@ function WorkspaceContextMenu({
   onEditDefaultFolder,
   onSetDefaultFolder,
   onClearDefaultFolder,
+  onEditSandbox,
+  onClearSandbox,
   hasSession,
   onNewAgentSession,
   onSessionWithShell,
@@ -337,6 +340,9 @@ function WorkspaceContextMenu({
   /** Set workspace.defaultFolder from the representative session's live cwd. */
   onSetDefaultFolder: () => void;
   onClearDefaultFolder: () => void;
+  /** Opens the sandbox container modal (any name, unverified). */
+  onEditSandbox: () => void;
+  onClearSandbox: () => void;
   /** False when the workspace has no sessions — folder-from-session hidden. */
   hasSession: boolean;
   /** Opens the agent picker and starts a `mainView:'agent'` session; absent where no process backend exists. */
@@ -376,6 +382,15 @@ function WorkspaceContextMenu({
         >
           <FolderOpen className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">{workspace.defaultFolder.split('/').filter(Boolean).pop()}</span>
+        </div>
+      )}
+      {workspace.sandbox?.container && (
+        <div
+          className="flex items-center gap-2 truncate px-2 py-1 text-[10px] text-[var(--text-secondary)]"
+          data-tip={`sandbox container: ${workspace.sandbox.container}`}
+        >
+          <Container className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">{workspace.sandbox.container}</span>
         </div>
       )}
       <div className="my-1 h-px bg-[var(--hairline)]" />
@@ -480,6 +495,30 @@ function WorkspaceContextMenu({
       <button
         type="button"
         onClick={() => {
+          onEditSandbox();
+          onClose();
+        }}
+        className={itemClass}
+      >
+        <Container className="h-3.5 w-3.5 shrink-0" />
+        Sandbox container…
+      </button>
+      {workspace.sandbox?.container && (
+        <button
+          type="button"
+          onClick={() => {
+            onClearSandbox();
+            onClose();
+          }}
+          className={itemClass}
+        >
+          <BrushCleaning className="h-3.5 w-3.5 shrink-0" />
+          Clear sandbox container
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={() => {
           onMove(-1);
           onClose();
         }}
@@ -552,6 +591,8 @@ function WorkspaceHeader({
   onEditDefaultFolder,
   onSetDefaultFolder,
   onClearDefaultFolder,
+  onEditSandbox,
+  onClearSandbox,
   hasSession,
   onNewAgentSession,
   pluginItems,
@@ -573,6 +614,8 @@ function WorkspaceHeader({
   onEditDefaultFolder: () => void;
   onSetDefaultFolder: () => void;
   onClearDefaultFolder: () => void;
+  onEditSandbox: () => void;
+  onClearSandbox: () => void;
   hasSession: boolean;
   /** Starts an agent session in this workspace with the picked argv; absent where no process backend exists. */
   onNewAgentSession?: (acpCommand: string[]) => void;
@@ -700,6 +743,8 @@ function WorkspaceHeader({
           onEditDefaultFolder={onEditDefaultFolder}
           onSetDefaultFolder={onSetDefaultFolder}
           onClearDefaultFolder={onClearDefaultFolder}
+          onEditSandbox={onEditSandbox}
+          onClearSandbox={onClearSandbox}
           hasSession={hasSession}
           onNewAgentSession={
             onNewAgentSession
@@ -2058,6 +2103,8 @@ export function SessionPanel({
   const [query, setQuery] = useState('');
   // Workspace whose default-folder modal is open.
   const [folderEdit, setFolderEdit] = useState<Workspace | null>(null);
+  // Workspace whose sandbox container is being edited.
+  const [sandboxEdit, setSandboxEdit] = useState<Workspace | null>(null);
   // Workspace whose defaultFolder failed the spawn-time check.
   const [folderError, setFolderError] = useState<Workspace | null>(null);
   const backend = useSessionBackend();
@@ -2630,6 +2677,10 @@ export function SessionPanel({
                   onMove={(delta) => onMoveWorkspace(workspace.id, delta)}
                   onDelete={() => setDeleteConfirm(workspace)}
                   onEditDefaultFolder={() => setFolderEdit(workspace)}
+                  onEditSandbox={() => setSandboxEdit(workspace)}
+                  onClearSandbox={() =>
+                    updateWorkspace(workspace.id, { sandbox: undefined })
+                  }
                   onSetDefaultFolder={() => handleSetDefaultFolder(workspace)}
                   onClearDefaultFolder={() =>
                     updateWorkspace(workspace.id, { defaultFolder: undefined })
@@ -2799,6 +2850,18 @@ export function SessionPanel({
           onSave={(path) => {
             updateWorkspace(folderEdit.id, { defaultFolder: path || undefined });
             setFolderEdit(null);
+          }}
+        />
+      )}
+      {sandboxEdit && (
+        <WorkspaceSandboxModal
+          workspace={sandboxEdit}
+          onCancel={() => setSandboxEdit(null)}
+          onSave={(container) => {
+            updateWorkspace(sandboxEdit.id, {
+              sandbox: container ? { container } : undefined,
+            });
+            setSandboxEdit(null);
           }}
         />
       )}

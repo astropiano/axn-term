@@ -188,6 +188,7 @@ export class WsBackend implements SessionBackend {
     const token = await this.opts.getToken?.();
     if (opts.command) params.set('cmd', opts.command);
     if (opts.cwd) params.set('cwd', opts.cwd);
+    if (opts.sandboxContainer) params.set('container', opts.sandboxContainer);
     const qs = params.toString();
     if (qs) url += `${url.includes('?') ? '&' : '?'}${qs}`;
 
@@ -451,6 +452,7 @@ export class WsBackend implements SessionBackend {
         rows: opts.rows,
         command: opts.command,
         cwd: opts.cwd,
+        sandboxContainer: opts.sandboxContainer,
       });
     } catch (e) {
       this.subshells.delete(ptyId);

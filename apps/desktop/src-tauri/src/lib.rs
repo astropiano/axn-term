@@ -12,6 +12,7 @@ mod perf_trace;
 mod persist;
 mod procinfo;
 mod pty;
+mod sandbox;
 mod remote;
 mod window;
 

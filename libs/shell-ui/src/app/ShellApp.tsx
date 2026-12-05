@@ -2129,6 +2129,15 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     const handles = pairs.map(({ sessionId, ptyId }) => {
       const session = sessionsRef.current.find((s) => s.id === sessionId);
       if (!session) return undefined;
+      // The workspace's sandbox override, stamped on first spawn — the
+      // session keeps its container even if the workspace's changes later;
+      // a new session in the workspace picks up the new one.
+      const sandboxContainer =
+        session.sandboxContainer ??
+        workspacesRef.current.find((w) => w.id === session.workspaceId)?.sandbox?.container;
+      if (sandboxContainer && sandboxContainer !== session.sandboxContainer) {
+        updateSession(session.id, { sandboxContainer });
+      }
       const handle = acquirePty(backend, ptyId, () =>
         backend.createSession(ptyId, {
           // Remote sessions get the HOST's default shell — a local path
@@ -2137,6 +2146,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
             ? session.shell?.trim() || undefined
             : session.shell?.trim() || settings.defaultShell?.trim() || undefined,
           cwd: session.cwd,
+          sandboxContainer,
           // No view exists to fit — the backend default size; a mounted
           // view's post-spawn resize corrects it once it attaches.
           cols: 80,
