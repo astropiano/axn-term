@@ -103,10 +103,19 @@ public sealed class ControlListener : IHostedService
     private void RestrictSocket()
     {
         File.SetUnixFileMode(SocketPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-        if (_host.RunsAsPtyUser)
+        if (_host.RunsAsPtyUser || _host.Sandbox.Mode == SandboxMode.User)
         {
-            using var chown = Process.Start(new ProcessStartInfo("chown", [_host.PtyUser, SocketPath]));
+            var socketUser = _host.Sandbox.Mode == SandboxMode.User ? _host.Sandbox.User : _host.PtyUser;
+            using var chown = Process.Start(new ProcessStartInfo("chown", [socketUser, SocketPath]));
             chown?.WaitForExit();
+            // A non-root service cannot chown; the per-PTY secret still
+            // gates every request on this socket.
+            if (chown is null || chown.ExitCode != 0)
+            {
+                File.SetUnixFileMode(SocketPath,
+                    UnixFileMode.UserRead | UnixFileMode.UserWrite
+                    | UnixFileMode.OtherRead | UnixFileMode.OtherWrite);
+            }
         }
     }
 

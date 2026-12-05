@@ -27,6 +27,9 @@ public sealed class PtySession
     public string? WorkspaceId { get; set; }
     public string? Name { get; set; }
     public string? Kind { get; set; }
+    /// <summary>Per-session `docker exec` target — a workspace's container
+    /// override; null means the configured default.</summary>
+    public string? SandboxContainer { get; init; }
     public required string Cwd { get; init; }
     public int Cols { get; set; }
     public int Rows { get; set; }
@@ -254,6 +257,10 @@ public sealed class PtyHost
     /// <summary>AXN_FS_JAIL_HOME=1: fs-*/exec paths stay inside the PTY
     /// user's $HOME — defense for hosts shared beyond a dev box.</summary>
     private readonly bool _fsJail;
+    /// <summary>AXN_SANDBOX_* — confines every spawn (PTY, exec, fs helpers)
+    /// to a restricted uid or a container; <see cref="PtyHost"/> delegates
+    /// the per-spawn rewrite to it.</summary>
+    private readonly Sandbox _sandbox;
     private readonly TimeSpan _execTimeout;
 
     private readonly ConcurrentDictionary<string, PtySession> _sessions = new();
@@ -276,6 +283,7 @@ public sealed class PtyHost
             ?? configuration["USER"]
             ?? "node";
         _fsJail = configuration["AXN_FS_JAIL_HOME"] is "1" or "true";
+        _sandbox = Sandbox.FromConfiguration(configuration, _ptyCwd, _stateDir);
         // AXN_EXEC_TIMEOUT_SECONDS bounds `exec` requests; the process tree
         // is killed on timeout, output overflow or cancellation.
         _execTimeout = TimeSpan.FromSeconds(
@@ -298,7 +306,8 @@ public sealed class PtyHost
     /// the spawn directory — used for sub-shell tabs.
     /// </summary>
     public async Task<PtySession?> SpawnAsync(
-        string id, string? cmd, string? cwd, int cols, int rows, CancellationToken cancellationToken)
+        string id, string? cmd, string? cwd, int cols, int rows, CancellationToken cancellationToken,
+        string? sandboxContainer = null)
     {
         // Ramphastos clients choose the id, and it names the state file the
         // service (possibly root) reads back.
@@ -315,17 +324,19 @@ public sealed class PtyHost
         // spawn the PTY as the session user instead — a real shell in
         // /home/<user>, like SSHing into the box. setpriv execs the shell
         // directly, so pty.Pid stays the shell and cwd tracking keeps working.
-        var runAsUser = geteuid() == 0 && _ptyUser != "root";
+        // A sandbox replaces that drop: user mode drops to its own account
+        // (setpriv or `sudo -n -u`), container mode leaves uids to docker.
+        var runAsUser = !_sandbox.Enabled && geteuid() == 0 && _ptyUser != "root";
+        var userMode = _sandbox.Mode == SandboxMode.User;
         // `cmd` mode runs a one-shot `sh -c` sub-shell; plain mode spawns the
         // login shell.
         var innerApp = string.IsNullOrEmpty(cmd) ? _ptyCmd : "/bin/sh";
         var innerArgs = string.IsNullOrEmpty(cmd) ? _ptyArgs : new[] { "-c", cmd };
-        var ptyApp = runAsUser ? "setpriv" : innerApp;
-        var ptyArgs = runAsUser
-            ? new[] { "--reuid", _ptyUser, "--regid", _ptyUser, "--init-groups", innerApp }
-                .Concat(innerArgs).ToArray()
-            : innerArgs;
-        var defaultCwd = runAsUser ? $"/home/{_ptyUser}" : _ptyCwd;
+        var sessionUser = userMode ? _sandbox.User : _ptyUser;
+        var sessionHome = userMode ? _sandbox.UserHome
+            : runAsUser ? $"/home/{_ptyUser}"
+            : Environment.GetEnvironmentVariable("HOME") ?? "/tmp";
+        var defaultCwd = userMode || runAsUser ? sessionHome : _ptyCwd;
         var ptyCwd = string.IsNullOrEmpty(cwd)
             ? defaultCwd
             : Path.GetFullPath(Path.IsPathRooted(cwd) ? cwd : Path.Combine(defaultCwd, cwd));
@@ -335,9 +346,9 @@ public sealed class PtyHost
             ["TERM"] = "xterm-256color",
             ["AXN_SESSION_ID"] = id,
             ["AXN_TASK_STATE_FILE"] = stateFile,
-            ["USER"] = _ptyUser,
-            ["LOGNAME"] = _ptyUser,
-            ["HOME"] = runAsUser ? $"/home/{_ptyUser}" : Environment.GetEnvironmentVariable("HOME") ?? "/tmp",
+            ["USER"] = sessionUser,
+            ["LOGNAME"] = sessionUser,
+            ["HOME"] = sessionHome,
             // `axn-term session …` from inside this terminal (ControlListener):
             // authenticates as this PTY (AXN_SESSION_ID) with the secret.
             ["AXN_TERM_PTY_SECRET"] = _control.MintSecret(id),
@@ -347,6 +358,29 @@ public sealed class PtyHost
             // into shells (empty value removes it from the merged env).
             [SessionHostAuth.SecretEnvName] = "",
         };
+
+        string ptyApp;
+        string[] ptyArgs;
+        if (_sandbox.Enabled)
+        {
+            // Env goes over the wire as -e pairs: a docker exec'd process
+            // inherits the container's environment, never this client's.
+            (ptyApp, var wrapped) = _sandbox.Wrap(innerApp, innerArgs,
+                new Sandbox.WrapOptions(Cwd: ptyCwd, Tty: true, Stdin: true, Env: env,
+                    Container: sandboxContainer));
+            ptyArgs = wrapped as string[] ?? wrapped.ToArray();
+        }
+        else if (runAsUser)
+        {
+            ptyApp = "setpriv";
+            ptyArgs = new[] { "--reuid", _ptyUser, "--regid", _ptyUser, "--init-groups", innerApp }
+                .Concat(innerArgs).ToArray();
+        }
+        else
+        {
+            ptyApp = innerApp;
+            ptyArgs = innerArgs;
+        }
 
         IPtyConnection pty;
         try
@@ -374,6 +408,7 @@ public sealed class PtyHost
             Pty = pty,
             StateFile = stateFile,
             Command = cmd,
+            SandboxContainer = sandboxContainer,
             Cwd = ptyCwd,
             Cols = cols,
             Rows = rows,
@@ -436,6 +471,13 @@ public sealed class PtyHost
                 throw new InvalidOperationException($"path outside session home is not allowed: {path}");
             }
         }
+        // The kernel-side boundary (restricted uid, container mounts) does
+        // not cover fs-* ops the broker performs itself — enforce the same
+        // roots here.
+        if (_sandbox.Enabled && !_sandbox.AllowsPath(resolved))
+        {
+            throw new InvalidOperationException($"path outside sandbox roots is not allowed: {path}");
+        }
         return resolved;
     }
 
@@ -481,6 +523,12 @@ public sealed class PtyHost
     /// </summary>
     public string? ForegroundProcess(IPtyConnection pty)
     {
+        // The registered pid is the `docker exec` client — its /proc entry
+        // says nothing about the shell's foreground inside the container.
+        if (_sandbox.Mode == SandboxMode.Container)
+        {
+            return null;
+        }
         try
         {
             var stat = File.ReadAllText($"/proc/{pty.Pid}/stat");
@@ -539,7 +587,7 @@ public sealed class PtyHost
             var psi = CommandPsi("/bin/sh", new[]
             {
                 "-c", script, "sh", resolved, (MaxReadBytes + 1).ToString(CultureInfo.InvariantCulture),
-            });
+            }, sandboxContainer: SandboxContainerOf(pty));
             var result = await ProcessRunner.RunAsync(psi, null, FsTimeout, MaxReadBytes, cancellationToken);
             if (result.OutputLimitExceeded)
             {
@@ -565,11 +613,11 @@ public sealed class PtyHost
         var resolved = ResolveSessionPath(pty, path);
         try
         {
-            if (RunsAsPtyUser)
+            if (UsesFsHelpers)
             {
                 // Write as the PTY user — a root-owned file would be
                 // unwritable for agents running in the session.
-                var psi = CommandPsi("/bin/sh", new[] { "-c", "cat > \"$1\"", "sh", resolved });
+                var psi = CommandPsi("/bin/sh", new[] { "-c", "cat > \"$1\"", "sh", resolved }, sandboxContainer: SandboxContainerOf(pty));
                 var result = await ProcessRunner.RunAsync(psi, contents, FsTimeout, MaxExecOutputBytes, cancellationToken);
                 return result.ExitCode == 0
                     ? new JsonObject { ["ok"] = true, ["resolved"] = resolved }
@@ -589,13 +637,13 @@ public sealed class PtyHost
         var resolved = ResolveSessionPath(pty, path);
         bool isFile;
         bool isDir;
-        if (RunsAsPtyUser)
+        if (UsesFsHelpers)
         {
             // As the PTY user: paths it cannot see report as absent.
             var psi = CommandPsi("/bin/sh", new[]
             {
                 "-c", "if [ -d \"$1\" ]; then echo dir; elif [ -e \"$1\" ]; then echo file; fi", "sh", resolved,
-            });
+            }, sandboxContainer: SandboxContainerOf(pty));
             try
             {
                 var kind = (await ProcessRunner.RunAsync(psi, null, FsTimeout, 64, cancellationToken)).StdoutText.Trim();
@@ -633,8 +681,8 @@ public sealed class PtyHost
         var resolved = ResolveSessionPath(pty, path);
         try
         {
-            var entries = RunsAsPtyUser
-                ? await ListDirAsPtyUserAsync(resolved, cancellationToken)
+            var entries = UsesFsHelpers
+                ? await ListDirAsPtyUserAsync(resolved, SandboxContainerOf(pty), cancellationToken)
                 : Directory.GetFileSystemEntries(resolved)
                     .Select(e =>
                     {
@@ -664,12 +712,12 @@ public sealed class PtyHost
     /// GNU find as the PTY user: `%y` is the entry's own type (l = symlink),
     /// `%Y` the type behind symlinks (d = directory), NUL-separated names.
     /// </summary>
-    private async Task<DirEntry[]> ListDirAsPtyUserAsync(string resolved, CancellationToken cancellationToken)
+    private async Task<DirEntry[]> ListDirAsPtyUserAsync(string resolved, string? sandboxContainer, CancellationToken cancellationToken)
     {
         const string script =
             "[ -d \"$1\" ] || { echo \"not a directory\" >&2; exit 1; }; " +
             "exec find \"$1\" -mindepth 1 -maxdepth 1 -printf '%y%Y%f\\0'";
-        var psi = CommandPsi("/bin/sh", new[] { "-c", script, "sh", resolved });
+        var psi = CommandPsi("/bin/sh", new[] { "-c", script, "sh", resolved }, sandboxContainer: sandboxContainer);
         var result = await ProcessRunner.RunAsync(psi, null, FsTimeout, MaxExecOutputBytes, cancellationToken);
         if (result.ExitCode != 0 || result.OutputLimitExceeded)
         {
@@ -692,9 +740,9 @@ public sealed class PtyHost
         var resolved = ResolveSessionPath(pty, path);
         try
         {
-            if (RunsAsPtyUser)
+            if (UsesFsHelpers)
             {
-                var psi = CommandPsi("mkdir", new[] { "-p", "--", resolved });
+                var psi = CommandPsi("mkdir", new[] { "-p", "--", resolved }, sandboxContainer: SandboxContainerOf(pty));
                 var result = await ProcessRunner.RunAsync(psi, null, FsTimeout, MaxExecOutputBytes, cancellationToken);
                 return result.ExitCode == 0
                     ? new JsonObject { ["ok"] = true, ["resolved"] = resolved }
@@ -731,7 +779,7 @@ public sealed class PtyHost
         try
         {
             var result = await ProcessRunner.RunAsync(
-                CommandPsi(app, args, workingDir), null, _execTimeout, MaxExecOutputBytes, cancellationToken);
+                CommandPsi(app, args, workingDir, sandboxContainer: SandboxContainerOf(pty)), null, _execTimeout, MaxExecOutputBytes, cancellationToken);
             var stdout = result.StdoutText;
             var error = result.TimedOut
                 ? $"exec timed out after {_execTimeout.TotalSeconds:0}s"
@@ -767,18 +815,49 @@ public sealed class PtyHost
     /// through `setpriv` (same as `exec` and PTY spawn) so files and dirs
     /// land owned by the shell user.
     public bool RunsAsPtyUser => geteuid() == 0 && _ptyUser != "root";
+    /// <summary>fs ops must shell out through the drop-priv/sandbox helper —
+    /// not .NET APIs as the service user — whenever the session identity is
+    /// not the service's own: a root service or a sandboxed session.</summary>
+    public bool UsesFsHelpers => RunsAsPtyUser || _sandbox.Enabled;
     public string PtyUser => _ptyUser;
+    public Sandbox Sandbox => _sandbox;
+
+    /// <summary>The container a session's helpers must `docker exec` into —
+    /// its workspace override, or null for the configured default.</summary>
+    private string? SandboxContainerOf(IPtyConnection pty) =>
+        _sessions.Values.FirstOrDefault(s => ReferenceEquals(s.Pty, pty))?.SandboxContainer;
 
     /// <summary>
-    /// `app args` — wrapped in `setpriv` to run as the PTY user when the
-    /// service runs as root, as-is otherwise.
+    /// `app args` — wrapped in `setpriv`/`sudo`/`docker exec` to run as the
+    /// session identity when it differs from the service uid, as-is otherwise.
     /// </summary>
-    private ProcessStartInfo CommandPsi(string app, IEnumerable<string> args, string? workingDirectory = null, bool stdin = false)
+    private ProcessStartInfo CommandPsi(string app, IEnumerable<string> args, string? workingDirectory = null, bool stdin = false, string? sandboxContainer = null)
     {
-        var runAsUser = RunsAsPtyUser;
+        var argArray = args as string[] ?? args.ToArray();
+        string fileName;
+        IReadOnlyList<string> argv;
+        if (_sandbox.Enabled)
+        {
+            // Stdin stays open (-i): fs helpers like `cat >` are fed piped
+            // input, and docker exec without it would drop it.
+            (fileName, argv) = _sandbox.Wrap(app, argArray,
+                new Sandbox.WrapOptions(Cwd: workingDirectory, Stdin: true, Container: sandboxContainer));
+        }
+        else if (RunsAsPtyUser)
+        {
+            fileName = "setpriv";
+            argv = new[] { "--reuid", _ptyUser, "--regid", _ptyUser, "--init-groups", app }
+                .Concat(argArray).ToArray();
+        }
+        else
+        {
+            fileName = app;
+            argv = argArray;
+        }
+
         var psi = new ProcessStartInfo
         {
-            FileName = runAsUser ? "setpriv" : app,
+            FileName = fileName,
             UseShellExecute = false,
             RedirectStandardInput = stdin,
         };
@@ -786,14 +865,13 @@ public sealed class PtyHost
         {
             psi.WorkingDirectory = workingDirectory;
         }
-        foreach (var a in runAsUser
-            ? new[] { "--reuid", _ptyUser, "--regid", _ptyUser, "--init-groups", app }.Concat(args)
-            : args)
+        foreach (var a in argv)
         {
             psi.ArgumentList.Add(a);
         }
-        psi.Environment["USER"] = _ptyUser;
-        psi.Environment["LOGNAME"] = _ptyUser;
+        var sessionUser = _sandbox.Mode == SandboxMode.User ? _sandbox.User : _ptyUser;
+        psi.Environment["USER"] = sessionUser;
+        psi.Environment["LOGNAME"] = sessionUser;
         // Already absent from the process env (Program.cs); never hand it on.
         psi.Environment.Remove(SessionHostAuth.SecretEnvName);
         return psi;
@@ -801,13 +879,14 @@ public sealed class PtyHost
 
     /// <summary>
     /// Creates the task-state dir. When PTYs run as an unprivileged session
-    /// user (setpriv), the dir must be writable by that user — the state file
-    /// is written by task-state CLI inside the PTY, not by this service.
+    /// user (setpriv) or a sandbox identity, the dir must be writable by
+    /// that user — the state file is written by the task-state CLI inside
+    /// the PTY, not by this service.
     /// </summary>
     public void EnsureStateDir()
     {
         var dir = Directory.CreateDirectory(_stateDir);
-        if (OperatingSystem.IsLinux() && geteuid() == 0 && _ptyUser != "root")
+        if (!OperatingSystem.IsWindows() && (RunsAsPtyUser || _sandbox.Enabled))
         {
             dir.UnixFileMode = UnixFileMode.StickyBit
                 | UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute

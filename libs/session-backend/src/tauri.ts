@@ -109,6 +109,7 @@ export class TauriBackend implements SessionBackend {
       cwd: opts.cwd,
       cols: opts.cols,
       rows: opts.rows,
+      sandboxContainer: opts.sandboxContainer ?? null,
     });
   }
 
@@ -233,6 +234,7 @@ export class TauriBackend implements SessionBackend {
       cwd: opts.cwd ?? null,
       cols: opts.cols,
       rows: opts.rows,
+      sandboxContainer: opts.sandboxContainer ?? null,
     });
   }
 

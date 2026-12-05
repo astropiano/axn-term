@@ -640,7 +640,7 @@ export class RemoteBackend implements SessionBackend {
     });
     const result = await invoke(session, 'createPty', clientId, opts.cols, opts.rows,
       opts.shell ? `exec ${opts.shell}` : undefined, opts.cwd,
-      clientId, undefined, undefined, 'session');
+      clientId, undefined, undefined, 'session', opts.sandboxContainer);
     if (result.ok !== true) {
       const err = new Error(String(result.error ?? 'createPty failed'));
       console.error(`[remote] createPty ${clientId} rejected`, result);
@@ -955,7 +955,7 @@ export class RemoteBackend implements SessionBackend {
         opts.command, opts.cwd,
         // kind=subshell; sessionId = owning session (resolve through the
         // parents chain in case the parent is itself a promoted subshell)
-        this.sessionIdOf(opts.parentId), undefined, undefined, 'subshell');
+        this.sessionIdOf(opts.parentId), undefined, undefined, 'subshell', opts.sandboxContainer);
       if (result.ok !== true) {
         const err = new Error(String(result.error ?? 'createPty failed'));
         console.error(`[remote] createPty ${ptyId} rejected`, result);

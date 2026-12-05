@@ -91,6 +91,15 @@ export interface RepoInfo {
   remote?: string;
 }
 
+/** Per-workspace sandbox overrides — currently just the `docker exec`
+ * target when the host runs in container mode. */
+export interface WorkspaceSandbox {
+  /** Container the workspace's sessions spawn into — overrides the host's
+   * configured `sandbox.container` / `AXN_SANDBOX_CONTAINER`. The container
+   * is user-managed: axn-term execs into it, it never creates one. */
+  container?: string;
+}
+
 export interface Workspace {
   id: string;
   name: string;
@@ -112,6 +121,8 @@ export interface Workspace {
   acpAgent?: string;
   /** Per-plugin state, keyed by plugin `settingsKey`; follows the workspace. */
   pluginState?: Record<string, unknown>;
+  /** Sandbox overrides — set/cleared from the workspace context menu. */
+  sandbox?: WorkspaceSandbox;
 }
 
 /** Which view fills a session's main slot — a shell PTY or an agent (ACP) chat. */
@@ -331,6 +342,12 @@ export interface ShellSession {
    * restored session reopens with the same shell.
    */
   shell?: string;
+  /**
+   * The `docker exec` target the session's PTYs spawned into — stamped from
+   * `workspace.sandbox.container` at spawn so sub-shells inherit the parent's
+   * sandbox even when the workspace override changes later.
+   */
+  sandboxContainer?: string;
   /**
    * Id of the plugin whose `agentInput` agent is running in the session —
    * set from the foreground process or the terminal title. Runtime only.
