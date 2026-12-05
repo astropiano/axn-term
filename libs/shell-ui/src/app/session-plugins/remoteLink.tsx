@@ -1034,6 +1034,8 @@ function RemoteConsoleView({
         <div className="mb-2 text-[13px] text-[var(--text-secondary)]">
           {snap.role === 'viewer' ? (
             <Trans>Viewer{snap.selfViewerId ? ` · ${snap.selfViewerId}` : ''}</Trans>
+          ) : platform.localShell ? (
+            <Trans>Local shell</Trans>
           ) : (
             <Trans>Client — this device connects out only</Trans>
           )}

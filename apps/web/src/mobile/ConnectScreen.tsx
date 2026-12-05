@@ -18,10 +18,13 @@ function deviceName(): string {
  */
 export function ConnectScreen({
   onPaired,
+  onLocal,
   discover = discoverDesktops,
   native = isNative,
 }: {
   onPaired: (server: KnownServer) => void;
+  /** Skip pairing — local shell only (Android; sessions live on-device). */
+  onLocal?: () => void;
   /** Local-network scan (overridable for previews). */
   discover?: () => Promise<AnnouncedDesktop[]>;
   /** Native-only affordances (QR scan, Wi-Fi discovery). */
@@ -188,6 +191,16 @@ export function ConnectScreen({
         <p role="alert" className="rounded-lg border border-[var(--error,#e5534b)]/40 px-3 py-2 text-sm text-[var(--error,#e5534b)]">
           {error}
         </p>
+      ) : null}
+
+      {onLocal ? (
+        <button
+          type="button"
+          onClick={onLocal}
+          className="self-center text-sm text-[var(--text-secondary)] underline decoration-dotted underline-offset-2"
+        >
+          Work locally — no server
+        </button>
       ) : null}
 
       <TailscaleHint />

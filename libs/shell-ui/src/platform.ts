@@ -241,6 +241,12 @@ export interface ShellPlatform {
     status?(hubUrl: string): Promise<RemoteStatus>;
   };
   /**
+   * This device can spawn its own sessions (desktop always can; Android
+   * via the LocalPty plugin). The remote view's "This device" section
+   * uses it to show the real role instead of "connects out only".
+   */
+  localShell?: boolean;
+  /**
    * Local host sidecar ("Share this device") — desktop only. The
    * standalone AxnTerm.Host process serving /ws + /remote + pairing on
    * this machine; absent everywhere else.

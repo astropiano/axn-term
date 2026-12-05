@@ -27,6 +27,13 @@ android {
             ndk { abiFilters 'arm64-v8a' }
         }
     }
+    // Local-shell PTY (src/main/cpp/pty.c via PtyPlugin) — debug keeps the
+    // default ABI set, release is arm64-only like the scanner's libs.
+    externalNativeBuild {
+        cmake {
+            path file('src/main/cpp/CMakeLists.txt')
+        }
+    }
 }
 
 repositories {

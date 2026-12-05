@@ -7,6 +7,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(NsdPlugin.class);
+        registerPlugin(PtyPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

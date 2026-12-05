@@ -8,6 +8,7 @@ import { clearSession, storedRefreshToken } from './session';
 import { DeviceAuthProvider } from './DeviceAuthProvider';
 import { EmbeddedAuthProvider } from './EmbeddedAuthProvider';
 import { ConnectScreen, UnreachableScreen } from './ConnectScreen';
+import { hasLocalShell, LocalAuthProvider } from './localPty';
 import { forgetServer, loadServer, saveServer } from './native';
 import '../styles.css';
 
@@ -69,6 +70,19 @@ async function startViewer(server: KnownServer, endpoint: DiscoveryEndpoint) {
     <StrictMode>
       <SettingsProvider>
         <App AuthProvider={Auth} />
+      </SettingsProvider>
+    </StrictMode>,
+  );
+}
+
+/** Unpaired "Work locally" — no server config; sessions are on-device. */
+async function startLocal() {
+  setServerConfig({ source: 'env', remoteOnly: false, changeServer });
+  const { default: App } = await import('../app/App');
+  root.render(
+    <StrictMode>
+      <SettingsProvider>
+        <App AuthProvider={LocalAuthProvider} />
       </SettingsProvider>
     </StrictMode>,
   );
@@ -138,6 +152,7 @@ function Boot() {
   if (state.kind === 'connect')
     return (
       <ConnectScreen
+        onLocal={hasLocalShell ? () => void startLocal() : undefined}
         onPaired={(server) => {
           saveServer(server);
           resolve(server);
