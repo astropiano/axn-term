@@ -405,7 +405,7 @@ msgstr "既定フォルダーをクリア"
 msgid "Clear filter"
 msgstr "フィルターをクリア"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1038
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1040
 msgid "Client — this device connects out only"
 msgstr "クライアント — このデバイスは外向き接続のみです"
 
@@ -525,7 +525,7 @@ msgstr "{forgeName} に接続"
 msgid "Connect a phone"
 msgstr "スマートフォンを接続"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1059
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1061
 msgid "Connect to a different host"
 msgstr "別のホストに接続"
 
@@ -714,7 +714,7 @@ msgid "Dev workflows"
 msgstr "開発ワークフロー"
 
 #. placeholder {0}: viewers.length
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1102
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1104
 msgid "Devices: {0}"
 msgstr "デバイス: {0}"
 
@@ -1056,7 +1056,7 @@ msgstr "セッションを隠す"
 msgid "Hosting — others can pair and open a shell here"
 msgstr "ホスティング中 — 他のデバイスがペアリングしてここでシェルを開けます"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1045
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1047
 msgid "Hosts"
 msgstr "ホスト"
 
@@ -1241,6 +1241,10 @@ msgstr "読み込み中…"
 msgid "Loading…"
 msgstr "読み込み中…"
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1038
+msgid "Local shell"
+msgstr "ローカルシェル"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:752
 msgid "Log level"
 msgstr "ログレベル"
@@ -1417,7 +1421,7 @@ msgstr "jira 設定のプロジェクトキーに該当するボードが見つ�
 msgid "No boards yet"
 msgstr "ボードはまだありません"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1124
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1126
 msgid "no clients"
 msgstr "クライアントなし"
 
@@ -1595,7 +1599,7 @@ msgstr "実行中のコンテナーのみ表示"
 msgid "Only list running scenarios"
 msgstr "実行中のシナリオのみ表示"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1124
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1126
 msgid "only this device, not viewing a session"
 msgstr "このデバイスのみ、セッションをしていません"
 
@@ -2184,7 +2188,7 @@ msgid "Session summary"
 msgstr "セッションの要約"
 
 #. placeholder {0}: snap.sessionId.includes('/') ? snap.sessionId.slice(snap.sessionId.indexOf('/') + 1) : snap.sessionId
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1081
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1083
 msgid "Session: {0}"
 msgstr "セッション：{0}"
 
@@ -2312,7 +2316,7 @@ msgstr "サインイン…"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:87
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:231
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1091
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1093
 msgid "Sign out"
 msgstr "サインアウト"
 
@@ -2537,7 +2541,7 @@ msgstr "このデバイス"
 msgid "this device is {0} · tokens renew automatically"
 msgstr "このデバイスは {0} · トークンは自動更新されます"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1107
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1109
 msgid "This machine is the host"
 msgstr "このマシンがホストです"
 
