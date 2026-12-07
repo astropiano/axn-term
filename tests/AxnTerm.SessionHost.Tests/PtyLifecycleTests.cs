@@ -56,7 +56,7 @@ public sealed class PtyLifecycleTests : IDisposable
         // The client aborted between upgrade and the `session` message.
         server.Abort();
 
-        await Assert.ThrowsAnyAsync<Exception>(() => service.RunSessionAsync(server, "sleep 60", null, CancellationToken.None));
+        await Assert.ThrowsAnyAsync<Exception>(() => service.RunSessionAsync(server, "sleep 60", null, null, CancellationToken.None));
 
         Assert.Empty(_host.Sessions);
     }
