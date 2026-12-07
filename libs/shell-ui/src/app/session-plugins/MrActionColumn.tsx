@@ -19,6 +19,17 @@ type ForgeState = {
 };
 
 const FORGE_STATE_KEYS = ['glab-mr', 'gh-pr'];
+
+/**
+ * A session a workflow was started on this MR for (the MR-row / `axn-workflow
+ * start` bindings record the MR url in their vars). Independent of the forge
+ * plugins' per-session fetch, which can lag or fail (offline, signed out) and
+ * lists nothing meanwhile — the binding is known the moment the session opens.
+ */
+const boundToMr = (session: ShellSession, url: string): boolean => {
+  const vars = (session.pluginState?.['dev-workflow'] as { vars?: Record<string, unknown> } | undefined)?.vars;
+  return !!vars && Object.values(vars).some((v) => typeof v === 'string' && sameUrl(v, url));
+};
 const sameUrl = (a: string | undefined, b: string) => !!a && a.replace(/\/+$/, '') === b.replace(/\/+$/, '');
 const hasUrl = (items: { mrs?: Array<{ url?: string }>; prs?: Array<{ url?: string }> } | undefined, url: string) =>
   [...(items?.mrs ?? []), ...(items?.prs ?? [])].some((m) => sameUrl(m.url, url));
@@ -27,6 +38,8 @@ const hasUrl = (items: { mrs?: Array<{ url?: string }>; prs?: Array<{ url?: stri
  * Every session working on the MR at `url`, from what glab-mr/gh-pr already
  * fetched per session: the MRs on the session's own branch first, then
  * sessions that have it through a related folder (`pluginState.related`).
+ * Sessions bound to the MR by a dev-workflow start (its url in the binding's
+ * vars) count as own even before that fetch lands.
  * A session is listed once — its own branch wins over a related folder.
  */
 export function sessionsForMr(sessions: ShellSession[], url: string): MrSessionLink[] {
@@ -34,7 +47,7 @@ export function sessionsForMr(sessions: ShellSession[], url: string): MrSessionL
   const related: MrSessionLink[] = [];
   for (const session of sessions) {
     const states = FORGE_STATE_KEYS.map((k) => session.pluginState?.[k] as ForgeState | undefined);
-    if (states.some((st) => hasUrl(st, url))) {
+    if (states.some((st) => hasUrl(st, url)) || boundToMr(session, url)) {
       own.push({ session });
       continue;
     }
