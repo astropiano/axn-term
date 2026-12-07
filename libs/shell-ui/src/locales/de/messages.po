@@ -989,13 +989,13 @@ msgstr "Zur Seite gehen"
 
 #. placeholder {0}: session.name
 #. placeholder {0}: sessions[0]!.label
-#: libs/shell-ui/src/app/session-plugins/MrActionColumn.tsx:124
+#: libs/shell-ui/src/app/session-plugins/MrActionColumn.tsx:137
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:169
 msgid "Go to session {0}"
 msgstr "Zu Session {0} wechseln"
 
 #. placeholder {0}: session.name
-#: libs/shell-ui/src/app/session-plugins/MrActionColumn.tsx:124
+#: libs/shell-ui/src/app/session-plugins/MrActionColumn.tsx:137
 msgid "Go to session {0} — related folder {folder}"
 msgstr "Zu Session {0} wechseln — zugehöriger Ordner {folder}"
 

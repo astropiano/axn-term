@@ -20,6 +20,8 @@ const SESSIONS = [
   s('other', { 'glab-mr': { mrs: [{ url: 'https://gitlab.example.com/ai/acc/-/merge_requests/1' }] } }),
   s('pr', { 'gh-pr': { prs: [{ url: URL622 }] } }),
   s('plain'),
+  s('bound', { 'dev-workflow': { vars: { mr: URL622, mr_iid: '622' } } }),
+  s('bound-other', { 'dev-workflow': { vars: { mr: 'https://gitlab.example.com/ai/acc/-/merge_requests/2' } } }),
 ];
 
 describe('sessionsForMr', () => {
@@ -27,6 +29,7 @@ describe('sessionsForMr', () => {
     expect(sessionsForMr(SESSIONS, URL622).map((l) => [l.session.id, l.folder])).toEqual([
       ['own', undefined],
       ['pr', undefined],
+      ['bound', undefined],
       ['related', '/w/docs'],
     ]);
     expect(sessionsForMr(SESSIONS, 'https://nowhere/1')).toEqual([]);
@@ -57,7 +60,7 @@ describe('MrActionColumn', () => {
     const column = host.querySelector('[data-testid="mr-action-column"]')!;
     expect(column.className).toContain('flex-col');
     const labels = [...column.querySelectorAll('button')].map((b) => b.textContent);
-    expect(labels.slice(0, 3)).toEqual(['session own', 'session pr', 'session related']);
+    expect(labels.slice(0, 4)).toEqual(['session own', 'session pr', 'session bound', 'session related']);
     expect(labels).toContain('Review');
     const related = [...column.querySelectorAll('button')].find((b) => b.textContent === 'session related')!;
     expect(related.className).toContain('border-dashed');
