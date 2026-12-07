@@ -129,6 +129,33 @@ describe('glab-mr: one batched lookup by branch', () => {
     expect(branchQueries(a)).toBe(0); // the sessions themselves ran nothing
   });
 
+  it('asks for at most two projects per query — GitLab refuses a more complex one', async () => {
+    const mk = (id: string, project: string, branch: string) =>
+      live(id, `git@gitlab.example.com:g/${project}.git`, { repo: repo(`/w/${id}`, branch, `git@gitlab.example.com:g/${project}.git`), relatedFolders: [], relatedFolderInfo: {} });
+    const sessions = ['p1', 'p2', 'p3', 'p4', 'p5'].map((p, i) => mk(`s-many-${i}`, p, `feat/${p}`));
+    const queries: string[] = [];
+    runtimeExec = async (cmd) => (queries.push(cmd), reply({ open: { nodes: [] }, merged: { nodes: [] } }));
+    await sync(sessions);
+    expect(queries).toHaveLength(3);
+    for (const q of queries) expect((q.match(/project\(fullPath/g) ?? []).length).toBeLessThanOrEqual(2);
+  });
+
+  it('splits a query GitLab still refuses for complexity, and keeps going', async () => {
+    const mk = (id: string, project: string, branch: string) =>
+      live(id, `git@gitlab.example.com:g/${project}.git`, { repo: repo(`/w/${id}`, branch, `git@gitlab.example.com:g/${project}.git`), relatedFolders: [], relatedFolderInfo: {} });
+    const a = mk('s-split-a', 'pa', 'feat/a');
+    const b = mk('s-split-b', 'pb', 'feat/b');
+    runtimeExec = async (cmd) => {
+      if ((cmd.match(/project\(fullPath/g) ?? []).length > 1) {
+        return JSON.stringify({ errors: [{ message: 'Query has complexity of 351, which exceeds max complexity of 250' }] });
+      }
+      return reply({ open: { nodes: [openMr(1, cmd.includes('feat/a') ? 'feat/a' : 'feat/b')] }, merged: { nodes: [] } });
+    };
+    await sync([a, b]);
+    expect((a.s.pluginState!['glab-mr'] as { mrs: unknown[] }).mrs).toHaveLength(1);
+    expect((b.s.pluginState!['glab-mr'] as { mrs: unknown[] }).mrs).toHaveLength(1);
+  });
+
   it('writes nothing when a later sync finds the same MRs', async () => {
     const a = live('s-noop');
     runtimeExec = async () => reply({ open: { nodes: [openMr(1, 'feat/own')] }, merged: { nodes: [] } });
