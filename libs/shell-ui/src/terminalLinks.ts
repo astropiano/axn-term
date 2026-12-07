@@ -51,6 +51,10 @@ const BORDER_CHARS = '|│┃║┆┇┊┋┤├';
 const LEAD_STRIP_RE = new RegExp(`^[.,;:'"()[\\]{}<>*${BORDER_CHARS}]+`);
 const TAIL_STRIP_RE = new RegExp(`[.,;:'"()[\\]{}<>*@|=${BORDER_CHARS}]+$`);
 const BORDER_RE = new RegExp(`[${BORDER_CHARS}]`);
+// Sentence punctuation after a closing bracket — `(path/to/file.md)?` — is
+// stripped too. Never bare: a URL cut at a line break may legitimately end in
+// `?`/`!`, and the wrapped-URL join slices the stripped token.
+const CLOSER_PUNCT_RE = /(?<=[)\]}>*"'])[?!]+$/;
 
 /** A token that begins a URL — full or a fragment cut at a line break. */
 export const URL_START_RE = /^(?:https?|file):\/\/\S+$/i;
@@ -70,7 +74,11 @@ export function extractLinkTokens(text: string, limit = 64, minLength = 1): Link
   let m: RegExpExecArray | null;
   while ((m = TOKEN_RE.exec(text)) !== null && tokens.length < limit) {
     const lead = LEAD_STRIP_RE.exec(m[0])?.[0].length ?? 0;
-    const token = m[0].replace(LEAD_STRIP_RE, '').replace(TAIL_STRIP_RE, '');
+    const token = m[0]
+      .replace(LEAD_STRIP_RE, '')
+      .replace(TAIL_STRIP_RE, '')
+      .replace(CLOSER_PUNCT_RE, '')
+      .replace(TAIL_STRIP_RE, '');
     if (token.length >= minLength) {
       tokens.push({ start: m.index + lead, token });
     }
