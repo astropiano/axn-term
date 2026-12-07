@@ -431,8 +431,8 @@ msgstr "프로그램의 클립보드 쓰기"
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:495
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:833
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:834
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:377
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:377
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:404
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:404
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1500
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1501
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1951
@@ -719,7 +719,7 @@ msgstr "무시"
 
 #: libs/shell-ui/src/app/session-plugins/docker.tsx:574
 #: libs/shell-ui/src/app/session-plugins/docker.tsx:589
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:341
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:368
 msgid "Docker"
 msgstr "Docker"
 
@@ -873,7 +873,7 @@ msgstr "태그로 필터: {tag}"
 #~ msgid "Filter cards"
 #~ msgstr "카드 필터"
 
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:346
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:373
 msgid "Filter containers…"
 msgstr "컨테이너 필터…"
 
@@ -1540,7 +1540,7 @@ msgstr "같은 Wi-Fi에서는 axn-term 앱이 이 데스크톱을 자동으로 �
 msgid "Only from the focused terminal"
 msgstr "포커스된 터미널에서만"
 
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:352
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:379
 msgid "Only list running containers"
 msgstr "실행 중인 컨테이너만 표시"
 
@@ -1782,8 +1782,8 @@ msgstr "최근 업데이트됨"
 
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:824
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:825
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:372
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:373
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:399
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:400
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1491
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1492
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1942
@@ -1915,6 +1915,10 @@ msgstr "파생 색상으로 되돌리기 ({0})"
 #: libs/shell-ui/src/app/SessionPanel.tsx:905
 msgid "Reset to process name"
 msgstr "프로세스 이름으로 재설정"
+
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:512
+msgid "Restart the whole stack"
+msgstr "전체 스택 다시 시작"
 
 #: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:74
 msgid "Resume"
@@ -2269,6 +2273,10 @@ msgstr "{0} 시작 위치…"
 msgid "Start session with…"
 msgstr "셸 선택하여 세션 시작…"
 
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:504
+msgid "Start the whole stack"
+msgstr "전체 스택 시작"
+
 #: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3667
 msgid "Start workflow…"
 msgstr "워크플로 시작…"
@@ -2290,6 +2298,10 @@ msgstr "상태"
 #: libs/shell-ui/src/app/SettingsModal.tsx:991
 msgid "Status display"
 msgstr "상태 표시"
+
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:517
+msgid "Stop the whole stack"
+msgstr "전체 스택 중지"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:744
 msgid "Stored in ~/.axn-term/config.yaml"

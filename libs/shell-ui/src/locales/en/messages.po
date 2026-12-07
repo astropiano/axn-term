@@ -431,8 +431,8 @@ msgstr "Clipboard writes from programs"
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:495
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:833
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:834
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:377
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:377
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:404
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:404
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1500
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1501
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1951
@@ -719,7 +719,7 @@ msgstr "Dismiss"
 
 #: libs/shell-ui/src/app/session-plugins/docker.tsx:574
 #: libs/shell-ui/src/app/session-plugins/docker.tsx:589
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:341
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:368
 msgid "Docker"
 msgstr "Docker"
 
@@ -873,7 +873,7 @@ msgstr "Filter by tag: {tag}"
 #~ msgid "Filter cards"
 #~ msgstr "Filter cards"
 
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:346
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:373
 msgid "Filter containers…"
 msgstr "Filter containers…"
 
@@ -1540,7 +1540,7 @@ msgstr "On the same Wi-Fi, the axn-term app finds this desktop by itself. Anywhe
 msgid "Only from the focused terminal"
 msgstr "Only from the focused terminal"
 
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:352
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:379
 msgid "Only list running containers"
 msgstr "Only list running containers"
 
@@ -1782,8 +1782,8 @@ msgstr "Recently updated"
 
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:824
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:825
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:372
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:373
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:399
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:400
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1491
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1492
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1942
@@ -1915,6 +1915,10 @@ msgstr "Reset to derived colour ({0})"
 #: libs/shell-ui/src/app/SessionPanel.tsx:905
 msgid "Reset to process name"
 msgstr "Reset to process name"
+
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:512
+msgid "Restart the whole stack"
+msgstr "Restart the whole stack"
 
 #: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:74
 msgid "Resume"
@@ -2270,6 +2274,10 @@ msgstr "Start {0} in…"
 msgid "Start session with…"
 msgstr "Start session with…"
 
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:504
+msgid "Start the whole stack"
+msgstr "Start the whole stack"
+
 #: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3667
 msgid "Start workflow…"
 msgstr "Start workflow…"
@@ -2291,6 +2299,10 @@ msgstr "Status"
 #: libs/shell-ui/src/app/SettingsModal.tsx:991
 msgid "Status display"
 msgstr "Status display"
+
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:517
+msgid "Stop the whole stack"
+msgstr "Stop the whole stack"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:744
 msgid "Stored in ~/.axn-term/config.yaml"

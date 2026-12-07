@@ -191,6 +191,33 @@ export async function runContainerOp(
   void refreshContainers(exec);
 }
 
+/** The ops key of a whole compose stack (container ids never start with it). */
+export const stackOpKey = (project: string) => `stack:${project}`;
+
+const shellQuote = (v: string) => `'${v.replace(/'/g, `'\\''`)}'`;
+
+/**
+ * `docker compose -p <project> start|stop|restart` — a whole stack at once.
+ * Addressed by the project label alone, so it needs no compose file: it acts on
+ * the stack's existing containers, like the per-container buttons do for one.
+ */
+export async function runStackOp(exec: DockerExec, project: string, op: DockerOp['op']): Promise<void> {
+  const key = stackOpKey(project);
+  setOverview({ ...overview, ops: { ...overview.ops, [key]: { op } } });
+  try {
+    await exec(`docker compose -p ${shellQuote(project)} ${op} 2>&1`);
+    const cleared = { ...overview.ops };
+    delete cleared[key];
+    setOverview({ ...overview, ops: cleared });
+  } catch (e) {
+    setOverview({
+      ...overview,
+      ops: { ...overview.ops, [key]: { op, error: e instanceof Error ? e.message : String(e) } },
+    });
+  }
+  void refreshContainers(exec);
+}
+
 // ---------------------------------------------------------------------------
 // View
 // ---------------------------------------------------------------------------
@@ -414,7 +441,8 @@ export function DockerView({
                 tip="containers grouped by their docker compose project" />
             )}
             {groups.projects.map(([project, members]) => (
-              <ProjectGroup key={project} project={project} members={members} Row={Row} />
+              <ProjectGroup key={project} project={project} members={members} Row={Row} op={data.ops[stackOpKey(project)]}
+                onOp={(o) => void runStackOp(exec, project, o)} />
             ))}
             {groups.standalone.length > 0 && (
               <div>
@@ -444,26 +472,61 @@ function SectionHeader({ label, count, tip }: { label: string; count: number; ti
 }
 
 function ProjectGroup({
-  project, members, Row,
+  project, members, Row, op, onOp,
 }: {
   project: string;
   members: DockerContainer[];
   Row: (props: { c: DockerContainer }) => React.ReactNode;
+  op?: DockerOp;
+  onOp: (op: DockerOp['op']) => void;
 }) {
   const isCollapsed = useCollapsedGroup(`docker:${project}`);
   const running = members.filter((c) => c.state === 'running').length;
+  const pending = op !== undefined && !op.error;
+  const spin = (which: DockerOp['op'], icon: React.ReactNode) =>
+    pending && op.op === which ? <Loader2 className="h-3 w-3 animate-spin" /> : icon;
   return (
     <div>
-      <button type="button"
-        onClick={() => toggleCollapsedGroup(`docker:${project}`)}
-        className="flex w-full items-center gap-1 px-2 pb-0.5 pt-1 text-[11px] font-semibold text-[var(--text-secondary)]">
-        {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-        <Layers className="h-3 w-3" data-tip="docker compose project" />
-        {project}
-        <span className={`font-normal ${running > 0 ? 'text-[var(--green)]' : ''}`}>
-          {running}/{members.length}
+      <div className="group/stack flex items-center pr-3">
+        <button type="button"
+          onClick={() => toggleCollapsedGroup(`docker:${project}`)}
+          className="flex min-w-0 flex-1 items-center gap-1 px-2 pb-0.5 pt-1 text-left text-[11px] font-semibold text-[var(--text-secondary)]">
+          {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+          <Layers className="h-3 w-3" data-tip="docker compose project" />
+          <span className="truncate">{project}</span>
+          <span className={`font-normal ${running > 0 ? 'text-[var(--green)]' : ''}`}>
+            {running}/{members.length}
+          </span>
+        </button>
+        <span className="flex shrink-0 items-center gap-0.5">
+          {running < members.length && (
+            <button type="button" aria-label={`start stack ${project}`}
+              data-tip={t`Start the whole stack`} disabled={pending} onClick={() => onOp('start')}
+              className={`${iconBtn} hover:text-[var(--green)]`}>
+              {spin('start', <Play className="h-3 w-3" />)}
+            </button>
+          )}
+          {running > 0 && (
+            <>
+              <button type="button" aria-label={`restart stack ${project}`}
+                data-tip={t`Restart the whole stack`} disabled={pending} onClick={() => onOp('restart')}
+                className={`${iconBtn} hover:text-[var(--text-primary)]`}>
+                {spin('restart', <RotateCw className="h-3 w-3" />)}
+              </button>
+              <button type="button" aria-label={`stop stack ${project}`}
+                data-tip={t`Stop the whole stack`} disabled={pending} onClick={() => onOp('stop')}
+                className={`${iconBtn} hover:text-[var(--red)]`}>
+                {spin('stop', <Square className="h-3 w-3" />)}
+              </button>
+            </>
+          )}
         </span>
-      </button>
+      </div>
+      {op?.error && (
+        <div className="ml-6 break-words pr-3 text-[11px] text-[var(--red)]">
+          stack {op.op} failed: {op.error}
+        </div>
+      )}
       {!isCollapsed && (
         <div className="border-l border-[var(--border)]" style={{ marginLeft: '14px' }}>
           {members.map((c) => <Row key={c.id} c={c} />)}
