@@ -115,18 +115,31 @@ function Row({
         aria-hidden
         className={`absolute left-2 top-[15px] h-1.5 w-1.5 rounded-full ${todo.unread && !done ? 'bg-[var(--accent)]' : 'bg-transparent'}`}
       />
-      {/* Not flex-1: the columns after the title sit right behind it, and the chips right behind those. */}
-      <button type="button" onClick={onOpen} className="flex min-w-0 flex-[0_1_auto] items-start gap-2.5 py-2 text-left focus-visible:outline-none">
+      {/*
+        One grid, so every row has the same column tracks: the title track is as wide
+        as it gets (up to 48rem, less when the window is narrower) whatever the row's
+        text, which keeps status and age in line on any screen width. Not flex-1: the
+        columns stay right behind the title instead of sliding to the far edge.
+      */}
+      <button
+        type="button"
+        onClick={onOpen}
+        className={`grid min-w-0 flex-[0_1_auto] items-start gap-x-2.5 py-2 text-left focus-visible:outline-none ${
+          showRef
+            ? 'grid-cols-[1.25rem_6.5rem_minmax(0,48rem)_8.5rem_4.75rem]'
+            : 'grid-cols-[1.25rem_minmax(0,48rem)_8.5rem_4.75rem]'
+        }`}
+      >
         <span className="mt-0.5 flex h-5 shrink-0 items-center">{todoIcon(todo)}</span>
         {showRef && (
           <span
             data-tip={key}
-            className="w-[6.5rem] shrink-0 truncate font-mono text-[11px] leading-5 text-[var(--text-secondary)]"
+            className="truncate font-mono text-[11px] leading-5 text-[var(--text-secondary)]"
           >
             {key}
           </span>
         )}
-        <span className="flex min-w-0 flex-[0_1_46rem] flex-col gap-0.5">
+        <span className="flex min-w-0 flex-col gap-0.5">
           <span className={`truncate text-[13px] leading-5 ${todo.unread ? 'font-medium text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}>
             {todo.title || t`Untitled`}
           </span>
@@ -152,12 +165,12 @@ function Row({
             </span>
           )}
         </span>
-        {todo.status !== undefined && (
-          <span className="flex h-5 w-[8.5rem] shrink-0 items-center">
+        <span className="flex h-5 items-center">
+          {todo.status !== undefined && (
             <StatusPill status={todo.status} category={todo.category} color={todo.status ? statusColor?.(todo.status, todo.category) : undefined} />
-          </span>
-        )}
-        <span className="w-[4.75rem] shrink-0 whitespace-nowrap text-right text-[11px] leading-5 tabular-nums text-[var(--text-tertiary)]">{shortAge(todo.updatedAt)}</span>
+          )}
+        </span>
+        <span className="whitespace-nowrap text-right text-[11px] leading-5 tabular-nums text-[var(--text-tertiary)]">{shortAge(todo.updatedAt)}</span>
       </button>
       {reserveSessions && (
         <span className="mt-2 flex h-5 w-9 shrink-0 items-center justify-center">

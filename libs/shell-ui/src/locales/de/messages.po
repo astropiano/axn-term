@@ -990,7 +990,7 @@ msgstr "Zur Seite gehen"
 #. placeholder {0}: session.name
 #. placeholder {0}: sessions[0]!.label
 #: libs/shell-ui/src/app/session-plugins/MrActionColumn.tsx:137
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:169
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:182
 msgid "Go to session {0}"
 msgstr "Zu Session {0} wechseln"
 
@@ -1068,7 +1068,7 @@ msgstr "Posteingang"
 msgid "Inbox filter"
 msgstr "Posteingangsfilter"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:275
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:288
 msgid "Inbox zero"
 msgstr "Posteingang leer"
 
@@ -1233,8 +1233,8 @@ msgstr "{0} als erledigt markieren?"
 msgid "Mark all done"
 msgstr "Alle erledigt"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:182
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:182
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:195
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:195
 msgid "Mark done"
 msgstr "Erledigt"
 
@@ -1445,7 +1445,7 @@ msgstr "Noch keine Tags – oben eines eingeben."
 #~ msgid "No tags yet."
 #~ msgstr "Noch keine Tags."
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:282
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:295
 msgid "No to-do matches this filter."
 msgstr "Kein To-do passt zu diesem Filter."
 
@@ -1497,11 +1497,11 @@ msgstr "Nicht angemeldet"
 msgid "not yet"
 msgstr "noch nicht"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:275
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:288
 msgid "Nothing here"
 msgstr "Nichts hier"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:281
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:294
 msgid "Nothing is in progress, and no session works on a to-do."
 msgstr "Nichts ist in Arbeit, und keine Sitzung arbeitet an einer Aufgabe."
 
@@ -1591,8 +1591,8 @@ msgstr "In {0} öffnen"
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:202
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:211
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:211
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:177
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:177
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:190
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:190
 msgid "Open in browser"
 msgstr "Im Browser öffnen"
 
@@ -1971,7 +1971,7 @@ msgstr "Review"
 msgid "Review requested"
 msgstr "Review angefordert"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:279
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:292
 msgid "Review requests, assignments and mentions land here."
 msgstr "Review-Anfragen, Zuweisungen und Erwähnungen landen hier."
 
@@ -2527,7 +2527,7 @@ msgstr "nicht erfüllt, Plugin deaktiviert"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:51
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:224
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:131
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:144
 #: libs/shell-ui/src/app/session-plugins/tracker/ListView.tsx:48
 msgid "Untitled"
 msgstr "Ohne Titel"

@@ -990,7 +990,7 @@ msgstr "ページへ移動"
 #. placeholder {0}: session.name
 #. placeholder {0}: sessions[0]!.label
 #: libs/shell-ui/src/app/session-plugins/MrActionColumn.tsx:137
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:169
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:182
 msgid "Go to session {0}"
 msgstr "セッション {0} へ移動"
 
@@ -1068,7 +1068,7 @@ msgstr "受信箱"
 msgid "Inbox filter"
 msgstr "受信箱フィルター"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:275
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:288
 msgid "Inbox zero"
 msgstr "受信箱は空です"
 
@@ -1233,8 +1233,8 @@ msgstr "{0} 件を完了にしますか?"
 msgid "Mark all done"
 msgstr "すべて完了にする"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:182
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:182
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:195
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:195
 msgid "Mark done"
 msgstr "完了にする"
 
@@ -1445,7 +1445,7 @@ msgstr "タグはまだありません — 上に入力してください。"
 #~ msgid "No tags yet."
 #~ msgstr "まだタグはありません。"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:282
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:295
 msgid "No to-do matches this filter."
 msgstr "このフィルターに一致するTo-doはありません。"
 
@@ -1497,11 +1497,11 @@ msgstr "未サインイン"
 msgid "not yet"
 msgstr "まだ"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:275
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:288
 msgid "Nothing here"
 msgstr "何もありません"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:281
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:294
 msgid "Nothing is in progress, and no session works on a to-do."
 msgstr "進行中のものも、作業中のセッションもありません。"
 
@@ -1591,8 +1591,8 @@ msgstr "{0}で開く"
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:202
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:211
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:211
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:177
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:177
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:190
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:190
 msgid "Open in browser"
 msgstr "ブラウザで開く"
 
@@ -1971,7 +1971,7 @@ msgstr "レビュー"
 msgid "Review requested"
 msgstr "レビュー依頼"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:279
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:292
 msgid "Review requests, assignments and mentions land here."
 msgstr "レビュー依頼、割り当て、メンションがここに届きます。"
 
@@ -2527,7 +2527,7 @@ msgstr "未充足、プラグイン無効"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:51
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:224
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:131
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:144
 #: libs/shell-ui/src/app/session-plugins/tracker/ListView.tsx:48
 msgid "Untitled"
 msgstr "無題"
