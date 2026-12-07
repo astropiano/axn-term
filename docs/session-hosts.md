@@ -108,6 +108,41 @@ reattached — the user-facing "re-apply my environment" trigger. Spawns are
 serialized per user in the gateway (StrictMode double-mounts race
 otherwise).
 
+## Session sandboxing
+
+Session PTYs, `exec` and the fs-* helpers can be confined behind a sandbox
+(`Sandbox` in `apps/session-host/Sandbox.cs`; `sandbox.rs` on desktop —
+both rewrite the spawned command, the PTY/fs layers never know):
+
+- `AXN_SANDBOX_MODE=user` (desktop: `sandbox.mode: user` in config.yaml) —
+  every spawn drops to `AXN_SANDBOX_USER` (default `axn-agent`): `setpriv`
+  when the service is root, `sudo -n -H -u` otherwise (needs a NOPASSWD
+  sudoers rule; the repo must be writable by that user, e.g. an ACL grant).
+  Unix only — not on Windows.
+- `AXN_SANDBOX_MODE=container` — every spawn becomes
+  `docker exec [-it] -w <cwd> -e … <AXN_SANDBOX_CONTAINER> <cmd>`; mount the
+  repo (and the state dir) at the same absolute path inside so resolved
+  paths stay valid. PTY env crosses as `-e` pairs (a docker exec'd process
+  never sees the client's env). Live cwd/foreground-process probes degrade:
+  the registered pid is the docker client.
+- `AXN_SANDBOX_ROOTS=a:b` — extra fs/exec path roots; the broker rejects
+  resolved paths outside roots (default: session cwd + state dir) because
+  fs-* ops bypass the kernel boundary (they run in the host process).
+  Desktop fs access is already bounded by the fs-plugin scope;
+  `plugin_exec` is deliberately unwrapped (plugins need host tools).
+
+Container mode also takes a per-spawn override: `?container=<name>` on the
+`/ws` handshake and a trailing `sandboxContainer` arg on the Ramphastos
+`createPty` command (desktop: `sandbox_container` on `create_session`/
+`create_subshell` — a sub-shell inherits its parent's when not given). That
+is how workspaces pin sessions to their own container: the workspace's
+context menu → "Sandbox container…" stores `sandbox.container` on the
+workspace in `state.json`, the shell stamps it onto a session at spawn, and
+every later PTY/exec/fs helper of that session `docker exec`s into it
+(falling back to `sandbox.container`/`AXN_SANDBOX_CONTAINER`). The container
+is user-managed — axn-term only execs into it, it never creates one; a
+named-but-not-running container fails that session's spawn.
+
 ## The `/ws` protocol
 
 Raw PTY frames plus JSON control messages: `resize`, `fs-read`, `fs-write`,
