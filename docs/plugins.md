@@ -639,7 +639,9 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   setup. Views: Inbox (reason
   filters, mark done), Board (drag between columns, optimistic with revert),
   and an issue drawer (markdown body, comments, comment composer, state
-  changes, assign me, Start worktree via the worktrees plugin, sessions
+  changes, assign me, the buttons plugins offer on the ticket (Start worktree from
+  the worktrees plugin, one per matching dev-workflow `kind: ticket`
+  workflow — absent when that plugin is off), sessions
   working on the item from branch/name refs, a Status picker that moves the
   card). Rail badge = unread to-dos. Boards load every item: providers page
   to the end and report each page (`loadBoard(…, onProgress)`), so a large

@@ -368,19 +368,25 @@ export function TrackerView({
   };
 
   const shownItem = detail.data?.item ?? selected?.item;
-  const startWorktree = () => {
-    if (!shownItem) return;
-    const origin = selectedSessionId ?? sessions[0]?.id;
-    const action = textTargetActions(
-      { kind: 'ticket', key: worktreeKey(shownItem), url: shownItem.url, source: 'tracker', summary: shownItem.title },
-      origin,
-    ).find((a) => a.id === 'start-worktree');
-    if (!action) {
-      setBanner(t`Enable the worktrees plugin and open a session to start a worktree.`);
-      return;
-    }
-    void action.run();
-  };
+  // Buttons the enabled plugins offer on this ticket — "Start worktree" from the
+  // worktrees plugin, one per matching dev-workflow workflow. A disabled plugin
+  // contributes none, so its button is simply absent.
+  const ticketActions =
+    shownItem && sessions.length > 0
+      ? textTargetActions(
+          {
+            kind: 'ticket',
+            key: worktreeKey(shownItem),
+            url: shownItem.url,
+            source: provider.id,
+            summary: shownItem.title,
+            type: shownItem.type,
+            category: shownItem.category,
+            project: shownItem.project,
+          },
+          selectedSessionId ?? sessions[0]?.id,
+        )
+      : [];
   const sessionsOf = shownItem ? (linked.get(shownItem.key) ?? []) : [];
 
   const unreadCount = (todos.data ?? []).filter((x) => x.unread).length;
@@ -689,7 +695,7 @@ export function TrackerView({
             actions={{
               onBrowser: openExternal,
               onCopy: (text) => void shellServices()?.copyText(text),
-              onStartWorktree: sessions.length > 0 ? startWorktree : undefined,
+              ticketActions,
               onAssign: provider.assignMe ? (assign) => run('assign', () => provider.assignMe!(selected.key, assign, settings))() : undefined,
               onTransition: provider.transition ? (id) => run('transition', () => provider.transition!(selected.key, id, settings))() : undefined,
               board:
