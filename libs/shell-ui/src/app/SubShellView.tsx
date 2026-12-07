@@ -228,6 +228,9 @@ export function SubShellView({
         command: subShellSpawnCommand(current),
         shell: settings.defaultShell?.trim() || undefined,
         cwd: current.cwd ?? undefined,
+        // The session's sandbox container — the parent's spawn-time stamp;
+        // stateless transports need it explicitly (desktop inherits anyway).
+        sandboxContainer: sessionRef.current.sandboxContainer,
         cols: t.cols,
         rows: t.rows,
       }) ?? Promise.resolve(false);

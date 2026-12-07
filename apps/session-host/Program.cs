@@ -88,10 +88,12 @@ app.Map("/ws", async (HttpContext context, SessionHostService sessions, ILogger<
     using var socket = await context.WebSockets.AcceptWebSocketAsync();
     try
     {
-        // `?cmd=`/`?cwd=` spawn a sub-shell PTY (`sh -c <cmd>` in `cwd`).
+        // `?cmd=`/`?cwd=` spawn a sub-shell PTY (`sh -c <cmd>` in `cwd`);
+        // `?container=` is a workspace's sandbox container override.
         var cmd = context.Request.Query["cmd"].FirstOrDefault();
         var cwd = context.Request.Query["cwd"].FirstOrDefault();
-        await sessions.RunSessionAsync(socket, cmd, cwd, context.RequestAborted);
+        var container = context.Request.Query["container"].FirstOrDefault();
+        await sessions.RunSessionAsync(socket, cmd, cwd, container, context.RequestAborted);
     }
     catch (Exception ex)
     {
