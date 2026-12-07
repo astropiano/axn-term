@@ -138,6 +138,35 @@ describe('InboxView reasons', () => {
   });
 });
 
+describe('InboxView columns', () => {
+  it('gives every row the same column tracks and the same five cells, whatever its text or status', () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    const rows = [
+      todo('A-1', { title: 'Short', status: 'Integrated' }),
+      todo('A-2', { title: 'A very long title '.repeat(12), status: 'In Progress' }),
+      todo('A-3', { title: 'No status', status: undefined }),
+    ];
+    act(() =>
+      root.render(
+        <I18nProvider i18n={i18n}>
+          <SettingsProvider>
+            <InboxView todos={rows} filter="all" text="" doneIds={new Set()} canDone={false} onOpen={() => {}} onDone={() => {}} onBrowser={() => {}} />
+          </SettingsProvider>
+        </I18nProvider>,
+      ),
+    );
+    const grids = [...host.querySelectorAll('li > button')];
+    expect(grids).toHaveLength(3);
+    // identical definite tracks (title up to 48rem, status 8.5rem, age 4.75rem) → columns line up
+    expect(new Set(grids.map((g) => [...g.classList].find((c) => c.startsWith('grid-cols-')))).size).toBe(1);
+    for (const g of grids) expect(g.children).toHaveLength(5);
+    act(() => root.unmount());
+    host.remove();
+  });
+});
+
 describe('InboxView', () => {
   let root: Root | undefined;
   let host: HTMLDivElement | undefined;

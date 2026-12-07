@@ -990,7 +990,7 @@ msgstr "跳转到页面"
 #. placeholder {0}: session.name
 #. placeholder {0}: sessions[0]!.label
 #: libs/shell-ui/src/app/session-plugins/MrActionColumn.tsx:137
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:169
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:182
 msgid "Go to session {0}"
 msgstr "转到会话 {0}"
 
@@ -1068,7 +1068,7 @@ msgstr "收件箱"
 msgid "Inbox filter"
 msgstr "收件箱筛选"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:275
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:288
 msgid "Inbox zero"
 msgstr "收件箱已清空"
 
@@ -1233,8 +1233,8 @@ msgstr "将 {0} 项标记为完成?"
 msgid "Mark all done"
 msgstr "全部标记完成"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:182
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:182
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:195
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:195
 msgid "Mark done"
 msgstr "标为完成"
 
@@ -1445,7 +1445,7 @@ msgstr "还没有标签 — 请在上方输入。"
 #~ msgid "No tags yet."
 #~ msgstr "还没有标签。"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:282
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:295
 msgid "No to-do matches this filter."
 msgstr "没有符合此筛选的待办。"
 
@@ -1497,11 +1497,11 @@ msgstr "未登录"
 msgid "not yet"
 msgstr "尚未"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:275
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:288
 msgid "Nothing here"
 msgstr "这里什么都没有"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:281
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:294
 msgid "Nothing is in progress, and no session works on a to-do."
 msgstr "没有进行中的事项，也没有会话在处理待办。"
 
@@ -1591,8 +1591,8 @@ msgstr "在 {0} 中打开"
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:202
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:211
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:211
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:177
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:177
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:190
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:190
 msgid "Open in browser"
 msgstr "在浏览器中打开"
 
@@ -1971,7 +1971,7 @@ msgstr "评审"
 msgid "Review requested"
 msgstr "请求审阅"
 
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:279
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:292
 msgid "Review requests, assignments and mentions land here."
 msgstr "评审请求、分配和提及会出现在这里。"
 
@@ -2527,7 +2527,7 @@ msgstr "未满足，插件已禁用"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:51
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:224
-#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:131
+#: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:144
 #: libs/shell-ui/src/app/session-plugins/tracker/ListView.tsx:48
 msgid "Untitled"
 msgstr "无标题"
