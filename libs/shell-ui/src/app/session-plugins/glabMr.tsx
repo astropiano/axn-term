@@ -1,5 +1,6 @@
 import { t } from '@lingui/core/macro';
 import { Plural } from '@lingui/react/macro';
+import { axnLog } from '../log';
 import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { PublishPanelStatus } from '../PanelStatusSection';
 import { ghostButtonClass } from '../chromeStyles';
@@ -536,8 +537,13 @@ interface RawMergedMr {
 const lookupKey = (host: string | undefined, project: string, branch: string) => `${host ?? ''}|${project}@${branch}`;
 const targetKey = (t: BranchTarget) => lookupKey(t.host, t.project, t.branch);
 
-/** Projects per query — keeps each under GitLab's complexity limit. */
-const BRANCH_QUERY_PROJECTS = 8;
+/**
+ * Projects per query. GitLab refuses a query over a complexity of 250 and each
+ * project here costs ~117 (measured on gitlab.com-style instances: 2 pass at
+ * 234, 3 fail at 351) — 8 made every query fail, so no session ever got its MRs.
+ * A chunk that is still refused is split (see `runBranchChunk`).
+ */
+const BRANCH_QUERY_PROJECTS = 2;
 
 interface BranchMrData {
   open: Map<string, RawGqlMr[]>;
@@ -563,7 +569,7 @@ async function fetchBranchMrData(exec: (command: string) => Promise<string>, tar
       jobs.push({ host, chunk: entries.slice(i, i + BRANCH_QUERY_PROJECTS) });
     }
   }
-  await mapLimit(jobs, 2, async ({ host, chunk }) => {
+  const runBranchChunk = async (host: string | undefined, chunk: { project: string; branches: string[] }[]): Promise<void> => {
     try {
       type Gql = { open?: { nodes?: RawGqlMr[] }; merged?: { nodes?: RawMergedMr[] } } | null;
       const out = parseGraphql<Record<string, Gql>>(await exec(branchMrsCommand(host, chunk)));
@@ -590,11 +596,20 @@ async function fetchBranchMrData(exec: (command: string) => Promise<string>, tar
           );
         }
       });
-    } catch {
-      // glab missing, signed out, network — leave the previous state untouched.
+    } catch (e) {
+      // A query over GitLab's complexity limit is refused whole: ask for each half instead.
+      if (chunk.length > 1 && /complexity/i.test(String(e))) {
+        const half = Math.ceil(chunk.length / 2);
+        await runBranchChunk(host, chunk.slice(0, half));
+        await runBranchChunk(host, chunk.slice(half));
+        return;
+      }
+      // glab missing, signed out, network — leave the previous state untouched, but say so.
+      axnLog('warn', 'glab-mr', `branch MR lookup failed for ${chunk.map((c) => c.project).join(', ')}: ${String(e).slice(0, 200)}`);
       for (const { project, branches } of chunk) for (const branch of branches) data.failed.add(lookupKey(host, project, branch));
     }
-  });
+  };
+  await mapLimit(jobs, 2, ({ host, chunk }) => runBranchChunk(host, chunk));
   return data;
 }
 
