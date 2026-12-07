@@ -210,7 +210,11 @@ string or a list, case-insensitive; a fact the ticket does not carry —
 a key seen in terminal text — fails a condition on it). The button binds
 the workflow in the session the click came from with the ticket key in the
 var, then enters the start state (what `axn-workflow start <wf> <key>`
-does); a session already bound to another workflow refuses.
+does); a session already bound to another workflow refuses. With
+`worktree: true` on the workflow it instead does what "Start worktree"
+does — picks the repo, creates or reuses the ticket's worktree — and binds
+the workflow in a new session there (the clicking session is untouched);
+the button is hidden while the worktrees plugin is off.
 
 ```yaml
 workflows:

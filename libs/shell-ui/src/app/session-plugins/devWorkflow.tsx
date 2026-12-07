@@ -41,6 +41,8 @@ import {
   normPath,
   prepareTicketWorktree,
   resolveMainCheckout,
+  ticketWorktreeFor,
+  worktreesPlugin,
   ticketRepoCandidates,
   ticketWorktreeScript,
   worktreeBranchFor,
@@ -49,6 +51,7 @@ import {
 
 // Moved to the worktrees plugin (one worktree convention); re-exported for importers.
 export { mainCheckoutOf, ticketWorktreeScript };
+import { isPluginEnabled } from './plugin';
 import type {
   PluginApi,
   PluginCommand,
@@ -225,6 +228,13 @@ export interface WorkflowDef {
    * when it finds nothing.
    */
   clone?: 'first' | 'session';
+  /**
+   * Started from a ticket button: first create/reuse the ticket's worktree
+   * (the worktrees plugin's "Start worktree") and bind the workflow in a new
+   * session there, instead of in the clicking session. Needs the worktrees
+   * plugin; the button is hidden while it is off.
+   */
+  worktree?: boolean;
   /** Optional workflow-card content. Unlisted sections use the default card. */
   card?: WorkflowCardField[];
   /** Runnable actions per state — several named actions may share one state. */
@@ -569,6 +579,7 @@ export function parseWorkflows(settings: unknown): WorkflowDef[] {
       })(),
       transitions: Object.keys(transitions).length > 0 ? transitions : undefined,
       clone: w.clone === 'session' ? 'session' : undefined,
+      worktree: w.worktree === true ? true : undefined,
       card: card && card.length > 0 ? card : undefined,
       tickets: parseWorkflowTickets(w.tickets, states),
       steps,
@@ -3734,16 +3745,38 @@ export const devWorkflowPlugin: SessionViewPlugin = {
   targetActions: (target, tctx) =>
     target.kind !== 'ticket'
       ? []
-      : ticketStartWorkflows(tctx.pluginSettings, target).map((def) => ({
+      : ticketStartWorkflows(tctx.pluginSettings, target)
+          // `worktree: true` needs the worktrees plugin — without it the button is absent, not broken
+          .filter((def) => !def.worktree || isPluginEnabled(worktreesPlugin, tctx.settings))
+          .map((def) => ({
           id: `start-workflow:${def.id}`,
           label: def.title,
-          tip: `${def.title}: start this workflow on ${target.key} in the current session`,
+          tip: def.worktree
+            ? `${def.title}: open ${target.key}'s worktree in a new session and start this workflow there`
+            : `${def.title}: start this workflow on ${target.key} in the current session`,
           icon: <Workflow className="h-3 w-3" />,
           run: async () => {
             const ctx = tctx.api();
             const spec = ticketVarOf(def);
             if (!ctx || !spec) return;
             const fail = (message: string) => ctx.setBanner({ level: 'error', message: `${target.key}: ${message}` });
+            if (def.worktree) {
+              const got = await ticketWorktreeFor(target, tctx, ctx, (tctx.settings['worktrees'] ?? {}) as never);
+              if (!got) return;
+              const dir = normPath(got.prepared.dir);
+              const open = tctx.sessions.find((s) => normPath(s.repo?.root ?? s.cwd) === dir);
+              if (open) {
+                tctx.selectSession(open.id);
+                return;
+              }
+              // adopted by `onSessionOpen`, which binds and enters the start state
+              pendingReviews.set(dir, {
+                workflow: def.id,
+                vars: expandVars(def, { [spec.key]: target.key }, { worktree: dir, branch: got.prepared.branch }),
+              });
+              ctx.openSession(dir, `${target.key} ${got.summary ?? ''}`.trim().slice(0, 80));
+              return;
+            }
             const running = bindingOf(ctx).workflow;
             if (running && running !== def.id) {
               fail(`this session already runs workflow '${running}'`);

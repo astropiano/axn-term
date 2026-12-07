@@ -2406,3 +2406,29 @@ describe('ticketStartWorkflows', () => {
     expect(ticketConditionMet(undefined, {})).toBe(true);
   });
 });
+
+describe('ticket buttons: worktree option', () => {
+  const pluginSettings = {
+    workflows: {
+      inPlace: { title: 'In place', states: ['a'], vars: { ticket: { kind: 'ticket', required: true } } },
+      isolated: { title: 'Isolated', worktree: true, states: ['a'], vars: { ticket: { kind: 'ticket', required: true } } },
+    },
+  };
+  const target = { kind: 'ticket' as const, key: 'AIACC-1', source: 'jira' };
+  const labels = (settings: Record<string, Record<string, unknown>>) =>
+    devWorkflowPlugin
+      .targetActions!(target, { pluginSettings, settings, sessions: [], api: () => undefined, selectSession: () => {} } as never)
+      .map((a) => a.label);
+
+  it('parses worktree: true', () => {
+    expect(parseWorkflows(pluginSettings).map((d) => [d.id, d.worktree])).toEqual([
+      ['inPlace', undefined],
+      ['isolated', true],
+    ]);
+  });
+
+  it('hides a worktree workflow while the worktrees plugin is off, keeps the in-place one', () => {
+    expect(labels({})).toEqual(['In place']);
+    expect(labels({ worktrees: { enabled: true } })).toEqual(['In place', 'Isolated']);
+  });
+});

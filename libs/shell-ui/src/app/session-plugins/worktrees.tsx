@@ -390,36 +390,9 @@ export async function prepareTicketWorktree(
 async function startTicketWorktree(target: TicketTarget, tctx: TargetActionContext): Promise<void> {
   const origin = tctx.api();
   if (!origin) return;
-  const fail = (message: string) =>
-    origin.setBanner({ level: 'error', message: `${target.key}: ${message}` });
-  const own = (tctx.pluginSettings ?? {}) as WorktreesSettings;
-  let candidates = await ticketRepoCandidates(origin, tctx.sessions, tctx.settings);
-  const originRoot = origin.getSession().repo?.root;
-  if (originRoot) {
-    const main = normPath(await resolveMainCheckout(origin, originRoot));
-    candidates = [main, ...candidates.filter((c) => c !== main)];
-  }
-  if (candidates.length === 0) {
-    fail('no local repo found — open a session in the repo, or set repo-roots on glab-mr/gh-pr');
-    return;
-  }
-  const root =
-    candidates.length === 1
-      ? candidates[0]
-      : await pickFromList({
-          title: t`Start ${target.key} in…`,
-          placeholder: t`Repository`,
-          items: candidates.map((p) => ({ key: p, label: p.split('/').pop() ?? p, detail: p })),
-        });
-  if (!root) return;
-  const summary = target.summary ?? (await target.resolveSummary?.().catch(() => undefined));
-  let prepared: Awaited<ReturnType<typeof prepareTicketWorktree>>;
-  try {
-    prepared = await prepareTicketWorktree(origin, root, { key: target.key, summary }, own);
-  } catch (e) {
-    fail(`worktree failed: ${String(e).split('\n')[0].slice(0, 200)}`);
-    return;
-  }
+  const got = await ticketWorktreeFor(target, tctx, origin, (tctx.pluginSettings ?? {}) as WorktreesSettings);
+  if (!got) return;
+  const { root, prepared, summary } = got;
   const open = tctx.sessions.find(
     (s) => normPath(s.repo?.root ?? s.cwd) === normPath(prepared.dir),
   );
@@ -429,6 +402,50 @@ async function startTicketWorktree(target: TicketTarget, tctx: TargetActionConte
   }
   pendingWorktrees.set(normPath(prepared.dir), { repoRoot: root, branch: prepared.branch });
   origin.openSession(prepared.dir, `${target.key} ${summary ?? ''}`.trim().slice(0, 80));
+}
+
+/**
+ * Pick the main checkout for ticket `target` (the origin session's repo first,
+ * a picker when several) and reuse or create its worktree there. Reports a
+ * failure as a banner on `origin` and returns undefined (also when the picker
+ * is dismissed). Shared by "Start worktree" and workflows with `worktree: true`.
+ */
+export async function ticketWorktreeFor(
+  target: TicketTarget,
+  tctx: TargetActionContext,
+  origin: NonNullable<ReturnType<TargetActionContext['api']>>,
+  own: WorktreesSettings,
+): Promise<{ root: string; prepared: Awaited<ReturnType<typeof prepareTicketWorktree>>; summary?: string } | undefined> {
+  const fail = (message: string) =>
+    origin.setBanner({ level: 'error', message: `${target.key}: ${message}` });
+  let candidates = await ticketRepoCandidates(origin, tctx.sessions, tctx.settings);
+  const originRoot = origin.getSession().repo?.root;
+  if (originRoot) {
+    const main = normPath(await resolveMainCheckout(origin, originRoot));
+    candidates = [main, ...candidates.filter((c) => c !== main)];
+  }
+  if (candidates.length === 0) {
+    fail('no local repo found — open a session in the repo, or set repo-roots on glab-mr/gh-pr');
+    return undefined;
+  }
+  const root =
+    candidates.length === 1
+      ? candidates[0]
+      : await pickFromList({
+          title: t`Start ${target.key} in…`,
+          placeholder: t`Repository`,
+          items: candidates.map((p) => ({ key: p, label: p.split('/').pop() ?? p, detail: p })),
+        });
+  if (!root) return undefined;
+  const summary = target.summary ?? (await target.resolveSummary?.().catch(() => undefined));
+  let prepared: Awaited<ReturnType<typeof prepareTicketWorktree>>;
+  try {
+    prepared = await prepareTicketWorktree(origin, root, { key: target.key, summary }, own);
+  } catch (e) {
+    fail(`worktree failed: ${String(e).split('\n')[0].slice(0, 200)}`);
+    return undefined;
+  }
+  return { root, prepared, summary };
 }
 
 function stateOf(ctx: Ctx): WorktreeState {

@@ -55,7 +55,7 @@ msgstr "{0} actieve {1} worden beëindigd"
 msgid "{0} sessions selected"
 msgstr "{0} sessies geselecteerd"
 
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:764
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:781
 msgid "{agent} is running in the main checkout — isolate it in a worktree?"
 msgstr "{agent} draait in de hoofd-checkout — isoleren in een worktree?"
 
@@ -335,7 +335,7 @@ msgid "Cancel"
 msgstr "Annuleren"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3160
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3171
 msgid "Cannot move from {0} to {state}"
 msgstr "Verplaatsen van {0} naar {state} is niet mogelijk"
 
@@ -631,7 +631,7 @@ msgstr "Kan agentopdracht \"{command}\" niet starten."
 msgid "Create a project on GitHub — its status field becomes the board's columns. Pick the field under status-field in the gh-issues settings."
 msgstr "Maak een project op GitHub — het statusveld wordt de kolommen van het bord. Kies het veld onder status-field in de gh-issues-instellingen."
 
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:542
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:559
 msgid "Create or reuse this ticket's worktree and open a session in it"
 msgstr "Worktree van dit ticket aanmaken of hergebruiken en er een sessie in openen"
 
@@ -677,7 +677,7 @@ msgid "Default shell"
 msgstr "Standaard-shell"
 
 #. placeholder {0}: wt.branch
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:790
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:807
 msgid "Delete {0}"
 msgstr "{0} verwijderen"
 
@@ -695,7 +695,7 @@ msgstr "Workspace verwijderen"
 msgid "Delete workspace “{0}”?"
 msgstr "Workspace “{0}” verwijderen?"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3015
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3026
 msgid "Dev workflows"
 msgstr "Dev-workflows"
 
@@ -723,7 +723,7 @@ msgstr "Negeren"
 msgid "Docker"
 msgstr "Docker"
 
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:766
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:783
 msgid "Don't ask again"
 msgstr "Niet opnieuw vragen"
 
@@ -732,7 +732,7 @@ msgid "done"
 msgstr "klaar"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3159
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3170
 msgid "Drop here to move from {0} to {state}"
 msgstr "Hier neerzetten om van {0} naar {state} te verplaatsen"
 
@@ -953,7 +953,7 @@ msgstr "Lettergrootte (px)"
 msgid "For launchers such as the MR dashboard: `axn-term command axn-session create … --command`. Any program running as you can then start a command here, as with agterm."
 msgstr "Voor starters zoals het MR-dashboard: `axn-term command axn-session create … --command`. Elk programma dat onder jouw gebruiker draait, kan dan hier een opdracht starten, net als bij agterm."
 
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:781
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:798
 msgid "Force remove"
 msgstr "Geforceerd verwijderen"
 
@@ -1356,7 +1356,7 @@ msgstr "Nieuwe workspace „{name}“ in dit venster"
 #~ msgid "New workspace “{trimmed}” in this window"
 #~ msgstr "Nieuwe workspace „{trimmed}“ in dit venster"
 
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:765
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:782
 msgid "New worktree session"
 msgstr "Nieuwe worktree-sessie"
 
@@ -1865,7 +1865,7 @@ msgstr "Icoon verwijderen"
 msgid "Remove related folder"
 msgstr "Gerelateerde map verwijderen"
 
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:682
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:699
 msgid "Remove worktree"
 msgstr "Worktree verwijderen"
 
@@ -1890,7 +1890,7 @@ msgid "Render session summaries (set via axn-session-summary)"
 msgstr "Sessiesamenvattingen tonen (via axn-session-summary)"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:493
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:411
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:436
 msgid "Repository"
 msgstr "Repository"
 
@@ -1979,7 +1979,7 @@ msgstr "Reviewverzoeken, toewijzingen en vermeldingen komen hier binnen."
 msgid "Review required"
 msgstr "Review vereist"
 
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:678
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:695
 msgid "Review worktree changes"
 msgstr "Worktree-wijzigingen bekijken"
 
@@ -2263,7 +2263,7 @@ msgid "Sort: oldest first"
 msgstr "Sorteren: oudste eerst"
 
 #. placeholder {0}: target.key
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:410
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:435
 msgid "Start {0} in…"
 msgstr "{0} starten in…"
 
@@ -2275,11 +2275,11 @@ msgstr "Sessie starten met…"
 msgid "Start the whole stack"
 msgstr "Hele stack starten"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3768
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3801
 msgid "Start workflow…"
 msgstr "Workflow starten…"
 
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:541
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:558
 msgid "Start worktree"
 msgstr "Worktree starten"
 
@@ -2585,12 +2585,12 @@ msgid "Workspace header"
 msgstr "Werkruimtekop"
 
 #. placeholder {0}: String(e)
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:780
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:797
 msgid "worktree remove failed (dirty?): {0}"
 msgstr "Worktree verwijderen mislukt (dirty?): {0}"
 
 #. placeholder {0}: wt.branch
-#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:789
+#: libs/shell-ui/src/app/session-plugins/worktrees.tsx:806
 msgid "worktree removed — branch {0} kept"
 msgstr "worktree verwijderd — branch {0} behouden"
 
