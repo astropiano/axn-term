@@ -173,12 +173,23 @@ export interface WorkflowVarSpec {
   label?: string;
   hint?: string;
   required?: boolean;
-  kind?: 'mr';
+  kind?: 'mr' | 'ticket';
   /**
    * Conditions an MR must meet to fill this var (`kind: mr` only). Gates the
    * MR-row start button and `axn-workflow start <wf> <mr>`; absent = any MR.
    */
   when?: MrCondition;
+  /** `kind: ticket` only: the tracker plugin (`jira`, `gh-issues`, …) the ticket must come from; absent = any. */
+  source?: string;
+  /** `kind: ticket` only: facts a ticket must match for the start button; absent = any ticket. */
+  ticketWhen?: TicketCondition;
+}
+
+/** `when` on a `kind: ticket` var — every listed fact must match (case-insensitive, any of its values). */
+export interface TicketCondition {
+  type?: string[];
+  category?: string[];
+  project?: string[];
 }
 
 /** `when` on a `kind: mr` var — every listed condition must hold. */
@@ -368,9 +379,65 @@ function varSpecOf(key: string, raw: unknown): WorkflowVarSpec {
     label: typeof s.label === 'string' ? s.label : undefined,
     hint: typeof s.hint === 'string' ? s.hint : undefined,
     required: s.required === true ? true : undefined,
-    kind: s.kind === 'mr' ? 'mr' : undefined,
+    kind: s.kind === 'mr' ? 'mr' : s.kind === 'ticket' ? 'ticket' : undefined,
     when: s.kind === 'mr' ? parseMrCondition(s.when) : undefined,
+    source: s.kind === 'ticket' && typeof s.source === 'string' && s.source.trim() ? s.source.trim() : undefined,
+    ticketWhen: s.kind === 'ticket' ? parseTicketCondition(s.when) : undefined,
   };
+}
+
+/**
+ * `when: { type: [Story, Bug], category: new, project: AIACC }` — each fact a
+ * string or a list, lowercased. A listed fact that names nothing matches
+ * nothing, so a typo hides the button instead of widening it.
+ */
+export function parseTicketCondition(raw: unknown): TicketCondition | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  const out: TicketCondition = {};
+  for (const k of ['type', 'category', 'project'] as const) {
+    if (r[k] === undefined) continue;
+    out[k] = (Array.isArray(r[k]) ? (r[k] as unknown[]) : [r[k]]).map((v) => String(v).trim().toLowerCase()).filter(Boolean);
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** Whether a ticket meets `when`; a fact the ticket does not carry (terminal text) fails a condition on it. */
+export function ticketConditionMet(
+  when: TicketCondition | undefined,
+  ticket: { type?: string; category?: string; project?: string },
+): boolean {
+  if (!when) return true;
+  return (['type', 'category', 'project'] as const).every((k) => {
+    const wanted = when[k];
+    if (!wanted) return true;
+    const have = ticket[k]?.trim().toLowerCase();
+    return have !== undefined && have !== '' && wanted.includes(have);
+  });
+}
+
+/** The var a ticket fills: the workflow's first `kind: ticket` var. */
+export function ticketVarOf(def: WorkflowDef): WorkflowVarSpec | undefined {
+  return def.vars?.find((v) => v.kind === 'ticket');
+}
+
+/**
+ * Workflows that start from a ticket: the first `kind: ticket` var is
+ * *required*, its `source` (when set) names the ticket's tracker and its
+ * `when` holds. Nothing is offered unless a workflow declares it.
+ */
+export function ticketStartWorkflows(
+  settings: unknown,
+  ticket: { source?: string; type?: string; category?: string; project?: string },
+): WorkflowDef[] {
+  return parseWorkflows(settings as Record<string, unknown> | undefined).filter((d) => {
+    const v = ticketVarOf(d);
+    return (
+      v?.required === true &&
+      (v.source === undefined || v.source === ticket.source) &&
+      ticketConditionMet(v.ticketWhen, ticket)
+    );
+  });
 }
 
 /**
@@ -3475,21 +3542,30 @@ const startSubcommand: WorkflowSubcommand = {
       const routed = await startOnMr(ctx, def, spec, mrValue, others);
       if (routed !== undefined) return routed;
     }
-    const vars = expandVars(def, parsed.vars);
-    const missing = missingRequiredVars(def, vars);
-    if (missing.length > 0) {
-      return echo(`axn-workflow start: '${def.id}' requires ${missing.map((k) => `<${k}>`).join(' ')}`);
-    }
-    if (Object.keys(vars).length > 0) writeBinding(ctx, { vars });
-    const attached = await attachExisting(ctx, def);
-    if (attached !== undefined) {
-      return echo(`workflow '${def.id}' attached — state '${attached}'`);
-    }
-    const res = await transitionTo(ctx, def, def.start, { waitForPrompt: true });
-    if (res.error) return echo(`axn-workflow start: ${res.error}`);
-    return echo(`workflow '${def.id}' started — state '${def.start}'`);
+    const started = await startBound(ctx, def, parsed.vars);
+    if (started.error !== undefined) return echo(`axn-workflow start: ${started.error}`);
+    return echo(started.message);
   },
 };
+
+/** Bind `def` with `raw` vars in this session and enter its start state (the tail of `axn-workflow start`). */
+async function startBound(
+  ctx: Ctx,
+  def: WorkflowDef,
+  raw: Record<string, string>,
+): Promise<{ error: string } | { error?: undefined; message: string }> {
+  const vars = expandVars(def, raw);
+  const missing = missingRequiredVars(def, vars);
+  if (missing.length > 0) {
+    return { error: `'${def.id}' requires ${missing.map((k) => `<${k}>`).join(' ')}` };
+  }
+  if (Object.keys(vars).length > 0) writeBinding(ctx, { vars });
+  const attached = await attachExisting(ctx, def);
+  if (attached !== undefined) return { message: `workflow '${def.id}' attached — state '${attached}'` };
+  const res = await transitionTo(ctx, def, def.start, { waitForPrompt: true });
+  if (res.error) return { error: res.error };
+  return { message: `workflow '${def.id}' started — state '${def.start}'` };
+}
 
 const WORKFLOW_SUBCOMMANDS: Record<string, WorkflowSubcommand> = {
   status: {
@@ -3652,6 +3728,31 @@ export const devWorkflowPlugin: SessionViewPlugin = {
   defaultEnabled: false,
 
   commands: WORKFLOW_COMMANDS,
+
+  // A button per workflow whose required `kind: ticket` var accepts the ticket
+  // (see `ticketStartWorkflows`): binds it in the session the click came from.
+  targetActions: (target, tctx) =>
+    target.kind !== 'ticket'
+      ? []
+      : ticketStartWorkflows(tctx.pluginSettings, target).map((def) => ({
+          id: `start-workflow:${def.id}`,
+          label: def.title,
+          tip: `${def.title}: start this workflow on ${target.key} in the current session`,
+          icon: <Workflow className="h-3 w-3" />,
+          run: async () => {
+            const ctx = tctx.api();
+            const spec = ticketVarOf(def);
+            if (!ctx || !spec) return;
+            const fail = (message: string) => ctx.setBanner({ level: 'error', message: `${target.key}: ${message}` });
+            const running = bindingOf(ctx).workflow;
+            if (running && running !== def.id) {
+              fail(`this session already runs workflow '${running}'`);
+              return;
+            }
+            const res = await startBound(ctx, def, { [spec.key]: target.key });
+            if (res.error !== undefined) fail(res.error);
+          },
+        })),
 
   sessionMenuItems: (ctx): RepoMenuItem[] => {
     const bound = bindingOf(ctx);

@@ -31,6 +31,12 @@ export interface TicketTarget {
   source: string;
   /** Summary when already known (cached enrichment). */
   summary?: string;
+  /** Tracker facts a workflow's `when` can match — set where the tracker knows them (its own view), absent on terminal text. */
+  type?: string;
+  /** State category (`new` / `indeterminate` / `done`). */
+  category?: string;
+  /** Project key, or `owner/repo`. */
+  project?: string;
   /** Looks the summary up (a tracker request); undefined when it can't. */
   resolveSummary?: () => Promise<string | undefined>;
 }

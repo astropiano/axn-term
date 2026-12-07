@@ -37,6 +37,9 @@ import {
   mrReviewLaunch,
   mrReviewSession,
   mrStartWorkflows,
+  ticketStartWorkflows,
+  parseTicketCondition,
+  ticketConditionMet,
   mainCheckoutOf,
   mrConditionMet,
   parseMrCondition,
@@ -2359,5 +2362,47 @@ describe('worktreeHoldingBranch / planReviewCheckout', () => {
     expect(planReviewCheckout({ ...base, headSha: '' })).toEqual({ kind: 'head' });
     expect(planReviewCheckout({ ...base, originTip: '' })).toEqual({ kind: 'head' });
     expect(planReviewCheckout({ ...base, originTip: 'c'.repeat(40) })).toEqual({ kind: 'head' });
+  });
+});
+
+describe('ticketStartWorkflows', () => {
+  const settings = {
+    workflows: {
+      implement: {
+        title: 'Implement',
+        states: ['plan', 'code'],
+        vars: { ticket: { kind: 'ticket', required: true, when: { type: ['Story', 'Bug'], project: 'AIACC' } } },
+      },
+      jiraOnly: { title: 'Jira only', states: ['a'], vars: { t: { kind: 'ticket', required: true, source: 'jira' } } },
+      optional: { title: 'Optional', states: ['a'], vars: { ticket: { kind: 'ticket' } } },
+      plain: { title: 'Plain', states: ['a'], vars: { ticket: { required: true } } },
+    },
+  };
+  const ids = (t: Parameters<typeof ticketStartWorkflows>[1]) => ticketStartWorkflows(settings, t).map((d) => d.id);
+
+  it('offers only workflows with a required kind: ticket var', () => {
+    expect(ids({ source: 'jira', type: 'Story', project: 'AIACC' })).toEqual(['implement', 'jiraOnly']);
+  });
+
+  it('matches when facts case-insensitively and hides on a mismatch', () => {
+    expect(ids({ source: 'jira', type: 'bug', project: 'aiacc' })).toContain('implement');
+    expect(ids({ source: 'jira', type: 'Epic', project: 'AIACC' })).not.toContain('implement');
+    expect(ids({ source: 'jira', type: 'Story', project: 'OTHER' })).not.toContain('implement');
+  });
+
+  it('restricts by source and treats facts a ticket does not carry as a failed condition', () => {
+    expect(ids({ source: 'gh-issues', type: 'Story', project: 'AIACC' })).toEqual(['implement']);
+    // terminal text: no type/project known → only workflows without those conditions
+    expect(ids({ source: 'jira' })).toEqual(['jiraOnly']);
+  });
+
+  it('parses a condition as lowercase lists; a fact naming nothing matches nothing', () => {
+    expect(parseTicketCondition({ type: 'Bug', category: ['New', 'indeterminate'] })).toEqual({
+      type: ['bug'],
+      category: ['new', 'indeterminate'],
+    });
+    expect(parseTicketCondition({})).toBeUndefined();
+    expect(ticketConditionMet(parseTicketCondition({ type: [] }), { type: 'Bug' })).toBe(false);
+    expect(ticketConditionMet(undefined, {})).toBe(true);
   });
 });

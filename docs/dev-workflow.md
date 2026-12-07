@@ -200,6 +200,26 @@ url (`…/-/merge_requests/123`), a GitHub PR url (`…/pull/45`) or a bare
 `http(s)` value shortens to host/path. Required-but-empty vars get a `*`
 marker; `axn-workflow start` refuses to start until they're supplied.
 
+`kind: ticket` offers the workflow as a button on a ticket — in the
+tracker views' detail drawer (Jira, GitHub/GitLab issues) and on the hover
+card of a ticket key. Like `kind: mr` it is opt-in: the var must be
+`required: true`. Optional `source` (`jira`, `gh-issues`, `glab-issues`)
+limits it to one tracker; optional `when` limits it by the ticket's
+`type`, `category` (`new`/`indeterminate`/`done`) and `project` (each a
+string or a list, case-insensitive; a fact the ticket does not carry —
+a key seen in terminal text — fails a condition on it). The button binds
+the workflow in the session the click came from with the ticket key in the
+var, then enters the start state (what `axn-workflow start <wf> <key>`
+does); a session already bound to another workflow refuses.
+
+```yaml
+workflows:
+  implement:
+    title: Implement ticket
+    vars:
+      ticket: { kind: ticket, source: jira, required: true, when: { type: [Story, Bug], category: [new, indeterminate] } }
+```
+
 ## Ticket link (`tickets`)
 
 A workflow can follow an issue tracker: `tickets.source` names a plugin

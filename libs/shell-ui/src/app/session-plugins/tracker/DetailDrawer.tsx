@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { t } from '@lingui/core/macro';
 import { ArrowRight, Copy, ExternalLink, GitFork, UserMinus, UserPlus, X } from 'lucide-react';
+import type { TargetAction } from '../../textTargets';
 import { ghostButtonClass, primaryButtonClass, quietButtonClass, secondaryButtonClass } from '../../chromeStyles';
 import { Dropdown } from '../../Dropdown';
 import type { DetailFact, FactKind, ItemDetail, TrackerItem } from './model';
@@ -119,7 +120,8 @@ export interface DetailActions {
   onTransition?: (id: string) => Promise<void>;
   onAssign?: (assign: boolean) => Promise<void>;
   onComment?: (body: string) => Promise<void>;
-  onStartWorktree?: () => void;
+  /** Plugin buttons for this ticket (`textTargetActions`): the worktrees plugin's, a workflow's, … */
+  ticketActions?: TargetAction[];
   onBrowser?: (url: string) => void;
   onCopy?: (text: string) => void;
   /** The board's columns, when the item sits on the board shown: picking one moves the card. */
@@ -319,12 +321,19 @@ export function DetailDrawer({
 
           {detail && (
             <div className="flex flex-wrap items-center gap-1.5">
-              {actions.onStartWorktree && shown?.kind !== 'draft' && (
-                <button type="button" className={primaryButtonClass} onClick={actions.onStartWorktree}>
-                  <GitFork className="h-3.5 w-3.5" />
-                  {t`Start worktree`}
-                </button>
-              )}
+              {shown?.kind !== 'draft' &&
+                actions.ticketActions?.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    className={a.id === 'start-worktree' ? primaryButtonClass : secondaryButtonClass}
+                    data-tip={a.tip}
+                    onClick={() => void a.run()}
+                  >
+                    {a.icon ?? <GitFork className="h-3.5 w-3.5" />}
+                    {a.label}
+                  </button>
+                ))}
               {actions.onAssign && (
                 <button
                   type="button"
