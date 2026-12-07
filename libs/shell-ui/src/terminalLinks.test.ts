@@ -25,6 +25,30 @@ describe('extractLinkTokens', () => {
     expect(toks[0].start).toBe(2);
   });
 
+  it('strips a question mark or bang that follows a closing bracket', () => {
+    const line =
+      "Do you approve the design (/Users/me/Magnolia/Drafts/axn-dev/recast-narrators-ssml-design.md)? Then I'll write the plan.";
+    const toks = extractLinkTokens(line, 32, 2);
+    const path = toks.find((t) => t.token.includes('recast'))!;
+    expect(path.token).toBe('/Users/me/Magnolia/Drafts/axn-dev/recast-narrators-ssml-design.md');
+    expect(line.slice(path.start, path.start + path.token.length)).toBe(path.token);
+    expect(extractLinkTokens('see (a/b.md)!').map((t) => t.token)).toEqual(['see', 'a/b.md']);
+    expect(extractLinkTokens('[docs/x.md]? ok').map((t) => t.token)).toEqual(['docs/x.md', 'ok']);
+    expect(extractLinkTokens('(a/b.md)?!').map((t) => t.token)).toEqual(['a/b.md']);
+  });
+
+  it('keeps a bare trailing ? or ! — a URL cut at a line break may end in one', () => {
+    expect(extractLinkTokens('https://example.com/search?').map((t) => t.token)).toEqual(['https://example.com/search?']);
+    expect(extractLinkTokens('wow!').map((t) => t.token)).toEqual(['wow!']);
+  });
+
+  it('still joins a wrapped URL whose first row ends in ?', () => {
+    const rows = ['go to https://example.com/search?', 'q=1&x=2'];
+    expect(extendWrappedUrl(lines(rows), 0, 6, 'go to https://example.com/search?'.length)?.url).toBe(
+      'https://example.com/search?q=1&x=2',
+    );
+  });
+
   it('respects the minimum length filter', () => {
     expect(extractLinkTokens('a bb c', 64, 2).map((t) => t.token)).toEqual(['bb']);
     expect(extractLinkTokens('a bb c').map((t) => t.token)).toEqual(['a', 'bb', 'c']);
