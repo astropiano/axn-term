@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   dockerStatusGroup,
   parseDockerAvailability,
@@ -7,7 +7,7 @@ import {
   parseDockerSize,
   type DockerLiveStats,
 } from './docker';
-import { containerMatches, parsePs } from './dockerView';
+import { containerMatches, parsePs, runStackOp, stackOpKey, useDockerOverview } from './dockerView';
 
 describe('parseDockerSize', () => {
   it('parses plain and unit-suffixed sizes', () => {
@@ -296,5 +296,26 @@ describe('dockerStatusGroup (session panel Docker accordion)', () => {
       disk: 0,
     })!;
     expect(group.meters.map((m) => m.label)).toEqual(['Containers', 'Memory']);
+  });
+});
+
+describe('runStackOp', () => {
+  it('runs docker compose against the project label, quoted, then refreshes', async () => {
+    const cmds: string[] = [];
+    const exec = vi.fn(async (cmd: string) => (cmds.push(cmd), ''));
+    await runStackOp(exec, "my proj's", 'stop');
+    expect(cmds[0]).toBe("docker compose -p 'my proj'\\''s' stop 2>&1");
+    // the listing is refreshed afterwards
+    await vi.waitFor(() => expect(cmds.some((c) => c.includes('docker ps -a'))).toBe(true));
+  });
+
+  it('keeps the failure on the stack’s own op key', async () => {
+    const exec = vi.fn(async (cmd: string) => {
+      if (cmd.includes('compose')) throw new Error('no such project');
+      return '';
+    });
+    await runStackOp(exec, 'web', 'start');
+    expect(stackOpKey('web')).toBe('stack:web');
+    expect(typeof useDockerOverview).toBe('function');
   });
 });

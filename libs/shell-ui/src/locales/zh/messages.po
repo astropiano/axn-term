@@ -431,8 +431,8 @@ msgstr "程序写入剪贴板"
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:495
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:833
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:834
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:377
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:377
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:404
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:404
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1500
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1501
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1951
@@ -719,7 +719,7 @@ msgstr "忽略"
 
 #: libs/shell-ui/src/app/session-plugins/docker.tsx:574
 #: libs/shell-ui/src/app/session-plugins/docker.tsx:589
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:341
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:368
 msgid "Docker"
 msgstr "Docker"
 
@@ -873,7 +873,7 @@ msgstr "按标签筛选：{tag}"
 #~ msgid "Filter cards"
 #~ msgstr "筛选卡片"
 
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:346
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:373
 msgid "Filter containers…"
 msgstr "筛选容器…"
 
@@ -1538,7 +1538,7 @@ msgstr "在同一 Wi-Fi 下，axn-term 应用会自动找到这台电脑。在�
 msgid "Only from the focused terminal"
 msgstr "仅限获得焦点的终端"
 
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:352
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:379
 msgid "Only list running containers"
 msgstr "仅显示运行中的容器"
 
@@ -1780,8 +1780,8 @@ msgstr "最近更新"
 
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:824
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:825
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:372
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:373
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:399
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:400
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1491
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1492
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1942
@@ -1913,6 +1913,10 @@ msgstr "恢复为推导颜色 ({0})"
 #: libs/shell-ui/src/app/SessionPanel.tsx:905
 msgid "Reset to process name"
 msgstr "重置为进程名"
+
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:512
+msgid "Restart the whole stack"
+msgstr "重启整个堆栈"
 
 #: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:74
 msgid "Resume"
@@ -2267,6 +2271,10 @@ msgstr "在…中开始 {0}"
 msgid "Start session with…"
 msgstr "选择 Shell 启动会话…"
 
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:504
+msgid "Start the whole stack"
+msgstr "启动整个堆栈"
+
 #: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3667
 msgid "Start workflow…"
 msgstr "启动工作流…"
@@ -2288,6 +2296,10 @@ msgstr "状态"
 #: libs/shell-ui/src/app/SettingsModal.tsx:991
 msgid "Status display"
 msgstr "状态显示"
+
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:517
+msgid "Stop the whole stack"
+msgstr "停止整个堆栈"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:744
 msgid "Stored in ~/.axn-term/config.yaml"

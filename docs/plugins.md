@@ -758,7 +758,10 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   fast `DOCKER_STATS_CMD` every `docker.refresh-interval-seconds` (15, min
   5), slow `DOCKER_DISK_CMD` every `DISK_POLL_EVERY` (4) polls. Hides when
   docker/exec unavailable. ≥80/≥90 % disk or memory → warning/critical app
-  attention.
+  attention. The view's compose-project headers carry start / restart /
+  stop for the whole stack (`runStackOp`: `docker compose -p <project>
+  <op>`, by project label — no compose file needed, acts on the stack's
+  existing containers; a failure shows under the header).
 - **axn-dev** — read-only `axn-dev list` mirror, opt-in via
   `axn-dev.enabled: true` (`defaultEnabled: false`; `parseAxnDevList`; polls
   via `appRuntime().exec` on `axn-dev.refresh-interval-seconds`, 30/min 10).
