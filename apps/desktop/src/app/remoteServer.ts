@@ -14,7 +14,7 @@ import {
   type DiscoveryEndpoint,
   type KnownServer,
 } from '@axn-term/session-backend';
-import type { AppSettings } from '@axn-term/shell-ui';
+import { pairedDevices, type AppSettings } from '@axn-term/shell-ui';
 
 /**
  * Desktop side of "connect by server address": the user enters one URL
@@ -78,7 +78,10 @@ export function settingsFor(server: KnownServer, endpoint: DiscoveryEndpoint): P
 const secureSet = (key: string, value: string | null) =>
   invoke<void>('secure_set', { key, value });
 
-const redeemPairLinkDesktop = async (input: string): Promise<Partial<AppSettings>> => {
+const redeemPairLinkDesktop = async (
+  input: string,
+  existing?: Pick<AppSettings, 'remoteServer' | 'remoteAuthorityUrl' | 'remoteDevice' | 'remoteDevices'>,
+): Promise<Partial<AppSettings>> => {
   const link = parsePairLink(input);
   if (!link) throw new Error('The pairing link is malformed');
   const log = (m: string) =>
@@ -87,37 +90,53 @@ const redeemPairLinkDesktop = async (input: string): Promise<Partial<AppSettings
   const paired = await redeemPairLink(link, { fetchImpl: remoteFetch, name: 'axn-term desktop' });
   log(`paired via ${paired.origin} as ${paired.deviceId} — storing refresh`);
   await secureSet(`host-refresh-${paired.host.id}`, paired.refreshToken).catch((e) => log(`secureSet failed: ${e}`));
-  log('resolving endpoints');
-  // Discovery still runs — the KnownServer keeps every advertised endpoint
-  // so a LAN ↔ tailnet move re-resolves like any other connection.
-  const doc = await fetchServerDiscovery(paired.origin, { fetchImpl: remoteFetch });
-  const resolved = await resolveKnownServer(knownServerFrom(paired.origin, doc), { fetchImpl: remoteFetch });
-  const patch: Partial<AppSettings> = resolved.endpoint
-    ? settingsFor(resolved.server, resolved.endpoint)
-    : { remoteAuthorityUrl: `${paired.origin}/remote` };
-  return {
-    ...patch,
-    remoteEnabled: true,
+  const device = { hostId: paired.host.id, deviceId: paired.deviceId, url: paired.origin, name: link.n };
+  // A first connection also adopts the host's hub/endpoint as the publish
+  // target; later pairings only extend the roster — repointing publishing
+  // at the newly paired host would surprise whoever is already watching.
+  const firstConnection = !existing?.remoteServer && !existing?.remoteAuthorityUrl;
+  let patch: Partial<AppSettings> = {};
+  if (firstConnection) {
+    log('resolving endpoints');
+    // Discovery still runs — the KnownServer keeps every advertised endpoint
+    // so a LAN ↔ tailnet move re-resolves like any other connection.
+    const doc = await fetchServerDiscovery(paired.origin, { fetchImpl: remoteFetch });
+    const resolved = await resolveKnownServer(knownServerFrom(paired.origin, doc), { fetchImpl: remoteFetch });
+    patch = resolved.endpoint
+      ? settingsFor(resolved.server, resolved.endpoint)
+      : { remoteAuthorityUrl: `${paired.origin}/remote` };
     // Not an OIDC issuer — leaving remoteAuthIssuer set would make the
     // authority gate itself on awaitingSignIn forever: the pairing IS the
     // sign-in (refresh token already in the keychain).
-    remoteAuthIssuer: undefined,
-    remoteAuthClientId: undefined,
-    remoteDevice: { hostId: paired.host.id, deviceId: paired.deviceId, url: paired.origin, name: link.n },
+    patch.remoteAuthIssuer = undefined;
+    patch.remoteAuthClientId = undefined;
+  }
+  return {
+    ...patch,
+    remoteEnabled: true,
+    remoteDevice: undefined,
+    remoteDevices: [
+      ...(existing ? pairedDevices(existing).filter((d) => d.hostId !== device.hostId) : []),
+      device,
+    ],
   };
 };
 
 /** Connect to a typed/pasted address: fetch discovery, pick an endpoint. */
-export async function connectServer(input: string): Promise<Partial<AppSettings>> {
-  if (PAIR_LINK_RE.test(input.trim())) return redeemPairLinkDesktop(input);
+export async function connectServer(
+  input: string,
+  current?: Pick<AppSettings, 'remoteServer' | 'remoteAuthorityUrl' | 'remoteDevice' | 'remoteDevices'>,
+): Promise<Partial<AppSettings>> {
+  if (PAIR_LINK_RE.test(input.trim())) return redeemPairLinkDesktop(input, current);
   const target = parseConnectInput(input);
   if (!target) throw new Error('Enter a server address, e.g. https://term.example.com');
   const doc = await fetchServerDiscovery(target.server, { fetchImpl: remoteFetch });
   if (!doc.features.remote) throw new Error('This server has remote access turned off');
   const resolved = await resolveKnownServer(knownServerFrom(target.server, doc), { fetchImpl: remoteFetch });
   if (!resolved.endpoint) throw new Error('Server found, but none of its addresses answer from here');
-  // Switching to an OIDC server ends the embedded pairing — otherwise the
-  // device-refresh path would fire /token against a server that has none.
+  // Paired devices stay — the OIDC server is the publish/authority axis,
+  // the roster the session-host axis; sessions on a paired host still
+  // resolve through their own /token.
   return { ...settingsFor(resolved.server, resolved.endpoint), remoteEnabled: true, remoteDevice: undefined };
 }
 
@@ -128,7 +147,10 @@ export async function connectServer(input: string): Promise<Partial<AppSettings>
  * authority's own retry keeps going against the last endpoint).
  */
 export async function refreshServer(
-  current: Pick<AppSettings, 'remoteServer' | 'remoteAuthorityUrl' | 'remoteAuthIssuer' | 'remoteDevice'>,
+  current: Pick<
+    AppSettings,
+    'remoteServer' | 'remoteAuthorityUrl' | 'remoteAuthIssuer' | 'remoteDevice' | 'remoteDevices'
+  >,
 ): Promise<Partial<AppSettings> | null> {
   const known = current.remoteServer;
   if (!known) return null;
@@ -138,7 +160,7 @@ export async function refreshServer(
   // Paired host: the endpoint's issuer field is the host origin, not an
   // OIDC realm — re-deriving it would gate the authority on a sign-in
   // that has no flow (the refresh token IS the sign-in).
-  if (current.remoteDevice) {
+  if (pairedDevices(current).length > 0 && !current.remoteAuthIssuer) {
     next.remoteAuthIssuer = undefined;
     next.remoteAuthClientId = undefined;
   }

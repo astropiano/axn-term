@@ -78,16 +78,27 @@ export type RemoteAuth = {
   subscribe(cb: () => void): () => void;
   signIn(opts?: { openBrowser?: boolean }): Promise<void>;
   signOut(): Promise<void>;
-  /** Fresh access token for the authority hello; undefined when signed out. */
-  getAccessToken(): Promise<string | undefined>;
+  /** Fresh access token for the authority hello; undefined when signed out.
+   *  With `hostId`, mints for that paired host instead. */
+  getAccessToken(hostId?: string): Promise<string | undefined>;
+  /** Drop one paired host's session: keychain refresh token + cached JWT. */
+  forgetDevice?(hostId: string): Promise<void>;
 };
+
+interface RemoteDeviceRef {
+  hostId: string;
+  deviceId: string;
+  url: string;
+}
 
 export function createRemoteAuth(
   getConfig: () => Promise<{
     issuer?: string;
     clientId?: string;
     /** Paired embedded host — set by a axn-term://pair# redemption. */
-    device?: { hostId: string; deviceId: string; url: string };
+    device?: RemoteDeviceRef;
+    /** The full paired-host roster (includes `device`). */
+    devices?: RemoteDeviceRef[];
   }>,
 ): RemoteAuth {
   let snapshot: RemoteAuthState = { state: 'signedOut' };
@@ -99,6 +110,9 @@ export function createRemoteAuth(
 
   let accessToken: string | undefined;
   let accessExp = 0;
+  /** Per-host minted JWTs — remote sessions on different hosts each need
+   *  their own, so the shared `accessToken` slot stays the authority's. */
+  const deviceTokens = new Map<string, { token: string; exp: number }>();
   let pollAbort: AbortController | undefined;
 
   const clientId = (cfg: { clientId?: string }) => cfg.clientId?.trim() || DEFAULT_CLIENT_ID;
@@ -108,11 +122,7 @@ export function createRemoteAuth(
    * are per-host in the keychain and rotate on every /token exchange —
    * a superseded one revokes the device server-side.
    */
-  const deviceRefresh = async (device: {
-    hostId: string;
-    deviceId: string;
-    url: string;
-  }): Promise<boolean> => {
+  const deviceRefresh = async (device: RemoteDeviceRef): Promise<boolean> => {
     const key = `host-refresh-${device.hostId}`;
     const refreshToken = await secureGet(key).catch(() => null);
     if (!refreshToken) {
@@ -135,13 +145,29 @@ export function createRemoteAuth(
       if (res && res.status === 401) await secureSet(key, null).catch(() => {});
       return false;
     }
-    accessToken = tok.access_token;
-    const exp = (decodeJwtPayload(accessToken).exp as number | undefined) ?? 0;
-    accessExp = exp > 0 ? exp : Math.floor(Date.now() / 1000) + (tok.expires_in ?? 300);
+    const token = tok.access_token;
+    const exp =
+      (decodeJwtPayload(token).exp as number | undefined) ??
+      (Math.floor(Date.now() / 1000) + (tok.expires_in ?? 300));
+    deviceTokens.set(device.hostId, { token, exp });
     if (tok.refresh_token) void secureSet(key, tok.refresh_token).catch(() => {});
     authLog(`device refresh: access token minted for ${device.deviceId}`);
     set({ state: 'signedIn', user: device.deviceId });
     return true;
+  };
+
+  /** A minted JWT for that host — cached until ~30 s before expiry. */
+  const deviceAccessToken = async (hostId: string): Promise<string | undefined> => {
+    const hit = deviceTokens.get(hostId);
+    if (hit && hit.exp - 30 > Math.floor(Date.now() / 1000)) return hit.token;
+    const cfg = await getConfig();
+    const device = cfg.devices?.find((d) => d.hostId === hostId);
+    if (!device) {
+      authLog(`device token: ${hostId} is not a paired host`);
+      return undefined;
+    }
+    if (!(await deviceRefresh(device))) return undefined;
+    return deviceTokens.get(hostId)?.token;
   };
 
   const endpoints = async () => {
@@ -165,9 +191,25 @@ export function createRemoteAuth(
     set({ state: 'signedIn', user });
   };
 
+  /** The host the authority hello authenticates as: the legacy `device`,
+   *  else — with no OIDC issuer — the roster's first entry. */
+  const authorityDevice = (cfg: {
+    issuer?: string;
+    device?: RemoteDeviceRef;
+    devices?: RemoteDeviceRef[];
+  }): RemoteDeviceRef | undefined =>
+    cfg.device ?? (cfg.issuer ? undefined : cfg.devices?.[0]);
+
   const refresh = async (): Promise<boolean> => {
     const cfg = await getConfig();
-    if (cfg.device) return deviceRefresh(cfg.device);
+    const device = authorityDevice(cfg);
+    if (device) {
+      const token = await deviceAccessToken(device.hostId);
+      if (!token) return false;
+      accessToken = token;
+      accessExp = deviceTokens.get(device.hostId)!.exp;
+      return true;
+    }
     const ep = await endpoints();
     const refreshToken = await secureGet(REFRESH_KEY).catch(() => null);
     if (!ep || !refreshToken) return false;
@@ -195,9 +237,10 @@ export function createRemoteAuth(
 
     async signIn(opts?: { openBrowser?: boolean }) {
       const cfg = await getConfig();
-      if (cfg.device) {
+      const paired = authorityDevice(cfg);
+      if (paired) {
         // Paired host: no device flow — the refresh token IS the sign-in.
-        if (await deviceRefresh(cfg.device)) return;
+        if (await deviceRefresh(paired)) return;
         set({ state: 'error', error: 'Pairing token refused — pair again on the host' });
         return;
       }
@@ -260,19 +303,29 @@ export function createRemoteAuth(
       pollAbort?.abort();
       accessToken = undefined;
       accessExp = 0;
-      const { device } = await getConfig();
-      if (device) {
-        await secureSet(`host-refresh-${device.hostId}`, null).catch(() => {});
+      const { device, devices } = await getConfig();
+      const roster = devices?.length ? devices : device ? [device] : [];
+      if (roster.length > 0) {
+        for (const d of roster) {
+          deviceTokens.delete(d.hostId);
+          await secureSet(`host-refresh-${d.hostId}`, null).catch(() => {});
+        }
       } else {
         await secureSet(REFRESH_KEY, null).catch(() => {});
       }
       set({ state: 'signedOut' });
     },
 
-    async getAccessToken() {
+    async getAccessToken(hostId?: string) {
+      if (hostId) return deviceAccessToken(hostId);
       if (accessToken && accessExp - 30 > Math.floor(Date.now() / 1000)) return accessToken;
       if (await refresh()) return accessToken;
       return undefined;
+    },
+
+    async forgetDevice(hostId: string) {
+      deviceTokens.delete(hostId);
+      await secureSet(`host-refresh-${hostId}`, null).catch(() => {});
     },
   };
 

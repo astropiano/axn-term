@@ -1,17 +1,18 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { renderSVG } from 'uqr';
 import { createPortal } from 'react-dom';
 import { shellPlatform, type HostDevice, type HostStatus, type PairIssue } from '../../platform';
 import { useShellPlatform } from '../../services';
 import { useSettings } from '../../SettingsProvider';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { ChevronsLeftRightEllipsis, Circle, CircleCheck, CircleX, LoaderCircle } from 'lucide-react';
+import { ChevronsLeftRightEllipsis, Circle, CircleCheck, CircleX, LoaderCircle, Monitor, Server } from 'lucide-react';
 import { RailItem } from '../RailItem';
+import { StatusChip } from '../StatusChip';
 import { PublishPanelStatus } from '../PanelStatusSection';
 import { RemoteIcon } from './remoteIcon';
 import type { RemoteConsoleSnapshot } from '@axn-term/session-backend';
 import type { SessionViewPlugin } from './plugin';
-import type { AppSettings } from '../../themes';
+import { pairedDevices, type AppSettings, type RemoteDeviceRef } from '../../themes';
 
 /**
  * Remote console: rail entry + full view over the shared viewport claims.
@@ -240,9 +241,11 @@ function RemoteConnectionOverlay({
 function RemoteRailItem({
   active,
   onToggle,
+  openSession,
 }: {
   active: boolean;
   onToggle: () => void;
+  openSession?: (opts?: { remote?: boolean | string; name?: string }) => string | undefined;
 }) {
   const { t } = useLingui();
   const { settings } = useSettings();
@@ -271,19 +274,45 @@ function RemoteRailItem({
       : connecting
         ? 'connecting'
         : 'idle';
+  const devices = pairedDevices(settings);
+  const globe = (
+    <RailItem
+      title={remoteLinkPlugin.title}
+      status={stateLabel(snap)}
+      onClick={onToggle}
+      active={active}
+      badge={count > 0 ? count : undefined}
+      badgeTone={live ? 'success' : 'neutral'}
+    >
+      <RemoteIcon state={iconState} />
+    </RailItem>
+  );
   return (
     <>
       <RemoteConnectionOverlay snap={snap} retryNow={console_?.retryNow} signOut={shellPlatform()?.signOut} />
-      <RailItem
-        title={remoteLinkPlugin.title}
-        status={stateLabel(snap)}
-        onClick={onToggle}
-        active={active}
-        badge={count > 0 ? count : undefined}
-        badgeTone={live ? 'success' : 'neutral'}
-      >
-        <RemoteIcon state={iconState} />
-      </RailItem>
+      {devices.length > 0 ? (
+        // Paired hosts exist → the rail remote element is a boxed list of
+        // shell targets: the globe opens this view, each entry spawns a
+        // session on that machine.
+        <div className="flex flex-col items-center gap-0.5 rounded-[var(--radius-lg,10px)] border border-[var(--hairline)] bg-[var(--chrome)] py-1">
+          {globe}
+          <RailHostEntry
+            icon={<Monitor className="h-[18px] w-[18px]" aria-hidden />}
+            label={t`Local`}
+            onOpen={openSession ? () => openSession() : undefined}
+          />
+          {devices.map((d) => (
+            <RailHostEntry
+              key={d.hostId}
+              icon={<Server className="h-[18px] w-[18px]" aria-hidden />}
+              label={d.name || d.hostId}
+              onOpen={openSession ? () => openSession({ remote: d.hostId, name: d.name }) : undefined}
+            />
+          ))}
+        </div>
+      ) : (
+        globe
+      )}
       <PublishPanelStatus
         source={remoteLinkPlugin.id}
         group={{
@@ -302,6 +331,73 @@ function RemoteRailItem({
         }}
       />
     </>
+  );
+}
+
+/** The remote plugin's modal frame — overlay + elevated card + Escape,
+ *  same pattern as the app's other modals. */
+function RemoteModal({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-label={title}
+        className="flex max-h-[85vh] w-[30rem] max-w-[92vw] flex-col overflow-hidden rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">{title}</h2>
+          <button type="button" className={authBtnCls} onClick={onClose}>
+            <Trans>Close</Trans>
+          </button>
+        </div>
+        <div className="min-h-0 overflow-y-auto">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** One shell target inside the rail's remote box — icon over a truncated
+ *  name; opens a session on that machine. */
+function RailHostEntry({
+  icon,
+  label,
+  onOpen,
+}: {
+  icon: ReactNode;
+  label: string;
+  onOpen?: () => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <button
+      type="button"
+      disabled={!onOpen}
+      onClick={onOpen}
+      data-tip={onOpen ? t`New session on ${label}` : label}
+      className="flex w-11 flex-col items-center gap-px rounded py-1 text-[var(--text-secondary)] hover:bg-[var(--fill-hover,var(--surface-hover))] hover:text-[var(--text-primary)] disabled:opacity-60"
+    >
+      {icon}
+      <span className="max-w-full truncate px-0.5 text-[9px] leading-tight">{label}</span>
+    </button>
   );
 }
 
@@ -362,7 +458,7 @@ function ServerConnectRow({
   connect,
   inputCls,
 }: {
-  connect: (input: string) => Promise<Partial<AppSettings>>;
+  connect: (input: string, current?: AppSettings) => Promise<Partial<AppSettings>>;
   inputCls: string;
 }) {
   const { t } = useLingui();
@@ -378,7 +474,7 @@ function ServerConnectRow({
   const submit = () => {
     setBusy(true);
     setError(null);
-    connect(draft)
+    connect(draft, settings)
       .then((patch) => updateSettings(patch))
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setBusy(false));
@@ -655,7 +751,9 @@ function PhonePairing({ link }: { link: string | null }) {
  */
 function ShareDeviceSection() {
   const { t } = useLingui();
-  const host = useShellPlatform().host;
+  const platform = useShellPlatform();
+  const host = platform.host;
+  const { settings, updateSettings } = useSettings();
   const [status, setStatus] = useState<HostStatus | null>(null);
   const [issue, setIssue] = useState<PairIssue | null>(null);
   const [devices, setDevices] = useState<HostDevice[]>([]);
@@ -663,6 +761,7 @@ function ShareDeviceSection() {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
+  const [shareOpen, setShareOpen] = useState(false);
 
   const refresh = useCallback(() => {
     if (!host) return;
@@ -686,6 +785,25 @@ function ShareDeviceSection() {
       return null;
     }
   }, [issue]);
+
+  // The second sharing mode: publish through a connected server's hub
+  // (RemoteAuthority) instead of hosting directly via the sidecar.
+  const publishStatus = platform.remoteAuthorityStatus;
+  const publish = useSyncExternalStore(
+    useCallback((cb: () => void) => publishStatus?.subscribe(cb) ?? (() => {}), [publishStatus]),
+    useCallback(() => publishStatus?.get() ?? IDLE_PUBLISH, [publishStatus]),
+  );
+  const remoteAuth = platform.remoteAuth;
+  const auth = useSyncExternalStore(
+    remoteAuth?.subscribe ?? NO_SUBSCRIBE,
+    remoteAuth?.get ?? (() => SIGNED_OUT_AUTH),
+  );
+  const connect = platform.remoteServer?.connect;
+  const hubConfigured = Boolean(settings.remoteAuthorityUrl);
+  const serverLabel = settings.remoteServer?.name ?? settings.remoteAuthorityUrl;
+  const publishOn = settings.remoteEnabled !== false && hubConfigured;
+  const publishState = publishOn ? publish.state : 'idle';
+  const needSignIn = publishOn && Boolean(settings.remoteAuthIssuer) && auth.state !== 'signedIn';
 
   if (!host) return null;
 
@@ -718,13 +836,14 @@ function ShareDeviceSection() {
   const revoke = (id: string) =>
     host.revokeDevice(id).then(refresh).catch(() => refresh());
 
-  return (
+  const shareBody = (
     <div className="flex flex-col gap-1.5 text-[13px] text-[var(--text-secondary)]">
+        {/* ── Direct — the sidecar hosts on this machine ── */}
         <div className="flex flex-wrap items-center gap-2">
           <span>
             {running
               ? t`Hosting — others can pair and open a shell here`
-              : t`Not hosting — this device only connects out`}
+              : t`Direct — devices on your network pair straight to this machine`}
           </span>
           <button type="button" className={authBtnCls} disabled={busy} onClick={toggle}>
             {running ? <Trans>Stop hosting</Trans> : <Trans>Start hosting</Trans>}
@@ -781,7 +900,106 @@ function ShareDeviceSection() {
             ))}
           </div>
         )}
+
+        {/* ── Through a server — publish to the connected hub ── */}
+        <div className="mt-2 flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span>
+              {serverLabel
+                ? t`Through a server — ${serverLabel} relays your sessions`
+                : t`Through a server — a remote hub relays your sessions`}
+            </span>
+            {hubConfigured && (
+              <>
+                <StatusChip
+                  tone={
+                    publishState === 'connected'
+                      ? 'done'
+                      : publishState === 'connecting'
+                        ? 'progress'
+                        : publishState === 'failed'
+                          ? 'warn'
+                          : 'neutral'
+                  }
+                >
+                  {publishState === 'connected'
+                    ? t`publishing`
+                    : publishState === 'connecting'
+                      ? t`connecting…`
+                      : publishState === 'failed'
+                        ? t`publish failed`
+                        : t`off`}
+                </StatusChip>
+                <button
+                  type="button"
+                  className={authBtnCls}
+                  disabled={busy}
+                  onClick={() => updateSettings({ remoteEnabled: !publishOn })}
+                >
+                  {publishOn ? <Trans>Stop publishing</Trans> : <Trans>Publish</Trans>}
+                </button>
+              </>
+            )}
+          </div>
+          {needSignIn && remoteAuth && (
+            <RemoteAuthRow auth={auth} remoteAuth={remoteAuth} canSignIn={Boolean(settings.remoteAuthIssuer)} />
+          )}
+          {publishState === 'failed' && publish.error && (
+            <p role="alert" className="text-xs text-[var(--error,#e5534b)]">{publish.error}</p>
+          )}
+          {!hubConfigured && connect && (
+            <details>
+              <summary className="cursor-pointer select-none text-xs text-[var(--text-secondary)]">
+                <Trans>Choose a server</Trans>
+              </summary>
+              <div className="mt-1.5">
+                <ServerConnectRow connect={connect} inputCls="flex-1 rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none" />
+              </div>
+            </details>
+          )}
+          {!hubConfigured && !connect && (
+            <p className="text-xs"><Trans>No server connected — connect one under Hosts below</Trans></p>
+          )}
+        </div>
       </div>
+  );
+
+  return (
+    <>
+      {/* Summary — one chip per share mode; Share opens the modal. */}
+      <div className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--text-secondary)]">
+        <StatusChip tone={running ? 'done' : 'neutral'}>
+          {running ? t`hosting` : t`direct off`}
+        </StatusChip>
+        <StatusChip
+          tone={
+            publishState === 'connected'
+              ? 'done'
+              : publishState === 'connecting'
+                ? 'progress'
+                : publishState === 'failed'
+                  ? 'warn'
+                  : 'neutral'
+          }
+        >
+          {publishState === 'connected'
+            ? t`publishing`
+            : publishState === 'connecting'
+              ? t`connecting…`
+              : publishState === 'failed'
+                ? t`publish failed`
+                : t`server share off`}
+        </StatusChip>
+        <button type="button" className={authBtnCls} onClick={() => setShareOpen(true)}>
+          <Trans>Share…</Trans>
+        </button>
+      </div>
+      {shareOpen && (
+        <RemoteModal title={t`Share this device`} onClose={() => setShareOpen(false)}>
+          {shareBody}
+        </RemoteModal>
+      )}
+    </>
   );
 }
 
@@ -793,15 +1011,44 @@ function ShareDeviceSection() {
 function PairedHostCard({
   device,
   auth,
+  isAuthority,
   onOpenRemoteSession,
 }: {
-  device: NonNullable<AppSettings['remoteDevice']>;
+  device: RemoteDeviceRef;
   auth: RemoteAuthSnap;
+  /** The publish-authority host — only it shows the publishing state line. */
+  isAuthority?: boolean;
   onOpenRemoteSession?: () => void;
 }) {
   const { t } = useLingui();
-  const { updateSettings } = useSettings();
+  const { settings, updateSettings } = useSettings();
   const platform = useShellPlatform();
+  const forget = () => {
+    if (platform.remoteAuth?.forgetDevice) {
+      // Multi-host: drop just this pairing — its keychain refresh token
+      // plus the roster entry; the other hosts (and the publish axis)
+      // stay.
+      void platform.remoteAuth.forgetDevice(device.hostId);
+      const rest = pairedDevices(settings).filter((d) => d.hostId !== device.hostId);
+      updateSettings({
+        remoteDevices: rest.length ? rest : undefined,
+        remoteDevice: undefined,
+      });
+    } else if (platform.signOut) {
+      // Web/mobile: the pairing lives outside the settings blob —
+      // sign-out clears the session and lands on Change server.
+      void platform.signOut();
+    } else {
+      updateSettings({
+        remoteServer: undefined,
+        remoteAuthorityUrl: undefined,
+        remoteAuthIssuer: undefined,
+        remoteAuthClientId: undefined,
+        remoteDevice: undefined,
+        remoteDevices: undefined,
+      });
+    }
+  };
   const statusStore = platform.remoteAuthorityStatus;
   const subscribe = useCallback(
     (cb: () => void) => statusStore?.subscribe(cb) ?? (() => {}),
@@ -815,44 +1062,44 @@ function PairedHostCard({
         <span className="font-medium text-[var(--text-primary)]">{device.name || device.url}</span>
         <span className="text-xs text-[var(--text-secondary)]">{device.hostId}</span>
         <span className="ml-auto flex items-center gap-2">
-          <span
-            className={
-              auth.state === 'signedIn' ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)]'
+          <StatusChip
+            tone={
+              auth.state === 'signedIn' ? 'done' : auth.state === 'error' ? 'warn' : 'neutral'
             }
           >
             {auth.state === 'signedIn' ? t`connected` : auth.state === 'error' ? (auth.error ?? auth.state) : auth.state}
-          </span>
+          </StatusChip>
           <button
             type="button"
             className="underline decoration-dotted underline-offset-2 hover:text-[var(--text-primary)] hover:decoration-solid"
-            onClick={() =>
-              // Web/mobile: the pairing lives outside the settings blob —
-              // sign-out clears the session and lands on Change server.
-              platform.signOut
-                ? platform.signOut()
-                : updateSettings({
-                    remoteServer: undefined,
-                    remoteAuthorityUrl: undefined,
-                    remoteAuthIssuer: undefined,
-                    remoteAuthClientId: undefined,
-                    remoteDevice: undefined,
-                  })
-            }
+            onClick={forget}
           >
             <Trans>Forget</Trans>
           </button>
         </span>
       </div>
       <div className="select-all break-all text-xs text-[var(--text-secondary)]">{device.url}</div>
-      <div className="text-xs text-[var(--text-secondary)]">
-        {t`this device is ${device.deviceId} · tokens renew automatically`}
-        {publish.state === 'connected'
-          ? ` · ${t`publishing sessions`}`
-          : publish.state === 'connecting'
-            ? ` · ${t`connecting…`}`
-            : publish.state === 'failed'
-              ? ` · ${t`publishing failed`}`
-              : ''}
+      <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+        <span>
+          {t`this device is ${device.deviceId} · tokens renew automatically`}
+        </span>
+        {isAuthority && publish.state !== 'idle' && (
+          <StatusChip
+            tone={
+              publish.state === 'connected'
+                ? 'done'
+                : publish.state === 'connecting'
+                  ? 'progress'
+                  : 'warn'
+            }
+          >
+            {publish.state === 'connected'
+              ? t`publishing`
+              : publish.state === 'connecting'
+                ? t`connecting…`
+                : t`publish failed`}
+          </StatusChip>
+        )}
       </div>
       {onOpenRemoteSession && (
         <div>
@@ -872,7 +1119,7 @@ function PairedHostCard({
 function RemoteConsoleView({
   openSession,
 }: {
-  openSession?: (opts?: { remote?: boolean; name?: string }) => string | undefined;
+  openSession?: (opts?: { remote?: boolean | string; name?: string }) => string | undefined;
 }) {
   const console_ = shellPlatform()?.remoteConsole;
   const snap = useSyncExternalStore(
@@ -898,6 +1145,8 @@ function RemoteConsoleView({
 
   const remoteServer = platform.remoteServer;
   const connect = platform.remoteServer?.connect;
+  const devices = pairedDevices(settings);
+  const [setupOpen, setSetupOpen] = useState(false);
   const configSection = (
     <div>
       <SetupSteps auth={auth} remoteAuth={remoteAuth} inputCls={inputCls} />
@@ -974,11 +1223,13 @@ function RemoteConsoleView({
       <div className="mb-4 flex items-center justify-between">
         <div>
           <div className="text-sm font-semibold">
-            {settings.remoteDevice
-              ? t`Remote — paired with ${settings.remoteDevice.name ?? settings.remoteDevice.url}`
-              : snap.role === 'authority'
-                ? t`Remote — this machine is the host`
-                : t`Remote — viewing`}
+            {devices.length === 1
+              ? t`Remote — paired with ${devices[0].name ?? devices[0].url}`
+              : devices.length > 1
+                ? t`Remote — ${devices.length} paired hosts`
+                : snap.role === 'authority'
+                  ? t`Remote — this machine is the host`
+                  : t`Remote — viewing`}
           </div>
           <div className="text-[13px] text-[var(--text-secondary)]">
             {snap.hostName && <span>{snap.hostDevice ? `${snap.hostDevice} · ` : ''}{snap.hostName} · </span>}
@@ -1043,28 +1294,27 @@ function RemoteConsoleView({
       )}
 
       {/* ── Hosts ── this machine's outbound connections ─────────── */}
-      <div className="mb-2 mt-5 text-[13px] font-medium text-[var(--text-secondary)]">
+      <div className="mb-2 mt-5 flex items-center justify-between text-[13px] font-medium text-[var(--text-secondary)]">
         <Trans>Hosts</Trans>
+        {connect && (
+          <button type="button" className={authBtnCls} onClick={() => setSetupOpen(true)}>
+            {devices.length > 0 ? <Trans>Add host…</Trans> : <Trans>Set up remote…</Trans>}
+          </button>
+        )}
       </div>
-      {settings.remoteDevice ? (
+      {devices.length > 0 ? (
         <div className="flex flex-col gap-1.5">
-          <PairedHostCard
-            device={settings.remoteDevice}
-            auth={auth}
-            onOpenRemoteSession={
-              openSession ? () => openSession({ remote: true, name: settings.remoteDevice?.name }) : undefined
-            }
-          />
-          {connect && (
-            <details className="mt-1">
-              <summary className="cursor-pointer select-none text-xs text-[var(--text-secondary)]">
-                <Trans>Connect to a different host</Trans>
-              </summary>
-              <div className="mt-1.5">
-                <ServerConnectRow connect={connect} inputCls={inputCls} />
-              </div>
-            </details>
-          )}
+          {devices.map((device, i) => (
+            <PairedHostCard
+              key={device.hostId}
+              device={device}
+              auth={auth}
+              isAuthority={i === 0}
+              onOpenRemoteSession={
+                openSession ? () => openSession({ remote: device.hostId, name: device.name }) : undefined
+              }
+            />
+          ))}
         </div>
       ) : snap.role === 'viewer' ? (
         // Client view: where this device is attached to + account sign-out.
@@ -1095,8 +1345,18 @@ function RemoteConsoleView({
             </div>
           )}
         </div>
+      ) : connect ? (
+        <p className="text-[13px] text-[var(--text-secondary)]">
+          <Trans>No remote hosts — pair one or connect a server.</Trans>
+        </p>
       ) : (
+        // No `connect` (web/hand-configured) — the setup stays inline.
         configSection
+      )}
+      {setupOpen && connect && (
+        <RemoteModal title={t`Remote setup`} onClose={() => setSetupOpen(false)}>
+          {configSection}
+        </RemoteModal>
       )}
 
       {/* ── Devices ── live viewers on this account's sessions ────── */}
@@ -1137,8 +1397,8 @@ export const remoteLinkPlugin: SessionViewPlugin = {
   version: '0.2.0',
   defaultEnabled: true,
   pinned: true,
-  renderRail: ({ viewActive, toggleView }) => (
-    <RemoteRailItem active={viewActive} onToggle={toggleView} />
+  renderRail: ({ viewActive, toggleView, openSession }) => (
+    <RemoteRailItem active={viewActive} onToggle={toggleView} openSession={openSession} />
   ),
   renderView: (ctx) => <RemoteConsoleView openSession={ctx.openSession} />,
 };

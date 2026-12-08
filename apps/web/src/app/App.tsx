@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ShellApp } from '@axn-term/shell-ui';
+import { ShellApp, pairedDevices } from '@axn-term/shell-ui';
 import type { FileReader, SessionBackend } from '@axn-term/session-backend';
 import { browserServices, RoutingBackend, WsBackend, wsTarget } from '@axn-term/session-backend';
 import { RemoteBackend, createMirrorStateStore, listRemoteSessions } from '@axn-term/session-backend/remote';
@@ -105,15 +105,16 @@ function AppContent() {
       if (!b) {
         let dev: { hostId?: string; url?: string } | undefined;
         try {
-          dev = (
+          dev = pairedDevices(
             JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as {
               remoteDevice?: { hostId?: string; url?: string };
-            }
-          ).remoteDevice;
+              remoteDevices?: { hostId?: string; url?: string }[];
+            },
+          ).find((d) => d.hostId === hostId);
         } catch {
           dev = undefined;
         }
-        if (!dev?.hostId || dev.hostId !== hostId || !dev.url) return undefined;
+        if (!dev?.hostId || !dev.url) return undefined;
         b = new WsBackend({
           url: `${dev.url.replace(/\/+$/, '')}/ws`,
           getToken: () => updateToken(30),

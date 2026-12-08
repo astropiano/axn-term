@@ -8,6 +8,7 @@ import {
   encodeBootIntent,
   loadExternalPlugins,
   parseBootIntent,
+  pairedDevices,
   settingsFromYaml,
   settingsToYaml,
   type ShellPlatform,
@@ -230,7 +231,12 @@ desktopPlatform.remoteServer = {
 desktopPlatform.remoteAuth = createRemoteAuth(async () => {
   const yaml = await desktopPlatform.configStore?.load().catch(() => null);
   const s = yaml ? (settingsFromYaml(yaml) ?? {}) : {};
-  return { issuer: s.remoteAuthIssuer, clientId: s.remoteAuthClientId, device: s.remoteDevice };
+  return {
+    issuer: s.remoteAuthIssuer,
+    clientId: s.remoteAuthClientId,
+    device: s.remoteDevice,
+    devices: pairedDevices(s),
+  };
 });
 desktopPlatform.host = hostServer;
 // Remote-control seam: flow tests trigger signIn() and read the state via
@@ -244,9 +250,9 @@ desktopPlatform.host = hostServer;
 (window as unknown as { __axnRemoteConnect?: (link: string) => Promise<void> }).__axnRemoteConnect =
   async (link: string) => {
     try {
-      const patch = await connectServer(link);
       const yaml = await desktopPlatform.configStore?.load().catch(() => null);
       const cur = yaml ? (settingsFromYaml(yaml) ?? {}) : {};
+      const patch = await connectServer(link, cur);
       await desktopPlatform.configStore?.save(
         settingsToYaml({ ...cur, ...patch } as Parameters<typeof settingsToYaml>[0]),
       );

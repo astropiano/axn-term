@@ -112,3 +112,14 @@ hello carries the token. The gateway binds mirrored sessions to the JWT
 (`RemoteAuthority__AllowAnonymous=true` bypasses for dev). Hello tokens
 must come from an allowed client (`azp`): `RemoteAuthority__ClientIds`,
 unset = `Authentication:ClientId` + `axn-term-desktop`.
+
+Paired remote hosts — machines this one opens remote sessions on — live in
+the `remoteDevices` roster (`RemoteDeviceRef`: hostId, deviceId, url,
+name; the legacy single `remoteDevice` still reads via `pairedDevices()`).
+Each pairing's refresh token sits in the keychain under
+`host-refresh-<hostId>`; `remoteAuth.getAccessToken(hostId)` mints that
+host's JWT, `forgetDevice(hostId)` drops one pairing. Sessions route
+per-session through `RoutingBackend`/`remoteBackendFor(hostId)`;
+`axn-session --remote [host]` spawns on the roster's first or a named host.
+The *first* pairing also adopts the publish axis (`remoteServer`/hub/
+issuer via discovery) — later pairings only extend the roster.

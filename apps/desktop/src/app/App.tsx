@@ -11,6 +11,7 @@ import {
   useWindowIds,
   windowRank,
   remoteSessionName,
+  pairedDevices,
   resyncScrollPositions,
   isMac,
 } from '@axn-term/shell-ui';
@@ -242,7 +243,7 @@ export default function App() {
     Boolean(settings.remoteAuthIssuer) &&
     // Paired hosts need no OIDC sign-in — the keychain refresh token is
     // the session, and getAccessToken() mints JWTs from it directly.
-    !settings.remoteDevice &&
+    pairedDevices(settings).length === 0 &&
     !settings.remoteAuthorityToken &&
     Boolean(desktopPlatform.remoteAuth) &&
     remoteAuthState !== 'signedIn';
@@ -337,14 +338,16 @@ export default function App() {
   const remoteBackendsRef = useRef(new Map<string, WsBackend>());
   const remoteBackendFor = useCallback(
     (hostId: string) => {
-      const device = remoteServerRef.current.remoteDevice;
-      if (!device || device.hostId !== hostId) return undefined;
+      const device = pairedDevices(remoteServerRef.current).find(
+        (d) => d.hostId === hostId,
+      );
+      if (!device) return undefined;
       let b = remoteBackendsRef.current.get(hostId);
       if (!b) {
         b = new WsBackend({
           url: `${device.url.replace(/^http/, 'ws')}/ws`,
           getToken: () =>
-            desktopPlatform.remoteAuth?.getAccessToken?.().catch(() => undefined),
+            desktopPlatform.remoteAuth?.getAccessToken?.(hostId).catch(() => undefined),
         });
         remoteBackendsRef.current.set(hostId, b);
         routingBackend.addRemote(b);
