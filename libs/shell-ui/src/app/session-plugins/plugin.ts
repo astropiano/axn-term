@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { DirEntry, PathStat, SessionBackend } from '@axn-term/session-backend';
 import type { AgentHookSpec } from '@axn-term/plugin-sdk';
 import { ptyIdOf } from '../../types';
-import type { AgentCli, RepoInfo, SessionAttention, SessionBanner, ShellSession, Task, Workspace } from '../../types';
+import type { AgentCli, EditorTab, RepoInfo, SessionAttention, SessionBanner, ShellSession, Task, Workspace } from '../../types';
 import type { PluginSettings } from '../pluginSettings';
 import type { RepoDir, RepoDirsContext } from '../repoDirectory';
 import { backendFileService, resolvePath } from '../fileService';
@@ -174,24 +174,9 @@ export interface PluginApi extends PluginViewApi {
    */
   setRestoring: (label: string | null) => void;
   /**
-   * Open a session sub-view tab. `editor`/`browser`/`preview` resolve
-   * relative `path` against the session cwd like their axn-* counterparts;
-   * `git` opens the repo inspect view for the repo root at `path`.
+   * Open a session sub-view tab — see `SessionTabRequest`.
    */
-  openTab: (tab: {
-    path: string;
-    kind: 'editor' | 'browser' | 'preview' | 'git';
-    /**
-     * For `kind: 'git'`: compare ref — the inspect view adds a "Changes vs
-     * `<base>`" section (merge-base vs HEAD, three-dot semantics).
-     */
-    base?: string;
-    /**
-     * For `kind: 'git'`: repo-relative file preselected in the worktree
-     * status once the view loads ("Show changes" deep links).
-     */
-    selectFile?: string;
-  }) => void;
+  openTab: (tab: SessionTabRequest) => void;
   /**
    * Open a sub-shell tab on this session — the same view `axn-sh` opens.
    * With `command` the tab runs `sh -c <command>` as a one-shot; without it
@@ -1019,6 +1004,18 @@ export interface SessionViewPlugin {
    */
   hostsTabs?: boolean;
   /**
+   * Render a session sub-view tab this plugin opened via
+   * `ctx.openTab({ kind: 'plugin', view })`. `ctx` is the same session-bound
+   * api card fields get; `tab` is the persisted `EditorTab` (`view`,
+   * `label`). The tab stays mounted (hidden) while another tab is active
+   * and is wrapped in its own error boundary. Returning `undefined`/
+   * `null` shows an empty state.
+   */
+  renderSessionTab?: (
+    ctx: SessionViewContext & PluginApi,
+    tab: EditorTab,
+  ) => ReactNode;
+  /**
    * Local repos this plugin knows about (e.g. axn-dev's configured repos).
    * Results from every enabled provider are added to the forge plugins'
    * `repo-roots` search and deduplicated by checkout path — see
@@ -1181,6 +1178,40 @@ export function isPluginEnabled(
   });
 }
 
+/**
+ * `PluginApi.openTab`'s argument: `editor`/`browser`/`preview` resolve
+ * relative `path` against the session cwd like their axn-* counterparts;
+ * `git` opens the repo inspect view for the repo root at `path`. `plugin`
+ * opens a tab rendered by a session-view plugin's `renderSessionTab` hook —
+ * `plugin` defaults to the calling plugin's id and `view` names the
+ * plugin-internal view; dedup is per `plugin`+`view`, so reopening just
+ * activates it.
+ */
+export type SessionTabRequest =
+  | {
+      path: string;
+      kind: 'editor' | 'browser' | 'preview' | 'git';
+      /**
+       * For `kind: 'git'`: compare ref — the inspect view adds a
+       * "Changes vs `<base>`" section (merge-base vs HEAD, three-dot
+       * semantics).
+       */
+      base?: string;
+      /**
+       * For `kind: 'git'`: repo-relative file preselected in the worktree
+       * status once the view loads ("Show changes" deep links).
+       */
+      selectFile?: string;
+    }
+  | {
+      kind: 'plugin';
+      plugin?: string;
+      view: string;
+      label?: string;
+      /** Default true — pass false to open the tab in the background. */
+      activate?: boolean;
+    };
+
 /** What `createPluginApi` binds a ctx to — the host's state and actions. */
 export interface PluginApiDeps {
   backend: SessionBackend;
@@ -1190,15 +1221,7 @@ export interface PluginApiDeps {
   /** Every registered plugin — enabled ones are picked via `isPluginEnabled`. */
   plugins: readonly SessionViewPlugin[];
   openBrowser: (sessionId: string, path: string) => void;
-  openTab: (
-    sessionId: string,
-    tab: {
-      path: string;
-      kind: 'editor' | 'browser' | 'preview' | 'git';
-      base?: string;
-      selectFile?: string;
-    },
-  ) => void;
+  openTab: (sessionId: string, tab: SessionTabRequest) => void;
   openSubShell: (
     sessionId: string,
     command?: string,
@@ -1275,7 +1298,11 @@ export function createPluginApi(
   };
   const getCwd = () => deps.backend.getCwd?.(ptyId).catch(() => null) ?? Promise.resolve(null);
   const openBrowser = (path: string) => deps.openBrowser(session.id, path);
-  const openTab: PluginApi['openTab'] = (tab) => deps.openTab(session.id, tab);
+  const openTab: PluginApi['openTab'] = (tab) =>
+    deps.openTab(
+      session.id,
+      tab.kind === 'plugin' ? { ...tab, plugin: tab.plugin ?? plugin.id } : tab,
+    );
   const openSubShell: PluginApi['openSubShell'] = (command, cwd, label, agent) =>
     deps.openSubShell(session.id, command, cwd, label, agent);
   const menuCtx: RepoMenuContext = {

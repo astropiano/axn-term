@@ -436,7 +436,9 @@ One command, `axn-workflow <subcommand>`.
 | `axn-workflow set <var> <value>` | Set a var on the bound session (kind derivation applies); completion lists declared var keys. |
 | `axn-workflow move <state>` | Validate + persist the transition — the entered state's `auto` actions fire; everything else waits for Run. |
 | `axn-workflow run [action]` | Run a named action of the current state (arg optional when the state has exactly one). Shell actions are returned as the replacement command line — the real command, check trailer included, is what gets typed. |
-| `axn-workflow [status]` | Echo current workflow + state + the state's check results. |
+| `axn-workflow view` | Open the session's pipeline tab (lanes + checks + evals + autopilot). |
+| `axn-workflow auto [until <state>\|stop]` | Autopilot: launch the current state's actions and advance through open transitions until `<state>` (default: the last state). A failed check, an ambiguous branch, or unmet eval gates stop it and flag the session. `stop` disarms without moving. |
+| `axn-workflow [status]` | Echo current workflow + state (+ an autopilot marker while armed) + the state's check results. |
 | `axn-workflow stop` | Clear the binding (state record is kept). |
 
 Tab completion: the subcommand, then workflow names for `start`, declared
@@ -491,6 +493,48 @@ record no implicit check (the plugin can't observe conversational
 success); an agent that wants to report one prints the
 `axn-workflow-check[<token>]:` marker itself.
 
+### Evals
+
+Evals are named pass/fail(+score) results recorded per state under
+`evals['<state>:<name>']` — the gate inputs for branched autopilot runs.
+Two ways to record one:
+
+- a `command` action's `eval: <name>` field mirrors its exit status as
+  `{ verdict: 'pass'|'fail', score: 0|1 }` once the check settles;
+- a whole-line `axn-workflow-eval[<token>]: <name> <pass|fail|score>` output
+  marker (same token guard as the other markers) — `<state>:<name>`
+  addresses another state, a trailing number is the score, a bare number
+  counts as a passing score (`0.72` → `{ verdict: 'pass', score: 0.72 }`).
+
+Transition targets gain an optional `when` gate in the config:
+
+```yaml
+transitions:
+  check:
+    - { to: pass, when: { eval: score, min: 0.5 } }
+    - fail          # unconditioned = default branch
+```
+
+`when.eval` names an eval recorded under `<from>:<name>`; `when.min`
+additionally requires its score. Gates constrain **autopilot only** —
+interactive moves (banner, board, `axn-workflow move`) stay free, the user
+is always allowed to override.
+
+### Autopilot
+
+`axn-workflow auto` (or the pipeline tab's "run to end") arms
+`binding.autopilot`. From then on every settle event — a check or eval
+landing, a transition — advances the run: launch the state's un-started
+actions, wait on running checks, and move through the single satisfied
+transition target. Command actions settle via their check; agent actions
+settle by printing a state marker (the workflow waits — the agent drives).
+Multi-target states are an XOR branch: a satisfied `when` gate wins,
+unconditioned targets are the default when no gate passes. The run stops —
+disarming and flagging the session — on a failed check, unmet gates with
+no default, more than one open target, or `auto stop`. `until <state>`
+caps the run.
+
+
 Agent command presets (`cli: devin|claude|vibe`) render the right flags;
 a raw `command:` template with `{{prompt}}`, `{{promptFile}}`, `{{model}}`,
 `{{state}}`, `{{workflow}}`, `{{action}}`, `{{cwd}}`, `{{tracking}}`
@@ -526,6 +570,18 @@ arbitrary prompt text survives `sh -c` quoting.
   whenever that eligibility flips or a check lands.
   Errors during moves surface as session attention, not by replacing the
   state banner.
+- **Pipeline tab** (`renderSessionTab`, `kind: 'plugin'` session tab): one
+  lane per declared state in `states` order — a status dot (running pulses,
+  failed red, passed green, pending muted), the current lane accented.
+  Lanes list their actions (Run button + last check badge on the current
+  lane), their eval chips, and their declared transition targets as `◇
+  <state>` chips — gated edges show their `when` in the tooltip and stay
+  dashed until the eval passes. The header carries the workflow title,
+  vars, and the autopilot control ("run to end" / "running to <state>" +
+  stop); a history strip trails the visited states at the bottom. Opened
+  via `axn-workflow view`, the banner's `pipeline` button, a board card's
+  `pipeline` button — or automatically in the background on every state
+  entry.
 - **Session row** (`renderRow`): compact state chip next to the session name.
 - **Session context menu** (new `sessionMenuItems` hook): "Start workflow"/
   "Start: <name>", or when bound one "Run <name>" row per action of the
