@@ -153,12 +153,22 @@ function hostPlatform(status: (hubUrl: string) => Promise<unknown>): ShellPlatfo
   } as unknown as ShellPlatform;
 }
 
+/** The setup moved into the "Set up remote…" modal — open it first. */
+function openSetup(el: HTMLElement) {
+  const btn = [...el.querySelectorAll('button')].find(
+    (b) => b.textContent?.trim() === 'Set up remote…',
+  );
+  expect(btn).toBeTruthy();
+  act(() => btn!.click());
+}
+
 it('host view: a saved server that does not answer gates sign-in', async () => {
   // Stale saved config (dead ports from an old deployment): the Server step
   // must not show done and Sign in must stay disabled — no login against
   // nonsense.
   const status = vi.fn().mockRejectedValue(new TypeError('unreachable'));
   const el = renderView(hostPlatform(status), STALE_CONFIG);
+  openSetup(el);
   await act(async () => {});
   expect(el.textContent).toContain('needs attention');
   expect(el.textContent).toContain('not answering');
@@ -172,6 +182,7 @@ it('host view: a saved server that does not answer gates sign-in', async () => {
 it('host view: any HTTP answer (even 401) counts as reachable', async () => {
   const status = vi.fn().mockRejectedValue(Object.assign(new Error('HTTP 401'), { status: 401 }));
   const el = renderView(hostPlatform(status), STALE_CONFIG);
+  openSetup(el);
   await act(async () => {});
   const btn = [...el.querySelectorAll('button')].find(
     (b) => b.textContent?.trim() === 'Sign in…',
@@ -214,7 +225,7 @@ it('paired host: card shows the host, its state, and a forget action', async () 
   expect(el.textContent).toContain('axn-AbCdEf0123456789');
   expect(el.textContent).toContain('connected');
   expect(el.textContent).toContain('dev_1234abcd');
-  expect(el.textContent).toContain('publishing sessions');
+  expect(el.textContent).toContain('publishing');
   const forget = [...el.querySelectorAll('button')].find(
     (b) => b.textContent?.trim() === 'Forget',
   );
@@ -244,5 +255,8 @@ it('paired host: Open remote session asks the app for a remote-bound session', a
   );
   expect(btn).toBeTruthy();
   act(() => btn!.click());
-  expect(openSession).toHaveBeenCalledWith({ remote: true, name: 'workstation' });
+  expect(openSession).toHaveBeenCalledWith({
+    remote: 'axn-AbCdEf0123456789',
+    name: 'workstation',
+  });
 });

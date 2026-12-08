@@ -333,7 +333,7 @@ export interface ShellSession {
   shell?: string;
   /**
    * Remote session — its PTYs live on the paired embedded host `hostId`
-   * (settings.remoteDevice). The session layer resolves this through the
+   * (settings.remoteDevices). The session layer resolves this through the
    * routing backend, so every backend call for its PTY ids hits that
    * host's `/ws`; `name` is the paired host's display name for cards and
    * fallbacks when the pairing is gone.

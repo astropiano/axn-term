@@ -224,8 +224,12 @@ export interface ShellPlatform {
     subscribe(cb: () => void): () => void;
     signIn(): Promise<void>;
     signOut(): Promise<void>;
-    /** Fresh access token for the authority hello; undefined when signed out. */
-    getAccessToken?(): Promise<string | undefined>;
+    /** Fresh access token for the authority hello; undefined when signed out.
+     *  With `hostId`, mints a token for that paired host instead (each
+     *  pairing's refresh token lives under `host-refresh-<hostId>`). */
+    getAccessToken?(hostId?: string): Promise<string | undefined>;
+    /** Drop one paired host's session: keychain refresh token + cached JWT. */
+    forgetDevice?(hostId: string): Promise<void>;
   };
   /**
    * Connect-by-address for remote publishing — desktop only. `connect`
@@ -234,7 +238,7 @@ export interface ShellPlatform {
    * `pairingLink` is what the "Connect a phone" QR code carries.
    */
   remoteServer?: {
-    connect(input: string): Promise<Partial<AppSettings>>;
+    connect(input: string, current?: AppSettings): Promise<Partial<AppSettings>>;
     pairingLink(server: KnownServer): string | null;
     /** The server's view of this account: mirrored sessions + recent
      *  hello attempts with denial reasons (GET <hub>/status). */

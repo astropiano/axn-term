@@ -85,7 +85,7 @@ export function shellTokens(arg: string): string[] {
   return out;
 }
 
-/** `axn-session`/`axn-session create` options — `-w`/`--workspace`, `-n`/`--name`, `--background`, `--create-ws`, `--summary`, `--remote`. */
+/** `axn-session`/`axn-session create` options — `-w`/`--workspace`, `-n`/`--name`, `--background`, `--create-ws`, `--summary`, `--remote [host]`. */
 export const AXN_SESSION_FLAGS = [
   '-w',
   '--workspace',
@@ -133,8 +133,9 @@ export function parseSessionArgs(arg: string): {
   path?: string;
   /** Typed into the new session once its shell has started. */
   command?: string;
-  /** Spawn on the paired remote host instead of this machine. */
-  remote?: boolean;
+  /** Spawn on a paired remote host instead of this machine — `true` picks
+   *  the roster's first, a hostId/name selects it (`--remote <host>`). */
+  remote?: boolean | string;
   error?: string;
 } {
   const opts: {
@@ -145,7 +146,7 @@ export function parseSessionArgs(arg: string): {
     summary?: string;
     path?: string;
     command?: string;
-    remote?: boolean;
+    remote?: boolean | string;
   } = {};
   const positional: string[] = [];
   const tokens = shellTokens(arg);
@@ -166,7 +167,15 @@ export function parseSessionArgs(arg: string): {
     } else if (t === '--background') {
       opts.background = true;
     } else if (t === '--remote') {
-      opts.remote = true;
+      // Optional host selector: `--remote rpi4` picks that paired host,
+      // a bare `--remote` the roster's first.
+      const next = tokens[i + 1];
+      if (next !== undefined && !next.startsWith('-')) {
+        opts.remote = next;
+        i++;
+      } else {
+        opts.remote = true;
+      }
     } else if (t === '--create-ws') {
       opts.createWs = true;
     } else {

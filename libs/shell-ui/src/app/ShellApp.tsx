@@ -140,7 +140,7 @@ import { browserTabPatch, ideTabPatch, resolveSessionPath } from './shellCommand
 import { broadcastSet, useBroadcastSet } from './broadcastSet';
 import { installDropGuard } from './dropGuard';
 import type { AgentCli, EditorTab, SessionAttention, SessionMainView, ShellSession, WindowState } from '../types';
-import type { AppSettings } from '../themes';
+import { pairedDevices, type AppSettings } from '../themes';
 import type { PluginConfirmRequest, SessionViewPlugin } from './session-plugins/plugin';
 import { pushSandboxViewData, sandboxRuntime, syncSandboxes } from './session-plugins/sandbox';
 import {
@@ -180,7 +180,7 @@ export interface ShellAppProps {
   backend: SessionBackend;
   /**
    * Resolve the backend for a paired remote host — given `hostId` (from
-   * `settings.remoteDevice`/`session.remote`), returns that host's
+   * `settings.remoteDevices`/`session.remote`), returns that host's
    * `WsBackend` or undefined when unreachable/unconfigured. Only consulted
    * for sessions marked `session.remote`; when `backend` is a
    * `RoutingBackend` this is what its resolver calls.
@@ -917,8 +917,9 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         mainView?: SessionMainView;
         acpCommand?: string[];
         shell?: string;
-        /** Open on the paired remote host instead of this machine. */
-        remote?: boolean;
+        /** Open on a paired remote host instead of this machine — `true`
+         *  picks the roster's first, a hostId selects it. */
+        remote?: boolean | string;
       },
     ) => {
       if (!background) setActivePluginView(null);
@@ -930,10 +931,15 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         ws?.acpAgent?.split(/\s+/).filter(Boolean) ??
         settings.sessionDefaults?.acpAgent?.split(/\s+/).filter(Boolean);
       const mainView = opts?.mainView ?? ws?.mainView ?? settings.sessionDefaults?.mainView;
+      // `remote: true` opens on the roster's first host; a hostId selects it.
       const remote = opts?.remote
-        ? (settings.remoteDevice
-            ? { hostId: settings.remoteDevice.hostId, name: settings.remoteDevice.name }
-            : undefined)
+        ? (() => {
+            const device =
+              typeof opts.remote === 'string'
+                ? pairedDevices(settings).find((d) => d.hostId === opts.remote)
+                : pairedDevices(settings)[0];
+            return device ? { hostId: device.hostId, name: device.name } : undefined;
+          })()
         : undefined;
       const id = addSession(workspaceId, cwd, name, background, {
         mainView: mainView && (mainView !== 'agent' || agent?.length) ? mainView : undefined,
@@ -1041,6 +1047,10 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         appState: pluginData[settingsKey],
         updateAppState: (patch) => mergePluginData(settingsKey, patch),
         sessions,
+        openSession: (opts) =>
+          openSession(opts?.workspaceId, opts?.cwd, opts?.name, undefined, {
+            remote: opts?.remote,
+          }),
         sessionApi: (sessionId) => {
           const s = sessionsRef.current.find((x) => x.id === sessionId);
           return s ? buildPluginApi(s, plugin) : undefined;
@@ -1056,6 +1066,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       railDetailIds,
       mergePluginData,
       buildPluginApi,
+      openSession,
     ],
   );
 
@@ -1797,7 +1808,14 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     pluginSettingsOf: (plugin) =>
       pluginSettingsRef.current[(plugin.settingsKey ?? plugin.id) as keyof typeof pluginSettings],
     openSession,
-    pairedHost: () => settingsRef.current.remoteDevice,
+    pairedHost: (nameOrId) => {
+      const roster = pairedDevices(settingsRef.current);
+      return nameOrId
+        ? roster.find(
+            (d) => d.hostId === nameOrId || d.name?.toLowerCase() === nameOrId.toLowerCase(),
+          )
+        : roster[0];
+    },
     openSubShell,
     openAcpTab,
     addWorkspace,

@@ -57,12 +57,14 @@ export interface BuiltinDeps {
     opts?: {
       mainView?: 'shell' | 'agent';
       acpCommand?: string[];
-      /** Open on the paired remote host instead of this machine. */
-      remote?: boolean;
+      /** Open on the paired remote host instead of this machine — `true`
+       *  picks the roster's first, a hostId selects it. */
+      remote?: boolean | string;
     },
   ) => string | undefined;
-  /** The paired embedded host, when `remoteDevice` is set — `axn-session --remote` gates on it. */
-  pairedHost?: () => { hostId: string; name?: string } | undefined;
+  /** The paired embedded hosts — `axn-session --remote` gates on one being
+   *  there; a hostId or name selects it (default: the roster's first). */
+  pairedHost?: (nameOrId?: string) => { hostId: string; name?: string } | undefined;
   openSubShell: (sessionId: string, command?: string, cwd?: string) => string | undefined;
   /** Open an agent-chat (ACP) tab — `argv` is the agent executable + args (`axn-acp`). */
   openAcpTab: (
@@ -338,10 +340,15 @@ export const BUILTIN_COMMANDS: BuiltinCommand[] = [
       }
       const opts = parseSessionArgs(sub === 'create' ? rest.slice(6) : rest);
       if (opts.error) return echoReply(`axn-session: ${opts.error}`);
-      // `--remote` spawns on the paired embedded host — refuse cleanly when
-      // nothing is paired rather than silently landing a local shell.
-      if (opts.remote && !deps.pairedHost?.()) {
-        return echoReply('axn-session: no paired host — connect via an axn-term://pair link first');
+      // `--remote` spawns on a paired embedded host — refuse cleanly when
+      // nothing is paired (or the named host isn't) rather than silently
+      // landing a local shell.
+      if (opts.remote && !deps.pairedHost?.(typeof opts.remote === 'string' ? opts.remote : undefined)) {
+        return echoReply(
+          typeof opts.remote === 'string'
+            ? `axn-session: '${opts.remote}' is not a paired host`
+            : 'axn-session: no paired host — connect via an axn-term://pair link first',
+        );
       }
       // `-w`/`--workspace` targets another workspace by name — it must
       // exist unless `--create-ws` opts into creating it.
@@ -359,7 +366,9 @@ export const BUILTIN_COMMANDS: BuiltinCommand[] = [
       }
       const wsName =
         deps.workspacesRef.current.find((w) => w.id === workspaceId)?.name ?? workspaceId;
-      const host = opts.remote ? deps.pairedHost?.() : undefined;
+      const host = opts.remote
+        ? deps.pairedHost?.(typeof opts.remote === 'string' ? opts.remote : undefined)
+        : undefined;
       // Remote sessions resolve paths on the HOST — the origin session's
       // live cwd and a local stat are meaningless on the other machine, so
       // `path` rides through verbatim for the host's spawn to resolve.
@@ -378,7 +387,7 @@ export const BUILTIN_COMMANDS: BuiltinCommand[] = [
           opts.path && opts.path !== '.' ? opts.path : undefined,
           opts.name,
           opts.background,
-          { remote: true },
+          { remote: host.hostId },
         );
         if (id && opts.command) typeWhenStarted(deps, id, opts.command);
         if (id && opts.summary) {

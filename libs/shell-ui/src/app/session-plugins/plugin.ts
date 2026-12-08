@@ -753,6 +753,14 @@ export interface PluginRailContext {
   setAppAttention: (attention: SessionAttention | null) => void;
   viewActive: boolean;
   toggleView: () => void;
+  /** Open a session — e.g. a rail host entry spawning a remote shell
+   *  (`remote: <hostId>`). Undefined when no workspace can take it. */
+  openSession?: (opts?: {
+    cwd?: string;
+    name?: string;
+    workspaceId?: string;
+    remote?: boolean | string;
+  }) => string | undefined;
   /**
    * App-level persisted data for this plugin — the view counterpart of
    * `pluginState`. Stored in window state under `pluginData.<settingsKey>`.
@@ -1010,7 +1018,8 @@ export interface SessionViewPlugin {
       cwd?: string;
       name?: string;
       workspaceId?: string;
-      remote?: boolean;
+      /** `true` opens on the roster's first paired host; a hostId selects it. */
+      remote?: boolean | string;
     }) => string | undefined;
     /**
      * This plugin's session-bound api for another session — lets a

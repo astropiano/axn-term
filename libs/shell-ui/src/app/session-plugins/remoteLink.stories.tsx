@@ -136,3 +136,17 @@ export const Refused: Story = {
     },
   },
 };
+
+/** Two paired hosts — the roster form of the config. */
+const paired: NonNullable<AppSettings['remoteDevices']> = [
+  { hostId: 'axn-fedora01', deviceId: 'dev_aaaa1111', url: 'http://192.168.1.41:7683', name: 'fedora.local' },
+  { hostId: 'axn-rpi400001', deviceId: 'dev_bbbb2222', url: 'http://192.168.1.77:7683', name: 'rpi4' },
+];
+
+export const PairedHosts: Story = {
+  args: {
+    settings: { ...connected, remoteDevices: paired },
+    auth: { state: 'signedIn', user: 'demo' },
+    publish: { state: 'connected' },
+  },
+};

@@ -14,11 +14,14 @@ completion); shared parsing/session/workspace resolution and path-completion
 helpers live in `app/shellCommandSupport.ts`.
 
 - `axn-session <subcommand>` — `create [path] [-w|--workspace <name>]
-  [-n|--name <name>] [--background] [--summary <text>]` (bare
+  [-n|--name <name>] [--background] [--summary <text>] [--remote [host]]`
+  (bare
   `axn-session [flags] [path]` is an implicit create; no arg/`.` uses the
   session's live cwd; other paths validated via `stat_path`; `-w` creates
   the workspace when absent; `--background` doesn't steal focus or dismiss
-  a covering plugin view). `set [--summary <text>] [--name|--title <name>]`
+  a covering plugin view; `--remote` spawns on a paired host — the roster's
+  first, or the one matched by hostId/name when given — via
+  `settings.remoteDevices`). `set [--summary <text>] [--name|--title <name>]`
   mutates the current session (empty quoted value clears). `select
   <name|id>` focuses a session; `list` echoes every session in panel order,
   `*` on the current one, workspace in parens — how agents discover peers.

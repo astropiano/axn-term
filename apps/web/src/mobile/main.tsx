@@ -39,6 +39,7 @@ function changeServer() {
     const KEY = 'axn-term:settings';
     const settings = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
     delete settings.remoteDevice;
+    delete settings.remoteDevices;
     localStorage.setItem(KEY, JSON.stringify(settings));
   } catch {
     // cosmetic only

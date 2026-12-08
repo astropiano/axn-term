@@ -84,10 +84,13 @@ user's way in. Printing one in output does nothing; from inside a running
 program use `axn-term session …` above:
 
 - `axn-session [-w|--workspace <name>] [-n|--name <name>] [--background]
-  [--create-ws] [path]` — open a new session in a workspace (`.` or no path
+  [--create-ws] [--remote [host]] [path]` — open a new session in a
+  workspace (`.` or no path
   uses the session cwd). `-w` targets a workspace by name — it must exist
   unless `--create-ws` opts into creating it; `-n` names the session;
-  `--background` spawns it without stealing the user's focus. As a running agent, spawn sessions with
+  `--background` spawns it without stealing the user's focus; `--remote`
+  spawns it on a paired host (the roster's first, or the one matched by
+  hostId/name). As a running agent, spawn sessions with
   `"$AXN_TERM_CLI" session command axn-session -w <workspace> [--background]`.
 - `axn-session-mv <workspace>` — move the session to another workspace.
 - `axn-session-window` — move the session into a new window of its own.

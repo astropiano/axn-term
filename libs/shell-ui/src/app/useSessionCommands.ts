@@ -38,12 +38,14 @@ export interface SessionCommandDeps {
     opts?: {
       mainView?: 'shell' | 'agent';
       acpCommand?: string[];
-      /** Open on the paired remote host instead of this machine. */
-      remote?: boolean;
+      /** Open on the paired remote host instead of this machine — `true`
+       *  picks the roster's first, a hostId selects it. */
+      remote?: boolean | string;
     },
   ) => string | undefined;
-  /** The paired embedded host, when `remoteDevice` is set — `axn-session --remote` gates on it. */
-  pairedHost?: () => { hostId: string; name?: string } | undefined;
+  /** The paired embedded hosts — `axn-session --remote` gates on one being
+   *  there; a hostId or name selects it (default: the roster's first). */
+  pairedHost?: (nameOrId?: string) => { hostId: string; name?: string } | undefined;
   openSubShell: (sessionId: string, command?: string, cwd?: string) => string | undefined;
   /** Open an agent-chat (ACP) tab — `argv` is the agent executable + args (`axn-acp`). */
   openAcpTab: (
