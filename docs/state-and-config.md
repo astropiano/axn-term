@@ -124,6 +124,19 @@ per-session through `RoutingBackend`/`remoteBackendFor(hostId)`;
 The *first* pairing also adopts the publish axis (`remoteServer`/hub/
 issuer via discovery) — later pairings only extend the roster.
 
+A paired client picks its mode from what the host publishes — accepting
+connections and publishing the model are independent axes. When
+`/remote/sessions` answers `axn/`-scoped sessions the client attaches a
+`RemoteBackend` and mirrors: same workspaces, same sessions as the host
+(the shared-model spawn lands on the authority; a per-client `/ws` spawn
+would fork its own PTY — `/ws` never dedups). An empty list means the
+host accepts connections but doesn't publish, and the client keeps its
+own local model whose `remote`-marked sessions spawn private `/ws`
+shells on the host. *Deferred:* in that direct case the paired device
+should default to one session in one workspace rather than a full local
+workspace tree, and — further out — grow remote workspaces/sessions as a
+first-class remote view instead of the current local-model marking.
+
 ### The embedded host (`AxnTerm.Host`)
 
 "Share this device" runs `apps/host` side-by-side with the desktop app
