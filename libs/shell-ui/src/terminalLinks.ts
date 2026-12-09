@@ -523,6 +523,65 @@ export function createOsc8LeakGuard(onLeak: () => void, maxOpenBytes = 8192) {
   };
 }
 
+const MAX_PATH_WRAP_ROWS = 4;
+const MAX_PATH_CANDIDATES = 6;
+
+/**
+ * Candidates for a file path a terminal UI cut at the row width: no soft-wrap
+ * flag, the rest on the next row — possibly indented, and possibly mid-word
+ * (`…/provider-settings-comple` ⏎ `xity/complexity.md`). The hovered token
+ * is joined, without separator, with the rows it runs into: forward while a
+ * token reaches its row's right edge, backward while it is the first token of
+ * its row and the row above ends at the edge. Every join that contains the
+ * hovered token is offered, longest first — the caller keeps the first one
+ * that exists on disk, so a wrong join (two unrelated words) costs a stat,
+ * never a bad link. Empty unless the token touches a row edge and the join
+ * looks like a path.
+ */
+export function wrappedPathCandidates(
+  getLine: GetLinkLine,
+  line: number,
+  start: number,
+  end: number,
+): WrappedUrl[] {
+  const head = getLine(line);
+  if (!head) return [];
+  const self: LinkSegment = { line, start, end };
+  const fwd: LinkSegment[] = [];
+  for (let cur = self; fwd.length < MAX_PATH_WRAP_ROWS; ) {
+    const row = getLine(cur.line);
+    if (!row || cur.end < row.text.length) break; // must run to the row's right edge
+    const next = getLine(cur.line + 1);
+    const m = next ? /^(\s*)(\S+)/.exec(next.text) : null;
+    if (!next || !m) break;
+    const frag = m[2].replace(TAIL_STRIP_RE, '');
+    if (!frag) break;
+    cur = { line: cur.line + 1, start: m[1].length, end: m[1].length + frag.length };
+    fwd.push(cur);
+  }
+  const back: LinkSegment[] = [];
+  for (let cur = self; back.length < MAX_PATH_WRAP_ROWS; ) {
+    const row = getLine(cur.line);
+    if (!row || row.text.slice(0, cur.start).trim() !== '') break; // must be the row's first token
+    const prev = getLine(cur.line - 1);
+    const last = prev ? extractLinkTokens(prev.text).pop() : undefined;
+    if (!prev || !last || last.start + last.token.length < prev.text.length) break;
+    cur = { line: cur.line - 1, start: last.start, end: last.start + last.token.length };
+    back.unshift(cur);
+  }
+  if (back.length === 0 && fwd.length === 0) return [];
+  const out: WrappedUrl[] = [];
+  for (let i = back.length; i >= 0; i--) {
+    for (let j = fwd.length; j >= 0; j--) {
+      if (i === 0 && j === 0) continue;
+      const segments = [...back.slice(back.length - i), self, ...fwd.slice(0, j)];
+      const url = segments.map((g) => getLine(g.line)!.text.slice(g.start, g.end)).join('');
+      if (url.includes('/')) out.push({ url, segments });
+    }
+  }
+  return out.sort((a, b) => b.url.length - a.url.length).slice(0, MAX_PATH_CANDIDATES);
+}
+
 /**
  * Memoize an async lookup (the link provider's path stat). Hits stay cached
  * in a bounded LRU; misses expire after `missTtlMs` — a path that does not

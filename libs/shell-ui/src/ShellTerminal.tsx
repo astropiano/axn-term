@@ -19,6 +19,7 @@ import {
   extractLinkTokens,
   extendWrappedUrl,
   findWrappedUrlThrough,
+  wrappedPathCandidates,
   URL_START_RE,
   type GetLinkLine,
   wrappedSelectionCandidates,
@@ -702,10 +703,22 @@ export function ShellTerminal({
                 const end = c.start + c.token.length;
                 // A scheme token may continue onto the rows below; a plain
                 // fragment may be the tail of a URL starting on a row above.
-                const wrapped = URL_START_RE.test(c.token)
+                let wrapped = URL_START_RE.test(c.token)
                   ? extendWrappedUrl(getLinkLine, lineIndex, c.start, end)
                   : findWrappedUrlThrough(getLinkLine, lineIndex, c.start, end);
-                const resolved = await resolveToken(wrapped?.url ?? c.token);
+                let resolved = wrapped ? await resolveToken(wrapped.url) : await resolveToken(c.token);
+                // A file path the TUI cut at the row width: no row holds it whole,
+                // so try the joins with the neighbouring rows — the first that exists wins.
+                if (!wrapped && (!resolved || resolved.isUrl === false)) {
+                  for (const cand of wrappedPathCandidates(getLinkLine, lineIndex, c.start, end)) {
+                    const r = await resolveToken(cand.url);
+                    if (r && !r.isUrl) {
+                      wrapped = cand;
+                      resolved = r;
+                      break;
+                    }
+                  }
+                }
                 if (!resolved) continue;
                 const { stat, isUrl } = resolved;
                 if (isUrl) urlRanges.push([c.start, end]);
