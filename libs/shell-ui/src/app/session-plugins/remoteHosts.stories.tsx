@@ -128,6 +128,28 @@ function RailOnly({ settings, ...opts }: Args) {
   );
 }
 
+/** Phone in "work locally" mode — the platform has no host controls, no
+ *  remoteConsole, no remoteServer; the view must not claim this device is
+ *  a host. Renders the full Remote view at phone width. */
+function PhoneLocal({ settings }: { settings: Partial<AppSettings> }) {
+  const p = {
+    localShell: true,
+    remoteAuth: {
+      get: () => ({ state: 'signedOut' as const }),
+      subscribe: () => () => {},
+      signIn: async () => {},
+      signOut: async () => {},
+    },
+  } as unknown as ShellPlatform;
+  return (
+    <Wrap settings={settings} platform={p}>
+      <div className="h-[640px] w-[390px] overflow-hidden rounded border border-[var(--border)]">
+        {remoteLinkPlugin.renderView?.({} as never)}
+      </div>
+    </Wrap>
+  );
+}
+
 const meta = { title: 'Remote/Hosts', component: RemotePlugin } satisfies Meta<typeof RemotePlugin>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -170,4 +192,11 @@ export const RailHosts: Story = {
 export const RailEmpty: Story = {
   render: (args) => <RailOnly {...args} />,
   args: { settings: { remoteEnabled: true }, auth: { state: 'signedOut' }, publish: { state: 'idle' } },
+};
+
+/** Phone local mode — no host/console/server on the platform: title is a
+ *  plain "Remote" (no auto host claim), "This device" reads Local shell. */
+export const PhoneLocalMode: Story = {
+  render: () => <PhoneLocal settings={{}} />,
+  args: signedIn,
 };

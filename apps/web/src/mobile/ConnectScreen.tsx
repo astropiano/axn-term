@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { ChevronRight, Monitor, QrCode, RefreshCw } from 'lucide-react';
+import { ChevronRight, Monitor, QrCode, RefreshCw, Terminal } from 'lucide-react';
 import { parseConnectInput, PAIR_LINK_RE, type AnnouncedDesktop, type KnownServer } from '@axn-term/session-backend';
 import { Capacitor } from '@capacitor/core';
 import { discoverDesktops, isNative, scanPairingCode } from './native';
@@ -21,6 +21,7 @@ export function ConnectScreen({
   onLocal,
   discover = discoverDesktops,
   native = isNative,
+  initialMode,
 }: {
   onPaired: (server: KnownServer) => void;
   /** Skip pairing — local shell only (Android; sessions live on-device). */
@@ -29,12 +30,19 @@ export function ConnectScreen({
   discover?: () => Promise<AnnouncedDesktop[]>;
   /** Native-only affordances (QR scan, Wi-Fi discovery). */
   native?: boolean;
+  /** Force the starting mode (stories/previews); default picks when onLocal exists. */
+  initialMode?: 'pick' | 'connect';
 }) {
   const [desktops, setDesktops] = useState<AnnouncedDesktop[]>([]);
   const [scanning, setScanning] = useState(false);
   const [address, setAddress] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Two equal ways in — local shell vs. remote pairing. Web/iOS have no
+  // local PTY, so they skip the chooser and land on connect directly.
+  const [mode, setMode] = useState<'pick' | 'connect'>(
+    initialMode ?? (onLocal ? 'pick' : 'connect'),
+  );
 
   const scanWifi = useCallback(() => {
     setScanning(true);
@@ -79,6 +87,45 @@ export function ConnectScreen({
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   };
 
+  if (mode === 'pick') {
+    return (
+      <Screen>
+        <header className="flex flex-col gap-1">
+          <h1 className="text-lg font-semibold">axn-term</h1>
+          <p className="text-sm text-[var(--text-secondary)]">
+            Shell on this device, or drive the desktop over your network.
+          </p>
+        </header>
+        <div className="flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={onLocal}
+            className="flex w-full items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-3.5 text-left hover:bg-[var(--surface-hover)] active:bg-[var(--surface-hover)]"
+          >
+            <Terminal aria-hidden strokeWidth={1.5} className="h-5 w-5 shrink-0 text-[var(--text-secondary)]" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-sm font-medium">Work on this device</span>
+              <span className="text-xs text-[var(--text-secondary)]">Local shell — no server needed</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('connect')}
+            className="flex w-full items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-3.5 text-left hover:bg-[var(--surface-hover)] active:bg-[var(--surface-hover)]"
+          >
+            <Monitor aria-hidden strokeWidth={1.5} className="h-5 w-5 shrink-0 text-[var(--text-secondary)]" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-sm font-medium">Connect to your desktop</span>
+              <span className="text-xs text-[var(--text-secondary)]">Pair over Wi-Fi, QR, or an address</span>
+            </span>
+            <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
+          </button>
+        </div>
+        <TailscaleHint />
+      </Screen>
+    );
+  }
+
   return (
     <Screen>
       <header className="flex flex-col gap-1">
@@ -86,6 +133,15 @@ export function ConnectScreen({
         <p className="text-sm text-[var(--text-secondary)]">
           Turn on Remote in axn-term on your computer, then pick it here.
         </p>
+        {onLocal ? (
+          <button
+            type="button"
+            onClick={() => setMode('pick')}
+            className="self-start text-sm text-[var(--accent)]"
+          >
+            ← Other options
+          </button>
+        ) : null}
       </header>
 
       <Section
@@ -191,16 +247,6 @@ export function ConnectScreen({
         <p role="alert" className="rounded-lg border border-[var(--error,#e5534b)]/40 px-3 py-2 text-sm text-[var(--error,#e5534b)]">
           {error}
         </p>
-      ) : null}
-
-      {onLocal ? (
-        <button
-          type="button"
-          onClick={onLocal}
-          className="self-center text-sm text-[var(--text-secondary)] underline decoration-dotted underline-offset-2"
-        >
-          Work locally — no server
-        </button>
       ) : null}
 
       <TailscaleHint />
