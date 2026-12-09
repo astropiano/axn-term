@@ -1191,7 +1191,7 @@ function RemoteConsoleView({
   );
 
   const inputCls =
-    'flex-1 rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none';
+    'min-w-0 flex-1 rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none';
   const rowCls = 'flex items-center gap-2';
   const labelCls = 'w-28 shrink-0 text-[13px] text-[var(--text-secondary)]';
 
@@ -1279,9 +1279,11 @@ function RemoteConsoleView({
               ? t`Remote — paired with ${devices[0].name ?? devices[0].url}`
               : devices.length > 1
                 ? t`Remote — ${devices.length} paired hosts`
-                : snap.role === 'authority'
+                : snap.role === 'authority' && live
                   ? t`Remote — this machine is the host`
-                  : t`Remote — viewing`}
+                  : snap.role === 'viewer'
+                    ? t`Remote — viewing`
+                    : t`Remote`}
           </div>
           <div className="text-[13px] text-[var(--text-secondary)]">
             {snap.hostName && <span>{snap.hostDevice ? `${snap.hostDevice} · ` : ''}{snap.hostName} · </span>}
@@ -1416,7 +1418,7 @@ function RemoteConsoleView({
         <Trans>Devices: {viewers.length}</Trans>
       </div>
       <div className="mb-5 flex flex-wrap gap-1.5">
-        {console_ && snap.role === 'authority' && (
+        {console_ && snap.role === 'authority' && live && (
           <span className="rounded border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-2 py-0.5 text-[13px] text-[var(--accent)]">
             <Trans>This machine is the host</Trans>
           </span>
