@@ -129,6 +129,22 @@ rejoined without wrap indentation (`wrappedSelectionCandidates` — agent
 TUIs hard-wrap long paths) and its longest resolvable path/URL-like word
 gets the card; otherwise a copy-only card.
 
+**File paths** are linked from the printed token, whatever surrounds it:
+backticks, `**bold**`, `(…)?`, a leading `./` / `../` / `.dotdir/`, an editor
+position (`a.ts:42:7`, `#L10-L20`, `(42)`) or a git diff side (`a/…`, `b/…`) —
+`pathVariants` lists the names a token may stand for, the first that exists
+wins. A path a TUI hard-wrapped at the row width (no soft-wrap flag, the rest
+on the next row, indented or cut mid-word) is joined with the neighbouring
+rows (`wrappedPathCandidates`); the provider keeps the longest join that
+exists, so a wrong join costs a stat, never a bad link. A *relative* path the
+session does not have is looked up in the session's related folders
+(`lookupLinkPath`): one holder → the card opens with "In related folder …"
+(and "on remote host …" for a remote session); several → the card is an error
+naming them all and offers no actions. "Open" on a folder opens the app's own
+browser tab; the OS file manager is the separate "Reveal" row. All of these
+cases are tested in one file, `terminalLinks.test.tsx` (helpers, then the
+provider against a real xterm).
+
 ## UI design tokens (chrome)
 
 App chrome (rail, session panel, tab strips, plugin view headers, dialogs)

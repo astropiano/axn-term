@@ -48,19 +48,39 @@ export type GetLinkLine = (index: number) => LinkLine | undefined;
 const TOKEN_RE = /[^\s'"]+/g;
 // Border chars are stripped like other punctuation so `│https://x│` linkifies.
 const BORDER_CHARS = '|│┃║┆┇┊┋┤├';
-const LEAD_STRIP_RE = new RegExp(`^[.,;:'"()[\\]{}<>*${BORDER_CHARS}]+`);
-const TAIL_STRIP_RE = new RegExp(`[.,;:'"()[\\]{}<>*@|=${BORDER_CHARS}]+$`);
+// Leading punctuation except dots: a dot may start a path (`./a`, `../a`, `.plans/a`, `.gitignore`).
+const LEAD_STRIP_RE = new RegExp(`^[,;:'"\`()[\\]{}<>*${BORDER_CHARS}]+`);
+const TAIL_STRIP_RE = new RegExp(`[.,;:'"\`()[\\]{}<>*@|=${BORDER_CHARS}]+$`);
 const BORDER_RE = new RegExp(`[${BORDER_CHARS}]`);
 // Sentence punctuation after a closing bracket — `(path/to/file.md)?` — is
 // stripped too. Never bare: a URL cut at a line break may legitimately end in
 // `?`/`!`, and the wrapped-URL join slices the stripped token.
-const CLOSER_PUNCT_RE = /(?<=[)\]}>*"'])[?!]+$/;
+const CLOSER_PUNCT_RE = /(?<=[)\]}>*"'`])[?!]+$/;
 
 /** A token that begins a URL — full or a fragment cut at a line break. */
 export const URL_START_RE = /^(?:https?|file):\/\/\S+$/i;
 
 const MAX_WRAP_LINES = 10;
 const MAX_URL_LENGTH = 4096;
+
+/**
+ * How much of a raw token is leading punctuation to drop. Dots are kept when
+ * they start a path — `./a`, `../a`, `.plans/a`, `.gitignore` — and dropped
+ * otherwise (`...see`, `.`).
+ */
+function leadLength(raw: string): number {
+  let at = 0;
+  for (;;) {
+    at += LEAD_STRIP_RE.exec(raw.slice(at))?.[0].length ?? 0;
+    const rest = raw.slice(at);
+    const dots = /^\.+/.exec(rest)?.[0].length ?? 0;
+    if (dots === 0) return at;
+    const after = rest.slice(dots);
+    const startsPath = (dots === 1 && /^[A-Za-z0-9_/-]/.test(after)) || (dots === 2 && after.startsWith('/'));
+    if (startsPath) return at;
+    at += dots; // an ellipsis or a lone dot: drop it, then look again for more punctuation
+  }
+}
 
 /**
  * Split a line into stripped tokens. Tokens that end up empty (pure
@@ -73,9 +93,9 @@ export function extractLinkTokens(text: string, limit = 64, minLength = 1): Link
   TOKEN_RE.lastIndex = 0;
   let m: RegExpExecArray | null;
   while ((m = TOKEN_RE.exec(text)) !== null && tokens.length < limit) {
-    const lead = LEAD_STRIP_RE.exec(m[0])?.[0].length ?? 0;
+    const lead = leadLength(m[0]);
     const token = m[0]
-      .replace(LEAD_STRIP_RE, '')
+      .slice(lead)
       .replace(TAIL_STRIP_RE, '')
       .replace(CLOSER_PUNCT_RE, '')
       .replace(TAIL_STRIP_RE, '');
@@ -521,6 +541,71 @@ export function createOsc8LeakGuard(onLeak: () => void, maxOpenBytes = 8192) {
       }
     }
   };
+}
+
+/** `:42`, `:42:7`, `:42-50`, `#L42`, `#L42-L50`, `(42)` or `(42,7)` after a file name — an editor position, not part of the path. */
+const POSITION_SUFFIX_RE = /(?::\d+(?::\d+)?(?:-\d+)?|#L\d+(?:-L?\d+)?|\(\d+(?:,\d+)?\))$/;
+
+/**
+ * The names a path token may stand for, best first: as written, without an
+ * editor position (`src/a.ts:42`), without a git diff side (`a/src/a.ts`,
+ * `b/src/a.ts`) — and both. The caller keeps the first that exists.
+ */
+export function pathVariants(token: string): string[] {
+  const noPos = token.replace(POSITION_SUFFIX_RE, '');
+  const bases = noPos !== token && noPos ? [token, noPos] : [token];
+  const out = [...bases];
+  for (const b of bases) {
+    const m = /^[ab]\/(.+\/.+|.+\..+)$/.exec(b);
+    if (m && !b.startsWith('/')) out.push(m[1]);
+  }
+  return [...new Set(out)];
+}
+
+const isRelativePath = (p: string) => !p.startsWith('/') && !p.startsWith('~') && !/^[A-Za-z]:[\\/]/.test(p);
+
+/** A related folder a path may live in. */
+export interface LookupFolder {
+  path: string;
+  name: string;
+}
+
+/** What `lookupLinkPath` found. */
+export type PathLookup<S> =
+  | { kind: 'found'; stat: S; /** Set when the file is not in the session but in one of its related folders. */ via?: LookupFolder }
+  | { kind: 'ambiguous'; hits: { folder: LookupFolder; stat: S }[] };
+
+/**
+ * Resolve a path token the terminal printed: first against the session itself
+ * (`stat(path)` — the backend resolves relative paths against the session's
+ * cwd), and only when that finds nothing, for a *relative* path, in each
+ * related folder. One related folder holding it is the answer (`via` says
+ * which); several holding it is ambiguous — the caller states that instead of
+ * guessing. Variants (`pathVariants`) are tried in order, the session before
+ * the related folders for each.
+ */
+export async function lookupLinkPath<S>(
+  token: string,
+  stat: (path: string) => Promise<S | null>,
+  folders: readonly LookupFolder[],
+  statIn: (folder: LookupFolder, path: string) => Promise<S | null>,
+): Promise<PathLookup<S> | null> {
+  const variants = pathVariants(token);
+  for (const v of variants) {
+    const own = await stat(v);
+    if (own) return { kind: 'found', stat: own };
+  }
+  if (!isRelativePath(token) || folders.length === 0) return null;
+  for (const v of variants) {
+    const looked = await Promise.all(
+      folders.map(async (folder): Promise<{ folder: LookupFolder; stat: S | null }> => ({ folder, stat: await statIn(folder, v) })),
+    );
+    const hits: { folder: LookupFolder; stat: S }[] = [];
+    for (const h of looked) if (h.stat !== null) hits.push({ folder: h.folder, stat: h.stat });
+    if (hits.length === 1) return { kind: 'found', stat: hits[0].stat, via: hits[0].folder };
+    if (hits.length > 1) return { kind: 'ambiguous', hits };
+  }
+  return null;
 }
 
 const MAX_PATH_WRAP_ROWS = 4;
