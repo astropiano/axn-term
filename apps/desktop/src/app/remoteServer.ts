@@ -15,6 +15,7 @@ import {
   type KnownServer,
 } from '@axn-term/session-backend';
 import { pairedDevices, type AppSettings } from '@axn-term/shell-ui';
+import { volatileDeviceRefresh } from './remoteAuth';
 
 /**
  * Desktop side of "connect by server address": the user enters one URL
@@ -89,10 +90,12 @@ const redeemPairLinkDesktop = async (
   log(`redeeming against ${1 + (link.a?.length ?? 0)} addresses`);
   const paired = await redeemPairLink(link, { fetchImpl: remoteFetch, name: 'axn-term desktop' });
   log(`paired via ${paired.origin} as ${paired.deviceId} — storing refresh`);
-  // Without the stored refresh token the pairing can never mint — failing
-  // hard beats a roster entry that silently can't authenticate.
+  // Locked/absent keychain (headless Linux) must not strand the pairing —
+  // keep the refresh token in memory for this process' lifetime; each
+  // rotation retries the keychain write.
   await secureSet(`host-refresh-${paired.host.id}`, paired.refreshToken).catch((e) => {
-    throw new Error(`paired, but the refresh token could not be stored: ${e}`);
+    volatileDeviceRefresh.set(paired.host.id, paired.refreshToken);
+    log(`keychain write failed (${e}) — refresh token kept in memory only`);
   });
   // Advertised alternates — the paired url can go dark on a network move.
   const doc = await fetchServerDiscovery(paired.origin, { fetchImpl: remoteFetch }).catch(() => null);
