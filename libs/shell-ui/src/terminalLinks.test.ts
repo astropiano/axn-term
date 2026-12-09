@@ -8,6 +8,7 @@ import {
   findWrappedUrlThrough,
   type GetLinkLine,
   type LinkLine,
+  wrappedPathCandidates,
   wrappedSelectionCandidates,
 } from './terminalLinks';
 
@@ -646,5 +647,48 @@ describe('createOsc8LinkHandler', () => {
     createOsc8LinkHandler({ open, openFile }).activate(click(), 'file://%zz', range);
     expect(open).not.toHaveBeenCalled();
     expect(openFile).not.toHaveBeenCalled();
+  });
+});
+
+describe('wrappedPathCandidates', () => {
+  const PATH = '/Volumes/M/Git/worktrees/AIACC-891-input-to-config/.plans/AIACC-891-provider-settings-complexity/complexity.md';
+
+  it('joins a path the TUI cut mid-word at the row width (hovering the first row)', () => {
+    const cut = PATH.indexOf('complexity/complexity.md') - 3; // …-provider-settings-comple | xity/complexity.md
+    const rows = [PATH.slice(0, cut), PATH.slice(cut)];
+    const got = wrappedPathCandidates(lines(rows), 0, 0, rows[0].length);
+    expect(got[0].url).toBe(PATH);
+    expect(got[0].segments).toEqual([
+      { line: 0, start: 0, end: rows[0].length },
+      { line: 1, start: 0, end: rows[1].length },
+    ]);
+  });
+
+  it('joins from the continuation row too, and across an indented continuation', () => {
+    const rows = [`  ⎿ Wrote 267 lines to ${PATH.slice(0, 60)}`, `     ${PATH.slice(60)}`];
+    const head = wrappedPathCandidates(lines(rows), 0, rows[0].indexOf('/Volumes'), rows[0].length);
+    expect(head[0].url).toBe(PATH);
+    const tail = wrappedPathCandidates(lines(rows), 1, 5, rows[1].length);
+    expect(tail[0].url).toBe(PATH);
+    expect(tail[0].segments[0].line).toBe(0);
+  });
+
+  it('chains three rows, longest join first', () => {
+    const a = PATH.slice(0, 30);
+    const b = PATH.slice(30, 70);
+    const c = PATH.slice(70);
+    const got = wrappedPathCandidates(lines([a, b, c]), 1, 0, b.length);
+    expect(got[0].url).toBe(PATH);
+    expect(got.map((g) => g.url.length)).toEqual([...got.map((g) => g.url.length)].sort((x, y) => y - x));
+  });
+
+  it('offers nothing for a token that does not touch a row edge or a path with no slash', () => {
+    expect(wrappedPathCandidates(lines(['see /a/b.md for details', 'next row']), 0, 4, 12)).toEqual([]);
+    expect(wrappedPathCandidates(lines(['plainword', 'continued']), 0, 0, 9)).toEqual([]);
+  });
+
+  it('does not run across a row that starts a new sentence once the token ended before the edge', () => {
+    // token ends before the right edge of its row (trailing prose follows) → no forward join
+    expect(wrappedPathCandidates(lines(['open /a/b.md now', 'x/y.md']), 0, 5, 11)).toEqual([]);
   });
 });
