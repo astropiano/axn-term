@@ -66,6 +66,9 @@ const hostSidecar = () => {
     "--self-contained",
     "true",
     "-p:PublishSingleFile=true",
+    // Native deps (libporta_pty) embed + self-extract at runtime — the
+    // shipped artifact must be one file; externalBin only carries it.
+    "-p:IncludeNativeLibrariesForSelfExtract=true",
     "-p:UseAppHost=true",
     "-o",
     out,
