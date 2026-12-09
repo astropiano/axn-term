@@ -73,6 +73,9 @@ over a local socket and acts on the terminal it runs in:
   it authenticates with `AXN_SESSION_ID` + `AXN_TERM_PTY_SECRET` against
   the host's `control.sock`, which forwards the line to the browser tab
   showing that terminal.
+- Inside a *remote* session (`axn-session --remote`, a PTY on a paired
+  host) the CLI reaches only that host's own session map — `axn-term
+  session …` commands act on remote PTYs there, not on the local roster.
 
 The `axn-term` skill (`axn-term install --skills`) carries these
 instructions for agents.

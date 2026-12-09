@@ -15,6 +15,8 @@ export interface PairLink {
   s: string;
   /** Host public key, base64url uncompressed P-256 — the TOFU pin. */
   k: string;
+  /** Host SPKI DER, base64url — the TLS pin (the cert wraps `k`'s key). */
+  p?: string;
   /** Display name. */
   n?: string;
 }
@@ -28,9 +30,10 @@ export function parsePairLink(input: string): PairLink | null {
   try {
     const json = JSON.parse(
       decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')))),
-    ) as { u?: string; a?: string[]; s?: string; k?: string; n?: string };
-    if (!json.u || !json.s) return null;
-    return { u: json.u, a: json.a, s: json.s, k: json.k ?? '', n: json.n };
+    ) as { u?: string; a?: string[]; s?: string; k?: string; p?: string; n?: string };
+    // Without k there is no TOFU pin — such a link can never redeem.
+    if (!json.u || !json.s || !json.k) return null;
+    return { u: json.u, a: json.a, s: json.s, k: json.k, p: json.p, n: json.n };
   } catch {
     return null;
   }
@@ -43,7 +46,7 @@ export interface PairedDevice {
   refreshToken: string;
   accessToken: string;
   expiresIn: number;
-  host: { id: string; publicKey: string; fingerprint: string };
+  host: { id: string; publicKey: string; fingerprint: string; spki?: string };
 }
 
 const b64urlDecode = (s: string): Uint8Array =>
@@ -128,6 +131,8 @@ export async function redeemPairLink(
   // can't sign with it is not the host this link was issued for.
   for (const t of attempts) {
     if (t.paired && t.paired.host.publicKey === link.k && (await verifyEs256(t.paired.accessToken, link.k))) {
+      // The pin comes from the link (TOFU), never the answering server.
+      if (link.p) t.paired.host.spki = link.p;
       return t.paired;
     }
   }

@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.IdentityModel.Tokens;
@@ -39,6 +40,28 @@ public sealed class EmbeddedAuth
     public string PublicKeyBase64Url { get; }
     /// <summary>sha256(public key), base64url — the human-checkable fingerprint.</summary>
     public string Fingerprint { get; }
+    /// <summary>SPKI DER of the identity key, base64url — carried in pair links as the TLS pin.</summary>
+    public string SpkiBase64Url => Base64UrlEncoder.Encode(_key.ExportSubjectPublicKeyInfo());
+
+    /// <summary>
+    /// A self-signed server certificate over the SAME identity key — pinned
+    /// clients match the leaf's SubjectPublicKeyInfo against the pair
+    /// link's `p`, so the TOFU decision covers transport with no CA or OS
+    /// trust store involved.
+    /// </summary>
+    public X509Certificate2 CreateTlsCertificate()
+    {
+        var req = new CertificateRequest("CN=axn-term.host", _key, HashAlgorithmName.SHA256);
+        req.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
+        req.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, true));
+        req.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(
+            new OidCollection { new Oid("1.3.6.1.5.5.7.3.1") }, true)); // serverAuth
+        var notBefore = DateTimeOffset.UtcNow.AddDays(-1);
+        // Kestrel wants an exportable private-key association — round-trip
+        // through a PFX so it holds on every platform/runtime.
+        var pfx = req.CreateSelfSigned(notBefore, notBefore.AddYears(10)).Export(X509ContentType.Pfx);
+        return X509CertificateLoader.LoadPkcs12(pfx, null);
+    }
 
     private EmbeddedAuth(ECDsa key)
     {

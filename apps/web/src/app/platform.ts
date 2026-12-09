@@ -38,6 +38,7 @@ export function browserPlatform(
   username: string | null,
   signOut?: () => void,
   authState?: 'signedIn' | 'signedOut',
+  signIn?: () => void,
 ): ShellPlatform {
   const queryLocalFonts = (window as unknown as {
     queryLocalFonts?: () => Promise<{ family: string }[]>;
@@ -63,7 +64,9 @@ export function browserPlatform(
           remoteAuth: {
             get: () => ({ state: authState, user: username ?? undefined }),
             subscribe: () => () => {},
-            signIn: () => Promise.resolve(),
+            // OIDC sign-in is the KeycloakContext login — embedded hosts
+            // have no flow here (re-pairing lives behind Change server).
+            signIn: () => Promise.resolve(signIn?.()),
             signOut: () => Promise.resolve(signOut?.()),
           },
         }

@@ -9,6 +9,7 @@ import {
   type KnownServer,
 } from '@axn-term/session-backend';
 import { EMBEDDED_CLIENT_ID, saveSession } from './session';
+import { pinnedFetch, registerLinkPins } from './native';
 
 /**
  * Pair with a server from a typed address, a scanned code or a desktop
@@ -46,10 +47,13 @@ export async function pairWith(target: ConnectTarget): Promise<KnownServer> {
 export async function pairEmbedded(input: string, deviceName: string): Promise<KnownServer> {
   const link = parsePairLink(input);
   if (!link) throw new Error('Not a pairing link — scan the QR from Remote → Share this device.');
-  const paired = await redeemPairLink(link, { name: deviceName });
-  const doc = await fetchServerDiscovery(paired.origin);
+  // Links from TLS-capable hosts carry the SPKI pin — register it for
+  // every advertised https address before redeeming (no-op off native).
+  await registerLinkPins(link);
+  const paired = await redeemPairLink(link, { fetchImpl: pinnedFetch, name: deviceName });
+  const doc = await fetchServerDiscovery(paired.origin, { fetchImpl: pinnedFetch });
   if (doc.id !== paired.host.id) throw new Error('the answering server is not the host this link was issued for');
-  const resolved = await resolveKnownServer(knownServerFrom(paired.origin, doc));
+  const resolved = await resolveKnownServer(knownServerFrom(paired.origin, doc), { fetchImpl: pinnedFetch });
   if (!resolved.endpoint)
     throw new Error(`Paired with ${doc.name}, but none of its addresses answer from this network.`);
   saveSession(
@@ -73,7 +77,7 @@ export async function pairEmbedded(input: string, deviceName: string): Promise<K
  * server, which unpairs properly (session + server storage).
  */
 function seedRemoteDevice(
-  paired: { origin: string; deviceId: string; host: { id: string } },
+  paired: { origin: string; deviceId: string; host: { id: string; spki?: string } },
   hostName: string,
 ): void {
   try {
@@ -85,6 +89,7 @@ function seedRemoteDevice(
       deviceId: paired.deviceId,
       url: paired.origin,
       name: hostName,
+      spki: paired.host.spki,
     };
     localStorage.setItem(KEY, JSON.stringify(settings));
   } catch {

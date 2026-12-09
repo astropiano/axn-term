@@ -723,6 +723,10 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   // tabs ride along because their ids appear in session.editors.
   useEffect(() => {
     if (!(backend instanceof RoutingBackend)) return;
+    // One defunct backend per host — a fresh one per call would strand the
+    // onOutput listener on a different instance than createSession, so the
+    // hint line would never reach the terminal.
+    const defunct = new Map<string, SessionBackend>();
     backend.resolve = (ptyId) => {
       const s = sessionsRef.current.find(
         (x) =>
@@ -731,12 +735,17 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
           (x.editors ?? []).some((e) => e.id === ptyId),
       );
       if (!s?.remote) return undefined;
-      return (
-        remoteBackendFor?.(s.remote.hostId) ??
-        defunctBackend(
-          `\x1b[33mremote host '${s.remote.name ?? s.remote.hostId}' is not paired — this session cannot attach\x1b[0m`,
-        )
-      );
+      const live = remoteBackendFor?.(s.remote.hostId);
+      if (live) return live;
+      let dead = defunct.get(s.remote.hostId);
+      if (!dead) {
+        const label = s.remote.name || s.remote.hostId || 'a paired host';
+        dead = defunctBackend(
+          `\x1b[33mremote host '${label}' is not paired — this session cannot attach\x1b[0m`,
+        );
+        defunct.set(s.remote.hostId, dead);
+      }
+      return dead;
     };
     return () => {
       backend.resolve = undefined;
@@ -932,13 +941,18 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         settings.sessionDefaults?.acpAgent?.split(/\s+/).filter(Boolean);
       const mainView = opts?.mainView ?? ws?.mainView ?? settings.sessionDefaults?.mainView;
       // `remote: true` opens on the roster's first host; a hostId selects it.
+      // An unresolved request keeps its remote marking (with an empty
+      // hostId) so the session renders the "not paired" hint — never a
+      // silent local shell under a remote request.
       const remote = opts?.remote
         ? (() => {
             const device =
               typeof opts.remote === 'string'
                 ? pairedDevices(settings).find((d) => d.hostId === opts.remote)
                 : pairedDevices(settings)[0];
-            return device ? { hostId: device.hostId, name: device.name } : undefined;
+            return device
+              ? { hostId: device.hostId, name: device.name }
+              : { hostId: '', name: undefined };
           })()
         : undefined;
       const id = addSession(workspaceId, cwd, name, background, {

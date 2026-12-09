@@ -52,6 +52,12 @@ export interface WsBackendOptions {
   url: string;
   /** Optional auth token (e.g. Keycloak), sent as the `bearer.<token>` subprotocol. */
   getToken?: () => Promise<string | undefined> | string | undefined;
+  /**
+   * Socket constructor override — platforms where the WebView cannot reach
+   * the host (e.g. pinned TLS on Android, where self-signed wss is refused)
+   * provide a native socket with the WebSocket surface.
+   */
+  socketFactory?: (url: string, protocols?: string | string[]) => WebSocket;
 }
 
 /**
@@ -153,7 +159,11 @@ export class WsBackend implements SessionBackend {
 
     // The token rides Sec-WebSocket-Protocol, never the URL (access logs).
     const target = wsTarget(url, token);
-    const ws = target.protocols ? new WebSocket(target.url, target.protocols) : new WebSocket(target.url);
+    const ws = this.opts.socketFactory
+      ? this.opts.socketFactory(target.url, target.protocols)
+      : target.protocols
+        ? new WebSocket(target.url, target.protocols)
+        : new WebSocket(target.url);
     // PTY output arrives as binary — deliver bytes, never Blob objects.
     ws.binaryType = 'arraybuffer';
     const conn: WsConn = {

@@ -125,31 +125,44 @@ export class RoutingBackend implements SessionBackend {
     if (local.spawnProcess) this.spawnProcess = (c, a, w) => local.spawnProcess!(c, a, w);
   }
 
+  /** Fan-in subscriptions per joined backend — released by removeRemote. */
+  private readonly detach = new Map<SessionBackend, Unsubscribe>();
+
   /** A remote backend joined the pool — its broadcast events fan in. */
   addRemote(backend: SessionBackend): void {
     if (this.remotes.has(backend)) return;
     this.remotes.add(backend);
-    this.attach(backend);
+    this.detach.set(backend, this.attach(backend));
   }
 
   removeRemote(backend: SessionBackend): void {
     this.remotes.delete(backend);
+    this.detach.get(backend)?.();
+    this.detach.delete(backend);
     for (const [id, b] of this.routes) if (b === backend) this.routes.delete(id);
   }
 
-  private attach(b: SessionBackend): void {
-    b.onSessionExit?.((ptyId) => this.exitCbs.forEach((cb) => cb(ptyId)));
-    b.onSubshellExit?.((ptyId, code) => this.subshellExitCbs.forEach((cb) => cb(ptyId, code)));
-    b.onAnyOutput?.((id, data) => this.anyOutputCbs.forEach((cb) => cb(id, data)));
+  private attach(b: SessionBackend): Unsubscribe {
+    const unsubs: Unsubscribe[] = [];
+    b.onSessionExit && unsubs.push(b.onSessionExit((ptyId) => this.exitCbs.forEach((cb) => cb(ptyId))));
+    b.onSubshellExit &&
+      unsubs.push(b.onSubshellExit((ptyId, code) => this.subshellExitCbs.forEach((cb) => cb(ptyId, code))));
+    b.onAnyOutput && unsubs.push(b.onAnyOutput((id, data) => this.anyOutputCbs.forEach((cb) => cb(id, data))));
     // Control commands carry a reply — first non-null answer wins and
     // travels back to the backend that emitted the command.
-    b.onControlCommand?.(async (cmd) => {
-      for (const cb of this.controlCbs) {
-        const reply = await cb(cmd);
-        if (reply) return reply;
-      }
-      return null;
-    });
+    b.onControlCommand &&
+      unsubs.push(
+        b.onControlCommand(async (cmd) => {
+          for (const cb of this.controlCbs) {
+            const reply = await cb(cmd);
+            if (reply) return reply;
+          }
+          return null;
+        }),
+      );
+    return () => {
+      for (const u of unsubs) u();
+    };
   }
 
   private for(id: string | undefined): SessionBackend {

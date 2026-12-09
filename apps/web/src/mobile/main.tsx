@@ -9,7 +9,7 @@ import { DeviceAuthProvider } from './DeviceAuthProvider';
 import { EmbeddedAuthProvider } from './EmbeddedAuthProvider';
 import { ConnectScreen, UnreachableScreen } from './ConnectScreen';
 import { hasLocalShell, LocalAuthProvider } from './localPty';
-import { forgetServer, loadServer, saveServer } from './native';
+import { forgetServer, loadServer, pinnedFetch, registerStoredPins, saveServer } from './native';
 import '../styles.css';
 
 /**
@@ -50,6 +50,23 @@ function changeServer() {
 let currentIssuer: string | undefined;
 
 async function startViewer(server: KnownServer, endpoint: DiscoveryEndpoint) {
+  // Keep the roster's reachable address in step with the resolved
+  // endpoint — remote session backends build their socket URL from
+  // remoteDevice.url, and a network switch changes which endpoint wins.
+  try {
+    const KEY = 'axn-term:settings';
+    const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as {
+      remoteDevice?: { hostId?: string; url?: string };
+      remoteDevices?: { hostId?: string; url?: string }[];
+    };
+    if (s.remoteDevice?.hostId === server.id && s.remoteDevice.url !== endpoint.gateway)
+      s.remoteDevice.url = endpoint.gateway;
+    for (const d of s.remoteDevices ?? [])
+      if (d.hostId === server.id && d.url !== endpoint.gateway) d.url = endpoint.gateway;
+    localStorage.setItem(KEY, JSON.stringify(s));
+  } catch {
+    // roster update failed — remote sessions keep the pairing-time URL
+  }
   const config = forEndpoint(server, endpoint);
   // Prefer a dedicated mobile client when the server names one.
   if (config.keycloak && server.clients.mobile) config.keycloak.clientId = server.clients.mobile;
@@ -103,7 +120,8 @@ function watchNetwork(currentGateway: string) {
     if (!server || checking) return;
     checking = true;
     try {
-      const r = await resolveKnownServer(server);
+      await registerStoredPins();
+      const r = await resolveKnownServer(server, { fetchImpl: pinnedFetch });
       if (r.endpoint) saveServer(r.server);
       if (r.endpoint && r.endpoint.gateway !== currentGateway) window.location.reload();
     } finally {
@@ -126,11 +144,13 @@ function Boot() {
 
   const resolve = (server: KnownServer) => {
     setState((s) => (s.kind === 'unreachable' ? { ...s, retrying: true } : s));
-    void resolveKnownServer(server).then((r) => {
-      saveServer(r.server);
-      if (r.endpoint) void startViewer(r.server, r.endpoint);
-      else setState({ kind: 'unreachable', server: r.server, retrying: false });
-    });
+    void registerStoredPins()
+      .then(() => resolveKnownServer(server, { fetchImpl: pinnedFetch }))
+      .then((r) => {
+        saveServer(r.server);
+        if (r.endpoint) void startViewer(r.server, r.endpoint);
+        else setState({ kind: 'unreachable', server: r.server, retrying: false });
+      });
   };
 
   useEffect(() => {

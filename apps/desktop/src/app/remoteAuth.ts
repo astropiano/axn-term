@@ -83,12 +83,17 @@ export type RemoteAuth = {
   getAccessToken(hostId?: string): Promise<string | undefined>;
   /** Drop one paired host's session: keychain refresh token + cached JWT. */
   forgetDevice?(hostId: string): Promise<void>;
+  /** The advertised address that actually answers for this host — may
+   *  differ from the stored `url` after a network move. */
+  resolvedDeviceUrl?(hostId: string): string | undefined;
 };
 
 interface RemoteDeviceRef {
   hostId: string;
   deviceId: string;
   url: string;
+  /** Advertised alternates — tried when `url` doesn't answer. */
+  endpoints?: string[];
 }
 
 export function createRemoteAuth(
@@ -122,23 +127,55 @@ export function createRemoteAuth(
    * are per-host in the keychain and rotate on every /token exchange —
    * a superseded one revokes the device server-side.
    */
+  /** Last endpoint that answered per host — network moves change which
+   *  advertised address is reachable. */
+  const resolvedUrls = new Map<string, string>();
+
   const deviceRefresh = async (device: RemoteDeviceRef): Promise<boolean> => {
     const key = `host-refresh-${device.hostId}`;
-    const refreshToken = await secureGet(key).catch(() => null);
+    let refreshToken = await secureGet(key).catch(() => null);
     if (!refreshToken) {
       authLog(`device refresh: no refresh token in keychain (${key})`);
       return false;
     }
-    const res = await invoke<{ status: number; body: string }>('remote_fetch', {
-      url: `${device.url.replace(/\/$/, '')}/token`,
-      method: 'POST',
-      headers: [['Content-Type', 'application/x-www-form-urlencoded']],
-      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken }).toString(),
-      timeoutMs: 15_000,
-    }).catch((e) => {
-      authLog(`device refresh: /token unreachable — ${String(e)}`);
-      return null;
-    });
+    const post = (origin: string, token: string) =>
+      invoke<{ status: number; body: string }>('remote_fetch', {
+        url: `${origin.replace(/\/$/, '')}/token`,
+        method: 'POST',
+        headers: [['Content-Type', 'application/x-www-form-urlencoded']],
+        body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: token }).toString(),
+        timeoutMs: 15_000,
+      }).catch(() => null);
+    // Last-known-good origin first, then the advertised alternates — a
+    // dead address must not strand the pairing (LAN ↔ tailnet moves).
+    const origins = [
+      resolvedUrls.get(device.hostId) ?? device.url,
+      ...(device.endpoints ?? []),
+    ].filter((u, i, arr) => u && arr.indexOf(u) === i);
+    let res: { status: number; body: string } | null = null;
+    let origin = origins[0];
+    for (const o of origins) {
+      res = await post(o, refreshToken);
+      if (res) {
+        origin = o;
+        break;
+      }
+    }
+    if (res) {
+      resolvedUrls.set(device.hostId, origin);
+      if (origin !== device.url) authLog(`device refresh: ${device.hostId} answered on ${origin}`);
+    }
+    // 409 = a sibling window rotated first (rotation grace on the host).
+    // Re-read the keychain — the winner stored the current token there —
+    // and retry once instead of tripping reuse-detection.
+    if (res?.status === 409) {
+      const current = await secureGet(key).catch(() => null);
+      if (current && current !== refreshToken) {
+        authLog('device refresh: superseded — retrying with the rotated token');
+        refreshToken = current;
+        res = await post(origin, refreshToken);
+      }
+    }
     const tok = (res?.body ? JSON.parse(res.body) : {}) as TokenResponse;
     if (!tok.access_token) {
       authLog(`device refresh: denied (${res?.status ?? 'no answer'}) ${res?.body ?? ''}`);
@@ -156,6 +193,22 @@ export function createRemoteAuth(
     return true;
   };
 
+  /**
+   * One /token exchange per host at a time: refresh tokens rotate and a
+   * superseded presentation REVOKES the device (reuse detection), so two
+   * concurrent refreshes carrying the same token would un-pair it. Every
+   * caller joins the in-flight exchange instead of posting its own.
+   */
+  const refreshingDevice = new Map<string, Promise<boolean>>();
+  const refreshDevice = (device: RemoteDeviceRef): Promise<boolean> => {
+    let p = refreshingDevice.get(device.hostId);
+    if (!p) {
+      p = deviceRefresh(device).finally(() => refreshingDevice.delete(device.hostId));
+      refreshingDevice.set(device.hostId, p);
+    }
+    return p;
+  };
+
   /** A minted JWT for that host — cached until ~30 s before expiry. */
   const deviceAccessToken = async (hostId: string): Promise<string | undefined> => {
     const hit = deviceTokens.get(hostId);
@@ -166,7 +219,7 @@ export function createRemoteAuth(
       authLog(`device token: ${hostId} is not a paired host`);
       return undefined;
     }
-    if (!(await deviceRefresh(device))) return undefined;
+    if (!(await refreshDevice(device))) return undefined;
     return deviceTokens.get(hostId)?.token;
   };
 
@@ -240,7 +293,7 @@ export function createRemoteAuth(
       const paired = authorityDevice(cfg);
       if (paired) {
         // Paired host: no device flow — the refresh token IS the sign-in.
-        if (await deviceRefresh(paired)) return;
+        if (await refreshDevice(paired)) return;
         set({ state: 'error', error: 'Pairing token refused — pair again on the host' });
         return;
       }
@@ -325,7 +378,12 @@ export function createRemoteAuth(
 
     async forgetDevice(hostId: string) {
       deviceTokens.delete(hostId);
+      resolvedUrls.delete(hostId);
       await secureSet(`host-refresh-${hostId}`, null).catch(() => {});
+    },
+
+    resolvedDeviceUrl(hostId: string) {
+      return resolvedUrls.get(hostId);
     },
   };
 

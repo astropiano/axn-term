@@ -74,6 +74,21 @@ export function RemoteAuthRow({
   remoteAuth: RemoteAuthActions;
   canSignIn: boolean;
 }) {
+  const { settings, updateSettings } = useSettings();
+  const onSignOut = async () => {
+    await remoteAuth.signOut().catch(() => {});
+    // With pairings, signOut wiped every keychain token — the roster can
+    // never mint again, so its cards (and the publish axis when it was a
+    // paired host) must go with them.
+    if (pairedDevices(settings).length === 0) return;
+    updateSettings({
+      remoteDevice: undefined,
+      remoteDevices: undefined,
+      ...(settings.remoteAuthIssuer
+        ? {}
+        : { remoteServer: undefined, remoteAuthorityUrl: undefined }),
+    });
+  };
   if (auth.state === 'signedIn') {
     return (
       <div className="flex items-center gap-2">
@@ -83,7 +98,7 @@ export function RemoteAuthRow({
         <button
           type="button"
           className={authBtnCls}
-          onClick={() => void remoteAuth.signOut()}
+          onClick={() => void onSignOut()}
         >
           <Trans>Sign out</Trans>
         </button>
@@ -116,7 +131,7 @@ export function RemoteAuthRow({
           <button
             type="button"
             className={authBtnCls}
-            onClick={() => void remoteAuth.signOut()}
+            onClick={() => void onSignOut()}
           >
             <Trans>Cancel</Trans>
           </button>
@@ -396,7 +411,7 @@ function RailHostEntry({
       className="flex w-11 flex-col items-center gap-px rounded py-1 text-[var(--text-secondary)] hover:bg-[var(--fill-hover,var(--surface-hover))] hover:text-[var(--text-primary)] disabled:opacity-60"
     >
       {icon}
-      <span className="max-w-full truncate px-0.5 text-[9px] leading-tight">{label}</span>
+      <span className="max-w-full truncate px-0.5 text-[11px] leading-tight">{label}</span>
     </button>
   );
 }
@@ -1030,9 +1045,17 @@ function PairedHostCard({
       // stay.
       void platform.remoteAuth.forgetDevice(device.hostId);
       const rest = pairedDevices(settings).filter((d) => d.hostId !== device.hostId);
+      // The authority host is the roster's first entry when no OIDC
+      // issuer is set — forgetting it must not leave the publish axis
+      // pointing at a pairing that no longer exists.
+      const wasAuthority =
+        !settings.remoteAuthIssuer && pairedDevices(settings)[0]?.hostId === device.hostId;
       updateSettings({
         remoteDevices: rest.length ? rest : undefined,
         remoteDevice: undefined,
+        ...(wasAuthority
+          ? { remoteServer: undefined, remoteAuthorityUrl: undefined }
+          : {}),
       });
     } else if (platform.signOut) {
       // Web/mobile: the pairing lives outside the settings blob —
@@ -1056,6 +1079,21 @@ function PairedHostCard({
   );
   const get = useCallback(() => statusStore?.get() ?? IDLE_PUBLISH, [statusStore]);
   const publish = useSyncExternalStore(subscribe, get);
+  // Per-host state: the global auth snapshot is the authority's session —
+  // each card probes its own host by minting an access token.
+  const [hostAuth, setHostAuth] = useState<'checking' | 'connected' | 'error' | null>(null);
+  useEffect(() => {
+    const getToken = platform.remoteAuth?.getAccessToken;
+    if (!getToken) return; // platforms without per-host mint keep the global prop
+    let alive = true;
+    setHostAuth('checking');
+    getToken(device.hostId)
+      .then((tok) => alive && setHostAuth(tok ? 'connected' : 'error'))
+      .catch(() => alive && setHostAuth('error'));
+    return () => {
+      alive = false;
+    };
+  }, [platform, device.hostId]);
   return (
     <div className="flex flex-col gap-1.5 rounded border border-[var(--border)] p-2.5 text-[13px]">
       <div className="flex flex-wrap items-center gap-x-2">
@@ -1064,10 +1102,24 @@ function PairedHostCard({
         <span className="ml-auto flex items-center gap-2">
           <StatusChip
             tone={
-              auth.state === 'signedIn' ? 'done' : auth.state === 'error' ? 'warn' : 'neutral'
+              hostAuth === 'connected' || (hostAuth === null && auth.state === 'signedIn')
+                ? 'done'
+                : hostAuth === 'error' || (hostAuth === null && auth.state === 'error')
+                  ? 'warn'
+                  : 'neutral'
             }
           >
-            {auth.state === 'signedIn' ? t`connected` : auth.state === 'error' ? (auth.error ?? auth.state) : auth.state}
+            {hostAuth
+              ? hostAuth === 'connected'
+                ? t`connected`
+                : hostAuth === 'error'
+                  ? t`unreachable`
+                  : t`checking…`
+              : auth.state === 'signedIn'
+                ? t`connected`
+                : auth.state === 'error'
+                  ? (auth.error ?? auth.state)
+                  : auth.state}
           </StatusChip>
           <button
             type="button"
@@ -1275,7 +1327,7 @@ function RemoteConsoleView({
       )}
 
       {/* ── This device ── host controls on desktop; role line on
-          web/phone (viewer now, local shell once Android lands) ─── */}
+          web/phone (viewer or local shell) ─── */}
       <div className="mb-2 text-[13px] font-medium text-[var(--text-secondary)]">
         <Trans>This device</Trans>
       </div>

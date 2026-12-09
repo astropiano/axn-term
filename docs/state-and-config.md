@@ -123,3 +123,31 @@ per-session through `RoutingBackend`/`remoteBackendFor(hostId)`;
 `axn-session --remote [host]` spawns on the roster's first or a named host.
 The *first* pairing also adopts the publish axis (`remoteServer`/hub/
 issuer via discovery) — later pairings only extend the roster.
+
+### The embedded host (`AxnTerm.Host`)
+
+"Share this device" runs `apps/host` side-by-side with the desktop app
+(bundled as a sidecar, or `dotnet run` in dev). It serves pairing links
+(`/pair-issue`), device tokens (`/pair`, `/token`), the session hub
+(`/remote`), and a discovery document (`/.well-known/axn-host`). Pair
+links carry the host's P-256 identity key (`k`) plus its TLS SPKI pin
+(`p`); the advertised https endpoint is a self-signed cert wrapped around
+that same identity key, so the link's TOFU pin covers transport too —
+Android clients pin SPKI natively and never touch the OS trust store.
+Configuration:
+
+- `AXN_HOST_PORT` (default `7683`) — HTTP listener; used by desktop
+  clients and as the loopback/legacy endpoint.
+- `AXN_HOST_HTTPS_PORT` (default `AXN_HOST_PORT + 1`) — TLS listener
+  serving the self-signed identity cert; advertised first in discovery
+  and pair links.
+- `AXN_HOST_TLS=0` — disable the TLS listener (HTTP only).
+- `AXN_STATE_DIR` — state directory; defaults to
+  `~/.local/state/axn-host` (or the platform equivalent).
+- `AXN_HOST_INSECURE=1` — relax admin/loopback checks for local testing.
+- `Discovery:Name` (`AXN_DISCOVERY__NAME` etc.) — the friendly device
+  name shown in pair links and the roster.
+
+The `/remote`, `/pair`, and `/token` surface is rate-limited per client IP
+(`RemoteAuthority:RateLimit:PermitsPerMinute`, default 120/min; ≤0
+disables).
