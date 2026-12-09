@@ -152,7 +152,7 @@ msgstr "添加路径或 URL — 或 \"> 命令\" (> 标签 = 命令)"
 msgid "Add as related folder"
 msgstr "添加为相关文件夹"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1355
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1350
 msgid "Add host…"
 msgstr "添加主机…"
 
@@ -178,7 +178,7 @@ msgstr "添加到 Awesome 列表"
 msgid "Add view"
 msgstr "添加视图"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1213
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1208
 msgid "Advanced"
 msgstr "高级"
 
@@ -372,7 +372,7 @@ msgstr "需要修改"
 msgid "Check again"
 msgstr "重新检查"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1117
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1112
 msgid "checking…"
 msgstr "正在检查…"
 
@@ -380,7 +380,7 @@ msgstr "正在检查…"
 msgid "Checks"
 msgstr "检查"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:968
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:970
 msgid "Choose a server"
 msgstr "选择服务器"
 
@@ -417,7 +417,7 @@ msgstr "清除默认文件夹"
 msgid "Clear filter"
 msgstr "清除筛选"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1345
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1340
 msgid "Client — this device connects out only"
 msgstr "客户端 — 此设备仅向外连接"
 
@@ -542,8 +542,8 @@ msgstr "连接手机"
 #~ msgid "Connect to a different host"
 #~ msgstr "连接到其他主机"
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1109
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1114
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1119
 msgid "connected"
 msgstr "已连接"
 
@@ -552,9 +552,9 @@ msgstr "已连接"
 #~ msgstr "已连接到"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:650
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:943
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1003
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1151
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:945
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1005
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1146
 msgid "connecting…"
 msgstr "连接中…"
 
@@ -578,7 +578,7 @@ msgid "Continue"
 msgstr "继续"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:752
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:892
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:869
 msgid "Copied"
 msgstr "已复制"
 
@@ -614,7 +614,7 @@ msgid "Copy key"
 msgstr "复制键"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:752
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:892
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:869
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:206
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:206
 msgid "Copy link"
@@ -730,7 +730,7 @@ msgid "Dev workflows"
 msgstr "开发工作流"
 
 #. placeholder {0}: viewers.length
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1418
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1413
 msgid "Devices: {0}"
 msgstr "设备: {0}"
 
@@ -738,11 +738,11 @@ msgstr "设备: {0}"
 msgid "Diagram {n} is no longer in {doc}."
 msgstr "{doc} 中已没有图 {n}。"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:861
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:882
 msgid "Direct — devices on your network pair straight to this machine"
 msgstr "直接 — 网络中的设备直接与本机配对"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:987
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:989
 msgid "direct off"
 msgstr "直接关闭"
 
@@ -859,7 +859,7 @@ msgstr "展开"
 msgid "Expand {0}"
 msgstr "展开 {0}"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:889
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:866
 msgid "Expires in {remaining}s — one-time use"
 msgstr "{remaining} 秒后过期 — 一次性使用"
 
@@ -1005,7 +1005,7 @@ msgid "Force remove"
 msgstr "强制移除"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:542
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1129
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1124
 msgid "Forget"
 msgstr "忘记"
 
@@ -1076,19 +1076,19 @@ msgstr "隐藏会话"
 #~ msgid "host — this machine"
 #~ msgstr " — "
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:987
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:989
 msgid "hosting"
 msgstr "托管中"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:860
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:881
 msgid "Hosting — others can pair and open a shell here"
 msgstr "正在托管 — 其他设备可以配对并在此打开 Shell"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1352
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1347
 msgid "Hosts"
 msgstr "主机"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1217
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1212
 msgid "Hub URL"
 msgstr "Hub \\u5730\\u5740"
 
@@ -1187,7 +1187,7 @@ msgid "Language"
 msgstr "语言"
 
 #. placeholder {0}: new Date(d.lastSeenAt).toLocaleString()
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:905
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:907
 msgid "last seen {0}"
 msgstr "最后在线 {0}"
 
@@ -1273,7 +1273,7 @@ msgstr "加载中…"
 msgid "Local"
 msgstr "本地"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1343
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1338
 msgid "Local shell"
 msgstr "本地 Shell"
 
@@ -1414,7 +1414,7 @@ msgstr "新建代理会话…"
 msgid "New sessions in “{0}” start in this folder. Leave empty for your home directory."
 msgstr "“{0}”中的新会话将在此文件夹中启动。留空则使用主目录。"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:868
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:889
 msgid "New share link"
 msgstr "新共享链接"
 
@@ -1457,7 +1457,7 @@ msgstr "未找到与 jira 设置中项目键对应的看板。"
 msgid "No boards yet"
 msgstr "还没有看板"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1440
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1435
 msgid "no clients"
 msgstr "无客户端"
 
@@ -1497,11 +1497,11 @@ msgstr "此文件没有可用的预览。"
 msgid "No project"
 msgstr "无项目"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1404
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1399
 msgid "No remote hosts — pair one or connect a server."
 msgstr "无远程主机 — 配对一台或连接服务器。"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:976
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:978
 msgid "No server connected — connect one under Hosts below"
 msgstr "未连接服务器 — 请在下方 Hosts 中连接"
 
@@ -1615,7 +1615,7 @@ msgstr "刚刚"
 msgid "Number"
 msgstr "编号"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:946
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:948
 msgid "off"
 msgstr "关闭"
 
@@ -1623,11 +1623,11 @@ msgstr "关闭"
 msgid "Off"
 msgstr "关闭"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1253
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1248
 msgid "OIDC client"
 msgstr "OIDC 客户端"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1241
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1236
 msgid "OIDC issuer"
 msgstr "OIDC "
 
@@ -1647,7 +1647,7 @@ msgstr "仅显示运行中的容器"
 msgid "Only list running scenarios"
 msgstr "仅显示运行中的场景"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1440
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1435
 msgid "only this device, not viewing a session"
 msgstr "，"
 
@@ -1718,7 +1718,7 @@ msgstr "打开日志文件夹…"
 msgid "Open preview in a tab"
 msgstr "在标签页中打开预览"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1163
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1158
 msgid "Open remote session"
 msgstr "打开远程会话"
 
@@ -1755,7 +1755,7 @@ msgstr "其他"
 msgid "Overall UI scale in percent — panel, tabs, banners, menus. The terminal uses its own font size."
 msgstr "整体界面缩放百分比 — 面板、标签页、横幅、菜单。终端使用自己的字号。"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:900
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:902
 msgid "Paired devices"
 msgstr "已配对设备"
 
@@ -1780,7 +1780,7 @@ msgstr "通过"
 msgid "Paste"
 msgstr "粘贴"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1300
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1295
 msgid "Pause viewport"
 msgstr "暂停视口"
 
@@ -1839,13 +1839,13 @@ msgstr "Claude Code 等程序通过 OSC 52 复制文本。来自你当前未使�
 msgid "Project"
 msgstr "项目"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:954
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:956
 msgid "Publish"
 msgstr "发布"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:945
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1005
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1152
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:947
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1007
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1147
 msgid "publish failed"
 msgstr "发布失败"
 
@@ -1856,9 +1856,9 @@ msgstr "发布失败"
 #~ msgid "Publish this window's terminals to a /remote hub \\u2014 other devices attach via the web app with ?remote=<session>."
 #~ msgstr "\\u5c06\\u6b64\\u7a97\\u53e3\\u7684\\u7ec8\\u7aef\\u53d1\\u5e03\\u5230 /remote \\u4e2d\\u5fc3 \\u2014 \\u5176\\u4ed6\\u8bbe\\u5907\\u901a\\u8fc7 Web \\u5e94\\u7528\\u4ee5 ?remote=<session> \\u8fde\\u63a5\\u3002"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:941
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1001
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1149
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:943
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1003
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1144
 msgid "publishing"
 msgstr "正在发布"
 
@@ -1953,7 +1953,7 @@ msgstr "重新加载视图"
 msgid "Reload window"
 msgstr "重新加载窗口"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1286
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1281
 msgid "Remote"
 msgstr "远程"
 
@@ -1964,20 +1964,20 @@ msgstr "远程"
 #~ msgstr " — {0} · {1} · {count} "
 
 #. placeholder {0}: devices.length
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1281
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1276
 msgid "Remote — {0} paired hosts"
 msgstr "远程 — 已配对 {0} 台主机"
 
 #. placeholder {0}: devices[0].name ?? devices[0].url
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1279
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1274
 msgid "Remote — paired with {0}"
 msgstr "远程 — 已与 {0} 配对"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1283
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1278
 msgid "Remote — this machine is the host"
 msgstr " — "
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1285
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1280
 msgid "Remote — viewing"
 msgstr " — "
 
@@ -1993,7 +1993,7 @@ msgstr "远程访问"
 #~ msgid "Remote control"
 #~ msgstr "\\u8fdc\\u7a0b\\u63a7\\u5236"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1411
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1406
 msgid "Remote setup"
 msgstr "远程设置"
 
@@ -2089,7 +2089,7 @@ msgstr "恢复 {quoted}"
 msgid "Resume an earlier {agent} session"
 msgstr "恢复之前的 {agent} 会话"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1300
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1295
 msgid "Resume viewport"
 msgstr "恢复视口"
 
@@ -2134,7 +2134,7 @@ msgstr "检查 worktree 更改"
 msgid "Reviews"
 msgstr "评审"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:912
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:914
 msgid "Revoke"
 msgstr "撤销"
 
@@ -2227,7 +2227,7 @@ msgstr "服务器"
 msgid "Server address or pairing link"
 msgstr "服务器地址或配对链接"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1006
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1008
 msgid "server share off"
 msgstr "服务器共享关闭"
 
@@ -2265,7 +2265,7 @@ msgid "Session summary"
 msgstr "会话摘要"
 
 #. placeholder {0}: snap.sessionId.includes('/') ? snap.sessionId.slice(snap.sessionId.indexOf('/') + 1) : snap.sessionId
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1387
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1382
 msgid "Session: {0}"
 msgstr "会话：{0}"
 
@@ -2275,7 +2275,7 @@ msgid "Sessions"
 msgstr "会话"
 
 #. placeholder {0}: snap.sessions.length
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1310
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1305
 msgid "Sessions ({0})"
 msgstr " ({0})"
 
@@ -2300,7 +2300,7 @@ msgstr "设置默认文件夹…"
 msgid "Set the Jira URL, account email, project keys and an API token in the jira section of Settings → Plugins."
 msgstr "在 设置 → 插件 的 jira 部分填写 Jira URL、账户邮箱、项目键和 API 令牌。"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1355
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1350
 msgid "Set up remote…"
 msgstr "设置远程…"
 
@@ -2310,12 +2310,12 @@ msgid "Settings"
 msgstr "设置"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1013
-msgid "Share this device"
-msgstr "共享此设备"
+#~ msgid "Share this device"
+#~ msgstr "共享此设备"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1009
-msgid "Share…"
-msgstr "共享…"
+#~ msgid "Share…"
+#~ msgstr "共享…"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:49
 #~ msgid "shell"
@@ -2401,7 +2401,7 @@ msgstr "登录…"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:103
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:247
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1397
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1392
 msgid "Sign out"
 msgstr "退出登录"
 
@@ -2438,7 +2438,7 @@ msgstr "排序：最早优先"
 msgid "Start {0} in…"
 msgstr "在…中开始 {0}"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:864
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:885
 msgid "Start hosting"
 msgstr "开始托管"
 
@@ -2471,11 +2471,11 @@ msgstr "状态"
 msgid "Status display"
 msgstr "状态显示"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:864
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:885
 msgid "Stop hosting"
 msgstr "停止托管"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:954
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:956
 msgid "Stop publishing"
 msgstr "停止发布"
 
@@ -2621,16 +2621,16 @@ msgstr "此看板在其列之外没有待办事项列表。"
 msgid "This closes {0} {1} inside it."
 msgstr "将关闭其中的 {0} 个{1}。"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1334
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1329
 msgid "This device"
 msgstr "本设备"
 
 #. placeholder {0}: device.deviceId
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1136
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1131
 msgid "this device is {0} · tokens renew automatically"
 msgstr "本设备为 {0} · 令牌自动续期"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1423
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1418
 msgid "This machine is the host"
 msgstr "本机是主机"
 
@@ -2658,11 +2658,11 @@ msgstr "此视图列出 {forgeName} 上等待你处理的请求，通过命令�
 msgid "This window"
 msgstr "此窗口"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:924
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:926
 msgid "Through a server — {serverLabel} relays your sessions"
 msgstr "通过服务器 — {serverLabel} 转发你的会话"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:925
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:927
 msgid "Through a server — a remote hub relays your sessions"
 msgstr "通过服务器 — 远程枢纽转发你的会话"
 
@@ -2725,7 +2725,7 @@ msgstr "未分配"
 msgid "unmet, plugin disabled"
 msgstr "未满足，插件已禁用"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1116
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1111
 msgid "unreachable"
 msgstr "无法连接"
 
@@ -2752,7 +2752,7 @@ msgstr "使用系统默认"
 msgid "Use this host"
 msgstr "使用此主机"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1229
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1224
 msgid "User token"
 msgstr "\\u7528\\u6237\\u4ee4\\u724c"
 
@@ -2764,7 +2764,7 @@ msgid "View"
 msgstr "视图"
 
 #. placeholder {0}: snap.selfViewerId ? ` · ${snap.selfViewerId}` : ''
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1341
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1336
 msgid "Viewer{0}"
 msgstr "查看器{0}"
 

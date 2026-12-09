@@ -776,7 +776,6 @@ function ShareDeviceSection() {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
-  const [shareOpen, setShareOpen] = useState(false);
 
   const refresh = useCallback(() => {
     if (!host) return;
@@ -855,8 +854,9 @@ function ShareDeviceSection() {
     <div className="flex flex-wrap items-center gap-3">
       {qr && (
         // uqr returns a self-contained <svg>; the link is the only input.
+        // Big enough to scan — the panel is the place people point phones at.
         <span
-          className="inline-block overflow-hidden rounded bg-white p-1 [&_svg]:block [&_svg]:h-28 [&_svg]:w-28"
+          className="inline-block overflow-hidden rounded bg-white p-2 [&_svg]:block [&_svg]:h-48 [&_svg]:w-48"
           dangerouslySetInnerHTML={{ __html: qr }}
         />
       )}
@@ -982,8 +982,8 @@ function ShareDeviceSection() {
   );
 
   return (
-    <>
-      {/* Summary — one chip per share mode; Share opens the modal. */}
+    <div className="flex flex-col gap-2">
+      {/* Status — one chip per share mode; the controls live inline below. */}
       <div className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--text-secondary)]">
         <StatusChip tone={running ? 'done' : 'neutral'}>
           {running ? t`hosting` : t`direct off`}
@@ -1007,22 +1007,9 @@ function ShareDeviceSection() {
                 ? t`publish failed`
                 : t`server share off`}
         </StatusChip>
-        {running && (
-          <button type="button" className={authBtnCls} disabled={busy} onClick={mint}>
-            <Trans>New share link</Trans>
-          </button>
-        )}
-        <button type="button" className={authBtnCls} onClick={() => setShareOpen(true)}>
-          <Trans>Share…</Trans>
-        </button>
       </div>
-      {issueBlock}
-      {shareOpen && (
-        <RemoteModal title={t`Share this device`} onClose={() => setShareOpen(false)}>
-          {shareBody}
-        </RemoteModal>
-      )}
-    </>
+      {shareBody}
+    </div>
   );
 }
 
