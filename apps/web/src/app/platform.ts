@@ -61,14 +61,20 @@ export function browserPlatform(
     // pairing) — the remote view reads its state through this seam.
     ...(authState
       ? {
-          remoteAuth: {
-            get: () => ({ state: authState, user: username ?? undefined }),
-            subscribe: () => () => {},
-            // OIDC sign-in is the KeycloakContext login — embedded hosts
-            // have no flow here (re-pairing lives behind Change server).
-            signIn: () => Promise.resolve(signIn?.()),
-            signOut: () => Promise.resolve(signOut?.()),
-          },
+          remoteAuth: (() => {
+            // getSnapshot must be cached — a fresh object per call loops
+            // useSyncExternalStore forever (React #185). The platform is
+            // rebuilt when authState flips, so a frozen snap stays correct.
+            const snap = { state: authState, user: username ?? undefined } as const;
+            return {
+              get: () => snap,
+              subscribe: () => () => {},
+              // OIDC sign-in is the KeycloakContext login — embedded hosts
+              // have no flow here (re-pairing lives behind Change server).
+              signIn: () => Promise.resolve(signIn?.()),
+              signOut: () => Promise.resolve(signOut?.()),
+            };
+          })(),
         }
       : {}),
     homeDir: () => Promise.resolve(username ? `/home/${username}` : '/'),
