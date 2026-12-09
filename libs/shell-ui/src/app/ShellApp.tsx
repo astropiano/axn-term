@@ -944,7 +944,9 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       // An unresolved request keeps its remote marking (with an empty
       // hostId) so the session renders the "not paired" hint — never a
       // silent local shell under a remote request.
-      const remote = opts?.remote
+      // In a mirrored model the authority already runs on the host —
+      // a remote marking would fork a separate host PTY per client.
+      const remote = opts?.remote && !platform.remoteMirroring
         ? (() => {
             const device =
               typeof opts.remote === 'string'

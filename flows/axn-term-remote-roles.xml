@@ -59,6 +59,10 @@
             description="axn-session create --remote → a real PTY on the host, output routed back" >
         <assert that="contains" value="remote session roundtrip" description="Write → host PTY → output round-trip through the routing backend" />
       </step>
+      <step adapter="axn-term" action="hostModelSync"
+            description="A paired device attaches to the published session — shared model must mirror the app's workspaces/sessions" >
+        <assert that="contains" value="mirrored model in sync" description="Viewer sees the same workspaces + ptys the app has" />
+      </step>
       <step adapter="axn-term" action="hostSidecarStop" description="Stop the sidecar through the app's seam" >
         <assert that="contains" value="stop dispatched" description="Sidecar stopped" />
       </step>

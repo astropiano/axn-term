@@ -5,6 +5,9 @@ import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
 import { randomBytes, randomUUID } from "node:crypto";
+import { createRequire } from "node:module";
+
+const req = createRequire(import.meta.url);
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 const procs = new Map();
@@ -784,6 +787,7 @@ fi
   writeFileSync(join(binDir, "axn-login-shell"), shimBody, { mode: 0o755 });
 
   let plugins = `devin:
+  enabled: true
   restore-session: true
 `;
   if (variant === "worktrees" || variant === "mr-review") {
@@ -2952,6 +2956,79 @@ export async function run(step, env) {
         await sleep(1000);
       }
       throw new Error(`no axn/ session on the hub: ${JSON.stringify(sessions)} ${logTail(env)}`);
+    }
+
+    // Model-level sync check: a paired device attaches to the authority's
+    // published session over a real RamphastosSession — exactly what a
+    // paired phone's mirrored stateStore reads — and the shared model's
+    // workspaces/ptys must equal the app's own state.json. This is the
+    // contract "same workspaces, same sessions on every client" rests on.
+    case "hostModelSync": {
+      if (!env.AXN_TERM_HOST_URL) throw new Error("AXN_TERM_HOST_URL not set — run hostSidecarStart first");
+      const { RamphastosSession } = await import("ramphastos-client");
+      // SignalR-in-node drives the `ws` package — ws@7 aborts when the
+      // server selects axn.v1 unasked. Wrap the cached module so its
+      // constructor always offers the subprotocol (auth is hello-level).
+      const clientDir = dirname(realpathSync(join(__dirname, "../../node_modules/ramphastos-client")));
+      const signalrPath = req.resolve("@microsoft/signalr", { paths: [clientDir] });
+      const wsPath = req.resolve("ws", { paths: [dirname(signalrPath)] });
+      const OrigWS = req(wsPath);
+      req.cache[wsPath].exports = class extends OrigWS {
+        constructor(url, protocols, opts) {
+          super(url, protocols ?? ["axn.v1"], opts);
+        }
+      };
+      const admin = readFileSync(join(env.AXN_TERM_STATE_DIR, "host", "admin-token"), "utf8").trim();
+      const issue = await fetch(`${env.AXN_TERM_HOST_URL}/pair-issue`, {
+        method: "POST", headers: { "X-Axn-Host-Admin": admin },
+      }).then((r) => r.json());
+      const paired = await fetch(`${env.AXN_TERM_HOST_URL}/pair`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: issue.key, name: "flow-mirror" }),
+      }).then((r) => r.json());
+      if (!paired.accessToken) throw new Error(`mirror pair failed: ${JSON.stringify(paired)}`);
+      const list = await fetch(`${env.AXN_TERM_HOST_URL}/remote/sessions`, {
+        headers: { Authorization: `Bearer ${paired.accessToken}` },
+      }).then((r) => r.json());
+      const ids = (Array.isArray(list) ? list : list.sessionDetails ?? list.sessions ?? [])
+        .map((s) => (typeof s === "string" ? s : s.id ?? ""));
+      const mirrorId = ids.find((id) => id.startsWith("axn/"));
+      if (!mirrorId) throw new Error(`no axn/ mirror to attach to: ${JSON.stringify(list)}`);
+      const session = await RamphastosSession.connect(
+        `${env.AXN_TERM_HOST_URL}/remote`,
+        { auth: paired.accessToken, role: "viewer", sessionId: mirrorId, webSocketOnly: true },
+      );
+      try {
+        // The app's own workspaces/sessions are the truth — state.json.
+        const state = JSON.parse(readFileSync(join(env.AXN_TERM_STATE_DIR, "state.json"), "utf8"));
+        const wantWs = (state.windows ?? []).flatMap((w) => w.workspaces ?? []).map((w) => w.id);
+        // Remote sessions' PTYs live on the paired host — the authority
+        // deliberately doesn't publish them (remoteAuthority.ts skips
+        // s.remote), so they're excluded from the expected set.
+        const wantPtys = (state.windows ?? []).flatMap((w) => w.sessions ?? [])
+          .filter((s) => !s.remote).length;
+        const deadline = Date.now() + 20000;
+        let vm;
+        while (Date.now() < deadline) {
+          vm = session.vm() ?? {};
+          const got = new Set((vm.workspaces ?? []).map((w) => w.id));
+          if (wantWs.every((id) => got.has(id)) && (vm.ptys ?? []).length >= wantPtys) break;
+          await sleep(500);
+        }
+        const got = new Set((vm?.workspaces ?? []).map((w) => w.id));
+        const missing = wantWs.filter((id) => !got.has(id));
+        const ptys = (vm?.ptys ?? []).length;
+        if (missing.length || ptys < wantPtys) {
+          throw new Error(
+            `mirror out of sync: missing workspaces [${missing.join(", ")}], ` +
+            `ptys ${ptys}/${wantPtys} — vm=${JSON.stringify(vm).slice(0, 400)}`,
+          );
+        }
+        return `mirrored model in sync: ${got.size} workspace(s), ${ptys} pty(s)`;
+      } finally {
+        await session.disconnect().catch(() => {});
+      }
     }
 
     case "hostSidecarStop": {
