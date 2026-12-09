@@ -325,10 +325,6 @@ export default function App() {
       }),
     [],
   );
-  const platform = useMemo(
-    () => (authority ? withAuthorityReflect(authority, desktopPlatform) : desktopPlatform),
-    [authority],
-  );
 
   // Per-session backend routing: local sessions hit the arbitrated local
   // backend; sessions marked `session.remote` (opened on the paired host)
@@ -336,6 +332,27 @@ export default function App() {
   // device JWT. Identity is stable (ptyLifetime keys leases on it).
   const routingBackend = useMemo(() => new RoutingBackend(arbitratedBackend), [arbitratedBackend]);
   const remoteBackendsRef = useRef(new Map<string, { backend: WsBackend; url: string }>());
+  // Session-channel health per host — the Remote panel's second chip.
+  const channelCbsRef = useRef(new Set<() => void>());
+  const notifyChannels = useCallback(() => {
+    for (const cb of channelCbsRef.current) cb();
+  }, []);
+  const remoteChannels = useMemo(
+    () => ({
+      get: (hostId: string) => remoteBackendsRef.current.get(hostId)?.backend.connStates(),
+      subscribe: (cb: () => void) => {
+        const cbs = channelCbsRef.current;
+        cbs.add(cb);
+        return () => cbs.delete(cb);
+      },
+    }),
+    [],
+  );
+  const platform = useMemo(() => {
+    const p = authority ? withAuthorityReflect(authority, desktopPlatform) : desktopPlatform;
+    p.remoteChannels = remoteChannels;
+    return p;
+  }, [authority, remoteChannels]);
   const remoteBackendFor = useCallback(
     (hostId: string) => {
       const device = pairedDevices(remoteServerRef.current).find(
@@ -367,13 +384,14 @@ export default function App() {
           getToken: () =>
             desktopPlatform.remoteAuth?.getAccessToken?.(hostId).catch(() => undefined),
         });
+        backend.onConnChange(notifyChannels);
         entry = { backend, url };
         remoteBackendsRef.current.set(hostId, entry);
         routingBackend.addRemote(backend);
       }
       return entry.backend;
     },
-    [routingBackend],
+    [routingBackend, notifyChannels],
   );
 
   // Forgotten hosts must leave the pool — a dead backend's fan-in would

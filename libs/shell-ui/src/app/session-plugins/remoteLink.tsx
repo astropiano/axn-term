@@ -1074,21 +1074,38 @@ function PairedHostCard({
   );
   const get = useCallback(() => statusStore?.get() ?? IDLE_PUBLISH, [statusStore]);
   const publish = useSyncExternalStore(subscribe, get);
-  // Per-host state: the global auth snapshot is the authority's session —
-  // each card probes its own host by minting an access token.
+  // Per-host control-channel probe: the global auth snapshot is the
+  // authority's session — each card mints an access token against its own
+  // host. Re-checked periodically — pairing outlives reachability.
   const [hostAuth, setHostAuth] = useState<'checking' | 'connected' | 'error' | null>(null);
   useEffect(() => {
     const getToken = platform.remoteAuth?.getAccessToken;
     if (!getToken) return; // platforms without per-host mint keep the global prop
     let alive = true;
     setHostAuth('checking');
-    getToken(device.hostId)
-      .then((tok) => alive && setHostAuth(tok ? 'connected' : 'error'))
-      .catch(() => alive && setHostAuth('error'));
+    const probe = () => {
+      getToken(device.hostId)
+        .then((tok) => alive && setHostAuth(tok ? 'connected' : 'error'))
+        .catch(() => alive && setHostAuth('error'));
+    };
+    probe();
+    const iv = setInterval(probe, 15_000);
     return () => {
       alive = false;
+      clearInterval(iv);
     };
   }, [platform, device.hostId]);
+
+  // Session-channel health — live/lost /ws sockets on this host, distinct
+  // from the control probe above.
+  const channels = platform.remoteChannels;
+  const conn = useSyncExternalStore(
+    useCallback(
+      (cb: () => void) => channels?.subscribe(cb) ?? (() => {}),
+      [channels],
+    ),
+    useCallback(() => channels?.get(device.hostId), [channels, device.hostId]),
+  );
   return (
     <div className="flex flex-col gap-1.5 rounded border border-[var(--border)] p-2.5 text-[13px]">
       <div className="flex flex-wrap items-center gap-x-2">
@@ -1145,6 +1162,19 @@ function PairedHostCard({
               : publish.state === 'connecting'
                 ? t`connecting…`
                 : t`publish failed`}
+          </StatusChip>
+        )}
+        {conn && (conn.open.length + conn.connecting.length + conn.lost.length) > 0 && (
+          <StatusChip
+            tone={conn.lost.length ? 'warn' : conn.connecting.length ? 'progress' : 'done'}
+          >
+            {[
+              conn.open.length ? t`${conn.open.length} live` : null,
+              conn.connecting.length ? t`opening…` : null,
+              conn.lost.length ? t`${conn.lost.length} lost` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </StatusChip>
         )}
       </div>

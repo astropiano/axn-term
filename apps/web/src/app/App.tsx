@@ -100,6 +100,22 @@ function AppContent() {
   // Session PTYs bound to the paired host's /ws — same model as the
   // desktop: one cached WsBackend per host id, keyed by remoteDevice.
   const remoteBackendsRef = useRef(new Map<string, { backend: WsBackend; url: string }>());
+  // Session-channel health per host — the Remote panel's second chip.
+  const channelCbsRef = useRef(new Set<() => void>());
+  const notifyChannels = useCallback(() => {
+    for (const cb of channelCbsRef.current) cb();
+  }, []);
+  const remoteChannels = useMemo(
+    () => ({
+      get: (hostId: string) => remoteBackendsRef.current.get(hostId)?.backend.connStates(),
+      subscribe: (cb: () => void) => {
+        const cbs = channelCbsRef.current;
+        cbs.add(cb);
+        return () => cbs.delete(cb);
+      },
+    }),
+    [],
+  );
   const remoteBackendFor = useCallback(
     (hostId: string): SessionBackend | undefined => {
       let dev: { hostId?: string; url?: string; spki?: string } | undefined;
@@ -146,6 +162,7 @@ function AppContent() {
               }
             : {}),
         });
+        created.onConnChange(notifyChannels);
         entry = { backend: created, url };
         remoteBackendsRef.current.set(hostId, entry);
         // Broadcasts (PTY exit, anyOutput, control commands) fan in only
@@ -154,7 +171,7 @@ function AppContent() {
       }
       return entry.backend;
     },
-    [updateToken, backend],
+    [updateToken, backend, notifyChannels],
   );
 
   // Stale-backend eviction happens lazily inside remoteBackendFor — the
@@ -178,6 +195,7 @@ function AppContent() {
       login,
     );
     p.localShell = hasLocalShell;
+    p.remoteChannels = remoteChannels;
     if (backend instanceof RemoteBackend) {
       // The session list is the authority's model (desktop via /remote, or
       // the session host's AxnHostVm in hosted mode), not browser state —
@@ -201,7 +219,7 @@ function AppContent() {
       };
     }
     return p;
-  }, [username, logout, login, backend, authenticated]);
+  }, [username, logout, login, backend, authenticated, remoteChannels]);
 
   // Web fileReader routes through the owning session's WS connection.
   const fileReader = useCallback(
