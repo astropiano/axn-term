@@ -57,3 +57,6 @@ worktrees/
 
 # axn-dev local tooling (knowledge corpus, machine state)
 .axn-dev/
+
+# Published axn-term-host sidecars placed for bundle.externalBin
+apps/desktop/src-tauri/binaries/
