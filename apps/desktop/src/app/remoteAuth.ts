@@ -52,6 +52,14 @@ const secureGet = (key: string) => invoke<string | null>('secure_get', { key });
 const secureSet = (key: string, value: string | null) =>
   invoke<void>('secure_set', { key, value });
 
+/**
+ * Refresh tokens that could not be persisted (locked or absent keychain —
+ * headless Linux hits this). The pairing still works for this process'
+ * lifetime: the token rotates in memory, and every rotation retries the
+ * keychain write. Cleared when a write sticks or the device is forgotten.
+ */
+export const volatileDeviceRefresh = new Map<string, string>();
+
 function decodeJwtPayload(token: string): Record<string, unknown> {
   const payload = token.split('.')[1] ?? '';
   const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
@@ -133,7 +141,8 @@ export function createRemoteAuth(
 
   const deviceRefresh = async (device: RemoteDeviceRef): Promise<boolean> => {
     const key = `host-refresh-${device.hostId}`;
-    let refreshToken = await secureGet(key).catch(() => null);
+    let refreshToken =
+      (await secureGet(key).catch(() => null)) ?? volatileDeviceRefresh.get(device.hostId);
     if (!refreshToken) {
       authLog(`device refresh: no refresh token in keychain (${key})`);
       return false;
@@ -169,7 +178,8 @@ export function createRemoteAuth(
     // Re-read the keychain — the winner stored the current token there —
     // and retry once instead of tripping reuse-detection.
     if (res?.status === 409) {
-      const current = await secureGet(key).catch(() => null);
+      const current =
+        (await secureGet(key).catch(() => null)) ?? volatileDeviceRefresh.get(device.hostId);
       if (current && current !== refreshToken) {
         authLog('device refresh: superseded — retrying with the rotated token');
         refreshToken = current;
@@ -179,7 +189,10 @@ export function createRemoteAuth(
     const tok = (res?.body ? JSON.parse(res.body) : {}) as TokenResponse;
     if (!tok.access_token) {
       authLog(`device refresh: denied (${res?.status ?? 'no answer'}) ${res?.body ?? ''}`);
-      if (res && res.status === 401) await secureSet(key, null).catch(() => {});
+      if (res && res.status === 401) {
+        await secureSet(key, null).catch(() => {});
+        volatileDeviceRefresh.delete(device.hostId);
+      }
       return false;
     }
     const token = tok.access_token;
@@ -187,7 +200,12 @@ export function createRemoteAuth(
       (decodeJwtPayload(token).exp as number | undefined) ??
       (Math.floor(Date.now() / 1000) + (tok.expires_in ?? 300));
     deviceTokens.set(device.hostId, { token, exp });
-    if (tok.refresh_token) void secureSet(key, tok.refresh_token).catch(() => {});
+    if (tok.refresh_token) {
+      const next = tok.refresh_token;
+      void secureSet(key, next)
+        .then(() => volatileDeviceRefresh.delete(device.hostId))
+        .catch(() => void volatileDeviceRefresh.set(device.hostId, next));
+    }
     authLog(`device refresh: access token minted for ${device.deviceId}`);
     set({ state: 'signedIn', user: device.deviceId });
     return true;
@@ -361,6 +379,7 @@ export function createRemoteAuth(
       if (roster.length > 0) {
         for (const d of roster) {
           deviceTokens.delete(d.hostId);
+          volatileDeviceRefresh.delete(d.hostId);
           await secureSet(`host-refresh-${d.hostId}`, null).catch(() => {});
         }
       } else {
@@ -379,6 +398,7 @@ export function createRemoteAuth(
     async forgetDevice(hostId: string) {
       deviceTokens.delete(hostId);
       resolvedUrls.delete(hostId);
+      volatileDeviceRefresh.delete(hostId);
       await secureSet(`host-refresh-${hostId}`, null).catch(() => {});
     },
 
