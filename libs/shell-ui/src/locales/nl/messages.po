@@ -112,6 +112,12 @@ msgstr "{path} bestaat niet meer"
 msgid "{unread} unread to-dos"
 msgstr "{unread} ongelezen to-do’s"
 
+#. placeholder {0}: notice.token
+#. placeholder {1}: notice.hits.length
+#: libs/shell-ui/src/PathNotice.tsx:38
+msgid "<0>{0}</0> is not in this session, and exists in {1} related folders — which one is meant is unknown."
+msgstr "<0>{0}</0> staat niet in deze sessie, maar bestaat in {1} gerelateerde mappen — welke bedoeld is, is onbekend."
+
 #. placeholder {0}: session.process
 #: libs/shell-ui/src/app/SessionPanel.tsx:849
 msgid "<0>{0}</0> is still running — it will be terminated."
@@ -1059,6 +1065,19 @@ msgstr "In uitvoering"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:338
 msgid "in progress"
 msgstr "bezig"
+
+#. placeholder {0}: notice.folderName
+#. placeholder {1}: notice.folderPath
+#: libs/shell-ui/src/PathNotice.tsx:22
+msgid "In related folder <0>{0}</0> ({1})"
+msgstr "In gerelateerde map <0>{0}</0> ({1})"
+
+#. placeholder {0}: notice.folderName
+#. placeholder {1}: notice.folderPath
+#. placeholder {2}: notice.host
+#: libs/shell-ui/src/PathNotice.tsx:18
+msgid "In related folder <0>{0}</0> ({1}) on remote host <1>{2}</1>"
+msgstr "In gerelateerde map <0>{0}</0> ({1}) op remote host <1>{2}</1>"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:413
 msgid "Inbox"

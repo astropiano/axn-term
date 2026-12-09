@@ -20,6 +20,7 @@ import {
   extendWrappedUrl,
   findWrappedUrlThrough,
   wrappedPathCandidates,
+  lookupLinkPath,
   URL_START_RE,
   type GetLinkLine,
   wrappedSelectionCandidates,
@@ -31,6 +32,8 @@ import { useShellServices } from './services';
 import { axnLog } from './app/log';
 import { createFlowControl } from './flowControl';
 import { TargetCard } from './app/TargetCard';
+import { PathAmbiguousCard, PathViaNotice, type PathNotice } from './PathNotice';
+import { readRelatedFolders } from './app/relatedFolders';
 import {
   scanTextTargets,
   targetId,
@@ -87,6 +90,8 @@ interface HoverCardState {
   /** A plugin-recognized target (ticket, …): the card is its `TargetCard`. */
   target?: TextTarget;
   targetActions?: TargetAction[];
+  /** The path is not in the session itself: found in a related folder, or ambiguous between several. */
+  notice?: PathNotice;
 }
 
 const URL_TOKEN = /^https?:\/\/\S+$/i;
@@ -217,6 +222,7 @@ export function ShellTerminal({
     isUrl = false,
     delay = HOVER_DELAY_MS,
     copyOnly = false,
+    notice?: PathNotice,
   ) => {
     clearHoverTimers();
     hoverShowTimer.current = setTimeout(() => {
@@ -225,7 +231,7 @@ export function ShellTerminal({
       // Placement relative to the card's measured size happens on render.
       const x = event.clientX - rect.left;
       const y = event.clientY - rect.top;
-      setHoverCard({ x, y, resolvedPath: stat.path, isDir: stat.isDir, isUrl, copyOnly });
+      setHoverCard({ x, y, resolvedPath: stat.path, isDir: stat.isDir, isUrl, copyOnly, notice });
     }, delay);
   };
 
@@ -643,7 +649,7 @@ export function ShellTerminal({
         /** Resolve a raw token to a path stat, http(s) URL, or null. */
         const resolveToken = async (
           token: string,
-        ): Promise<{ stat: PathStat; isUrl: boolean } | null> => {
+        ): Promise<{ stat: PathStat; isUrl: boolean; notice?: PathNotice } | null> => {
           if (URL_TOKEN.test(token)) {
             return { stat: { path: token, isFile: false, isDir: false }, isUrl: true };
           }
@@ -658,8 +664,41 @@ export function ShellTerminal({
               t = stripped;
             }
           }
-          const stat = await statToken(t);
-          return stat ? { stat, isUrl: false } : null;
+          // The session first; a relative path that is not there is looked up in the
+          // session's related folders — one holder is the answer, several are ambiguous.
+          const folders = readRelatedFolders(sessionRef.current).map((f) => ({ path: f.path, name: f.name }));
+          const found = await lookupLinkPath(
+            t,
+            (p) => statToken(p),
+            folders,
+            (folder, p) => statCached(`${folder.path}\n${p}`),
+          );
+          if (!found) return null;
+          if (found.kind === 'ambiguous') {
+            return {
+              // identity of the card: the token, not any one of the candidate files
+              stat: { ...found.hits[0].stat, path: `ambiguous:${t}` },
+              isUrl: false,
+              notice: {
+                kind: 'ambiguous',
+                token: t,
+                hits: found.hits.map((h) => ({ folderName: h.folder.name, path: h.stat.path })),
+              },
+            };
+          }
+          return {
+            stat: found.stat,
+            isUrl: false,
+            notice: found.via
+              ? {
+                  kind: 'via',
+                  folderName: found.via.name,
+                  folderPath: found.via.path,
+                  // Remote sessions (the paired-host roster) carry `remote`; a session without it is local.
+                  host: (sessionRef.current as ShellSession & { remote?: { name?: string } }).remote?.name,
+                }
+              : undefined,
+          };
         };
 
         const linkProvider: ILinkProvider = {
@@ -720,7 +759,7 @@ export function ShellTerminal({
                   }
                 }
                 if (!resolved) continue;
-                const { stat, isUrl } = resolved;
+                const { stat, isUrl, notice } = resolved;
                 if (isUrl) urlRanges.push([c.start, end]);
                 // A URL a plugin recognizes (a ticket page) gets the target
                 // card when anyone offers an action on it: "Open link" first,
@@ -757,7 +796,7 @@ export function ShellTerminal({
                       // away — the only way to reach it on touch, and a
                       // shortcut to Edit/Preview on desktop.
                       (event) => {
-                        showHoverCard(event, stat, isUrl, 0);
+                        showHoverCard(event, stat, isUrl, 0, false, notice);
                       },
                   decorations: { pointerCursor: true, underline: true },
                 };
@@ -770,7 +809,7 @@ export function ShellTerminal({
                   link.leave = () => scheduleHideHoverCard();
                 } else if (!isUrl || wrapped) {
                   link.hover = (event: MouseEvent) =>
-                    onLinkHover(stat.path, (delay) => showHoverCard(event, stat, isUrl, delay));
+                    onLinkHover(stat.path, (delay) => showHoverCard(event, stat, isUrl, delay, false, notice));
                   link.leave = () => scheduleHideHoverCard();
                 }
                 links.push(link);
@@ -1142,17 +1181,25 @@ export function ShellTerminal({
               url={hoverCard.isUrl ? hoverCard.resolvedPath : undefined}
               onDismiss={() => setHoverCard(null)}
             />
+          ) : hoverCard.notice?.kind === 'ambiguous' ? (
+            // Several related folders hold it: say so, offer nothing to act on.
+            <PathAmbiguousCard notice={hoverCard.notice} />
           ) : (
-            <PathActionMenu
-              resolvedPath={hoverCard.resolvedPath}
-              isDir={hoverCard.isDir}
-              isUrl={hoverCard.isUrl}
-              sessionId={session.id}
-              copyOnly={hoverCard.copyOnly}
-              onEdit={(p) => onEditorRequestRef.current?.(session.id, p)}
-              onPreview={(p) => onPreviewRequestRef.current?.(session.id, p)}
-              onDismiss={() => setHoverCard(null)}
-            />
+            <>
+              {hoverCard.notice?.kind === 'via' && <PathViaNotice notice={hoverCard.notice} />}
+              <PathActionMenu
+                resolvedPath={hoverCard.resolvedPath}
+                isDir={hoverCard.isDir}
+                isUrl={hoverCard.isUrl}
+                sessionId={session.id}
+                copyOnly={hoverCard.copyOnly}
+                onEdit={(p) => onEditorRequestRef.current?.(session.id, p)}
+                onPreview={(p) => onPreviewRequestRef.current?.(session.id, p)}
+                // "Open" on a folder is the app's own browser tab; the OS file manager is the separate "Reveal" row.
+                onOpenDir={onBrowserRequestRef.current ? (p) => onBrowserRequestRef.current?.(session.id, p) : undefined}
+                onDismiss={() => setHoverCard(null)}
+              />
+            </>
           )}
         </div>
       )}

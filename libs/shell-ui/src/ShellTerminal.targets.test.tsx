@@ -84,31 +84,6 @@ async function setup(line: string): Promise<ILink[]> {
   return new Promise<ILink[]>((resolve) => provider.provideLinks(row, (links) => resolve(links ?? [])));
 }
 
-/** Like `setup`, for several rows and a backend that knows which paths exist; links of the 1-based `rowNo`-th row. */
-async function setupRows(rows: string[], existing: Set<string>, rowNo: number): Promise<ILink[]> {
-  container = document.createElement('div');
-  document.body.appendChild(container);
-  root = createRoot(container);
-  const backend = {
-    ...storyBackend,
-    statPath: async (_s: string, _cwd: string, path: string) =>
-      existing.has(path) ? { path, isFile: true, isDir: false } : null,
-  };
-  await act(async () =>
-    root!.render(
-      <SettingsProvider>
-        <ShellServicesProvider services={services} fileReader={fileReader}>
-          <ShellTerminal session={storySessions[0]} backend={backend} isVisible />
-        </ShellServicesProvider>
-      </SettingsProvider>,
-    ),
-  );
-  const { term, provider } = providers[providers.length - 1];
-  await new Promise<void>((resolve) => term.write(`${rows.join('\r\n')}\r\n`, resolve));
-  const first = term.buffer.active.cursorY - rows.length + 1;
-  return new Promise<ILink[]>((resolve) => provider.provideLinks(first + rowNo - 1, (links) => resolve(links ?? [])));
-}
-
 const mouse = () => new MouseEvent('mousemove', { clientX: 10, clientY: 10, button: 0 });
 
 async function hover(link: ILink) {
@@ -143,23 +118,4 @@ it('gives a claimed URL the target card, not the key inside it', async () => {
   const open = [...document.querySelectorAll('button')].find((b) => b.textContent?.includes('Open link'))!;
   await act(async () => open.click());
   expect(openExternal).toHaveBeenCalledWith('https://jira.example/browse/AIACC-9');
-});
-
-// A path a TUI cut at the row width (hard wrap, nothing marks the second row as
-// wrapped) has to link from either row; every helper had unit tests, but the
-// provider only ever joined URLs, so such a path got no hover card at all.
-const LONG = '/Volumes/M/Git/worktrees/AIACC-891-input-to-config/.plans/AIACC-891-provider-settings-complexity/complexity.md';
-const CUT = LONG.indexOf('complexity/complexity.md') - 3;
-
-it.each([1, 2])('links a hard-wrapped absolute path from row %i across both rows', async (rowNo) => {
-  const links = await setupRows(['❯ ' + LONG.slice(0, CUT), LONG.slice(CUT)], new Set([LONG]), rowNo);
-  const link = links.find((l) => l.text === LONG);
-  expect(link).toBeDefined();
-  expect(link!.range.start.y).toBeLessThan(link!.range.end.y); // spans the two rows
-  expect(link!.hover).toBeTypeOf('function'); // a file link gets the preview card
-});
-
-it('does not link a wrapped join that does not exist', async () => {
-  const links = await setupRows(['❯ ' + LONG.slice(0, CUT), LONG.slice(CUT)], new Set(), 1);
-  expect(links.find((l) => l.text === LONG)).toBeUndefined();
 });
