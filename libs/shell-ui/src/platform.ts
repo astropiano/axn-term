@@ -208,6 +208,13 @@ export interface ShellPlatform {
     subscribe(cb: () => void): () => void;
   };
   /**
+   * The session model is a mirrored authority's (RemoteBackend attached
+   * to /remote). `remote`-marked spawns would fork a separate host PTY
+   * per client, so openSession ignores the marking — every session
+   * spawns on the authority through the shared model.
+   */
+  remoteMirroring?: boolean;
+  /**
    * Publish a shared app-level state entry to every connected device —
    * desktop authority: a `setPluginState`-equivalent local write + replica
    * patch; web viewer: a `/vm/setPluginState` invoke upstream. Absent when

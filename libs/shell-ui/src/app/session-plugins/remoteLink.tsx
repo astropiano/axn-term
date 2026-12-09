@@ -30,6 +30,15 @@ const IDLE_SNAPSHOT: RemoteConsoleSnapshot = {
  *  a fresh-object fallback re-renders forever (crashed the app on web,
  *  where remoteAuth is absent). */
 const NO_SUBSCRIBE = () => () => {};
+
+/** Host part shared by an http(s) device URL and a ws(s) hub URL. */
+function urlHost(u: string): string | undefined {
+  try {
+    return new URL(u.replace(/^ws/, 'http')).host;
+  } catch {
+    return undefined;
+  }
+}
 const SIGNED_OUT_AUTH: RemoteAuthSnap = { state: 'signedOut' };
 
 /** Connected clients — the /viewers roster when present (clients that
@@ -1383,17 +1392,34 @@ function RemoteConsoleView({
       </div>
       {devices.length > 0 ? (
         <div className="flex flex-col gap-1.5">
-          {devices.map((device, i) => (
-            <PairedHostCard
-              key={device.hostId}
-              device={device}
-              auth={auth}
-              isAuthority={i === 0}
-              onOpenRemoteSession={
-                openSession ? () => openSession({ remote: device.hostId, name: device.name }) : undefined
-              }
-            />
-          ))}
+          {devices.map((device, i) => {
+            // Mirrored: a `remote`-marked spawn would fork a second PTY on
+            // every client — sessions spawn on the authority through the
+            // shared model, so the button only stays on the attached host.
+            const mirrored = snap.role === 'viewer';
+            const isAttached =
+              mirrored &&
+              !!device.url &&
+              !!snap.authorityUrl &&
+              urlHost(device.url) === urlHost(snap.authorityUrl);
+            return (
+              <PairedHostCard
+                key={device.hostId}
+                device={device}
+                auth={auth}
+                isAuthority={i === 0}
+                onOpenRemoteSession={
+                  openSession
+                    ? mirrored
+                      ? isAttached
+                        ? () => openSession({ name: device.name })
+                        : undefined
+                      : () => openSession({ remote: device.hostId, name: device.name })
+                    : undefined
+                }
+              />
+            );
+          })}
         </div>
       ) : snap.role === 'viewer' ? (
         // Client view: where this device is attached to + account sign-out.

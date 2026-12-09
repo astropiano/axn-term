@@ -10,7 +10,7 @@ import { LoginScreen } from './LoginScreen';
 import { browserPlatform } from './platform';
 import { serverConfig } from './serverConfig';
 import { hasLocalShell, localBackend } from '../mobile/localPty';
-import { ensurePinRegistered, isNative, PinnedSocket } from '../mobile/native';
+import { ensurePinRegistered, isNative, pinnedFetch, PinnedSocket } from '../mobile/native';
 
 // Server addresses come from the server's discovery document (or the
 // VITE_* build env as fallback) — see serverConfig.ts.
@@ -45,16 +45,42 @@ function AppContent() {
   // mirrored desktop session (gateway /remote/sessions), this device is a
   // remote viewer — otherwise it rides the cloud hub. `?remote` remains
   // the explicit deep-link for tests and pinning.
+  // Pinned transport for the embedded hub: the sidecar's self-signed cert
+  // can't verify in the WebView — fetch and the hub socket ride the native
+  // PinnedTransport once the roster's SPKI pin is registered.
+  const embeddedPinned = useMemo(() => {
+    if (!config.embedded || !isNative || !remoteHubUrl) return undefined;
+    try {
+      const host = new URL(remoteHubUrl).host;
+      const dev = pairedDevices(
+        JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as {
+          remoteDevice?: { url?: string; spki?: string };
+          remoteDevices?: { url?: string; spki?: string }[];
+        },
+      ).find((d) => {
+        try {
+          return !!d.url && new URL(d.url).host === host;
+        } catch {
+          return false;
+        }
+      });
+      return dev?.spki && dev.url ? { url: dev.url, spki: dev.spki } : undefined;
+    } catch {
+      return undefined;
+    }
+  }, []);
+
   const [mirrorDiscovered, setMirrorDiscovered] = useState(false);
   useEffect(() => {
-    // Embedded pairing never auto-mirrors: the phone's own sessions are
-    // real shells on the host via /ws — flipping to viewer would hide them.
-    // (?remote deep-links still mirror.)
-    if (!authenticated || mirrorModeParam || mirrorDiscovered || !remoteHubUrl || config.embedded)
+    // Embedded pairing mirrors too: a paired host that publishes an
+    // authority session turns this device into a synced viewer — same
+    // workspaces, same sessions. A bare sidecar with no publisher just
+    // yields an empty list and the embedded /ws model stays.
+    if (!authenticated || mirrorModeParam || mirrorDiscovered || !remoteHubUrl)
       return;
     let alive = true;
     void updateToken(30)
-      .then((t) => listRemoteSessions(remoteHubUrl, t))
+      .then((t) => listRemoteSessions(remoteHubUrl, t, embeddedPinned ? pinnedFetch : undefined))
       .then((s) => {
         if (alive && s.length) setMirrorDiscovered(true);
       })
@@ -62,7 +88,7 @@ function AppContent() {
     return () => {
       alive = false;
     };
-  }, [authenticated, mirrorDiscovered, updateToken]);
+  }, [authenticated, mirrorDiscovered, updateToken, embeddedPinned]);
   const mirrorMode = remoteOnly || mirrorModeParam || mirrorDiscovered;
 
   // Mirror mode wins when a remote session id is present: attach to the
@@ -88,6 +114,17 @@ function AppContent() {
             getToken: () => updateToken(30),
             // The gateway proxies raw WS only — no negotiate POST.
             webSocketOnly: true,
+            ...(embeddedPinned
+              ? {
+                  fetchImpl: pinnedFetch,
+                  webSocketImpl: (u: string, p?: string[]) =>
+                    new PinnedSocket(
+                      u,
+                      p,
+                      ensurePinRegistered(embeddedPinned.url, embeddedPinned.spki),
+                    ) as unknown as WebSocket,
+                }
+              : {}),
           })
         : local
           ? new RoutingBackend(local)
@@ -196,6 +233,7 @@ function AppContent() {
     );
     p.localShell = hasLocalShell;
     p.remoteChannels = remoteChannels;
+    p.remoteMirroring = mirrorMode;
     if (backend instanceof RemoteBackend) {
       // The session list is the authority's model (desktop via /remote, or
       // the session host's AxnHostVm in hosted mode), not browser state —
@@ -219,7 +257,7 @@ function AppContent() {
       };
     }
     return p;
-  }, [username, logout, login, backend, authenticated, remoteChannels]);
+  }, [username, logout, login, backend, authenticated, remoteChannels, mirrorMode]);
 
   // Web fileReader routes through the owning session's WS connection.
   const fileReader = useCallback(

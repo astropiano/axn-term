@@ -37,6 +37,18 @@ export interface RemoteBackendOptions {
    * (the axn-term gateway) — skips the SignalR negotiate POST.
    */
   webSocketOnly?: boolean;
+  /**
+   * Socket impl for the hub connection — embedded hosts present a
+   * self-signed cert the WebView can't verify, so native clients hand in
+   * the pinned transport. Replaces `globalThis.WebSocket` while the
+   * connection is built (same mechanism as `withWebSocketProtocols`).
+   */
+  webSocketImpl?: (url: string, protocols?: string[]) => WebSocket;
+  /**
+   * Fetch impl for `/remote/sessions` discovery — same pinning reason as
+   * `webSocketImpl` (embedded host, self-signed https).
+   */
+  fetchImpl?: typeof fetch;
 }
 
 interface PtyEntry {
@@ -336,7 +348,11 @@ export class RemoteBackend implements SessionBackend {
     // the real fetch/CORS/HTTP cause instead of 'no sessions'.
     let sessionId = this.opts.sessionId;
     try {
-      this.availableSessions = await listRemoteSessions(this.opts.url, token);
+      this.availableSessions = await listRemoteSessions(
+        this.opts.url,
+        token,
+        this.opts.fetchImpl ?? fetch,
+      );
     } catch (e) {
       if (!sessionId)
         throw new Error(
@@ -363,7 +379,7 @@ export class RemoteBackend implements SessionBackend {
       // Tenant-scoped: viewers attach to their own account's namespace.
       sessionId: scopeSessionId(sessionId, token),
       webSocketOnly: this.opts.webSocketOnly,
-    }));
+    }), this.opts.webSocketImpl);
     if (gen !== this.connectGen) {
       // chooseSession/disconnect ran meanwhile — don't leak this one.
       void session.disconnect().catch(() => {});
