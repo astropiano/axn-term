@@ -44,6 +44,7 @@
   "bundle": {
     "active": true,
     "targets": ["app", "deb", "rpm", "appimage", "nsis", "msi"],
+    "externalBin": ["binaries/axn-term-host"],
     "macOS": {
       "signingIdentity": "axn-term Code Signing"
     },

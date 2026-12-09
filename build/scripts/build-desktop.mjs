@@ -9,7 +9,7 @@
 // `hmr` builds the axn-term-hmr dev variant against tauri.term-hmr.conf.json.
 // The docker desktop builder runs this same wrapper (build-desktop.sh).
 import { spawnSync } from "node:child_process";
-import { existsSync, copyFileSync, chmodSync } from "node:fs";
+import { existsSync, copyFileSync, chmodSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 const platform = process.platform;
@@ -25,13 +25,22 @@ const run = (cmd, args) => {
 };
 
 // The "Share this device" host sidecar (apps/host, AxnTerm.Host): published
-// self-contained single-file, then placed next to the app executable where
-// host.rs resolves it. Requires dotnet — without it the step warns and the
-// bundle ships without the sidecar (the rail then says how to provide one).
+// self-contained single-file, then placed in src-tauri/binaries/ under the
+// externalBin naming convention (`<name>-<rust-triple>`) so `pnpm tauri
+// build` installs it next to the app executable where host.rs resolves it —
+// in the .deb/.rpm that is /usr/bin/axn-term-host. Requires dotnet — without
+// it the step warns, externalBin is cleared via `-c`, and the bundle ships
+// without the sidecar (the rail then says how to provide one).
 const DOTNET_RID = {
   darwin: { arm64: "osx-arm64", x64: "osx-x64" },
   linux: { arm64: "linux-arm64", x64: "linux-x64" },
   win32: { arm64: "win-arm64", x64: "win-x64" },
+}[platform]?.[process.arch];
+
+const RUST_TRIPLE = {
+  darwin: { arm64: "aarch64-apple-darwin", x64: "x86_64-apple-darwin" },
+  linux: { arm64: "aarch64-unknown-linux-gnu", x64: "x86_64-unknown-linux-gnu" },
+  win32: { arm64: "aarch64-pc-windows-msvc", x64: "x86_64-pc-windows-msvc" },
 }[platform]?.[process.arch];
 
 const hostSidecar = () => {
@@ -40,9 +49,9 @@ const hostSidecar = () => {
     shell: platform === "win32",
     stdio: "ignore",
   });
-  if (dotnet.status !== 0 || !rid) {
+  if (dotnet.status !== 0 || !rid || !RUST_TRIPLE) {
     console.warn("build-desktop: dotnet/RID unavailable — skipping axn-term-host sidecar");
-    return;
+    return false;
   }
   const out = "target/host-publish";
   run("dotnet", [
@@ -62,26 +71,17 @@ const hostSidecar = () => {
     out,
   ]);
   const published = join(out, platform === "win32" ? "AxnTerm.Host.exe" : "AxnTerm.Host");
-  const name = platform === "win32" ? "axn-term-host.exe" : "axn-term-host";
-  // The Rust sidecar lookup is `current_exe().with_file_name(name)` — on
-  // macOS that's <app>/Contents/MacOS/. The sidecar then re-signs: the new
-  // file itself first, then the bundle, with the same ad-hoc identity the
-  // bundler used.
-  if (platform === "darwin") {
-    const app = `target/release/bundle/macos/${hmr ? "axn-term-hmr" : "axn-term"}.app`;
-    const dest = join(app, "Contents/MacOS", name);
-    if (!existsSync(app)) {
-      console.warn(`build-desktop: ${app} not found — skipping sidecar install`);
-      return;
-    }
-    copyFileSync(published, dest);
-    chmodSync(dest, 0o755);
-    run("codesign", ["--force", "--sign", "axn-term Code Signing", dest]);
-    run("codesign", ["--force", "--sign", "axn-term Code Signing", app]);
-    console.log(`build-desktop: installed host sidecar → ${dest}`);
-  } else {
-    console.warn(`build-desktop: host sidecar bundling is wired for macOS only — binary at ${published}`);
+  if (!existsSync(published)) {
+    console.warn(`build-desktop: publish produced no ${published} — skipping sidecar`);
+    return false;
   }
+  const exe = platform === "win32" ? ".exe" : "";
+  const dest = join("apps/desktop/src-tauri/binaries", `axn-term-host-${RUST_TRIPLE}${exe}`);
+  mkdirSync(join(dest, ".."), { recursive: true });
+  copyFileSync(published, dest);
+  chmodSync(dest, 0o755);
+  console.log(`build-desktop: host sidecar ready for externalBin → ${dest}`);
+  return true;
 };
 
 const build = ["tauri", "build"];
@@ -90,7 +90,10 @@ if (hmr) {
   build.push("-c", "src-tauri/tauri.term-hmr.conf.json");
   dmg.push("axn-term-hmr", "apps/desktop/src-tauri/tauri.term-hmr.conf.json");
 }
+if (!hostSidecar()) {
+  // No sidecar published → clear externalBin so the bundle still ships.
+  build.push("-c", JSON.stringify({ bundle: { externalBin: [] } }));
+}
 
 run("pnpm", build);
-hostSidecar();
 if (platform === "darwin") run("pnpm", dmg);
