@@ -202,7 +202,7 @@ public class PinnedTransportPlugin extends Plugin {
             Iterator<String> keys = extra.keys();
             while (keys.hasNext()) {
                 String k = keys.next();
-                evt.put(k, extra.get(k));
+                evt.put(k, extra.opt(k));
             }
         }
         notifyListeners("ws-event", evt);
