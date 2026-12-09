@@ -89,8 +89,21 @@ const redeemPairLinkDesktop = async (
   log(`redeeming against ${1 + (link.a?.length ?? 0)} addresses`);
   const paired = await redeemPairLink(link, { fetchImpl: remoteFetch, name: 'axn-term desktop' });
   log(`paired via ${paired.origin} as ${paired.deviceId} — storing refresh`);
-  await secureSet(`host-refresh-${paired.host.id}`, paired.refreshToken).catch((e) => log(`secureSet failed: ${e}`));
-  const device = { hostId: paired.host.id, deviceId: paired.deviceId, url: paired.origin, name: link.n };
+  // Without the stored refresh token the pairing can never mint — failing
+  // hard beats a roster entry that silently can't authenticate.
+  await secureSet(`host-refresh-${paired.host.id}`, paired.refreshToken).catch((e) => {
+    throw new Error(`paired, but the refresh token could not be stored: ${e}`);
+  });
+  // Advertised alternates — the paired url can go dark on a network move.
+  const doc = await fetchServerDiscovery(paired.origin, { fetchImpl: remoteFetch }).catch(() => null);
+  const device = {
+    hostId: paired.host.id,
+    deviceId: paired.deviceId,
+    url: paired.origin,
+    name: link.n,
+    spki: paired.host.spki,
+    endpoints: doc?.endpoints.map((e) => e.gateway),
+  };
   // A first connection also adopts the host's hub/endpoint as the publish
   // target; later pairings only extend the roster — repointing publishing
   // at the newly paired host would surprise whoever is already watching.
@@ -100,9 +113,10 @@ const redeemPairLinkDesktop = async (
     log('resolving endpoints');
     // Discovery still runs — the KnownServer keeps every advertised endpoint
     // so a LAN ↔ tailnet move re-resolves like any other connection.
-    const doc = await fetchServerDiscovery(paired.origin, { fetchImpl: remoteFetch });
-    const resolved = await resolveKnownServer(knownServerFrom(paired.origin, doc), { fetchImpl: remoteFetch });
-    patch = resolved.endpoint
+    const resolved = doc
+      ? await resolveKnownServer(knownServerFrom(paired.origin, doc), { fetchImpl: remoteFetch })
+      : null;
+    patch = resolved?.endpoint
       ? settingsFor(resolved.server, resolved.endpoint)
       : { remoteAuthorityUrl: `${paired.origin}/remote` };
     // Not an OIDC issuer — leaving remoteAuthIssuer set would make the

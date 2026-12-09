@@ -16,18 +16,6 @@ var builder = WebApplication.CreateBuilder(args);
 // URLs carrying tokens. Keep framework logs to warnings (same as gateway).
 builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 
-// AXN_HOST_PORT picks the port when ASPNETCORE_URLS is unset (7683 default).
-var port = builder.Configuration["AXN_HOST_PORT"];
-var urls = builder.Configuration["ASPNETCORE_URLS"];
-if (!string.IsNullOrWhiteSpace(port) && string.IsNullOrWhiteSpace(urls))
-{
-    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
-}
-else if (string.IsNullOrWhiteSpace(port) && string.IsNullOrWhiteSpace(urls))
-{
-    builder.WebHost.UseUrls("http://0.0.0.0:7683");
-}
-
 var stateDir = builder.Configuration["AXN_STATE_DIR"]
     ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".axn-term");
 var hostDir = Path.Combine(stateDir, "host");
@@ -38,6 +26,25 @@ var adminToken = EmbeddedAuth.LoadOrCreateAdminToken(hostDir);
 var devices = new DeviceStore(Path.Combine(hostDir, "devices.json"));
 var pairings = new PairingStore();
 var insecure = string.Equals(builder.Configuration["AXN_HOST_INSECURE"], "1", StringComparison.OrdinalIgnoreCase);
+
+// AXN_HOST_PORT picks the HTTP port (7683 default), AXN_HOST_HTTPS_PORT
+// the TLS one (port+1). The cert is self-signed over the host identity
+// key — clients pin its SPKI via the pair link, no CA or OS trust store
+// involved. Cleartext HTTP stays for local/admin and non-pinning
+// clients; AXN_HOST_TLS=0 drops the TLS listener entirely.
+// ASPNETCORE_URLS set → verbatim binding, no auto-TLS (caller-managed).
+var httpPort = int.TryParse(builder.Configuration["AXN_HOST_PORT"], out var hp) ? hp : 7683;
+var httpsPort = int.TryParse(builder.Configuration["AXN_HOST_HTTPS_PORT"], out var tp) ? tp : httpPort + 1;
+var tlsActive = !string.Equals(builder.Configuration["AXN_HOST_TLS"], "0", StringComparison.OrdinalIgnoreCase)
+    && string.IsNullOrWhiteSpace(builder.Configuration["ASPNETCORE_URLS"]);
+if (string.IsNullOrWhiteSpace(builder.Configuration["ASPNETCORE_URLS"]))
+{
+    builder.WebHost.ConfigureKestrel(k =>
+    {
+        k.ListenAnyIP(httpPort);
+        if (tlsActive) k.ListenAnyIP(httpsPort, o => o.UseHttps(auth.CreateTlsCertificate()));
+    });
+}
 
 builder.Services.AddSingleton(auth);
 builder.Services.AddSingleton(devices);
@@ -168,7 +175,10 @@ bool IsAdmin(HttpContext ctx)
         ?? (ctx.Request.Headers.Authorization.FirstOrDefault()?.StartsWith("Bearer ", StringComparison.Ordinal) == true
             ? ctx.Request.Headers.Authorization.First()!["Bearer ".Length..]
             : null);
+    // FixedTimeEquals throws on mismatched lengths — compare in constant
+    // time only when the lengths already agree (length is no secret).
     return provided is not null
+        && provided.Length == adminToken.Length
         && CryptographicOperations.FixedTimeEquals(
             Encoding.UTF8.GetBytes(adminToken), Encoding.UTF8.GetBytes(provided));
 }
@@ -213,7 +223,10 @@ app.MapGet(ServerDiscovery.Path, (HttpRequest request) =>
             fingerprint = auth.Fingerprint,
         },
         endpoints = new[] { new { label = "local", gateway = origin, issuer = origin, web = (string?)null } }
-            .Concat(LocalEndpoints.Enumerate(request.Host.Port ?? 7683)
+            // TLS endpoints first — pinning clients prefer them; plain
+            // clients fail the probe fast and land on the http entry.
+            .Concat((tlsActive ? LocalEndpoints.Enumerate(httpsPort, "https") : new List<(string Label, string Url)>())
+                .Concat(LocalEndpoints.Enumerate(httpPort))
                 .Where(e => !string.Equals(e.Url, origin, StringComparison.OrdinalIgnoreCase))
                 .Select(e => new { label = e.Label, gateway = e.Url, issuer = e.Url, web = (string?)null }))
             .ToArray(),
@@ -294,6 +307,12 @@ app.MapPost("/token", async (HttpRequest request) =>
         }),
         DeviceStore.RotateResult.TokenReuse => Results.Json(
             new { error = "refresh token reuse — device revoked" }, statusCode: StatusCodes.Status401Unauthorized),
+        // The token just rotated (a sibling window/client beat this one to
+        // it) — not theft. 409: the client re-reads its credential store
+        // and retries with the current token instead of being un-paired.
+        DeviceStore.RotateResult.Superseded => Results.Json(
+            new { error = "refresh token superseded — retry with the current one" },
+            statusCode: StatusCodes.Status409Conflict),
         _ => Results.Json(new { error = "unknown device" }, statusCode: StatusCodes.Status401Unauthorized),
     };
 });
@@ -313,12 +332,17 @@ app.MapPost("/pair-issue", (HttpContext ctx) =>
     // `u` is the best LAN address — the admin request arrives via loopback,
     // and 127.0.0.1 is dead on a phone. `a` lists every other address,
     // origin last so same-machine redemption (flow tests) still finds it.
-    var addrs = LocalEndpoints.Enumerate(ctx.Request.Host.Port ?? 7683).Select(e => e.Url).ToList();
+    // TLS addresses first — a pinning client redeems over https; clients
+    // that can't pin (desktop remote_fetch today) fall through to http.
+    var addrs = (tlsActive ? LocalEndpoints.Enumerate(httpsPort, "https") : new List<(string Label, string Url)>())
+        .Concat(LocalEndpoints.Enumerate(httpPort))
+        .Select(e => e.Url).ToList();
     var payload = Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(new
     {
         u = addrs.FirstOrDefault() ?? origin,
         a = addrs.Skip(1).Append(origin).Distinct().ToArray(),
         k = auth.PublicKeyBase64Url,
+        p = auth.SpkiBase64Url,
         s = key,
         n = hostName,
     })).Replace('+', '-').Replace('/', '_').TrimEnd('=');

@@ -228,6 +228,9 @@ export interface ShellPlatform {
      *  With `hostId`, mints a token for that paired host instead (each
      *  pairing's refresh token lives under `host-refresh-<hostId>`). */
     getAccessToken?(hostId?: string): Promise<string | undefined>;
+    /** The roster URL for a paired host, or the endpoint that last answered
+     *  when `getAccessToken` failed over to an advertised alternate. */
+    resolvedDeviceUrl?(hostId: string): string | undefined;
     /** Drop one paired host's session: keychain refresh token + cached JWT. */
     forgetDevice?(hostId: string): Promise<void>;
   };

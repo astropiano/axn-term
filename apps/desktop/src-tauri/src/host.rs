@@ -92,23 +92,52 @@ fn push_log(host: &HostChild, line: String) {
     }
 }
 
-/// What to spawn: (command line for the login shell, working dir).
-fn host_command() -> Result<(String, Option<std::path::PathBuf>), String> {
+/// `dotnet` on PATH — falling back to the usual install locations, since a
+/// GUI app's PATH rarely includes the user's toolchain edits.
+fn resolve_dotnet() -> String {
+    if let Some(path) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&path) {
+            let candidate = dir.join(if cfg!(windows) { "dotnet.exe" } else { "dotnet" });
+            if candidate.exists() {
+                return candidate.display().to_string();
+            }
+        }
+    }
+    let mut candidates: Vec<std::path::PathBuf> = vec![
+        "/usr/local/share/dotnet/dotnet".into(),
+        "/usr/share/dotnet/dotnet".into(),
+        "/opt/homebrew/bin/dotnet".into(),
+        "/usr/local/bin/dotnet".into(),
+    ];
+    if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
+        candidates.push(std::path::PathBuf::from(home).join(".dotnet/dotnet"));
+    }
+    for c in candidates {
+        if c.exists() {
+            return c.display().to_string();
+        }
+    }
+    // Not found — let the OS PATH lookup report the real error.
+    "dotnet".to_string()
+}
+
+/// What to spawn: (program, args, working dir).
+fn host_command() -> Result<(String, Vec<String>, Option<std::path::PathBuf>), String> {
     if let Ok(dll) = std::env::var("AXN_HOST_DLL") {
-        return Ok((format!("dotnet \"{dll}\""), None));
+        return Ok((resolve_dotnet(), vec![dll], None));
     }
     if let Ok(project) = std::env::var("AXN_HOST_PROJECT") {
         let dir = std::path::PathBuf::from(&project)
             .parent()
             .map(|p| p.to_path_buf());
-        return Ok((format!("dotnet run --project \"{project}\""), dir));
+        return Ok((resolve_dotnet(), vec!["run".into(), "--project".into(), project], dir));
     }
     // Packaged sidecar: next to the current executable.
     if let Ok(exe) = std::env::current_exe() {
         let name = if cfg!(windows) { "axn-term-host.exe" } else { "axn-term-host" };
         let sidecar = exe.with_file_name(name);
         if sidecar.exists() {
-            return Ok((format!("\"{}\"", sidecar.display()), None));
+            return Ok((sidecar.display().to_string(), vec![], None));
         }
     }
     Err("no host binary: set AXN_HOST_PROJECT (dev) or AXN_HOST_DLL, or install the bundled axn-term-host".to_string())
@@ -141,7 +170,7 @@ pub(crate) fn host_start(state: State<'_, AppState>, port: Option<u16>) -> Resul
     }
     *state.host.last_error.lock().unwrap() = None;
 
-    let (cmdline, dir) = match host_command() {
+    let (program, args, dir) = match host_command() {
         Ok(v) => v,
         Err(e) => {
             *state.host.last_error.lock().unwrap() = Some(e.clone());
@@ -151,20 +180,10 @@ pub(crate) fn host_start(state: State<'_, AppState>, port: Option<u16>) -> Resul
     let port = port.unwrap_or_else(pick_port);
     let axn_state = state_dir()?;
 
-    // The login shell resolves `dotnet` wherever the user's toolchain put
-    // it (homebrew, nix, installer PATH edits) — same pattern as devhmr.
-    #[cfg(unix)]
-    let mut cmd = {
-        let mut c = Command::new("/bin/zsh");
-        c.args(["-lic", &cmdline]);
-        c
-    };
-    #[cfg(not(unix))]
-    let mut cmd = {
-        let mut c = Command::new("cmd");
-        c.args(["/C", &cmdline]);
-        c
-    };
+    // Direct exec — the bundled sidecar needs no shell, and `resolve_dotnet`
+    // covers the dev paths where a GUI PATH wouldn't find the toolchain.
+    let mut cmd = Command::new(&program);
+    cmd.args(&args);
     if let Some(d) = dir {
         cmd.current_dir(d);
     }

@@ -89,6 +89,10 @@ export interface RemoteDeviceRef {
   /** The endpoint in use (an advertised alternate may take over on refresh). */
   url: string;
   name?: string;
+  /** Host SPKI (base64url) — the TLS pin from the pair link, for pinning transports. */
+  spki?: string;
+  /** Advertised gateway alternates (discovery doc) — failover when `url` goes dark. */
+  endpoints?: string[];
 }
 
 /**

@@ -29,7 +29,24 @@ const adminFetch = async (path: string, init?: RequestInit): Promise<Response> =
 
 export const hostServer = {
   status: () => invoke<HostStatus>('host_status'),
-  start: (port?: number) => invoke<HostStatus>('host_start', { port }),
+  start: async (port?: number): Promise<HostStatus> => {
+    const status = await invoke<HostStatus>('host_start', { port });
+    // host_start resolves on spawn — the listener isn't bound yet. Wait
+    // for /healthz so a following admin call doesn't hit refused.
+    if (status.state === 'running' && status.url) {
+      const deadline = Date.now() + 15_000;
+      while (Date.now() < deadline) {
+        const ok = await remoteFetch(`${status.url}/healthz`)
+          .then((r) => r.ok)
+          .catch(() => false);
+        if (ok) return status;
+        const s = await invoke<HostStatus>('host_status');
+        if (s.state !== 'running') return s; // died during boot
+        await new Promise((r) => setTimeout(r, 150));
+      }
+    }
+    return status;
+  },
   stop: () => invoke<HostStatus>('host_stop'),
 
   async issuePairLink(): Promise<PairIssue> {

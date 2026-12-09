@@ -73,3 +73,188 @@ export function forgetServer(): void {
     // ignore
   }
 }
+
+/* ── Pinned transport (native only) ─────────────────────────────────── */
+
+/**
+ * Paired embedded hosts serve TLS with a self-signed cert over their
+ * pairing identity key. The WebView refuses such https/wss connections
+ * (no SSL-error hook for WebSocket), so native fetches and sockets ride
+ * the PinnedTransport plugin: the handshake is accepted iff the leaf
+ * cert's SPKI equals the pin from the pair link.
+ */
+interface PinnedTransportPlugin {
+  registerPin(o: { host: string; spki: string }): Promise<void>;
+  unregisterPin(o: { host: string }): Promise<void>;
+  fetch(o: {
+    url: string;
+    method?: string;
+    headers?: Record<string, string>;
+    body?: string;
+    timeoutMs?: number;
+  }): Promise<{ status: number; body: string }>;
+  connect(o: { id: string; url: string; protocols?: string }): Promise<void>;
+  send(o: { id: string; data: string; binary?: boolean }): Promise<void>;
+  close(o: { id: string; code?: number; reason?: string }): Promise<void>;
+  addListener(
+    event: 'ws-event',
+    cb: (e: { id: string; type: string; data?: string; code?: number; reason?: string; message?: string }) => void,
+  ): Promise<{ remove(): void }>;
+}
+const PinnedTransport = registerPlugin<PinnedTransportPlugin>('PinnedTransport');
+
+const registeredPins = new Map<string, Promise<void>>();
+
+/**
+ * Register `spki` (b64url) as the TLS pin for `origin`'s hostname.
+ * Memoized — repeated calls join the first registration.
+ */
+export function ensurePinRegistered(origin: string, spki: string): Promise<void> {
+  if (!isNative || !spki) return Promise.resolve();
+  const host = new URL(origin).hostname.toLowerCase();
+  let p = registeredPins.get(host);
+  if (!p) {
+    p = PinnedTransport.registerPin({ host, spki });
+    registeredPins.set(host, p);
+  }
+  return p;
+}
+
+/** Register pins for every candidate address a pair link advertises. */
+export function registerLinkPins(link: { u: string; a?: string[]; p?: string }): Promise<void> {
+  if (!link.p) return Promise.resolve();
+  return Promise.all(
+    [link.u, ...(link.a ?? [])]
+      .filter((u) => u.startsWith('https:'))
+      .map((u) => ensurePinRegistered(u, link.p!)),
+  ).then(() => {});
+}
+
+/** Re-register stored pins at startup — the native pin map doesn't persist. */
+export async function registerStoredPins(): Promise<void> {
+  if (!isNative) return;
+  try {
+    const s = JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as {
+      remoteDevice?: { url?: string; spki?: string };
+      remoteDevices?: { url?: string; spki?: string }[];
+    };
+    const devs = [...(s.remoteDevices ?? []), ...(s.remoteDevice ? [s.remoteDevice] : [])];
+    // Pin every endpoint host of the paired server — a network switch can
+    // move the device to another advertised address.
+    const gateways = (loadServer()?.endpoints ?? []).map((e) => e.gateway);
+    await Promise.all(
+      devs
+        .filter((d) => d?.spki)
+        .flatMap((d) =>
+          [...(d.url ? [d.url] : []), ...gateways].map((u) => ensurePinRegistered(u, d!.spki!)),
+        ),
+    );
+  } catch {
+    // pin registration failed — https endpoints just won't resolve
+  }
+}
+
+/**
+ * fetchImpl replacement: https origins with a registered pin go through
+ * OkHttp; everything else falls through to the WebView fetch. AbortSignal
+ * is advisory — callers race a deadline around native calls anyway.
+ */
+export const pinnedFetch: typeof fetch = async (input, init) => {
+  const url = typeof input === 'string' ? input : input.url;
+  const u = new URL(url, location.href);
+  if (!isNative || u.protocol !== 'https:' || !registeredPins.has(u.hostname.toLowerCase()))
+    return fetch(input, init);
+  const headers: Record<string, string> = {};
+  new Headers(init?.headers).forEach((v, k) => {
+    headers[k] = v;
+  });
+  const res = await PinnedTransport.fetch({
+    url,
+    method: init?.method ?? 'GET',
+    headers,
+    body: typeof init?.body === 'string' ? init.body : undefined,
+    timeoutMs: 15_000,
+  });
+  return new Response(res.body, { status: res.status });
+};
+
+const b64toBytes = (b64: string): Uint8Array =>
+  Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+const bytesToB64 = (bytes: Uint8Array): string => {
+  let s = '';
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s);
+};
+
+let socketSeq = 0;
+
+/**
+ * The WebSocket surface `WsBackend` needs, backed by OkHttp via
+ * PinnedTransport. readyState uses the DOM constants; events are bridged
+ * through the plugin's `ws-event` notifications.
+ */
+export class PinnedSocket {
+  binaryType: 'arraybuffer' = 'arraybuffer';
+  readyState = 0; // CONNECTING
+  onopen: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  onmessage: ((event: { data: string | ArrayBuffer }) => void) | null = null;
+  onclose: ((event: { code: number; reason: string }) => void) | null = null;
+
+  private readonly id = `sock-${++socketSeq}`;
+  private listener?: { remove(): void };
+  private closed = false;
+
+  constructor(url: string, protocols?: string | string[], ready?: Promise<unknown>) {
+    void PinnedTransport.addListener('ws-event', (e) => {
+      if (e.id !== this.id) return;
+      if (e.type === 'open') {
+        this.readyState = 1;
+        this.onopen?.();
+      } else if (e.type === 'text') {
+        this.onmessage?.({ data: e.data ?? '' });
+      } else if (e.type === 'binary') {
+        this.onmessage?.({ data: b64toBytes(e.data ?? '').buffer as ArrayBuffer });
+      } else if (e.type === 'close') {
+        this.readyState = 3;
+        this.onclose?.({ code: e.code ?? 1006, reason: e.reason ?? '' });
+      } else if (e.type === 'fail') {
+        if (this.readyState === 0) this.onerror?.();
+        this.readyState = 3;
+        this.onclose?.({ code: 1006, reason: e.message ?? 'socket error' });
+      }
+    }).then((h) => {
+      this.listener = h;
+      if (this.closed) void h.remove();
+    });
+    const open = () =>
+      void PinnedTransport.connect({
+        id: this.id,
+        url,
+        protocols: Array.isArray(protocols) ? protocols.join(', ') : protocols,
+      }).catch(() => this.onerror?.());
+    // Pin registration must land before the handshake.
+    if (ready) void ready.then(open, () => this.onerror?.());
+    else open();
+  }
+
+  send(data: string | ArrayBuffer | Uint8Array): void {
+    if (this.readyState !== 1) return;
+    const binary = typeof data !== 'string';
+    const bytes = binary ? (data instanceof Uint8Array ? data : new Uint8Array(data)) : undefined;
+    void PinnedTransport.send({
+      id: this.id,
+      data: bytes ? bytesToB64(bytes) : (data as string),
+      binary,
+    }).catch(() => {});
+  }
+
+  close(code = 1000, reason = ''): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.readyState = 3;
+    void PinnedTransport.close({ id: this.id, code, reason }).catch(() => {});
+    void this.listener?.remove().catch?.(() => {});
+  }
+}
+

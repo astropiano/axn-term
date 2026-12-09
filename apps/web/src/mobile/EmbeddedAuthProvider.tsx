@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { refreshEmbeddedToken, tokenClaim } from '@axn-term/session-backend';
+import { pairedDevices } from '@axn-term/shell-ui';
 import { KeycloakContext, type KeycloakContextValue } from '../app/KeycloakContext';
 import { serverConfig } from '../app/serverConfig';
 import { clearSession, loadSession, saveSession, storedDeviceId, EMBEDDED_CLIENT_ID } from './session';
+import { ensurePinRegistered, pinnedFetch } from './native';
 
 /**
  * Embedded-host auth — the pairing IS the sign-in. The session is a
@@ -19,6 +21,19 @@ export function EmbeddedAuthProvider({
   children: ReactNode;
 }) {
   const origin = serverConfig().origin ?? '';
+  // The TLS pin seeded by pairing — the host's cert SPKI. https origins go
+  // through the pinned transport, so the pin must be registered first.
+  const spki = useMemo(() => {
+    try {
+      const s = JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as {
+        remoteDevice?: { hostId?: string; spki?: string };
+        remoteDevices?: { hostId?: string; spki?: string }[];
+      };
+      return pairedDevices(s).find((d) => d.hostId === serverId)?.spki;
+    } catch {
+      return undefined;
+    }
+  }, [serverId]);
   const [tokens, setTokens] = useState(() => loadSession(serverId, EMBEDDED_CLIENT_ID));
   const tokensRef = useRef(tokens);
   const [authError, setAuthError] = useState<string | null>(
@@ -42,7 +57,8 @@ export function EmbeddedAuthProvider({
       const t = tokensRef.current;
       if (!t?.refreshToken) return undefined;
       if (t.accessExpiresAt - Date.now() > minValidity * 1000) return t.accessToken;
-      refreshing.current ??= refreshEmbeddedToken(origin, t.refreshToken)
+      refreshing.current ??= (spki ? ensurePinRegistered(origin, spki) : Promise.resolve())
+        .then(() => refreshEmbeddedToken(origin, t.refreshToken, { fetchImpl: pinnedFetch }))
         .then((next) => {
           store(next);
           return next.accessToken;
@@ -59,7 +75,7 @@ export function EmbeddedAuthProvider({
         });
       return refreshing.current;
     },
-    [origin, store],
+    [origin, spki, store],
   );
 
   // Validate the stored pairing once at start (refreshes if expired).
@@ -70,6 +86,17 @@ export function EmbeddedAuthProvider({
   const logout = useCallback(() => {
     // No server-side session to end — the host revokes devices by roster,
     // not by request. Local wipe only; "Change server" is the way back.
+    // The pairing seeded remoteDevice into the settings blob — drop it so
+    // a stale host card doesn't survive the next pairing.
+    try {
+      const KEY = 'axn-term:settings';
+      const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
+      delete s.remoteDevice;
+      delete s.remoteDevices;
+      localStorage.setItem(KEY, JSON.stringify(s));
+    } catch {
+      // cosmetic only
+    }
     store(null);
   }, [store]);
 

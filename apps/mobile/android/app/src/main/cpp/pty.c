@@ -61,6 +61,20 @@ Java_dev_axnterm_mobile_PtyNative_nativeStart(
     char **argv = to_argv(env, argvList);
     char **envp = to_argv(env, envList);
     const char *dir = cwd ? (*env)->GetStringUTFChars(env, cwd, NULL) : NULL;
+    if (!argv || !argv[0]) {
+        // Nothing to exec — argv[0] deref in the child would be UB.
+        close(master);
+        if (dir) (*env)->ReleaseStringUTFChars(env, cwd, dir);
+        if (argv) {
+            for (char **p = argv; *p; p++) free(*p);
+            free(argv);
+        }
+        if (envp) {
+            for (char **p = envp; *p; p++) free(*p);
+            free(envp);
+        }
+        return NULL;
+    }
 
     pid_t pid = fork();
     if (pid < 0) {

@@ -335,27 +335,58 @@ export default function App() {
   // route to a WsBackend against that host's /ws, authenticated with the
   // device JWT. Identity is stable (ptyLifetime keys leases on it).
   const routingBackend = useMemo(() => new RoutingBackend(arbitratedBackend), [arbitratedBackend]);
-  const remoteBackendsRef = useRef(new Map<string, WsBackend>());
+  const remoteBackendsRef = useRef(new Map<string, { backend: WsBackend; url: string }>());
   const remoteBackendFor = useCallback(
     (hostId: string) => {
       const device = pairedDevices(remoteServerRef.current).find(
         (d) => d.hostId === hostId,
       );
-      if (!device) return undefined;
-      let b = remoteBackendsRef.current.get(hostId);
-      if (!b) {
-        b = new WsBackend({
-          url: `${device.url.replace(/^http/, 'ws')}/ws`,
+      if (!device) {
+        // Forgotten host — evict a stale backend so its fan-in dies with it.
+        const stale = remoteBackendsRef.current.get(hostId);
+        if (stale) {
+          remoteBackendsRef.current.delete(hostId);
+          routingBackend.removeRemote(stale.backend);
+        }
+        return undefined;
+      }
+      let entry = remoteBackendsRef.current.get(hostId);
+      // Prefer the endpoint that actually answered the last refresh —
+      // remoteAuth tracks reachability across the advertised alternates.
+      const url = desktopPlatform.remoteAuth?.resolvedDeviceUrl?.(hostId) ?? device.url;
+      // A re-paired or re-resolved host moves address — a cached backend
+      // would keep pointing at the old URL, so rebuild it.
+      if (entry && entry.url !== url) {
+        remoteBackendsRef.current.delete(hostId);
+        routingBackend.removeRemote(entry.backend);
+        entry = undefined;
+      }
+      if (!entry) {
+        const backend = new WsBackend({
+          url: `${url.replace(/^http/, 'ws')}/ws`,
           getToken: () =>
             desktopPlatform.remoteAuth?.getAccessToken?.(hostId).catch(() => undefined),
         });
-        remoteBackendsRef.current.set(hostId, b);
-        routingBackend.addRemote(b);
+        entry = { backend, url };
+        remoteBackendsRef.current.set(hostId, entry);
+        routingBackend.addRemote(backend);
       }
-      return b;
+      return entry.backend;
     },
     [routingBackend],
   );
+
+  // Forgotten hosts must leave the pool — a dead backend's fan-in would
+  // otherwise live on (and re-adding would double-subscribe).
+  useEffect(() => {
+    const roster = new Set(pairedDevices(settings).map((d) => d.hostId));
+    for (const [hostId, entry] of remoteBackendsRef.current) {
+      if (!roster.has(hostId)) {
+        remoteBackendsRef.current.delete(hostId);
+        routingBackend.removeRemote(entry.backend);
+      }
+    }
+  }, [settings, routingBackend]);
 
   if (isDevWindow) return <DevHmrWindow />;
   if (isSettingsWindow) return <SettingsWindow />;

@@ -10,6 +10,7 @@ import { LoginScreen } from './LoginScreen';
 import { browserPlatform } from './platform';
 import { serverConfig } from './serverConfig';
 import { hasLocalShell, localBackend } from '../mobile/localPty';
+import { ensurePinRegistered, isNative, PinnedSocket } from '../mobile/native';
 
 // Server addresses come from the server's discovery document (or the
 // VITE_* build env as fallback) — see serverConfig.ts.
@@ -98,33 +99,67 @@ function AppContent() {
   );
   // Session PTYs bound to the paired host's /ws — same model as the
   // desktop: one cached WsBackend per host id, keyed by remoteDevice.
-  const remoteBackendsRef = useRef(new Map<string, WsBackend>());
+  const remoteBackendsRef = useRef(new Map<string, { backend: WsBackend; url: string }>());
   const remoteBackendFor = useCallback(
     (hostId: string): SessionBackend | undefined => {
-      let b = remoteBackendsRef.current.get(hostId);
-      if (!b) {
-        let dev: { hostId?: string; url?: string } | undefined;
-        try {
-          dev = pairedDevices(
-            JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as {
-              remoteDevice?: { hostId?: string; url?: string };
-              remoteDevices?: { hostId?: string; url?: string }[];
-            },
-          ).find((d) => d.hostId === hostId);
-        } catch {
-          dev = undefined;
-        }
-        if (!dev?.hostId || !dev.url) return undefined;
-        b = new WsBackend({
-          url: `${dev.url.replace(/\/+$/, '')}/ws`,
-          getToken: () => updateToken(30),
-        });
-        remoteBackendsRef.current.set(hostId, b);
+      let dev: { hostId?: string; url?: string; spki?: string } | undefined;
+      try {
+        dev = pairedDevices(
+          JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as {
+            remoteDevice?: { hostId?: string; url?: string; spki?: string };
+            remoteDevices?: { hostId?: string; url?: string; spki?: string }[];
+          },
+        ).find((d) => d.hostId === hostId);
+      } catch {
+        dev = undefined;
       }
-      return b;
+      if (!dev?.hostId || !dev.url) {
+        // Forgotten host — evict a stale backend so its fan-in dies with it.
+        const stale = remoteBackendsRef.current.get(hostId);
+        if (stale) {
+          remoteBackendsRef.current.delete(hostId);
+          if (backend instanceof RoutingBackend) backend.removeRemote(stale.backend);
+        }
+        return undefined;
+      }
+      let entry = remoteBackendsRef.current.get(hostId);
+      // A re-paired or re-resolved host moves address — rebuild.
+      if (entry && entry.url !== dev.url) {
+        remoteBackendsRef.current.delete(hostId);
+        if (backend instanceof RoutingBackend) backend.removeRemote(entry.backend);
+        entry = undefined;
+      }
+      if (!entry) {
+        // On Android the WebView can't do pinned TLS — remote sockets ride
+        // the native PinnedTransport once the pin is registered.
+        const pinned = isNative && !!dev.spki;
+        const url = dev.url;
+        const spki = dev.spki;
+        const created = new WsBackend({
+          // dev.url is an http(s) origin — the socket needs ws(s).
+          url: `${url.replace(/\/+$/, '').replace(/^http/, 'ws')}/ws`,
+          getToken: () => updateToken(30),
+          ...(pinned
+            ? {
+                socketFactory: (u: string, p?: string | string[]) =>
+                  new PinnedSocket(u, p, ensurePinRegistered(url, spki!)) as unknown as WebSocket,
+              }
+            : {}),
+        });
+        entry = { backend: created, url };
+        remoteBackendsRef.current.set(hostId, entry);
+        // Broadcasts (PTY exit, anyOutput, control commands) fan in only
+        // through the mux pool — like the desktop's remoteBackendFor.
+        if (backend instanceof RoutingBackend) backend.addRemote(created);
+      }
+      return entry.backend;
     },
-    [updateToken],
+    [updateToken, backend],
   );
+
+  // Stale-backend eviction happens lazily inside remoteBackendFor — the
+  // web settings blob is written outside the provider (seedRemoteDevice),
+  // so useSettings can't see roster changes here anyway.
   // A replaced RemoteBackend (discovery switched the hub) must drop its hub
   // connection and heartbeat. disconnect() leaves it lazily reusable, so the
   // StrictMode re-mount still works.
@@ -140,6 +175,7 @@ function AppContent() {
       username,
       logout,
       authenticated === null ? undefined : authenticated ? 'signedIn' : 'signedOut',
+      login,
     );
     p.localShell = hasLocalShell;
     if (backend instanceof RemoteBackend) {
@@ -165,7 +201,7 @@ function AppContent() {
       };
     }
     return p;
-  }, [username, logout, backend, authenticated]);
+  }, [username, logout, login, backend, authenticated]);
 
   // Web fileReader routes through the owning session's WS connection.
   const fileReader = useCallback(

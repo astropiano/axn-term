@@ -190,12 +190,16 @@ public class PtyPlugin extends Plugin {
                     .directory(new File(cwd))
                     .redirectErrorStream(false)
                     .start();
+                // Drain both pipes concurrently — draining stdout fully
+                // first deadlocks on stderr-heavy commands (the child
+                // blocks on a full stderr pipe).
+                java.util.concurrent.Future<byte[]> err =
+                    io.submit(() -> p.getErrorStream().readAllBytes());
                 byte[] out = p.getInputStream().readAllBytes();
-                byte[] err = p.getErrorStream().readAllBytes();
                 int code = p.waitFor();
                 call.resolve(new JSObject()
                     .put("stdout", new String(out))
-                    .put("stderr", new String(err))
+                    .put("stderr", new String(err.get()))
                     .put("code", code));
             } catch (Exception e) {
                 call.reject("exec failed: " + e.getMessage());
