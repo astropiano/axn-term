@@ -1,4 +1,4 @@
-import type { ControlReply, KnownServer, RemoteConsole, Unsubscribe } from '@axn-term/session-backend';
+import type { ControlReply, KnownServer, RemoteConnStates, RemoteConsole, Unsubscribe } from '@axn-term/session-backend';
 import type { RemoteStatus } from '@axn-term/session-backend/remote';
 import type { AppSettings } from './themes';
 import type { WindowBootIntent } from './app/sessionTearOff';
@@ -196,6 +196,17 @@ export interface ShellPlatform {
    * mirrored replica (role 'viewer'). Absent when no remote is in play.
    */
   remoteConsole?: RemoteConsole;
+  /**
+   * Live session-channel health per paired host — which remote (`/ws`)
+   * sockets are open/connecting/lost. Distinct from the console channel:
+   * the console can be 'connected' while a session socket died.
+   */
+  remoteChannels?: {
+    /** Per-host snapshot (stable reference between changes), or undefined
+     *  when no remote backend exists for the host yet. */
+    get(hostId: string): RemoteConnStates | undefined;
+    subscribe(cb: () => void): () => void;
+  };
   /**
    * Publish a shared app-level state entry to every connected device —
    * desktop authority: a `setPluginState`-equivalent local write + replica

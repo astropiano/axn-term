@@ -358,6 +358,23 @@ export interface RemoteConsoleSnapshot {
   authorityUrl?: string;
 }
 
+/** Per-session socket states of a remote (`/ws`) backend — the session
+ *  channel, distinct from the control/console channel. */
+export interface RemoteConnStates {
+  /** clientIds with an open socket. */
+  open: string[];
+  /** clientIds with a socket still handshaking. */
+  connecting: string[];
+  /** clientIds whose socket dropped without a PTY exit (until reopened). */
+  lost: string[];
+}
+
+/** Optional backend surface: live session-channel health (WsBackend). */
+export interface RemoteConnTracker {
+  connStates(): RemoteConnStates;
+  onConnChange(cb: () => void): Unsubscribe;
+}
+
 export interface RemoteConsole {
   /** Stable snapshot — rebuild on change only (useSyncExternalStore). */
   get(): RemoteConsoleSnapshot;
