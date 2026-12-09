@@ -851,6 +851,27 @@ function ShareDeviceSection() {
   const revoke = (id: string) =>
     host.revokeDevice(id).then(refresh).catch(() => refresh());
 
+  const issueBlock = issue && remaining > 0 && (
+    <div className="flex flex-wrap items-center gap-3">
+      {qr && (
+        // uqr returns a self-contained <svg>; the link is the only input.
+        <span
+          className="inline-block overflow-hidden rounded bg-white p-1 [&_svg]:block [&_svg]:h-28 [&_svg]:w-28"
+          dangerouslySetInnerHTML={{ __html: qr }}
+        />
+      )}
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="select-all break-all text-[11px]">{issue.link}</span>
+        <span className="text-[11px]">
+          <Trans>Expires in {remaining}s — one-time use</Trans>
+        </span>
+        <button type="button" className={`${authBtnCls} self-start`} onClick={copy}>
+          {copied ? <Trans>Copied</Trans> : <Trans>Copy link</Trans>}
+        </button>
+      </div>
+    </div>
+  );
+
   const shareBody = (
     <div className="flex flex-col gap-1.5 text-[13px] text-[var(--text-secondary)]">
         {/* ── Direct — the sidecar hosts on this machine ── */}
@@ -874,26 +895,7 @@ function ShareDeviceSection() {
         )}
         {error && <p role="alert" className="text-xs text-[var(--error,#e5534b)]">{error}</p>}
 
-        {issue && remaining > 0 && (
-          <div className="flex flex-wrap items-center gap-3">
-            {qr && (
-              // uqr returns a self-contained <svg>; the link is the only input.
-              <span
-                className="inline-block overflow-hidden rounded bg-white p-1 [&_svg]:block [&_svg]:h-28 [&_svg]:w-28"
-                dangerouslySetInnerHTML={{ __html: qr }}
-              />
-            )}
-            <div className="flex min-w-0 flex-col gap-1">
-              <span className="select-all break-all text-[11px]">{issue.link}</span>
-              <span className="text-[11px]">
-                <Trans>Expires in {remaining}s — one-time use</Trans>
-              </span>
-              <button type="button" className={`${authBtnCls} self-start`} onClick={copy}>
-                {copied ? <Trans>Copied</Trans> : <Trans>Copy link</Trans>}
-              </button>
-            </div>
-          </div>
-        )}
+        {issueBlock}
 
         {devices.length > 0 && (
           <div className="mt-1 flex flex-col gap-1">
@@ -1005,10 +1007,16 @@ function ShareDeviceSection() {
                 ? t`publish failed`
                 : t`server share off`}
         </StatusChip>
+        {running && (
+          <button type="button" className={authBtnCls} disabled={busy} onClick={mint}>
+            <Trans>New share link</Trans>
+          </button>
+        )}
         <button type="button" className={authBtnCls} onClick={() => setShareOpen(true)}>
           <Trans>Share…</Trans>
         </button>
       </div>
+      {issueBlock}
       {shareOpen && (
         <RemoteModal title={t`Share this device`} onClose={() => setShareOpen(false)}>
           {shareBody}
