@@ -21,7 +21,7 @@ import type { RemoteAuthority } from '@axn-term/session-backend/remote';
 import { desktopPlatform } from './platform';
 import { DevHmrWindow } from './DevHmr';
 import { authorityStatus, createRemoteAuthority, withAuthorityReflect } from './remoteAuthority';
-import { announce, refreshServer } from './remoteServer';
+import { announce, ensureSidecarPublish, refreshServer } from './remoteServer';
 
 // Publish status is shown even while nothing publishes (not signed in,
 // no server) — that is exactly when the user needs to see why.
@@ -295,6 +295,14 @@ export default function App() {
       next?.stop().catch(() => {});
     };
   }, [settings.remoteEnabled, settings.remoteAuthorityUrl, remoteSession, settings.remoteAuthorityToken, remoteAuthState, awaitingSignIn]);
+
+  // A sidecar already running when this window opens (second window, or a
+  // host that outlived the last run) still gets the publish wiring.
+  useEffect(() => {
+    const host = desktopPlatform.host;
+    const store = desktopPlatform.configStore;
+    if (host && store) void ensureSidecarPublish(host, store).catch(() => {});
+  }, []);
 
   // Local xterm resizes join the claim set instead of writing the PTY
   // size directly — a viewer's smaller claim still wins, so the mirrored

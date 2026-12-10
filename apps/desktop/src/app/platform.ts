@@ -17,6 +17,7 @@ import {
 } from '@axn-term/shell-ui';
 import type { Unsubscribe } from '@axn-term/session-backend';
 import { createRemoteAuth } from './remoteAuth';
+import { clearSidecarPublish, ensureSidecarPublish } from './remoteServer';
 import { desktopWorkspaceSetStorage } from './workspaceSetStorage';
 import { connectServer, pairingLink, serverStatus } from './remoteServer';
 import { hostServer } from './hostServer';
@@ -236,9 +237,28 @@ desktopPlatform.remoteAuth = createRemoteAuth(async () => {
     clientId: s.remoteAuthClientId,
     device: s.remoteDevice,
     devices: pairedDevices(s),
+    authorityUrl: s.remoteAuthorityUrl,
   };
 });
-desktopPlatform.host = hostServer;
+// Publishing is part of hosting: a sidecar that starts gets this
+// desktop's model published on its own /remote hub (paired devices
+// mirror); stopping unpublishes only an axis that points at it.
+desktopPlatform.host = {
+  ...hostServer,
+  start: async (port) => {
+    const s = await hostServer.start(port);
+    if (s.state === 'running' && desktopPlatform.configStore) {
+      void ensureSidecarPublish(hostServer, desktopPlatform.configStore).catch(() => {});
+    }
+    return s;
+  },
+  stop: async () => {
+    if (desktopPlatform.configStore) {
+      await clearSidecarPublish(hostServer, desktopPlatform.configStore).catch(() => {});
+    }
+    return hostServer.stop();
+  },
+};
 // Remote-control seam: flow tests trigger signIn() and read the state via
 // the app's remote-control server (POST /remote-auth, GET /remote-auth).
 (window as unknown as { __axnRemoteAuth?: typeof desktopPlatform.remoteAuth }).__axnRemoteAuth =

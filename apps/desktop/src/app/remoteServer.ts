@@ -14,7 +14,12 @@ import {
   type DiscoveryEndpoint,
   type KnownServer,
 } from '@axn-term/session-backend';
-import { pairedDevices, type AppSettings } from '@axn-term/shell-ui';
+import {
+  pairedDevices,
+  settingsFromYaml,
+  settingsToYaml,
+  type AppSettings,
+} from '@axn-term/shell-ui';
 import { volatileDeviceRefresh } from './remoteAuth';
 
 /**
@@ -186,6 +191,113 @@ export async function refreshServer(
     next.remoteAuthIssuer !== current.remoteAuthIssuer ||
     JSON.stringify(resolved.server) !== JSON.stringify(known);
   return changed ? next : null;
+}
+
+type SidecarHost = Pick<
+  NonNullable<import('@axn-term/shell-ui').ShellPlatform['host']>,
+  'status' | 'issuePairLink'
+>;
+type YamlStore = {
+  load(): Promise<string | null>;
+  save(yaml: string): Promise<unknown>;
+};
+
+const loadYamlSettings = async (configStore: YamlStore): Promise<Partial<AppSettings>> => {
+  const yaml = await configStore.load().catch(() => null);
+  return yaml ? (settingsFromYaml(yaml) ?? {}) : {};
+};
+
+const saveYamlSettings = (configStore: YamlStore, cur: Partial<AppSettings>, patch: Partial<AppSettings>) =>
+  configStore.save(settingsToYaml({ ...cur, ...patch } as AppSettings));
+
+const urlOrigin = (url: string): string | undefined => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Publishing is part of hosting: a running sidecar gets this desktop's
+ * model published on its /remote hub, so paired devices mirror (same
+ * workspaces, same sessions) instead of opening /ws shells invisible
+ * here. A configured publish axis (a connected server) wins — nothing
+ * repoints it. Idempotent: a roster entry matching the sidecar's
+ * discovery id is an existing self-pairing and only re-points the axis.
+ */
+export async function ensureSidecarPublish(host: SidecarHost, configStore: YamlStore): Promise<void> {
+  const status = await host.status().catch(() => null);
+  if (!status || status.state !== 'running' || !status.url) return;
+  const cur = await loadYamlSettings(configStore);
+  const doc = await fetchServerDiscovery(status.url, { fetchImpl: remoteFetch }).catch(() => null);
+  const self = doc?.id ? pairedDevices(cur).find((d) => d.hostId === doc.id) : undefined;
+  const selfOrigins = new Set(
+    (self ? [self.url, ...(self.endpoints ?? [])] : [])
+      .map(urlOrigin)
+      .filter((o): o is string => Boolean(o)),
+  );
+  const axisIsSelf = Boolean(
+    cur.remoteAuthorityUrl && selfOrigins.has(urlOrigin(cur.remoteAuthorityUrl) ?? ''),
+  );
+  const serverIsSelf = Boolean(doc?.id && cur.remoteServer?.id === doc.id);
+  // A publish axis that isn't this sidecar's wins — never repoint it.
+  if (cur.remoteEnabled === false || (cur.remoteAuthorityUrl && !axisIsSelf) || (cur.remoteServer && !serverIsSelf))
+    return;
+  if (axisIsSelf) return; // already publishing to it
+  if (self) {
+    // Self-pairing exists (host restart, second window) — only the axis.
+    await saveYamlSettings(configStore, cur, {
+      remoteEnabled: true,
+      remoteAuthorityUrl: `${self.url}/remote`,
+      remoteAuthIssuer: undefined,
+      remoteAuthClientId: undefined,
+    });
+    return;
+  }
+  // Mint + redeem a one-time link exactly like a phone would — but
+  // rewritten onto the loopback http endpoint: the self connection needs
+  // no TLS (same machine) and the authority's ws:// to 127.0.0.1 hits no
+  // webview certificate checks. The roster entry is flagged `self` so it
+  // stays out of the paired-host UI.
+  const issue = await host.issuePairLink();
+  const link = parsePairLink(issue.link);
+  if (!link) throw new Error('self pair link malformed');
+  const payload = JSON.stringify({ ...link, u: status.url, a: undefined, p: undefined });
+  const b64 = btoa(unescape(encodeURIComponent(payload))).replace(/\+/g, '-').replace(/\//g, '_');
+  const loopback = `axn-term://pair#${b64}`;
+  const patch = await connectServer(loopback, cur);
+  const devices = patch.remoteDevices?.map((d) =>
+    doc?.id && d.hostId === doc.id ? { ...d, self: true } : d,
+  );
+  await saveYamlSettings(configStore, cur, { ...patch, remoteDevices: devices ?? patch.remoteDevices });
+}
+
+/**
+ * Stopping the sidecar also unpublishes — but only an axis that points
+ * at this sidecar (a roster device matched by discovery id plus origin).
+ * A connected server's publish URL or another host's stays untouched.
+ * Call while the sidecar still answers.
+ */
+export async function clearSidecarPublish(host: Pick<SidecarHost, 'status'>, configStore: YamlStore): Promise<void> {
+  const status = await host.status().catch(() => null);
+  if (!status || status.state !== 'running' || !status.url) return;
+  const cur = await loadYamlSettings(configStore);
+  if (!cur.remoteAuthorityUrl) return;
+  const doc = await fetchServerDiscovery(status.url, { fetchImpl: remoteFetch }).catch(() => null);
+  const self = doc?.id ? pairedDevices(cur).find((d) => d.hostId === doc.id) : undefined;
+  if (!self) return;
+  const axisOrigin = urlOrigin(cur.remoteAuthorityUrl);
+  const selfOrigins = new Set(
+    [self.url, ...(self.endpoints ?? [])].map(urlOrigin).filter((o): o is string => Boolean(o)),
+  );
+  if (!axisOrigin || !selfOrigins.has(axisOrigin)) return;
+  await saveYamlSettings(configStore, cur, {
+    remoteAuthorityUrl: undefined,
+    // The sidecar adopted as "connected server" goes too — it dies with
+    // the sidecar; a real OIDC server's id never matches the host's.
+    remoteServer: cur.remoteServer?.id === doc?.id ? undefined : cur.remoteServer,
+  });
 }
 
 /** The QR/pairing link a phone scans; null until a server is connected. */

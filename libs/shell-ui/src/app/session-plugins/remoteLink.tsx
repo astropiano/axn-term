@@ -298,7 +298,7 @@ function RemoteRailItem({
       : connecting
         ? 'connecting'
         : 'idle';
-  const devices = pairedDevices(settings);
+  const devices = pairedDevices(settings).filter((d) => !d.self);
   const globe = (
     <RailItem
       title={remoteLinkPlugin.title}
@@ -1231,7 +1231,7 @@ function RemoteConsoleView({
 
   const remoteServer = platform.remoteServer;
   const connect = platform.remoteServer?.connect;
-  const devices = pairedDevices(settings);
+  const devices = pairedDevices(settings).filter((d) => !d.self);
   const [setupOpen, setSetupOpen] = useState(false);
   const configSection = (
     <div>

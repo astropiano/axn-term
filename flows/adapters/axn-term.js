@@ -2938,7 +2938,6 @@ export async function run(step, env) {
         body: JSON.stringify({ key: issue.key, name: "flow-viewer" }),
       }).then((r) => r.json());
       if (!paired.accessToken) throw new Error(`viewer pair failed: ${JSON.stringify(paired)}`);
-      const want = env.AXN_TERM_REMOTE_SESSION ?? "axn/";
       const deadline = Date.now() + 20000;
       let sessions = [];
       while (Date.now() < deadline) {

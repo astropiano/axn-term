@@ -28,6 +28,14 @@ export type RemoteAuthState = {
   verificationUri?: string;
 };
 
+const originOf = (url: string): string | undefined => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return undefined;
+  }
+};
+
 type DeviceAuthResponse = {
   device_code: string;
   user_code: string;
@@ -112,6 +120,8 @@ export function createRemoteAuth(
     device?: RemoteDeviceRef;
     /** The full paired-host roster (includes `device`). */
     devices?: RemoteDeviceRef[];
+    /** The publish axis — picks the roster entry its hello token is for. */
+    authorityUrl?: string;
   }>,
 ): RemoteAuth {
   let snapshot: RemoteAuthState = { state: 'signedOut' };
@@ -263,13 +273,23 @@ export function createRemoteAuth(
   };
 
   /** The host the authority hello authenticates as: the legacy `device`,
-   *  else — with no OIDC issuer — the roster's first entry. */
+   *  else — with no OIDC issuer — the roster entry the publish axis
+   *  points at (several pairings must not cross-wire tokens), falling
+   *  back to the first entry. */
   const authorityDevice = (cfg: {
     issuer?: string;
     device?: RemoteDeviceRef;
     devices?: RemoteDeviceRef[];
-  }): RemoteDeviceRef | undefined =>
-    cfg.device ?? (cfg.issuer ? undefined : cfg.devices?.[0]);
+    authorityUrl?: string;
+  }): RemoteDeviceRef | undefined => {
+    if (cfg.device) return cfg.device;
+    if (cfg.issuer) return undefined;
+    const axis = cfg.authorityUrl ? originOf(cfg.authorityUrl) : undefined;
+    const matched = axis
+      ? cfg.devices?.find((d) => [d.url, ...(d.endpoints ?? [])].some((u) => originOf(u) === axis))
+      : undefined;
+    return matched ?? cfg.devices?.[0];
+  };
 
   const refresh = async (): Promise<boolean> => {
     const cfg = await getConfig();
