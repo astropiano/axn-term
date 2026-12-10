@@ -948,10 +948,14 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       // a remote marking would fork a separate host PTY per client.
       const remote = opts?.remote && !platform.remoteMirroring
         ? (() => {
+            // `self` entries (publish-while-hosting) stay out — a remote
+            // session onto your own sidecar spawns a shell this window
+            // never sees.
+            const roster = pairedDevices(settings).filter((d) => !d.self);
             const device =
               typeof opts.remote === 'string'
-                ? pairedDevices(settings).find((d) => d.hostId === opts.remote)
-                : pairedDevices(settings)[0];
+                ? roster.find((d) => d.hostId === opts.remote)
+                : roster[0];
             return device
               ? { hostId: device.hostId, name: device.name }
               : { hostId: '', name: undefined };
@@ -1825,7 +1829,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       pluginSettingsRef.current[(plugin.settingsKey ?? plugin.id) as keyof typeof pluginSettings],
     openSession,
     pairedHost: (nameOrId) => {
-      const roster = pairedDevices(settingsRef.current);
+      const roster = pairedDevices(settingsRef.current).filter((d) => !d.self);
       return nameOrId
         ? roster.find(
             (d) => d.hostId === nameOrId || d.name?.toLowerCase() === nameOrId.toLowerCase(),

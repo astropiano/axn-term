@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { RoutingBackend } from './RoutingBackend';
 import type { PtySpawnOptions, SessionBackend, Unsubscribe } from './types';
 

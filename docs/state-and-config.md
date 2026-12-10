@@ -132,9 +132,17 @@ connections and publishing the model are independent axes. When
 would fork its own PTY — `/ws` never dedups). An empty list means the
 host accepts connections but doesn't publish, and the client keeps its
 own local model whose `remote`-marked sessions spawn private `/ws`
-shells on the host. *Deferred:* in that direct case the paired device
-should default to one session in one workspace rather than a full local
-workspace tree, and — further out — grow remote workspaces/sessions as a
+shells on the host.
+
+Publishing is part of hosting: when the sidecar starts, the desktop
+self-pairs over the loopback endpoint (a roster entry flagged `self`,
+kept out of the paired-host UI and the `--remote` roster) and points the
+publish axis at the sidecar's `/remote` — every paired device mirrors
+automatically. A configured publish axis (a connected server) wins and
+is never repointed; stopping the sidecar clears only a sidecar-pointing
+axis. *Deferred:* in the direct case the paired device should default
+to one session in one workspace rather than a full local workspace
+tree, and — further out — grow remote workspaces/sessions as a
 first-class remote view instead of the current local-model marking.
 
 ### The embedded host (`AxnTerm.Host`)

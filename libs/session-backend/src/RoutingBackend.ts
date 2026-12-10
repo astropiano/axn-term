@@ -144,13 +144,15 @@ export class RoutingBackend implements SessionBackend {
 
   private attach(b: SessionBackend): Unsubscribe {
     const unsubs: Unsubscribe[] = [];
-    b.onSessionExit && unsubs.push(b.onSessionExit((ptyId) => this.exitCbs.forEach((cb) => cb(ptyId))));
-    b.onSubshellExit &&
+    if (b.onSessionExit)
+      unsubs.push(b.onSessionExit((ptyId) => this.exitCbs.forEach((cb) => cb(ptyId))));
+    if (b.onSubshellExit)
       unsubs.push(b.onSubshellExit((ptyId, code) => this.subshellExitCbs.forEach((cb) => cb(ptyId, code))));
-    b.onAnyOutput && unsubs.push(b.onAnyOutput((id, data) => this.anyOutputCbs.forEach((cb) => cb(id, data))));
+    if (b.onAnyOutput)
+      unsubs.push(b.onAnyOutput((id, data) => this.anyOutputCbs.forEach((cb) => cb(id, data))));
     // Control commands carry a reply — first non-null answer wins and
     // travels back to the backend that emitted the command.
-    b.onControlCommand &&
+    if (b.onControlCommand)
       unsubs.push(
         b.onControlCommand(async (cmd) => {
           for (const cb of this.controlCbs) {

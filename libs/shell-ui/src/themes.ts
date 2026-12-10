@@ -93,6 +93,12 @@ export interface RemoteDeviceRef {
   spki?: string;
   /** Advertised gateway alternates (discovery doc) — failover when `url` goes dark. */
   endpoints?: string[];
+  /**
+   * This device's own sidecar — the self-pairing "publish while hosting"
+   * makes. Hidden from the paired-host UI: a remote session onto oneself
+   * would spawn a /ws shell invisible to this window's model.
+   */
+  self?: boolean;
 }
 
 /**

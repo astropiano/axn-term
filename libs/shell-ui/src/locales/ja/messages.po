@@ -110,7 +110,7 @@ msgid "{n} files"
 msgstr "{n} ファイル"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:140
-#: libs/shell-ui/src/app/ShellApp.tsx:3669
+#: libs/shell-ui/src/app/ShellApp.tsx:3673
 msgid "{name} · diagram {n}"
 msgstr "{name} · 図 {n}"
 
@@ -486,9 +486,9 @@ msgstr "セッションを閉じる"
 msgid "Close session?"
 msgstr "セッションを閉じますか？"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3560
-#: libs/shell-ui/src/app/ShellApp.tsx:3678
-#: libs/shell-ui/src/app/ShellApp.tsx:3679
+#: libs/shell-ui/src/app/ShellApp.tsx:3564
+#: libs/shell-ui/src/app/ShellApp.tsx:3682
+#: libs/shell-ui/src/app/ShellApp.tsx:3683
 msgid "Close tab"
 msgstr "タブを閉じる"
 
@@ -1078,7 +1078,7 @@ msgstr "{staleDays} 日間アクティビティのないマージリクエスト
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "{staleDays} 日間アクティビティのないプルリクエストを非表示"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2998
+#: libs/shell-ui/src/app/ShellApp.tsx:3002
 msgid "Hide sessions"
 msgstr "セッションを隠す"
 
@@ -2319,7 +2319,7 @@ msgid "Set up remote…"
 msgstr "リモートを設定…"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3292
+#: libs/shell-ui/src/app/ShellApp.tsx:3296
 msgid "Settings"
 msgstr "設定"
 
@@ -2392,7 +2392,7 @@ msgstr "対応が必要なセッションのみ表示"
 msgid "Show scenarios from linked worktrees"
 msgstr "リンクされたワークツリーのシナリオを表示"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2998
+#: libs/shell-ui/src/app/ShellApp.tsx:3002
 msgid "Show sessions"
 msgstr "セッションを表示"
 

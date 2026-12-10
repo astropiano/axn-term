@@ -110,7 +110,7 @@ msgid "{n} files"
 msgstr "{n} Dateien"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:140
-#: libs/shell-ui/src/app/ShellApp.tsx:3669
+#: libs/shell-ui/src/app/ShellApp.tsx:3673
 msgid "{name} · diagram {n}"
 msgstr "{name} · Diagramm {n}"
 
@@ -486,9 +486,9 @@ msgstr "Session schließen"
 msgid "Close session?"
 msgstr "Session schließen?"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3560
-#: libs/shell-ui/src/app/ShellApp.tsx:3678
-#: libs/shell-ui/src/app/ShellApp.tsx:3679
+#: libs/shell-ui/src/app/ShellApp.tsx:3564
+#: libs/shell-ui/src/app/ShellApp.tsx:3682
+#: libs/shell-ui/src/app/ShellApp.tsx:3683
 msgid "Close tab"
 msgstr "Tab schließen"
 
@@ -1078,7 +1078,7 @@ msgstr "Merge-Requests ohne Aktivität seit {staleDays} Tagen ausblenden"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "Pull-Requests ohne Aktivität seit {staleDays} Tagen ausblenden"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2998
+#: libs/shell-ui/src/app/ShellApp.tsx:3002
 msgid "Hide sessions"
 msgstr "Sessions ausblenden"
 
@@ -2319,7 +2319,7 @@ msgid "Set up remote…"
 msgstr "Remote einrichten…"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3292
+#: libs/shell-ui/src/app/ShellApp.tsx:3296
 msgid "Settings"
 msgstr "Einstellungen"
 
@@ -2392,7 +2392,7 @@ msgstr "Nur Sessions anzeigen, die auf dich warten"
 msgid "Show scenarios from linked worktrees"
 msgstr "Szenarien aus verknüpften Worktrees anzeigen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2998
+#: libs/shell-ui/src/app/ShellApp.tsx:3002
 msgid "Show sessions"
 msgstr "Sessions einblenden"
 
