@@ -54,6 +54,24 @@ export interface MemoryStats {
   sessions: SessionMemory[];
 }
 
+/** One process of a session's tree. */
+export interface ProcessInfo {
+  pid: number;
+  ppid: number;
+  /** Executable name (basename of argv0). */
+  name: string;
+  /** Full command line. */
+  command: string;
+  /** Its own resident set — not its children's. */
+  rssKb: number;
+}
+
+/** A session's shell and every process below it. */
+export interface SessionProcesses {
+  sessionId: string;
+  processes: ProcessInfo[];
+}
+
 export interface SubshellSpawnOptions {
   /** Owning session's current main PTY id. */
   parentId: string;
@@ -268,6 +286,9 @@ export interface SessionBackend {
 
   /** System memory stats; absent disables memory-bound UI (e.g. ram plugin). */
   getMemoryStats?(): Promise<MemoryStats>;
+
+  /** Each session's process tree with per-process memory; absent = the RAM view shows totals only. */
+  getSessionProcesses?(): Promise<SessionProcesses[]>;
 
   /** True when the path exists in the session's filesystem. */
   fsExists?(sessionId: string, path: string): Promise<boolean>;
