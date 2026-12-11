@@ -194,6 +194,14 @@ let socketSeq = 0;
  * through the plugin's `ws-event` notifications.
  */
 export class PinnedSocket {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSING = 2;
+  static readonly CLOSED = 3;
+  readonly CONNECTING = 0;
+  readonly OPEN = 1;
+  readonly CLOSING = 2;
+  readonly CLOSED = 3;
   binaryType = 'arraybuffer' as const;
   readyState = 0; // CONNECTING
   onopen: (() => void) | null = null;
