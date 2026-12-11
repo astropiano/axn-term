@@ -489,6 +489,57 @@ export function ShellTerminal({
     termEl?.addEventListener('copy', onCopy, true);
     termEl?.addEventListener('paste', onPaste, true);
 
+    // xterm.js has no touch-scroll: the canvas screen covers the scrollable
+    // viewport, so a one-finger drag lands on it and never scrolls.
+    // Translate vertical drags into scrollLines — the desktop wheel path;
+    // in the alt buffer it no-ops since there's no scrollback to move.
+    let touchScrollId: number | null = null;
+    let touchScrollY = 0;
+    let touchScrollAcc = 0;
+    let suppressClickUntil = 0;
+    const onTermTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) {
+        touchScrollId = null;
+        return;
+      }
+      const t = e.touches[0];
+      touchScrollId = t.identifier;
+      touchScrollY = t.clientY;
+      touchScrollAcc = 0;
+    };
+    const onTermTouchMove = (e: TouchEvent) => {
+      if (touchScrollId === null) return;
+      const t = e.touches[0];
+      if (t.identifier !== touchScrollId) return;
+      const dy = touchScrollY - t.clientY;
+      touchScrollY = t.clientY;
+      touchScrollAcc += dy;
+      const linePx = (termEl?.clientHeight ?? 0) / Math.max(1, term.rows);
+      const lines = Math.trunc(touchScrollAcc / linePx);
+      if (lines !== 0) {
+        touchScrollAcc -= lines * linePx;
+        term.scrollLines(lines);
+        // Swallow the click Chrome synthesizes after a scroll-drag — without
+        // it the gesture refocuses the terminal and pops the keyboard.
+        suppressClickUntil = performance.now() + 400;
+        e.preventDefault();
+      }
+    };
+    const onTermTouchEnd = () => {
+      touchScrollId = null;
+    };
+    const onTermClickCapture = (e: Event) => {
+      if (performance.now() < suppressClickUntil) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    termEl?.addEventListener('touchstart', onTermTouchStart, { passive: true });
+    termEl?.addEventListener('touchmove', onTermTouchMove, { passive: false });
+    termEl?.addEventListener('touchend', onTermTouchEnd);
+    termEl?.addEventListener('touchcancel', onTermTouchEnd);
+    termEl?.addEventListener('click', onTermClickCapture, true);
+
     let onData: { dispose: () => void } | null = null;
     let onResize: { dispose: () => void } | null = null;
     let onTitleChange: { dispose: () => void } | null = null;
@@ -990,6 +1041,11 @@ export function ShellTerminal({
       safely('link provider', () => linkProviderDisposable?.dispose());
       termEl?.removeEventListener('copy', onCopy, true);
       termEl?.removeEventListener('paste', onPaste, true);
+      termEl?.removeEventListener('touchstart', onTermTouchStart);
+      termEl?.removeEventListener('touchmove', onTermTouchMove);
+      termEl?.removeEventListener('touchend', onTermTouchEnd);
+      termEl?.removeEventListener('touchcancel', onTermTouchEnd);
+      termEl?.removeEventListener('click', onTermClickCapture, true);
       if (onSelectionMouseUp) termEl?.removeEventListener('mouseup', onSelectionMouseUp);
       if (selectionResolve) unregisterSelectionResolver(term, selectionResolve);
       if (hideOnContextMenu) termEl?.removeEventListener('contextmenu', hideOnContextMenu);
