@@ -51,6 +51,7 @@ import {
 } from './gitReview';
 import type { Explanation, ExplanationMap, ReviewAgent } from './gitReview';
 import { monaco, applyAxnMonacoTheme, languageForPath, AXN_MONACO_THEME } from './monacoSetup';
+import { bindEditorClipboard } from './monacoClipboard';
 import { backendFileService } from './fileService';
 import { GitGraph } from './GitGraph';
 import {
@@ -225,6 +226,8 @@ function MonacoDiff({
     const saveKey = () => void saveRef.current();
     modifiedEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, saveKey);
     modifiedEditor.addCommand(monaco.KeyMod.WinCtrl | monaco.KeyCode.KeyS, saveKey);
+    bindEditorClipboard(modifiedEditor, services);
+    bindEditorClipboard(editor.getOriginalEditor(), services);
     return () => {
       changeSub.dispose();
       modelsRef.current?.original.dispose();

@@ -208,7 +208,9 @@ fn with_clipboard<T>(
     f(guard.as_mut().unwrap())
 }
 
-/// Run a clipboard operation on the main thread.
+/// Run a clipboard operation on the main thread — macOS only, where
+/// NSPasteboard access off the main thread crashes.
+#[cfg(target_os = "macos")]
 pub(crate) async fn on_main_clipboard<T: Send + 'static>(
     app: tauri::AppHandle,
     f: impl FnOnce(&mut arboard::Clipboard) -> Result<T, arboard::Error> + Send + 'static,
@@ -222,6 +224,22 @@ pub(crate) async fn on_main_clipboard<T: Send + 'static>(
         .await
         .map_err(|e| e.to_string())?
         .map_err(|_| "clipboard operation was dropped".to_string())?
+}
+
+/// Other platforms: a blocking worker, never the main thread. arboard's X11
+/// read polls the selection owner with a ~4s timeout per format (~24s when
+/// an owner stalls through every fallback); on the GTK main thread that
+/// froze the whole window — and on Wayland the unanswered compositor pings
+/// got the process killed outright (a context-menu Paste inside nano took
+/// the whole app down).
+#[cfg(not(target_os = "macos"))]
+pub(crate) async fn on_main_clipboard<T: Send + 'static>(
+    _app: tauri::AppHandle,
+    f: impl FnOnce(&mut arboard::Clipboard) -> Result<T, arboard::Error> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(move || with_clipboard(f).map_err(|e| e.to_string()))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
