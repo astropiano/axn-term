@@ -757,6 +757,21 @@ export class RemoteBackend implements SessionBackend {
       paused ? '/vm/pauseViewport' : '/vm/resumeViewport',
       paused ? [this.viewerId] : [this.viewerId, this.lastCols || 80, this.lastRows || 24],
     );
+    // resumeViewport is a no-op upstream — re-assert claims for the ptys
+    // still mounted so the effective size doesn't wait for a fit/resize
+    // event to land.
+    if (!paused) {
+      for (const [clientId, entry] of this.ptys) {
+        if (!entry.released) {
+          void this.session?.invoke('/vm/resizePty', [
+            clientId,
+            this.lastCols || 80,
+            this.lastRows || 24,
+            this.viewerId,
+          ]);
+        }
+      }
+    }
   }
 
   close(clientId: string): void {
