@@ -18,6 +18,16 @@ msgstr "{0, plural, other {# 件の作業項目}}"
 msgid "{0} · via {1}"
 msgstr "{0} · {1} 経由"
 
+#. placeholder {0}: stack.containers.length
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:103
+msgid "{0} containers"
+msgstr "{0} 個のコンテナ"
+
+#. placeholder {0}: s.stacks.length
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:127
+msgid "{0} docker stacks"
+msgstr "{0} 個の Docker スタック"
+
 #. placeholder {0}: detail.commentCount! - detail.comments.length
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:407
 msgid "{0} earlier comments — open in browser"
@@ -108,18 +118,38 @@ msgstr "{name} · 図 {n}"
 msgid "{path} no longer exists"
 msgstr "{path} はもう存在しません"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:127
+msgid "{procs} processes"
+msgstr "{procs} 個のプロセス"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/plugin.tsx:58
 msgid "{unread} unread to-dos"
 msgstr "未読のTo-do {unread} 件"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:405
+msgid "← All sessions"
+msgstr "← すべてのセッション"
 
 #. placeholder {0}: session.process
 #: libs/shell-ui/src/app/SessionPanel.tsx:849
 msgid "<0>{0}</0> is still running — it will be terminated."
 msgstr "<0>{0}</0> はまだ実行中です — 終了します。"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:103
+msgid "1 container"
+msgstr "1 個のコンテナ"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:127
+msgid "1 docker stack"
+msgstr "1 個の Docker スタック"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:81
 msgid "1 file"
 msgstr "1 ファイル"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:127
+msgid "1 process"
+msgstr "1 個のプロセス"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:1268
 msgid "A Lucide icon name (e.g. <0>GitFork</0>) or an inline SVG tag, e.g. <1>{SVG_HINT_EXAMPLE}</1>"
@@ -199,6 +229,10 @@ msgstr "エージェント"
 msgid "All"
 msgstr "すべて"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:375
+msgid "All sessions"
+msgstr "すべてのセッション"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:1097
 msgid "Also used as the session icon while this process is foreground."
 msgstr "このプロセスがフォアグラウンドにある、セッションアイコンとしても使用されます。"
@@ -215,7 +249,7 @@ msgstr "適用"
 msgid "Approved"
 msgstr "承認済み"
 
-#: libs/shell-ui/src/app/session-plugins/ram.tsx:195
+#: libs/shell-ui/src/app/session-plugins/ram.tsx:198
 msgid "Approximate RSS of this session's process tree"
 msgstr "このセッションのプロセスツリーのおおよその RSS"
 
@@ -274,6 +308,10 @@ msgstr "axn-term で予期しないエラーが発生しました"
 #: libs/shell-ui/src/app/SettingsModal.tsx:670
 #~ msgid "axn-term-desktop (default)"
 #~ msgstr "axn-term-desktop（デフォルト）"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:371
+msgid "Back to all sessions"
+msgstr "すべてのセッションに戻る"
 
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:189
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:189
@@ -405,6 +443,10 @@ msgstr "既定フォルダーをクリア"
 msgid "Clear filter"
 msgstr "フィルターをクリア"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:381
+msgid "click to go back"
+msgstr "クリックで戻る"
+
 #~ msgid "Client ID"
 #~ msgstr "クライアントID"
 
@@ -431,12 +473,14 @@ msgstr "プログラムからのクリップボード書き込み"
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:495
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:833
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:834
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:404
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:404
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:416
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:416
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1500
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1501
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1966
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1967
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:227
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:546
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:215
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:215
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:246
@@ -476,6 +520,8 @@ msgid "Collapse"
 msgstr "折りたたむ"
 
 #. placeholder {0}: p.column.name
+#. placeholder {0}: s.name
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:135
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:255
 msgid "Collapse {0}"
 msgstr "{0} を折りたたむ"
@@ -544,6 +590,10 @@ msgstr "接続"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:206
 msgid "Connection lost"
 msgstr "がわれました"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:177
+msgid "Container"
+msgstr "コンテナ"
 
 #: libs/shell-ui/src/app/PluginConfirmModal.tsx:45
 msgid "Continue"
@@ -719,9 +769,25 @@ msgstr "後で"
 
 #: libs/shell-ui/src/app/session-plugins/docker.tsx:574
 #: libs/shell-ui/src/app/session-plugins/docker.tsx:589
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:368
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:380
 msgid "Docker"
 msgstr "Docker"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:176
+msgid "Docker compose stack"
+msgstr "Docker Compose スタック"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:575
+msgid "Docker stacks without a session"
+msgstr "セッションのない Docker スタック"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:178
+msgid "Docker without a session"
+msgstr "セッションのない Docker"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:467
+msgid "Docker, no session"
+msgstr "Docker、セッションなし"
 
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx:783
 msgid "Don't ask again"
@@ -812,6 +878,8 @@ msgid "Expand"
 msgstr "展開"
 
 #. placeholder {0}: p.column.name
+#. placeholder {0}: s.name
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:135
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:223
 msgid "Expand {0}"
 msgstr "{0} を展開"
@@ -873,7 +941,7 @@ msgstr "タグで絞り込み: {tag}"
 #~ msgid "Filter cards"
 #~ msgstr "カードを絞り込む"
 
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:373
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:385
 msgid "Filter containers…"
 msgstr "コンテナーを絞り込み…"
 
@@ -896,6 +964,10 @@ msgstr "プルリクエストをフィルター…"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:756
 msgid "Filter scenarios…"
 msgstr "シナリオを絞り込み…"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:534
+msgid "Filter sessions, processes, stacks…"
+msgstr "セッション・プロセス・スタックを絞り込む…"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:276
 msgid "Filter sessions…"
@@ -965,6 +1037,19 @@ msgstr "削除"
 msgid "Found in the remote of an open session"
 msgstr "開いているセッションのリモートから検出"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:486
+msgid "Free"
+msgstr "空き"
+
+#. placeholder {0}: via.folder
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:85
+msgid "from related folder {0}"
+msgstr "関連フォルダ {0} から"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:85
+msgid "from the session's folder"
+msgstr "セッションのフォルダから"
+
 #: libs/shell-ui/src/app/PreviewView.tsx:121
 #: libs/shell-ui/src/app/PreviewView.tsx:122
 msgid "Full width"
@@ -987,6 +1072,11 @@ msgstr "GitLab は glab のログインを使います。glab auth login を実�
 msgid "Go to page"
 msgstr "ページへ移動"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:251
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:408
+msgid "Go to session"
+msgstr "セッションへ移動"
+
 #. placeholder {0}: session.name
 #. placeholder {0}: sessions[0]!.label
 #: libs/shell-ui/src/app/session-plugins/MrActionColumn.tsx:137
@@ -1002,6 +1092,10 @@ msgstr "セッション {0} へ移動 — 関連フォルダ {folder}"
 #: libs/shell-ui/src/app/session-plugins/tracker/parts.tsx:184
 msgid "Go to the session working on this"
 msgstr "取り組み中のセッションへ移動"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:144
+msgid "Go to this session"
+msgstr "このセッションへ移動"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1459
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1925
@@ -1080,6 +1174,15 @@ msgstr "フォントサイズを大きく"
 msgid "Increase line height"
 msgstr "行の高さを上げる"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:400
+msgid "Inner ring: sessions. Next rings: their processes and docker stacks, then sub-processes and containers. Docker stacks are drawn darker."
+msgstr "内側のリング: セッション。次のリング: そのプロセスと Docker スタック、さらにサブプロセスとコンテナ。Docker スタックは濃い色で表示されます。"
+
+#. placeholder {0}: drilled.label
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:400
+msgid "Inside {0}: inner ring processes and docker stacks, outer rings their sub-processes and containers."
+msgstr "{0} の中: 内側のリングはプロセスと Docker スタック、外側のリングはそのサブプロセスとコンテナ。"
+
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:126
 msgid "Install {cli}"
 msgstr "{cli} をインストール"
@@ -1100,6 +1203,10 @@ msgstr "Issueの詳細"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:287
 #~ msgid "items"
 #~ msgstr "件"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:72
+msgid "Its own memory — its sub-processes are listed below"
+msgstr "自身のメモリ — サブプロセスは下に表示"
 
 #: libs/shell-ui/src/app/session-plugins/jira.tsx:738
 #: libs/shell-ui/src/app/session-plugins/jira.tsx:747
@@ -1142,6 +1249,10 @@ msgstr "コメントを書く"
 msgid "Leave empty to use the system $SHELL."
 msgstr "空欄にするとシステムの $SHELL を使用します。"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:394
+msgid "Legend"
+msgstr "凡例"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:598
 msgid "Let other programs start commands in new sessions"
 msgstr "他のプログラムが新しいセッションでコマンドを開始することを許可"
@@ -1162,6 +1273,7 @@ msgstr "行の高さ"
 msgid "Linked"
 msgstr "リンク"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:541
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:462
 msgid "List"
 msgstr "リスト"
@@ -1216,6 +1328,10 @@ msgstr "ロゴ"
 msgid "Main window"
 msgstr "メインウィンドウ"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:542
+msgid "Map"
+msgstr "マップ"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:708
 msgid "Map executable names or plugin ids to a Lucide icon (e.g., Bot, SquareTerminal) or an SVG tag."
 msgstr "実行ファイル名またはプラグイン ID を Lucide アイコン（例: Bot、SquareTerminal）または SVG タグにマッピングします。"
@@ -1237,6 +1353,14 @@ msgstr "すべて完了にする"
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:195
 msgid "Mark done"
 msgstr "完了にする"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:551
+msgid "Measuring…"
+msgstr "測定中…"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:307
+msgid "Memory by session"
+msgstr "セッション別メモリ"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:53
 msgid "Mentioned"
@@ -1396,6 +1520,7 @@ msgstr "アイコン未設定 — すべてのセッションにデフォルト�
 msgid "No label"
 msgstr "ラベルなし"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:568
 #: libs/shell-ui/src/app/session-plugins/tracker/FilterBar.tsx:124
 msgid "No matches"
 msgstr "一致なし"
@@ -1424,6 +1549,10 @@ msgstr "プロジェクトなし"
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:49
 msgid "No sessions inside."
 msgstr "セッションはありません。"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:553
+msgid "No sessions to measure"
+msgstr "測定するセッションがありません"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:454
 msgid "No shells found"
@@ -1538,7 +1667,7 @@ msgstr "同じ Wi-Fi なら、axn-term アプリがこのデスクトップを�
 msgid "Only from the focused terminal"
 msgstr "フォーカス中のターミナルからのみ"
 
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:379
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:391
 msgid "Only list running containers"
 msgstr "実行中のコンテナーのみ表示"
 
@@ -1565,6 +1694,10 @@ msgstr "{title} を開く"
 #: libs/shell-ui/src/app/SessionPanel.tsx:2780
 msgid "Open a saved workspace set file"
 msgstr "保存したワークスペースセットファイルを開く"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:554
+msgid "Open a session and its processes show up here with what each one uses."
+msgstr "セッションを開くと、そのプロセスと各使用量がここに表示されます。"
 
 #: libs/shell-ui/src/app/preview-plugins/html.tsx:285
 #: libs/shell-ui/src/app/preview-plugins/html.tsx:286
@@ -1646,6 +1779,10 @@ msgstr "または URL を出力するコマンド（例: launchpad url mr）"
 msgid "Other"
 msgstr "その他"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:469
+msgid "Other apps"
+msgstr "その他のアプリ"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:558
 msgid "Overall UI scale in percent — panel, tabs, banners, menus. The terminal uses its own font size."
 msgstr "UI 全体の拡大率（%）— パネル、タブ、バナー、メニュー。ターミナルは独自のフォントサイズを使います。"
@@ -1691,6 +1828,10 @@ msgstr "同じアカウントでサインインしたスマートフォンとブ
 msgid "Pick a folder — the new session starts in it"
 msgstr "フォルダーを選択 — 新しいセッションはそこで開始"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:238
+msgid "pid"
+msgstr "pid"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:120
 msgid "Plugins"
 msgstr "プラグイン"
@@ -1718,9 +1859,16 @@ msgstr "前のページ"
 msgid "Priority"
 msgstr "優先度"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:175
 #: libs/shell-ui/src/app/SettingsModal.tsx:1241
 msgid "Process"
 msgstr "プロセス"
+
+#. placeholder {0}: formatKb(sessionProcessKb(s))
+#. placeholder {1}: formatKb(sessionStackKb(s))
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:151
+msgid "Processes {0} · docker {1}"
+msgstr "プロセス {0} · Docker {1}"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:677
 msgid "Programs such as Claude Code copy text with OSC 52. Writes from a terminal you are not in are ignored, so output you only view cannot replace your clipboard."
@@ -1761,7 +1909,9 @@ msgstr "レールのアイコンのみ"
 msgid "Rail item"
 msgstr "レール項目"
 
-#: libs/shell-ui/src/app/session-plugins/ram.tsx:179
+#: libs/shell-ui/src/app/session-plugins/ram.tsx:146
+#: libs/shell-ui/src/app/session-plugins/ram.tsx:180
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:530
 msgid "RAM usage"
 msgstr "RAM 使用量"
 
@@ -1780,8 +1930,8 @@ msgstr "最近の更新順"
 
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:824
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:825
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:399
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:400
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:411
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:412
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1491
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1492
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1957
@@ -1914,7 +2064,7 @@ msgstr "派生色に戻す ({0})"
 msgid "Reset to process name"
 msgstr "プロセス名に戻す"
 
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:512
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:524
 msgid "Restart the whole stack"
 msgstr "スタック全体を再起動"
 
@@ -2000,6 +2150,10 @@ msgstr "シェルでログインを実行してから、再確認してくださ
 msgid "Running"
 msgstr "実行中"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:574
+msgid "Running docker compose stacks that were not started from any session's folders"
+msgstr "どのセッションのフォルダからも起動されていない、実行中の Docker Compose スタック"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:951
 msgid "sandboxed — no permissions (no shell, files or terminal access)"
 msgstr "サンドボックス — 権限なし（シェル、ファイル、ターミナルへのアクセス不可）"
@@ -2077,6 +2231,10 @@ msgstr "サーバーアドレス"
 #~ msgid "Server URL"
 #~ msgstr "サーバーURL"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:174
+msgid "Session"
+msgstr "セッション"
+
 #: libs/shell-ui/src/app/SessionPanel.tsx:1724
 #: libs/shell-ui/src/app/SessionPanel.tsx:1726
 msgid "Session actions"
@@ -2110,6 +2268,7 @@ msgstr "セッションの要約"
 msgid "Session: {0}"
 msgstr "セッション：{0}"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:466
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:287
 #: libs/shell-ui/src/app/SessionPanel.tsx:2734
 msgid "Sessions"
@@ -2271,7 +2430,7 @@ msgstr "{0} を開始する場所…"
 msgid "Start session with…"
 msgstr "シェルを選んでセッション開始…"
 
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:504
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:516
 msgid "Start the whole stack"
 msgstr "スタック全体を開始"
 
@@ -2296,7 +2455,7 @@ msgstr "ステータス"
 msgid "Status display"
 msgstr "ステータス表示"
 
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:517
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:529
 msgid "Stop the whole stack"
 msgstr "スタック全体を停止"
 
@@ -2548,6 +2707,10 @@ msgstr "システムデフォルトを使用"
 msgid "Use this host"
 msgstr "このホストを使用"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:531
+msgid "Used of the machine's memory"
+msgstr "マシンのメモリ使用量"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:703
 msgid "User token"
 msgstr "\\u30e6\\u30fc\\u30b6\\u30fc\\u30c8\\u30fc\\u30af\\u30f3"
@@ -2555,6 +2718,7 @@ msgstr "\\u30e6\\u30fc\\u30b6\\u30fc\\u30c8\\u30fc\\u30af\\u30f3"
 #~ msgid "User token (optional)"
 #~ msgstr "\\u30e6\\u30fc\\u30b6\\u30fc\\u30c8\\u30fc\\u30af\\u30f3\\uff08\\u4efb\\u610f\\uff09"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:537
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:409
 msgid "View"
 msgstr "表示"
@@ -2604,6 +2768,7 @@ msgstr "あなたのスレッド"
 
 #: libs/shell-ui/src/app/preview-plugins/pdf.tsx:354
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:193
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:246
 msgid "Zoom in"
 msgstr "拡大"
 

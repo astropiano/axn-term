@@ -162,6 +162,18 @@ ${JSON.stringify({ ID: 'def456', Names: 'lonely', Image: 'redis:7-alpine', State
 ${JSON.stringify({ Name: 'proj-web-1', CPUPerc: '1.20%', MemUsage: '45MiB / 7GiB' })}`;
 
 describe('parsePs', () => {
+  it('reads the compose working dir label and the container memory in KiB', () => {
+    const labels = 'com.docker.compose.project=shop,com.docker.compose.service=web,com.docker.compose.project.working_dir=/w/shop/deploy';
+    const out = [
+      JSON.stringify({ ID: 'c1', Names: 'shop-web-1', Image: 'img', State: 'running', Status: 'Up', Ports: '', Labels: labels }),
+      '==stats==',
+      JSON.stringify({ Name: 'shop-web-1', CPUPerc: '1%', MemUsage: '480MiB / 7.6GiB' }),
+    ].join('\n');
+    const [c] = parsePs(out);
+    expect(c.workingDir).toBe('/w/shop/deploy');
+    expect(c.memKb).toBe(480 * 1024);
+  });
+
   it('reads the full compose project and service labels', () => {
     const [c] = parsePs(PS_SAMPLE);
     expect(c.project).toBe('axn-term');

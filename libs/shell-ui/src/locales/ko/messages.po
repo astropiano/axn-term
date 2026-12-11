@@ -18,6 +18,16 @@ msgstr "{0, plural, other {작업 항목 #개}}"
 msgid "{0} · via {1}"
 msgstr "{0} · {1} 경유"
 
+#. placeholder {0}: stack.containers.length
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:103
+msgid "{0} containers"
+msgstr "컨테이너 {0}개"
+
+#. placeholder {0}: s.stacks.length
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:127
+msgid "{0} docker stacks"
+msgstr "Docker 스택 {0}개"
+
 #. placeholder {0}: detail.commentCount! - detail.comments.length
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:407
 msgid "{0} earlier comments — open in browser"
@@ -108,18 +118,38 @@ msgstr "{name} · 다이어그램 {n}"
 msgid "{path} no longer exists"
 msgstr "{path}이(가) 더 이상 없습니다"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:127
+msgid "{procs} processes"
+msgstr "프로세스 {procs}개"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/plugin.tsx:58
 msgid "{unread} unread to-dos"
 msgstr "읽지 않은 할 일 {unread}개"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:405
+msgid "← All sessions"
+msgstr "← 모든 세션"
 
 #. placeholder {0}: session.process
 #: libs/shell-ui/src/app/SessionPanel.tsx:849
 msgid "<0>{0}</0> is still running — it will be terminated."
 msgstr "<0>{0}</0>이(가) 아직 실행 중입니다 — 종료됩니다."
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:103
+msgid "1 container"
+msgstr "컨테이너 1개"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:127
+msgid "1 docker stack"
+msgstr "Docker 스택 1개"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:81
 msgid "1 file"
 msgstr "파일 1개"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:127
+msgid "1 process"
+msgstr "프로세스 1개"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:1268
 msgid "A Lucide icon name (e.g. <0>GitFork</0>) or an inline SVG tag, e.g. <1>{SVG_HINT_EXAMPLE}</1>"
@@ -199,6 +229,10 @@ msgstr "에이전트"
 msgid "All"
 msgstr "전체"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:375
+msgid "All sessions"
+msgstr "모든 세션"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:1097
 msgid "Also used as the session icon while this process is foreground."
 msgstr "이 프로세스가 포그라운드에 있는 동안 세션 아이콘으로도 사용됩니다."
@@ -215,7 +249,7 @@ msgstr "적용"
 msgid "Approved"
 msgstr "승인됨"
 
-#: libs/shell-ui/src/app/session-plugins/ram.tsx:195
+#: libs/shell-ui/src/app/session-plugins/ram.tsx:198
 msgid "Approximate RSS of this session's process tree"
 msgstr "이 세션 프로세스 트리의 대략적인 RSS"
 
@@ -274,6 +308,10 @@ msgstr "axn-term에서 예기치 않은 오류가 발생했습니다"
 #: libs/shell-ui/src/app/SettingsModal.tsx:670
 #~ msgid "axn-term-desktop (default)"
 #~ msgstr "axn-term-desktop (기본값)"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:371
+msgid "Back to all sessions"
+msgstr "모든 세션으로 돌아가기"
 
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:189
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:189
@@ -405,6 +443,10 @@ msgstr "기본 폴더 지우기"
 msgid "Clear filter"
 msgstr "필터 지우기"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:381
+msgid "click to go back"
+msgstr "클릭하면 돌아갑니다"
+
 #~ msgid "Client ID"
 #~ msgstr "クライアント ID"
 
@@ -431,12 +473,14 @@ msgstr "프로그램의 클립보드 쓰기"
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:495
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:833
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:834
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:404
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:404
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:416
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:416
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1500
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1501
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1966
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1967
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:227
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:546
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:215
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:215
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:246
@@ -476,6 +520,8 @@ msgid "Collapse"
 msgstr "접기"
 
 #. placeholder {0}: p.column.name
+#. placeholder {0}: s.name
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:135
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:255
 msgid "Collapse {0}"
 msgstr "{0} 접기"
@@ -544,6 +590,10 @@ msgstr "연결"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:206
 msgid "Connection lost"
 msgstr "연결 끊김"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:177
+msgid "Container"
+msgstr "컨테이너"
 
 #: libs/shell-ui/src/app/PluginConfirmModal.tsx:45
 msgid "Continue"
@@ -719,9 +769,25 @@ msgstr "무시"
 
 #: libs/shell-ui/src/app/session-plugins/docker.tsx:574
 #: libs/shell-ui/src/app/session-plugins/docker.tsx:589
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:368
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:380
 msgid "Docker"
 msgstr "Docker"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:176
+msgid "Docker compose stack"
+msgstr "Docker Compose 스택"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:575
+msgid "Docker stacks without a session"
+msgstr "세션 없는 Docker 스택"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:178
+msgid "Docker without a session"
+msgstr "세션 없는 Docker"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:467
+msgid "Docker, no session"
+msgstr "Docker, 세션 없음"
 
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx:783
 msgid "Don't ask again"
@@ -812,6 +878,8 @@ msgid "Expand"
 msgstr "펼치기"
 
 #. placeholder {0}: p.column.name
+#. placeholder {0}: s.name
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:135
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:223
 msgid "Expand {0}"
 msgstr "{0} 펼치기"
@@ -873,7 +941,7 @@ msgstr "태그로 필터: {tag}"
 #~ msgid "Filter cards"
 #~ msgstr "카드 필터"
 
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:373
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:385
 msgid "Filter containers…"
 msgstr "컨테이너 필터…"
 
@@ -896,6 +964,10 @@ msgstr "풀 리퀘스트 필터…"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:756
 msgid "Filter scenarios…"
 msgstr "시나리오 필터…"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:534
+msgid "Filter sessions, processes, stacks…"
+msgstr "세션, 프로세스, 스택 필터…"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:276
 msgid "Filter sessions…"
@@ -965,6 +1037,19 @@ msgstr "삭제"
 msgid "Found in the remote of an open session"
 msgstr "열려 있는 세션의 원격 저장소에서 찾음"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:486
+msgid "Free"
+msgstr "여유"
+
+#. placeholder {0}: via.folder
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:85
+msgid "from related folder {0}"
+msgstr "연결된 폴더 {0}에서"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:85
+msgid "from the session's folder"
+msgstr "세션 폴더에서"
+
 #: libs/shell-ui/src/app/PreviewView.tsx:121
 #: libs/shell-ui/src/app/PreviewView.tsx:122
 msgid "Full width"
@@ -987,6 +1072,11 @@ msgstr "GitLab은 glab 로그인을 사용합니다. glab auth login을 실행�
 msgid "Go to page"
 msgstr "페이지로 이동"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:251
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:408
+msgid "Go to session"
+msgstr "세션으로 이동"
+
 #. placeholder {0}: session.name
 #. placeholder {0}: sessions[0]!.label
 #: libs/shell-ui/src/app/session-plugins/MrActionColumn.tsx:137
@@ -1002,6 +1092,10 @@ msgstr "세션 {0}(으)로 이동 — 관련 폴더 {folder}"
 #: libs/shell-ui/src/app/session-plugins/tracker/parts.tsx:184
 msgid "Go to the session working on this"
 msgstr "이 작업을 하는 세션으로 이동"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:144
+msgid "Go to this session"
+msgstr "이 세션으로 이동"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1459
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1925
@@ -1080,6 +1174,15 @@ msgstr "글꼴 크기 늘리기"
 msgid "Increase line height"
 msgstr "줄 간격 늘리기"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:400
+msgid "Inner ring: sessions. Next rings: their processes and docker stacks, then sub-processes and containers. Docker stacks are drawn darker."
+msgstr "안쪽 링: 세션. 다음 링: 해당 프로세스와 Docker 스택, 그다음 하위 프로세스와 컨테이너. Docker 스택은 더 어둡게 표시됩니다."
+
+#. placeholder {0}: drilled.label
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:400
+msgid "Inside {0}: inner ring processes and docker stacks, outer rings their sub-processes and containers."
+msgstr "{0} 안: 안쪽 링은 프로세스와 Docker 스택, 바깥 링은 그 하위 프로세스와 컨테이너."
+
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:126
 msgid "Install {cli}"
 msgstr "{cli} 설치"
@@ -1100,6 +1203,10 @@ msgstr "이슈 상세"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:287
 #~ msgid "items"
 #~ msgstr "개 항목"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:72
+msgid "Its own memory — its sub-processes are listed below"
+msgstr "자체 메모리 — 하위 프로세스는 아래에 나열됩니다"
 
 #: libs/shell-ui/src/app/session-plugins/jira.tsx:738
 #: libs/shell-ui/src/app/session-plugins/jira.tsx:747
@@ -1142,6 +1249,10 @@ msgstr "댓글 남기기"
 msgid "Leave empty to use the system $SHELL."
 msgstr "비워 두면 시스템 $SHELL을 사용합니다."
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:394
+msgid "Legend"
+msgstr "범례"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:598
 msgid "Let other programs start commands in new sessions"
 msgstr "다른 프로그램이 새 세션에서 명령을 시작하도록 허용"
@@ -1162,6 +1273,7 @@ msgstr "줄 간격"
 msgid "Linked"
 msgstr "연결됨"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:541
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:462
 msgid "List"
 msgstr "목록"
@@ -1216,6 +1328,10 @@ msgstr "로고"
 msgid "Main window"
 msgstr "메인 창"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:542
+msgid "Map"
+msgstr "맵"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:708
 msgid "Map executable names or plugin ids to a Lucide icon (e.g., Bot, SquareTerminal) or an SVG tag."
 msgstr "실행 파일 이름이나 플러그인 ID를 Lucide 아이콘(예: Bot, SquareTerminal) 또는 SVG 태그에 매핑합니다."
@@ -1237,6 +1353,14 @@ msgstr "모두 완료로 표시"
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:195
 msgid "Mark done"
 msgstr "완료로 표시"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:551
+msgid "Measuring…"
+msgstr "측정 중…"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:307
+msgid "Memory by session"
+msgstr "세션별 메모리"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:53
 msgid "Mentioned"
@@ -1397,6 +1521,7 @@ msgstr "설정된 아이콘이 없습니다 — 모든 세션에 기본 터미�
 msgid "No label"
 msgstr "레이블 없음"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:568
 #: libs/shell-ui/src/app/session-plugins/tracker/FilterBar.tsx:124
 msgid "No matches"
 msgstr "일치 항목 없음"
@@ -1425,6 +1550,10 @@ msgstr "프로젝트 없음"
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:49
 msgid "No sessions inside."
 msgstr "세션이 없습니다."
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:553
+msgid "No sessions to measure"
+msgstr "측정할 세션이 없습니다"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:454
 msgid "No shells found"
@@ -1540,7 +1669,7 @@ msgstr "같은 Wi-Fi에서는 axn-term 앱이 이 데스크톱을 자동으로 �
 msgid "Only from the focused terminal"
 msgstr "포커스된 터미널에서만"
 
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:379
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:391
 msgid "Only list running containers"
 msgstr "실행 중인 컨테이너만 표시"
 
@@ -1567,6 +1696,10 @@ msgstr "{title} 열기"
 #: libs/shell-ui/src/app/SessionPanel.tsx:2780
 msgid "Open a saved workspace set file"
 msgstr "저장된 워크스페이스 세트 파일 열기"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:554
+msgid "Open a session and its processes show up here with what each one uses."
+msgstr "세션을 열면 해당 프로세스와 각각의 사용량이 여기에 표시됩니다."
 
 #: libs/shell-ui/src/app/preview-plugins/html.tsx:285
 #: libs/shell-ui/src/app/preview-plugins/html.tsx:286
@@ -1648,6 +1781,10 @@ msgstr "또는 URL을 출력하는 명령(예: launchpad url mr)"
 msgid "Other"
 msgstr "기타"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:469
+msgid "Other apps"
+msgstr "기타 앱"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:558
 msgid "Overall UI scale in percent — panel, tabs, banners, menus. The terminal uses its own font size."
 msgstr "Overall UI scale in percent — panel, tabs, banners, menus. The terminal uses its own font size."
@@ -1693,6 +1830,10 @@ msgstr "같은 계정으로 로그인한 휴대폰과 브라우저가 연결할 
 msgid "Pick a folder — the new session starts in it"
 msgstr "폴더 선택 — 새 세션이 여기서 시작됩니다"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:238
+msgid "pid"
+msgstr "pid"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:120
 msgid "Plugins"
 msgstr "플러그인"
@@ -1720,9 +1861,16 @@ msgstr "이전 페이지"
 msgid "Priority"
 msgstr "우선순위"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:175
 #: libs/shell-ui/src/app/SettingsModal.tsx:1241
 msgid "Process"
 msgstr "프로세스"
+
+#. placeholder {0}: formatKb(sessionProcessKb(s))
+#. placeholder {1}: formatKb(sessionStackKb(s))
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:151
+msgid "Processes {0} · docker {1}"
+msgstr "프로세스 {0} · Docker {1}"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:677
 msgid "Programs such as Claude Code copy text with OSC 52. Writes from a terminal you are not in are ignored, so output you only view cannot replace your clipboard."
@@ -1763,7 +1911,9 @@ msgstr "레일 아이콘만"
 msgid "Rail item"
 msgstr "레일 항목"
 
-#: libs/shell-ui/src/app/session-plugins/ram.tsx:179
+#: libs/shell-ui/src/app/session-plugins/ram.tsx:146
+#: libs/shell-ui/src/app/session-plugins/ram.tsx:180
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:530
 msgid "RAM usage"
 msgstr "RAM 사용량"
 
@@ -1782,8 +1932,8 @@ msgstr "최근 업데이트됨"
 
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:824
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:825
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:399
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:400
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:411
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:412
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1491
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1492
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1957
@@ -1916,7 +2066,7 @@ msgstr "파생 색상으로 되돌리기 ({0})"
 msgid "Reset to process name"
 msgstr "프로세스 이름으로 재설정"
 
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:512
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:524
 msgid "Restart the whole stack"
 msgstr "전체 스택 다시 시작"
 
@@ -2002,6 +2152,10 @@ msgstr "셸에서 로그인을 실행한 다음 다시 확인하세요."
 msgid "Running"
 msgstr "실행 중"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:574
+msgid "Running docker compose stacks that were not started from any session's folders"
+msgstr "어떤 세션의 폴더에서도 시작되지 않은 실행 중인 Docker Compose 스택"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:951
 msgid "sandboxed — no permissions (no shell, files or terminal access)"
 msgstr "샌드박스 — 권한 없음 (셸, 파일, 터미널 접근 불가)"
@@ -2079,6 +2233,10 @@ msgstr "서버 주소"
 #~ msgid "Server URL"
 #~ msgstr "서버 URL"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:174
+msgid "Session"
+msgstr "세션"
+
 #: libs/shell-ui/src/app/SessionPanel.tsx:1724
 #: libs/shell-ui/src/app/SessionPanel.tsx:1726
 msgid "Session actions"
@@ -2112,6 +2270,7 @@ msgstr "세션 요약"
 msgid "Session: {0}"
 msgstr "세션: {0}"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:466
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:287
 #: libs/shell-ui/src/app/SessionPanel.tsx:2734
 msgid "Sessions"
@@ -2273,7 +2432,7 @@ msgstr "{0} 시작 위치…"
 msgid "Start session with…"
 msgstr "셸 선택하여 세션 시작…"
 
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:504
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:516
 msgid "Start the whole stack"
 msgstr "전체 스택 시작"
 
@@ -2298,7 +2457,7 @@ msgstr "상태"
 msgid "Status display"
 msgstr "상태 표시"
 
-#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:517
+#: libs/shell-ui/src/app/session-plugins/dockerView.tsx:529
 msgid "Stop the whole stack"
 msgstr "전체 스택 중지"
 
@@ -2550,6 +2709,10 @@ msgstr "시스템 기본값 사용"
 msgid "Use this host"
 msgstr "이 호스트 사용"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:531
+msgid "Used of the machine's memory"
+msgstr "컴퓨터 메모리 사용량"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:703
 msgid "User token"
 msgstr "\\uc0ac\\uc6a9\\uc790 \\ud1a0\\ud070"
@@ -2557,6 +2720,7 @@ msgstr "\\uc0ac\\uc6a9\\uc790 \\ud1a0\\ud070"
 #~ msgid "User token (optional)"
 #~ msgstr "\\uc0ac\\uc6a9\\uc790 \\ud1a0\\ud070(\\uc120\\ud0dd \\uc0ac\\ud56d)"
 
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:537
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:409
 msgid "View"
 msgstr "보기"
@@ -2606,6 +2770,7 @@ msgstr "내 스레드"
 
 #: libs/shell-ui/src/app/preview-plugins/pdf.tsx:354
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:193
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:246
 msgid "Zoom in"
 msgstr "확대"
 

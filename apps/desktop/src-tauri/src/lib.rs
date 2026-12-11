@@ -426,6 +426,7 @@ pub fn run() {
             procinfo::get_session_cwd,
             procinfo::get_session_tty,
             procinfo::get_memory_stats,
+            procinfo::get_session_processes,
             files::stat_path,
             files::fs_read_text,
             files::fs_read_bytes,
