@@ -13,6 +13,7 @@ import type {
   FileReader,
   FsResult,
   MemoryStats,
+  SessionProcesses,
   PathStat,
   ProcessPipe,
   PtySpawnOptions,
@@ -260,6 +261,10 @@ export class TauriBackend implements SessionBackend {
 
   getMemoryStats(): Promise<MemoryStats> {
     return invoke<MemoryStats>('get_memory_stats');
+  }
+
+  getSessionProcesses(): Promise<SessionProcesses[]> {
+    return invoke<SessionProcesses[]>('get_session_processes');
   }
 
   /**

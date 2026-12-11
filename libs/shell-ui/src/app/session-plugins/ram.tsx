@@ -6,17 +6,10 @@ import type { SessionAttention } from '../../types';
 import { useMemoryStats, type MemoryStats } from '../useMemoryStats';
 import { publishPanelStatus, type StatusGroup, type StatusLevel } from '../panelStatus';
 import { RailItem } from '../RailItem';
-
-function formatKbParts(kb: number): { value: string; unit: string } {
-  if (kb >= 1024 * 1024) return { value: (kb / 1024 / 1024).toFixed(1), unit: 'GB' };
-  if (kb >= 1024) return { value: `${Math.round(kb / 1024)}`, unit: 'MB' };
-  return { value: `${kb}`, unit: 'KB' };
-}
-
-function formatKb(kb: number): string {
-  const { value, unit } = formatKbParts(kb);
-  return `${value} ${unit}`;
-}
+import { RamView } from './ramView';
+import { useRamSnapshot } from './ramData';
+import type { ShellSession as RamSession } from '../../types';
+import { formatKb, formatKbParts } from './ramModel';
 
 /**
  * Green → yellow → orange → red as the system runs out of memory.
@@ -129,7 +122,7 @@ function pressureAttention(usedPct: number, swapUsedKb: number): SessionAttentio
  * and the pressure strip — the rail counterpart of the System accordion.
  * Renders nothing until stats arrive.
  */
-function RamRailDetail() {
+function RamRailDetail({ onToggle, active }: { onToggle?: () => void; active?: boolean }) {
   const stats = useMemoryStats();
   if (!stats || stats.totalKb === 0) return null;
   const usedPct = usedPercent(stats);
@@ -146,7 +139,15 @@ function RamRailDetail() {
   const free = formatKbParts(stats.availableKb);
   const used = formatKbParts(usedKb);
   return (
-    <div data-tip={title} className="flex flex-col items-center gap-0.5">
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={active}
+      aria-label={t`RAM usage`}
+      data-tip={title}
+      data-tip-side="right"
+      className={`flex flex-col items-center gap-0.5 rounded-[9px] px-1 py-0.5 transition-colors duration-[var(--dur-1)] hover:bg-[var(--fill-1)] focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ring)] ${active ? 'bg-[var(--fill-accent)]' : ''}`}
+    >
       <div className="flex items-center gap-0.5">
         <div className="flex flex-col items-center gap-0.5">
           <span
@@ -164,12 +165,12 @@ function RamRailDetail() {
       <div className="mt-0.5 overflow-hidden rounded-sm border border-[var(--border)]">
         <BarStrip pct={usedPct} color={color} tip={title} />
       </div>
-    </div>
+    </button>
   );
 }
 
 /** The plain rail item — passive icon with the current usage as status. */
-function RamRail() {
+function RamRail({ onToggle, active }: { onToggle?: () => void; active?: boolean }) {
   const stats = useMemoryStats();
   const usedPct = stats ? usedPercent(stats) : 0;
   const swapUsedKb = stats ? stats.swapTotalKb - stats.swapFreeKb : 0;
@@ -177,6 +178,8 @@ function RamRail() {
   return (
     <RailItem
       title={t`RAM usage`}
+      onClick={onToggle}
+      active={active}
       status={stats && stats.totalKb > 0 ? `${usedPct}% used` : undefined}
       pip={level >= 3 ? 'attention' : level === 2 ? 'warning' : undefined}
     >
@@ -229,6 +232,28 @@ function RamStatus({
   return null;
 }
 
+/** The RAM view on live data (`useRamSnapshot`). */
+function RamViewHost(props: {
+  sessions: RamSession[];
+  selectedSessionId?: string;
+  onSelectSession: (sessionId: string) => void;
+  appState: unknown;
+  updateAppState: (patch: Record<string, unknown>) => void;
+  close: () => void;
+}) {
+  const snapshot = useRamSnapshot(props.sessions);
+  return (
+    <RamView
+      snapshot={snapshot}
+      selectedSessionId={props.selectedSessionId}
+      onSelectSession={props.onSelectSession}
+      appState={props.appState}
+      updateAppState={props.updateAppState}
+      close={props.close}
+    />
+  );
+}
+
 export const ramPlugin: SessionViewPlugin = {
   id: 'ram',
   title: 'RAM usage',
@@ -245,6 +270,16 @@ export const ramPlugin: SessionViewPlugin = {
     },
   ],
   panelStatus: ({ setAppAttention }) => <RamStatus setAppAttention={setAppAttention} />,
-  renderRail: () => <RamRail />,
-  renderRailDetail: () => <RamRailDetail />,
+  renderRail: ({ toggleView, viewActive }) => <RamRail onToggle={toggleView} active={viewActive} />,
+  renderRailDetail: ({ toggleView, viewActive }) => <RamRailDetail onToggle={toggleView} active={viewActive} />,
+  renderView: ({ sessions, selectedSessionId, selectSession, appState, updateAppState, close }) => (
+    <RamViewHost
+      sessions={sessions}
+      selectedSessionId={selectedSessionId}
+      onSelectSession={selectSession}
+      appState={appState}
+      updateAppState={updateAppState}
+      close={close}
+    />
+  ),
 };

@@ -440,6 +440,114 @@ pub(crate) struct MemoryStats {
     sessions: Vec<SessionMemory>,
 }
 
+/// One process of a session's tree, for the RAM view.
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ProcessMemory {
+    pid: u32,
+    ppid: u32,
+    /// Executable name — basename of argv0, a login shell's leading `-` dropped.
+    name: String,
+    /// Full command line.
+    command: String,
+    rss_kb: u64,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SessionProcesses {
+    session_id: String,
+    /// The session's shell and every descendant, in table order.
+    processes: Vec<ProcessMemory>,
+}
+
+/// Executable name of a `ps` command column: first word, basename, no login `-`.
+pub(crate) fn command_name(command: &str) -> String {
+    let first = command.split_whitespace().next().unwrap_or("");
+    let base = first.rsplit('/').next().unwrap_or(first);
+    base.trim_start_matches('-').to_string()
+}
+
+/// Parse `ps -A -o pid= -o ppid= -o rss= -o command=` output. Pure, so it is tested.
+pub(crate) fn parse_process_table(text: &str) -> Vec<ProcessMemory> {
+    text.lines()
+        .filter_map(|line| {
+            let mut rest = line.trim_start();
+            let mut take = || {
+                let end = rest.find(char::is_whitespace)?;
+                let word = &rest[..end];
+                rest = rest[end..].trim_start();
+                Some(word)
+            };
+            let pid: u32 = take()?.parse().ok()?;
+            let ppid: u32 = take()?.parse().ok()?;
+            let rss_kb: u64 = take()?.parse().ok()?;
+            let command = rest.trim().to_string();
+            if command.is_empty() {
+                return None;
+            }
+            Some(ProcessMemory { pid, ppid, name: command_name(&command), command, rss_kb })
+        })
+        .collect()
+}
+
+/// Every process with its name and command line — `ps` works the same on Linux and macOS.
+pub(crate) fn process_table_detailed() -> Vec<ProcessMemory> {
+    let Ok(output) = std::process::Command::new("ps")
+        .args(["-A", "-o", "pid=", "-o", "ppid=", "-o", "rss=", "-o", "command="])
+        .output()
+    else {
+        return Vec::new();
+    };
+    parse_process_table(&String::from_utf8_lossy(&output.stdout))
+}
+
+/// `root` and all its descendants out of `table`.
+pub(crate) fn descendants(root: u32, table: &[ProcessMemory]) -> Vec<ProcessMemory> {
+    let mut children = std::collections::HashMap::<u32, Vec<usize>>::new();
+    for (i, p) in table.iter().enumerate() {
+        children.entry(p.ppid).or_default().push(i);
+    }
+    let mut out = Vec::new();
+    let mut stack: Vec<u32> = vec![root];
+    let mut seen = std::collections::HashSet::new();
+    while let Some(pid) = stack.pop() {
+        if !seen.insert(pid) {
+            continue;
+        }
+        if let Some(p) = table.iter().find(|p| p.pid == pid) {
+            out.push(p.clone());
+        }
+        for &i in children.get(&pid).into_iter().flatten() {
+            stack.push(table[i].pid);
+        }
+    }
+    out
+}
+
+/// Per session: its shell and everything below it, with each process's own RSS.
+// Polled only while the RAM view is open; `ps` blocks, so off the main thread.
+#[tauri::command]
+pub(crate) async fn get_session_processes(app: AppHandle) -> Result<Vec<SessionProcesses>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let sessions: Vec<(String, u32)> = state
+            .sessions
+            .lock()
+            .map_err(|e| e.to_string())?
+            .iter()
+            .map(|(id, s)| (id.clone(), s.shell_pid))
+            .collect();
+        let table = process_table_detailed();
+        Ok(sessions
+            .into_iter()
+            .map(|(session_id, pid)| SessionProcesses { session_id, processes: descendants(pid, &table) })
+            .collect())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// (pid, ppid, rss_kb) for every process. `ps` is used so the same code works
 /// on Linux and macOS.
 pub(crate) fn process_table() -> Vec<(u32, u32, u64)> {
@@ -702,5 +810,37 @@ mod process_identity_tests {
             std::fs::canonicalize(cwd).unwrap(),
             std::fs::canonicalize(std::env::current_dir().unwrap()).unwrap()
         );
+    }
+}
+
+#[cfg(test)]
+mod process_table_tests {
+    use super::*;
+
+    #[test]
+    fn parses_pid_ppid_rss_and_the_whole_command() {
+        let t = parse_process_table(
+            "  100     1  2048 -zsh\n  200   100 51200 /usr/bin/node /opt/app/server.js --port 80\n  bad line\n  300   200     0 \n",
+        );
+        assert_eq!(t.len(), 2);
+        assert_eq!((t[0].pid, t[0].ppid, t[0].rss_kb, t[0].name.as_str()), (100, 1, 2048, "zsh"));
+        assert_eq!(t[1].name, "node");
+        assert_eq!(t[1].command, "/usr/bin/node /opt/app/server.js --port 80");
+    }
+
+    #[test]
+    fn collects_a_root_and_its_descendants_only() {
+        let t = parse_process_table("1 0 10 init\n100 1 20 -zsh\n200 100 30 node\n300 200 40 esbuild\n400 1 50 other\n");
+        let mut pids: Vec<u32> = descendants(100, &t).iter().map(|p| p.pid).collect();
+        pids.sort();
+        assert_eq!(pids, vec![100, 200, 300]);
+        assert!(descendants(999, &t).is_empty());
+    }
+
+    #[test]
+    fn names_come_from_argv0() {
+        assert_eq!(command_name("/Applications/My App.app/Contents/MacOS/app --x"), "My");
+        assert_eq!(command_name("-bash"), "bash");
+        assert_eq!(command_name(""), "");
     }
 }
