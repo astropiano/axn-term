@@ -7,10 +7,21 @@ using AxnTerm.Host;
 using AxnTerm.SessionHost;
 using Makaretu.Dns;
 using Microsoft.AspNetCore.Http.Json;
+using Microsoft.Extensions.FileProviders;
 using Ramphastos.Core;
 using Ramphastos.Server;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// No file watching, ever: the host's only config is env vars, and it runs
+// with an arbitrary inherited cwd — the default appsettings*.json reload
+// providers would root a PhysicalFileProvider there, and a recursive
+// Watch on that provider registers one inotify handle per directory
+// (observed: ~65k watches = the entire per-user budget, breaking tauri
+// builds and anything else needing file watches on the machine).
+// NullFileProvider makes every Watch() return NullChangeToken.
+builder.Environment.ContentRootFileProvider = new NullFileProvider();
+builder.Environment.WebRootFileProvider = new NullFileProvider();
 
 // Hosting logs every request line at Information — including WebSocket
 // URLs carrying tokens. Keep framework logs to warnings (same as gateway).
