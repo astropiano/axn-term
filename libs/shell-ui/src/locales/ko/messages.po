@@ -112,6 +112,12 @@ msgstr "{path}이(가) 더 이상 없습니다"
 msgid "{unread} unread to-dos"
 msgstr "읽지 않은 할 일 {unread}개"
 
+#. placeholder {0}: notice.token
+#. placeholder {1}: notice.hits.length
+#: libs/shell-ui/src/PathNotice.tsx:38
+msgid "<0>{0}</0> is not in this session, and exists in {1} related folders — which one is meant is unknown."
+msgstr "<0>{0}</0>은(는) 이 세션에 없고 관련 폴더 {1}곳에 있습니다. 어느 것을 뜻하는지 알 수 없습니다."
+
 #. placeholder {0}: session.process
 #: libs/shell-ui/src/app/SessionPanel.tsx:849
 msgid "<0>{0}</0> is still running — it will be terminated."
@@ -1059,6 +1065,19 @@ msgstr "진행 중"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:338
 msgid "in progress"
 msgstr "진행 중"
+
+#. placeholder {0}: notice.folderName
+#. placeholder {1}: notice.folderPath
+#: libs/shell-ui/src/PathNotice.tsx:22
+msgid "In related folder <0>{0}</0> ({1})"
+msgstr "관련 폴더 <0>{0}</0> ({1})"
+
+#. placeholder {0}: notice.folderName
+#. placeholder {1}: notice.folderPath
+#. placeholder {2}: notice.host
+#: libs/shell-ui/src/PathNotice.tsx:18
+msgid "In related folder <0>{0}</0> ({1}) on remote host <1>{2}</1>"
+msgstr "원격 호스트 <1>{2}</1>의 관련 폴더 <0>{0}</0> ({1})"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:413
 msgid "Inbox"
