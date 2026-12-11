@@ -372,7 +372,6 @@ export function ShellTerminal({
         return ok;
       },
     );
-    registerTerminal(session.id, term);
     // A remount after the view was dropped (selection moved, broadcast
     // deck), a session moved in from another window, or a page reload with
     // live PTYs: show the restored screen first — the output listener
@@ -381,12 +380,16 @@ export function ShellTerminal({
     // stash covers the rest. session.output is NOT a replay source — it
     // is a plain-text transcript for plugins/restore, and dumping it into
     // the terminal replays stale content (and any escape-sequence tails
-    // that survived stripping) as literal text.
+    // that survived stripping) as literal text. Resolve BEFORE registering
+    // the new term — serializeTerminal prefers the terminals map, and the
+    // just-created empty terminal would shadow the headless buffer (replay
+    // = nothing or the stale stash → black remount).
     const replay =
       takeReloadReplay(session.id) ??
       serializeTerminal(session.id) ??
       takePendingReplay(session.id);
     if (replay) term.write(replay);
+    registerTerminal(session.id, term);
     // GPU renderers are demand-driven: hidden terminals keep xterm's DOM
     // renderer so a wall of mounted sessions doesn't exhaust the WebGL
     // context pool (iOS kills the whole webview past ~16 contexts).
