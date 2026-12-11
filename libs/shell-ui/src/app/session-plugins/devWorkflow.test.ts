@@ -131,7 +131,7 @@ interface Harness {
   execCalls: { command: string; cwd?: string }[];
   commandCalls: string[];
   subShells: { id: string; command?: string; cwd?: string; label?: string; agent?: string }[];
-  opened: { cwd?: string; name?: string; workspaceId?: string }[];
+  opened: { cwd?: string; name?: string; workspaceId?: string; background?: boolean }[];
   attention: unknown[];
   banners: (unknown | null)[];
 }
@@ -202,8 +202,8 @@ function makeCtx(
     repoMenuItems: () => [],
     isProgressHandled: () => false,
     getScreenLines: () => [],
-    openSession: (cwd?: string, name?: string, workspaceId?: string) => {
-      opened.push({ cwd, name, workspaceId });
+    openSession: (cwd?: string, name?: string, workspaceId?: string, background?: boolean) => {
+      opened.push({ cwd, name, workspaceId, ...(background ? { background } : {}) });
     },
     getWorkspace: () => undefined,
     runCommand: opts.commandImpl
@@ -1614,6 +1614,16 @@ describe('startMrReview', () => {
       worktree: '/worktrees/repo-mr-114',
       branch: 'wt/mr-114',
     });
+  });
+
+  it('takes focus when the user is still there, and opens in the background when they moved on', async () => {
+    const stay = makeCtx({ session: repoSession(), settings, execImpl: async () => '' });
+    await startMrReview(MR, def(), envFor(stay), undefined, () => true);
+    expect(stay.opened.at(-1)?.background).toBeUndefined();
+
+    const away = makeCtx({ session: repoSession(), settings, execImpl: async () => '' });
+    await startMrReview(MR, def(), envFor(away), undefined, () => false);
+    expect(away.opened.at(-1)).toMatchObject({ cwd: '/worktrees/repo-mr-114', background: true });
   });
 
   it('uses pull/N/head for GitHub urls', async () => {

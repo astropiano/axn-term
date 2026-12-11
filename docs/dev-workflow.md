@@ -200,6 +200,16 @@ url (`…/-/merge_requests/123`), a GitHub PR url (`…/pull/45`) or a bare
 `http(s)` value shortens to host/path. Required-but-empty vars get a `*`
 marker; `axn-workflow start` refuses to start until they're supplied.
 
+The MR-row review button and the ticket `worktree: true` button run as
+**background tasks** (`app/backgroundTasks.ts`): the fetch, worktree and session
+spawn carry on when you leave the view, the button's *preparing…* / *failed*
+state lives in the task store (a view that opens again shows it), and the
+finished session only takes focus if you are still on the view you clicked in —
+otherwise it joins the session panel in the background. A failure keeps its
+message until you close it. Plugins start one with
+`runBackgroundTask({ key, label, run: ({ stillHere }) => … })` (one running task
+per key; resolve to an error message or nothing).
+
 `kind: ticket` offers the workflow as a button on a ticket — in the
 tracker views' detail drawer (Jira, GitHub/GitLab issues) and on the hover
 card of a ticket key. Like `kind: mr` it is opt-in: the var must be

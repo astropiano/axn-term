@@ -10,6 +10,7 @@ import { RailItem } from '../RailItem';
 import { usePluginSettings } from '../PluginSettingsProvider';
 import { WorkspacePicker } from '../../WorkspacePicker';
 import { axnLog } from '../log';
+import { dismissBackgroundTask, runBackgroundTask, useBackgroundTasks } from '../backgroundTasks';
 import { bracketedPaste, echoReply, promptArg, shellQuote, shellWord } from '../../shellQuote';
 import { shellTokens } from '../shellCommandSupport';
 import { forgeOfRemote } from './forge';
@@ -2239,6 +2240,8 @@ export async function startMrReview(
   def: WorkflowDef,
   env: MrRowEnv,
   workspaceId?: string,
+  /** `focus() === false` opens the review session in the background (the user left the view). */
+  focus?: () => boolean,
 ): Promise<string | undefined> {
   const ref = parseMrRef(mr.url);
   const project = mr.project ?? ref?.project;
@@ -2295,7 +2298,7 @@ export async function startMrReview(
     env.selectSession(open.id);
     return undefined;
   }
-  return reviewMr(host, root, mr, def, workspaceId, remote);
+  return reviewMr(host, root, mr, def, workspaceId, remote, {}, focus);
 }
 
 /** The worktree that has `branch` checked out, from `git worktree list --porcelain`. */
@@ -2353,6 +2356,8 @@ async function reviewMr(
   remote: string | undefined = api.session?.repo?.remote,
   /** Further start vars (`axn-workflow start <wf> <mr> key=value …`). */
   extraVars: Record<string, string> = {},
+  /** Asked once the session is ready: false → open it without taking focus. */
+  focus?: () => boolean,
 ): Promise<string | undefined> {
   const ref = parseMrRef(mr.url);
   const slug = `mr-${mr.iid}`;
@@ -2495,7 +2500,9 @@ async function reviewMr(
     'dev-workflow',
     `review staged: ${mr.reference} → ${dir} (workflow ${def.id}, workspace ${workspaceId ?? 'inherit'})`,
   );
-  api.openSession(dir, `${mr.reference} ${mr.title}`.trim().slice(0, 80), workspaceId);
+  // Preparing takes a while; the user may have moved on meanwhile — then the
+  // session joins the panel without pulling them out of what they are doing.
+  api.openSession(dir, `${mr.reference} ${mr.title}`.trim().slice(0, 80), workspaceId, focus ? !focus() : false);
   return undefined;
 }
 
@@ -2663,30 +2670,53 @@ export function mrStartWorkflows(
  * provider tree, so it honours live plugins.yaml edits and the plugin's
  * `enabled` flag without a session-bound ctx.
  */
+/** Background-task key of `def`'s review of `mr` (one running launch per workflow and MR). */
+const reviewTaskPrefix = (mr: MrRef) => `review:${mr.url}:`;
+const reviewTaskKey = (def: WorkflowDef, mr: MrRef) => `${reviewTaskPrefix(mr)}${def.id}`;
+
 function MrReviewButton({ mr, env }: MrActionProps) {
   const { pluginSettings } = usePluginSettings();
   const [pick, setPick] = useState<{ x: number; y: number; def: WorkflowDef } | null>(null);
-  // Fetch + worktree + session spawn take seconds — without feedback the
-  // button looks dead. `busy` holds the launching workflow's id; `err`
-  // surfaces a failure the row-level attention banner would hide (the MR
-  // overview doesn't show session banners): a 'failed' label on the row plus
-  // a modal with the message while `errOpen` is set.
-  const [busy, setBusy] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  // Fetch + worktree + session spawn take seconds to minutes — without
+  // feedback the button looks dead. The launch is a background task
+  // (`backgroundTasks.ts`): it keeps running when the user leaves this view,
+  // its busy / failed state lives in the store, not here (a view that mounts
+  // again shows it), and it only takes focus on completion if the user is
+  // still on the view it started from.
+  const tasks = useBackgroundTasks();
+  const taskOf = (def: WorkflowDef) => tasks.find((t) => t.key === reviewTaskKey(def, mr));
+  const busyTask = tasks.find((t) => t.status === 'running' && t.key.startsWith(reviewTaskPrefix(mr)));
+  const failedTask = tasks.find((t) => t.status === 'failed' && t.key.startsWith(reviewTaskPrefix(mr)));
+  const busy = busyTask ? busyTask.key : null;
+  const err = failedTask?.error ?? null;
+  // A failure is shown in a modal — also one that happened while away.
   const [errOpen, setErrOpen] = useState(false);
+  const [errSeen, setErrSeen] = useState<string | null>(null);
+  useEffect(() => {
+    if (failedTask?.error && failedTask.error !== errSeen) {
+      setErrSeen(failedTask.error);
+      setErrOpen(true);
+    }
+  }, [failedTask?.error, errSeen]);
   const backdropDown = useRef(false);
+  // Closing the message marks the failure as seen — it must not pop up again when the view returns.
+  const closeErr = () => {
+    setErrOpen(false);
+    if (failedTask) dismissBackgroundTask(failedTask.key);
+  };
   useEffect(() => {
     if (!errOpen) return;
     const key = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        setErrOpen(false);
+        closeErr();
       }
     };
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
-  }, [errOpen]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [errOpen, failedTask?.key]);
   const settings = pluginSettings['dev-workflow'] as Record<string, unknown> | undefined;
   // Your role on this MR, from the forge plugin's cache (fetched once on a
   // miss) — workflows whose `when` needs a role wait until it is known.
@@ -2694,26 +2724,20 @@ function MrReviewButton({ mr, env }: MrActionProps) {
   const defs = mrStartWorkflows(settings, details?.role);
   if (defs.length === 0) return null;
   const workspaces = env.workspaces ?? [];
-  const fail = (msg: string) => {
-    axnLog('warn', 'dev-workflow', `review ${mr.reference} failed: ${msg}`);
-    setErr(msg);
-    setErrOpen(true);
-  };
   const launch = (def: WorkflowDef, workspaceId?: string) => {
-    setBusy(def.id);
-    setErr(null);
     setErrOpen(false);
-    void startMrReview(mr, def, env, workspaceId)
-      .then((e) => {
-        if (e) fail(e);
-      })
-      // A rejection (apiFor/openSession throwing, …) used to clear `busy`
-      // with nothing shown — the 'preparing' flicker. Surface it like any
-      // returned error.
-      .catch((e) =>
-        fail(`unexpected error: ${String(e instanceof Error ? e.message : e).slice(0, 200)}`),
-      )
-      .finally(() => setBusy(null));
+    setErrSeen(null);
+    dismissBackgroundTask(reviewTaskKey(def, mr));
+    void runBackgroundTask({
+      key: reviewTaskKey(def, mr),
+      label: `${def.title} ${mr.reference}`,
+      // A rejection (apiFor/openSession throwing, …) surfaces like a returned error.
+      run: async ({ stillHere }) => {
+        const e = await startMrReview(mr, def, env, workspaceId, stillHere);
+        if (e) axnLog('warn', 'dev-workflow', `review ${mr.reference} failed: ${e}`);
+        return e;
+      },
+    });
   };
   return (
     <>
@@ -2723,7 +2747,7 @@ function MrReviewButton({ mr, env }: MrActionProps) {
           type="button"
           disabled={busy !== null}
           data-tip={
-            err ??
+            taskOf(def)?.error ??
             `${def.title}: open a worktree session on ${mr.reference}`
           }
           aria-label={`${def.title} for ${mr.reference}`}
@@ -2739,12 +2763,12 @@ function MrReviewButton({ mr, env }: MrActionProps) {
           }}
           className="flex shrink-0 items-center gap-1 rounded border border-[var(--border)] px-1 py-px text-[11px] text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-wait disabled:opacity-70"
         >
-          {busy === def.id ? (
+          {taskOf(def)?.status === 'running' ? (
             <>
               <Loader2 className="h-2.5 w-2.5 animate-spin" />
               preparing…
             </>
-          ) : err ? (
+          ) : taskOf(def)?.status === 'failed' ? (
             <span className="text-[var(--red)]">failed</span>
           ) : (
             <>
@@ -2774,7 +2798,7 @@ function MrReviewButton({ mr, env }: MrActionProps) {
             backdropDown.current = e.target === e.currentTarget;
           }}
           onClick={(e) => {
-            if (backdropDown.current && e.target === e.currentTarget) setErrOpen(false);
+            if (backdropDown.current && e.target === e.currentTarget) closeErr();
             backdropDown.current = false;
           }}
         >
@@ -2806,7 +2830,7 @@ function MrReviewButton({ mr, env }: MrActionProps) {
               <button
                 autoFocus
                 type="button"
-                onClick={() => setErrOpen(false)}
+                onClick={closeErr}
               >
                 Close
               </button>
@@ -3761,20 +3785,29 @@ export const devWorkflowPlugin: SessionViewPlugin = {
             if (!ctx || !spec) return;
             const fail = (message: string) => ctx.setBanner({ level: 'error', message: `${target.key}: ${message}` });
             if (def.worktree) {
-              const got = await ticketWorktreeFor(target, tctx, ctx, (tctx.settings['worktrees'] ?? {}) as never);
-              if (!got) return;
-              const dir = normPath(got.prepared.dir);
-              const open = tctx.sessions.find((s) => normPath(s.repo?.root ?? s.cwd) === dir);
-              if (open) {
-                tctx.selectSession(open.id);
-                return;
-              }
-              // adopted by `onSessionOpen`, which binds and enters the start state
-              pendingReviews.set(dir, {
-                workflow: def.id,
-                vars: expandVars(def, { [spec.key]: target.key }, { worktree: dir, branch: got.prepared.branch }),
+              // A background task: the repo pick and worktree setup carry on when the
+              // user leaves the view, and the session only takes focus if they are still there.
+              await runBackgroundTask({
+                key: `ticket:${def.id}:${target.key}`,
+                label: `${def.title} ${target.key}`,
+                run: async ({ stillHere }) => {
+                  const got = await ticketWorktreeFor(target, tctx, ctx, (tctx.settings['worktrees'] ?? {}) as never);
+                  if (!got) return undefined; // reported (banner) or dismissed
+                  const dir = normPath(got.prepared.dir);
+                  const open = tctx.sessions.find((s) => normPath(s.repo?.root ?? s.cwd) === dir);
+                  if (open) {
+                    if (stillHere()) tctx.selectSession(open.id);
+                    return undefined;
+                  }
+                  // adopted by `onSessionOpen`, which binds and enters the start state
+                  pendingReviews.set(dir, {
+                    workflow: def.id,
+                    vars: expandVars(def, { [spec.key]: target.key }, { worktree: dir, branch: got.prepared.branch }),
+                  });
+                  ctx.openSession(dir, `${target.key} ${got.summary ?? ''}`.trim().slice(0, 80), undefined, !stillHere());
+                  return undefined;
+                },
               });
-              ctx.openSession(dir, `${target.key} ${got.summary ?? ''}`.trim().slice(0, 80));
               return;
             }
             const running = bindingOf(ctx).workflow;
