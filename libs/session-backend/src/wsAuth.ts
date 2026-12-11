@@ -58,9 +58,16 @@ export function withWebSocketProtocols<T>(
   const Base = globalThis.WebSocket;
   if (impl) {
     // A class whose constructor returns the impl's socket — `new
-    // WebSocket(url)` inside the library yields the native impl.
+    // WebSocket(url)` inside the library yields the native impl. The DOM
+    // constants must live on the class: SignalR's transport validates
+    // `socket.readyState === socketConstructor.OPEN` — a class without
+    // them fails every send as "WebSocket is not in the OPEN state".
     const implFn = impl;
     globalThis.WebSocket = class {
+      static readonly CONNECTING = 0;
+      static readonly OPEN = 1;
+      static readonly CLOSING = 2;
+      static readonly CLOSED = 3;
       constructor(url: string | URL) {
         return implFn(String(url), protocols);
       }
