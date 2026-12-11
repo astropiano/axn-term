@@ -325,6 +325,7 @@ function AppContent() {
           getToken={tokenForStatus}
           onDesktopOnline={retryAttach}
           onSignOut={logout}
+          fetchImpl={embeddedPinned ? pinnedFetch : undefined}
         />
       ) : null}
       <ShellApp

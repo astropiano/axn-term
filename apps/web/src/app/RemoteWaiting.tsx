@@ -19,11 +19,14 @@ export function RemoteWaiting({
   getToken,
   onDesktopOnline,
   onSignOut,
+  fetchImpl,
 }: {
   hubUrl: string;
   getToken: () => Promise<string | undefined>;
   onDesktopOnline?: () => void;
   onSignOut?: () => void;
+  /** Pinned transport for a paired self-signed host (native WebView). */
+  fetchImpl?: typeof fetch;
 }) {
   const [summary, setSummary] = useState<RemoteStatusSummary | null>(null);
   const [user, setUser] = useState<string | null>(null);
@@ -34,7 +37,7 @@ export function RemoteWaiting({
     let alive = true;
     const poll = async () => {
       try {
-        const status = await fetchRemoteStatus(hubUrl, await getToken());
+        const status = await fetchRemoteStatus(hubUrl, await getToken(), fetchImpl);
         if (!alive) return;
         const next = describeRemoteStatus(status);
         setSummary(next);
@@ -57,7 +60,7 @@ export function RemoteWaiting({
       alive = false;
       window.clearInterval(timer);
     };
-  }, [hubUrl, getToken, onDesktopOnline]);
+  }, [hubUrl, getToken, onDesktopOnline, fetchImpl]);
 
   if (!error && (!summary || summary.kind === 'online')) return null;
   return <RemoteWaitingView summary={summary} error={error} user={user} onSignOut={onSignOut} />;
