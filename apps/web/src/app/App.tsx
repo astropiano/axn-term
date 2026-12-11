@@ -224,6 +224,17 @@ function AppContent() {
     [backend],
   );
 
+  // Hidden/backgrounded (phone pocketed, tab switched): release every
+  // viewport claim so the host's PTYs relax back to local geometry;
+  // resumeViewport re-asserts them when the page comes back.
+  useEffect(() => {
+    if (!(backend instanceof RemoteBackend)) return;
+    const onVis = () => backend.setViewportPaused(document.hidden);
+    document.addEventListener('visibilitychange', onVis);
+    onVis();
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [backend]);
+
   const platform = useMemo(() => {
     const p = browserPlatform(
       username,

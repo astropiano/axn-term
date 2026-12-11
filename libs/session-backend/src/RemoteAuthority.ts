@@ -58,6 +58,14 @@ export interface RemoteAuthorityOptions {
    * Local `setSharedState` writes do not re-fire it.
    */
   onSharedState?: (key: string, data: string | undefined) => void;
+  /**
+   * Allow remote clients to spawn PTYs (`createPty`). Off by default: a
+   * mirroring authority's model comes from the host's window state, and a
+   * remote-spawned PTY could never become a model entry — it only leaked
+   * into /ptys as a ghost session no device owns. One-shot `exec` spawns
+   * (a `cmd`) stay allowed but unpublished — they are stream-only.
+   */
+  remoteSpawn?: boolean;
 }
 
 type PtyStatus = 'running' | 'exited';
@@ -378,7 +386,7 @@ export class RemoteAuthority {
       hostname: hostname(),
       defaultCwd: '/',
       defaultShell: this.defaultShell,
-      ptys: [...this.ptys.values()].map(publicEntry),
+      ptys: [...this.ptys.values()].filter((e) => !e.remote).map(publicEntry),
       workspaces: this.workspaceEntries(),
       viewportClaims,
       pluginStates: [...this.pluginStates].map(([key, data]) => ({ key, data })),
@@ -432,7 +440,9 @@ export class RemoteAuthority {
   private patchPtys(): void {
     // Whole-array replace — the set is small and the diff bookkeeping of
     // index-addressed ops buys nothing here.
-    this.patchReplace('/ptys', [...this.ptys.values()].map(publicEntry));
+    // remote-spawned entries are stream-only — never published, so the
+    // shared model mirrors the host's sessions and nothing else.
+    this.patchReplace('/ptys', [...this.ptys.values()].filter((e) => !e.remote).map(publicEntry));
     this.refreshConsole();
   }
 
@@ -535,17 +545,22 @@ export class RemoteAuthority {
     let rosterChanged = false;
     for (const [viewer, v] of this.viewers) {
       if (v.lastSeen >= cutoff) continue;
-      let streaming = false;
-      for (const ref of this.streamViewers.values()) {
-        if (ref.viewer === viewer) { streaming = true; break; }
-      }
-      if (streaming) continue;
+      // Claims pin the effective viewport — they expire on a stale
+      // heartbeat no matter what. A lingering stream proves output
+      // subscription, not an active viewport: a dead client whose socket
+      // the server hasn't reaped yet must not keep the host's PTY pinned
+      // at its geometry forever.
       for (const [id, m] of this.claims) {
         if (!m.delete(viewer)) continue;
         if (!m.size) this.claims.delete(id);
         this.applyEffectiveSize(id);
         claimsChanged = true;
       }
+      let streaming = false;
+      for (const ref of this.streamViewers.values()) {
+        if (ref.viewer === viewer) { streaming = true; break; }
+      }
+      if (streaming) continue;
       this.viewers.delete(viewer);
       rosterChanged = true;
     }
@@ -894,6 +909,11 @@ export class RemoteAuthority {
     cwd?: string,
   ): Promise<Record<string, unknown>> {
     if (this.ptys.has(id)) return { ok: true, spawned: false, id };
+    if (cmd === undefined && !this.opts.remoteSpawn) {
+      // Mirroring means mirroring — a remote interactive spawn could never
+      // land in the host's model; reject instead of inventing a ghost.
+      return { ok: false, error: 'mirrored host — sessions are created in the shared model' };
+    }
     const backend = this.opts.backend;
     try {
       // One-shot commands spawn as detached sub-shell PTYs; interactive
