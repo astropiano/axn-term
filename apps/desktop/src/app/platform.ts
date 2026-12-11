@@ -20,7 +20,7 @@ import { createRemoteAuth } from './remoteAuth';
 import { clearSidecarPublish, ensureSidecarPublish } from './remoteServer';
 import { desktopWorkspaceSetStorage } from './workspaceSetStorage';
 import { connectServer, pairingLink, serverStatus } from './remoteServer';
-import { hostServer } from './hostServer';
+import { hostServer, sidecarRun } from './hostServer';
 
 const appWindow = getCurrentWindow();
 
@@ -247,6 +247,7 @@ desktopPlatform.host = {
   ...hostServer,
   start: async (port) => {
     const s = await hostServer.start(port);
+    sidecarRun.set(s.state === 'running');
     if (s.state === 'running' && desktopPlatform.configStore) {
       void ensureSidecarPublish(hostServer, desktopPlatform.configStore).catch(() => {});
     }
@@ -256,7 +257,9 @@ desktopPlatform.host = {
     if (desktopPlatform.configStore) {
       await clearSidecarPublish(hostServer, desktopPlatform.configStore).catch(() => {});
     }
-    return hostServer.stop();
+    const s = await hostServer.stop();
+    sidecarRun.set(false);
+    return s;
   },
 };
 // Remote-control seam: flow tests trigger signIn() and read the state via

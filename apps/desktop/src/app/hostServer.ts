@@ -16,6 +16,28 @@ const hostUrl = async (): Promise<string> => {
   return status.url;
 };
 
+/**
+ * Live "is the sidecar hosting" flag — the platform's host.start/stop
+ * wrappers and the boot status check keep it current; consumers
+ * (the publish-authority gate) subscribe instead of polling.
+ */
+export const sidecarRun = (() => {
+  let running = false;
+  const cbs = new Set<() => void>();
+  return {
+    get: () => running,
+    set(v: boolean) {
+      if (v === running) return;
+      running = v;
+      cbs.forEach((cb) => cb());
+    },
+    subscribe(cb: () => void): () => void {
+      cbs.add(cb);
+      return () => cbs.delete(cb);
+    },
+  };
+})();
+
 const adminHeaders = async (): Promise<[string, string][]> => [
   ['X-Axn-Host-Admin', (await invoke<string>('host_admin_token')).trim()],
 ];

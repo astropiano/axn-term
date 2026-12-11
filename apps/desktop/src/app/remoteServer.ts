@@ -210,13 +210,31 @@ const loadYamlSettings = async (configStore: YamlStore): Promise<Partial<AppSett
 const saveYamlSettings = (configStore: YamlStore, cur: Partial<AppSettings>, patch: Partial<AppSettings>) =>
   configStore.save(settingsToYaml({ ...cur, ...patch } as AppSettings));
 
-const urlOrigin = (url: string): string | undefined => {
+export const urlOrigin = (url: string): string | undefined => {
   try {
     return new URL(url).origin;
   } catch {
     return undefined;
   }
 };
+
+/**
+ * Does `url` point at this device's own sidecar? The self-pairing that
+ * "publish while hosting" makes is flagged `self` in the roster — an
+ * axis URL matching one of its origins is only meaningful while the
+ * sidecar runs.
+ */
+export function isSelfAxis(
+  settings: Pick<AppSettings, 'remoteDevice' | 'remoteDevices'>,
+  url: string | undefined,
+): boolean {
+  if (!url) return false;
+  const self = pairedDevices(settings).find((d) => d.self);
+  if (!self) return false;
+  const axis = urlOrigin(url);
+  if (!axis) return false;
+  return [self.url, ...(self.endpoints ?? [])].map(urlOrigin).includes(axis);
+}
 
 /**
  * Publishing is part of hosting: a running sidecar gets this desktop's
