@@ -129,9 +129,18 @@ public class PinnedTransportPlugin extends Plugin {
                         req.header(k, headers.getString(k));
                     }
                 }
+                // Honor the caller's Content-Type — OkHttp overwrites the
+                // header with the body's media type at the wire, and a
+                // form POST sent as octet-stream reads as unsupported_grant
+                // on the host (the refresh 400 that left the access token
+                // dead and every authed call 401ing).
+                String contentType = headers != null ? headers.getString("content-type") : null;
+                if (contentType == null && headers != null) contentType = headers.getString("Content-Type");
                 RequestBody rb = body == null
                     ? null
-                    : RequestBody.create(body, MediaType.get("application/octet-stream"));
+                    : RequestBody.create(
+                        body,
+                        contentType != null ? MediaType.get(contentType) : MediaType.get("application/octet-stream"));
                 req.method(method, rb);
                 OkHttpClient c = client().newBuilder()
                     .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
