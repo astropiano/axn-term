@@ -778,6 +778,7 @@ fi
   writeFileSync(join(binDir, "axn-login-shell"), shimBody, { mode: 0o755 });
 
   let plugins = `devin:
+  enabled: true
   restore-session: true
 `;
   if (variant === "worktrees" || variant === "mr-review") {
