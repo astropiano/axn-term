@@ -224,6 +224,12 @@ export interface AppSettings {
    */
   remoteEnabled?: boolean;
   /**
+   * Start hosting automatically when the app starts — persists the
+   * "Start hosting" intent so the sidecar (and with it pairing +
+   * publish-to-sidecar mirroring) comes back up after a restart.
+   */
+  hostAutoStart?: boolean;
+  /**
    * Remote authority — publish this window's terminals to a Ramphastos
    * /remote hub so remote viewers (e.g. a phone browser) can attach and
    * drive them. Applied on app start.

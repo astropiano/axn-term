@@ -21,7 +21,8 @@ import type { RemoteAuthority } from '@axn-term/session-backend/remote';
 import { desktopPlatform } from './platform';
 import { DevHmrWindow } from './DevHmr';
 import { authorityStatus, createRemoteAuthority, withAuthorityReflect } from './remoteAuthority';
-import { announce, ensureSidecarPublish, refreshServer } from './remoteServer';
+import { announce, ensureSidecarPublish, isSelfAxis, refreshServer } from './remoteServer';
+import { sidecarRun } from './hostServer';
 
 // Publish status is shown even while nothing publishes (not signed in,
 // no server) — that is exactly when the user needs to see why.
@@ -248,10 +249,15 @@ export default function App() {
     Boolean(desktopPlatform.remoteAuth) &&
     remoteAuthState !== 'signedIn';
 
+  // Is the publish axis this device's own sidecar? It only exists while
+  // hosting runs — connecting to it before that paints a phantom
+  // "publish failed" on a cold start. sidecarRun flips on start/stop.
+  const hosting = useSyncExternalStore(sidecarRun.subscribe, sidecarRun.get);
+  const selfAxis = isSelfAxis(settings, settings.remoteAuthorityUrl);
   useEffect(() => {
     const hubConfigured = Boolean(
       settings.remoteAuthorityUrl || import.meta.env.VITE_REMOTE_AUTHORITY_URL,
-    );
+    ) && !(selfAxis && !hosting);
     if (settings.remoteEnabled === false || !hubConfigured) {
       setAuthority(undefined);
       authorityStatus.set('idle');
@@ -294,14 +300,26 @@ export default function App() {
     return () => {
       next?.stop().catch(() => {});
     };
-  }, [settings.remoteEnabled, settings.remoteAuthorityUrl, remoteSession, settings.remoteAuthorityToken, remoteAuthState, awaitingSignIn]);
+  }, [settings.remoteEnabled, settings.remoteAuthorityUrl, remoteSession, settings.remoteAuthorityToken, remoteAuthState, awaitingSignIn, hosting, selfAxis]);
 
   // A sidecar already running when this window opens (second window, or a
-  // host that outlived the last run) still gets the publish wiring.
+  // host that outlived the last run) still gets the publish wiring — and
+  // "Start hosting automatically" brings the sidecar back up so pairing
+  // and publish-to-sidecar resume across restarts.
   useEffect(() => {
     const host = desktopPlatform.host;
     const store = desktopPlatform.configStore;
-    if (host && store) void ensureSidecarPublish(host, store).catch(() => {});
+    if (!host) return;
+    void (async () => {
+      const s = await host.status().catch(() => null);
+      if (s?.state !== 'running' && settings.hostAutoStart) {
+        await host.start().catch(() => null);
+      }
+      sidecarRun.set(
+        (await host.status().catch(() => null))?.state === 'running',
+      );
+      if (store) await ensureSidecarPublish(host, store).catch(() => {});
+    })();
   }, []);
 
   // Local xterm resizes join the claim set instead of writing the PTY

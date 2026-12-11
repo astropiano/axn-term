@@ -823,7 +823,14 @@ function ShareDeviceSection() {
   );
   const connect = platform.remoteServer?.connect;
   const hubConfigured = Boolean(settings.remoteAuthorityUrl);
-  const serverLabel = settings.remoteServer?.name ?? settings.remoteAuthorityUrl;
+  // The publish axis can be this device's own sidecar — "publish while
+  // hosting" writes it via the self-pairing. Calling the machine a
+  // server reads like an external host got connected.
+  const selfHostId = pairedDevices(settings).find((d) => d.self)?.hostId;
+  const serverLabel =
+    settings.remoteServer?.id === selfHostId
+      ? t`this device`
+      : (settings.remoteServer?.name ?? settings.remoteAuthorityUrl);
   const publishOn = settings.remoteEnabled !== false && hubConfigured;
   const publishState = publishOn ? publish.state : 'idle';
   const needSignIn = publishOn && Boolean(settings.remoteAuthIssuer) && auth.state !== 'signedIn';
@@ -837,7 +844,12 @@ function ShareDeviceSection() {
     setBusy(true);
     setError(null);
     (running ? host.stop() : host.start())
-      .then(setStatus)
+      .then((s) => {
+        setStatus(s);
+        // Stopping hosting also clears auto-start — re-enabling it on the
+        // next launch would resurrect what the user just switched off.
+        if (running) updateSettings({ hostAutoStart: undefined });
+      })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setBusy(false));
   };
@@ -893,6 +905,14 @@ function ShareDeviceSection() {
           <button type="button" className={authBtnCls} disabled={busy} onClick={toggle}>
             {running ? <Trans>Stop hosting</Trans> : <Trans>Start hosting</Trans>}
           </button>
+          <label className="flex items-center gap-1.5 text-xs">
+            <input
+              type="checkbox"
+              checked={Boolean(settings.hostAutoStart)}
+              onChange={(e) => updateSettings({ hostAutoStart: e.target.checked || undefined })}
+            />
+            <Trans>Start hosting automatically</Trans>
+          </label>
           {running && (
             <button type="button" className={authBtnCls} disabled={busy} onClick={mint}>
               <Trans>New share link</Trans>
