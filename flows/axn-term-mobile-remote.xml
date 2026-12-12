@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flows>
+  <flow name="axn-term mobile - remote roles: Android app pairs and opens a remote PTY">
+    <description>
+      End-to-end remote-roles on the REAL Android app in an emulator —
+      the pinned-transport path the desktop flow can't reach:
+
+        AxnTerm.Host.dll (spawned by the adapter, AXN_HOST_PORT)
+             │ https + self-signed identity cert, pair link carries `p` (SPKI pin)
+             ▼
+        axn-term Android app (Capacitor WebView) — ConnectScreen →
+        PinnedTransportPlugin (OkHttp, SPKI pin) → /pair → localStorage
+        roster → rail "New session on" → PinnedSocket wss:// → host PTY
+
+      The round-trip proof is a marker file the remote shell writes on
+      the host after keystrokes typed into the phone's WebView.
+
+      Prerequisites: ANDROID_HOME (or ~/android-sdk), a booted emulator
+      (or AXN_TERM_AVD to boot one), a debug APK at
+      apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+      (gradlew assembleDebug), and dotnet build apps/host.
+    </description>
+    <setup>
+      <env>
+        <var name="AXN_HOST_DLL" value="apps/host/bin/Debug/net10.0/AxnTerm.Host.dll" />
+      </env>
+    </setup>
+    <steps>
+      <step adapter="axn-term-mobile" action="prepare" description="Emulator up, APK installed, app data wiped" >
+        <assert that="contains" value="emulator ready" description="adb sees the booted emulator" />
+      </step>
+      <step adapter="axn-term-mobile" action="hostStart" description="Bare AxnTerm.Host with a temp state dir" >
+        <assert that="contains" value="host up" description="Discovery document answers" />
+      </step>
+      <step adapter="axn-term-mobile" action="hostPairIssue" description="Mint the one-time pair link" >
+        <assert that="contains" value="pair link issued" description="axn-term://pair# link minted" />
+      </step>
+      <step adapter="axn-term-mobile" action="appLaunch" description="Launch the app, attach the WebView" >
+        <assert that="contains" value="ConnectScreen showing" description="ConnectScreen rendered in the WebView" />
+      </step>
+      <step adapter="axn-term-mobile" action="pairViaLink"
+            description="Paste the pair link — pinned /pair through the OkHttp plugin" >
+        <assert that="contains" value="pin stored" description="Roster entry carries the SPKI pin" />
+      </step>
+      <step adapter="axn-term-mobile" action="remoteSession"
+            description="Rail → new remote session → type marker → file lands on the host" >
+        <assert that="contains" value="remote session roundtrip" description="Keystrokes reached the host PTY over pinned wss" />
+      </step>
+      <step adapter="axn-term-mobile" action="close" description="Stop app + host" >
+        <assert that="contains" value="host stopped" description="Cleanup done" />
+      </step>
+    </steps>
+  </flow>
+</flows>

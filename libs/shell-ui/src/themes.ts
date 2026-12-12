@@ -80,6 +80,41 @@ export interface ThemeDefinition {
   user?: boolean;
 }
 
+/** One paired embedded host (a `axn-term://pair#` redemption). */
+export interface RemoteDeviceRef {
+  /** The host's stable id — routes `session.remote` and keys its keychain token. */
+  hostId: string;
+  /** This device as the host knows it (roster/revoke entry). */
+  deviceId: string;
+  /** The endpoint in use (an advertised alternate may take over on refresh). */
+  url: string;
+  name?: string;
+  /** Host SPKI (base64url) — the TLS pin from the pair link, for pinning transports. */
+  spki?: string;
+  /** Advertised gateway alternates (discovery doc) — failover when `url` goes dark. */
+  endpoints?: string[];
+  /**
+   * This device's own sidecar — the self-pairing "publish while hosting"
+   * makes. Hidden from the paired-host UI: a remote session onto oneself
+   * would spawn a /ws shell invisible to this window's model.
+   */
+  self?: boolean;
+}
+
+/**
+ * The paired-host roster: `remoteDevices`, with a legacy single
+ * `remoteDevice` entry folded in (configs written before the list existed).
+ * Reads go through this everywhere — writes append/remove in `remoteDevices`.
+ */
+export function pairedDevices(
+  settings: Pick<AppSettings, 'remoteDevice' | 'remoteDevices'>,
+): RemoteDeviceRef[] {
+  const list = [...(settings.remoteDevices ?? [])];
+  if (settings.remoteDevice && !list.some((d) => d.hostId === settings.remoteDevice!.hostId))
+    list.push(settings.remoteDevice);
+  return list;
+}
+
 export interface AppSettings {
   theme: ThemeMode;
   lightTheme?: string;
@@ -189,6 +224,12 @@ export interface AppSettings {
    */
   remoteEnabled?: boolean;
   /**
+   * Start hosting automatically when the app starts — persists the
+   * "Start hosting" intent so the sidecar (and with it pairing +
+   * publish-to-sidecar mirroring) comes back up after a restart.
+   */
+  hostAutoStart?: boolean;
+  /**
    * Remote authority — publish this window's terminals to a Ramphastos
    * /remote hub so remote viewers (e.g. a phone browser) can attach and
    * drive them. Applied on app start.
@@ -211,6 +252,20 @@ export interface AppSettings {
   remoteAuthIssuer?: string;
   /** OIDC public client id used for the device-flow sign-in. */
   remoteAuthClientId?: string;
+  /**
+   * Paired embedded host — set when this desktop connected via a
+   * `axn-term://pair#` link (no OIDC). The refresh token lives in the OS
+   * keychain under `host-refresh-<hostId>`; `url` is the endpoint in use.
+   * @deprecated Single-device form kept for configs written before
+   * `remoteDevices`; reads go through `pairedDevices`.
+   */
+  remoteDevice?: RemoteDeviceRef;
+  /**
+   * Every paired embedded host — the roster `axn-term://pair#` links
+   * append to. Each refresh token lives in the OS keychain under
+   * `host-refresh-<hostId>`; `url` is the endpoint in use for that host.
+   */
+  remoteDevices?: RemoteDeviceRef[];
   /**
    * App log verbosity — desktop only (web has no file logger). Applies live;
    * `LOG_LEVEL` env still overrides at process start. Default: `info`.

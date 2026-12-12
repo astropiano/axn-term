@@ -37,6 +37,8 @@ function pickTextFile(accept: string): Promise<string | null> {
 export function browserPlatform(
   username: string | null,
   signOut?: () => void,
+  authState?: 'signedIn' | 'signedOut',
+  signIn?: () => void,
 ): ShellPlatform {
   const queryLocalFonts = (window as unknown as {
     queryLocalFonts?: () => Promise<{ family: string }[]>;
@@ -55,6 +57,26 @@ export function browserPlatform(
   return {
     ...(listFonts ? { listFonts } : {}),
     ...(signOut ? { signOut } : {}),
+    // The web shell's sign-in lives in KeycloakContext (OIDC or embedded
+    // pairing) — the remote view reads its state through this seam.
+    ...(authState
+      ? {
+          remoteAuth: (() => {
+            // getSnapshot must be cached — a fresh object per call loops
+            // useSyncExternalStore forever (React #185). The platform is
+            // rebuilt when authState flips, so a frozen snap stays correct.
+            const snap = { state: authState, user: username ?? undefined } as const;
+            return {
+              get: () => snap,
+              subscribe: () => () => {},
+              // OIDC sign-in is the KeycloakContext login — embedded hosts
+              // have no flow here (re-pairing lives behind Change server).
+              signIn: () => Promise.resolve(signIn?.()),
+              signOut: () => Promise.resolve(signOut?.()),
+            };
+          })(),
+        }
+      : {}),
     homeDir: () => Promise.resolve(username ? `/home/${username}` : '/'),
     emitLog: (level: LogLevel, target: string, message: string) => {
       const fn = level === 'error' ? 'error' : level === 'warn' ? 'warn' : 'debug';

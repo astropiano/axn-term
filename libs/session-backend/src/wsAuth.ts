@@ -50,8 +50,34 @@ export function wsTarget(url: string, token: string | undefined | null): WsTarge
  * its connection, and reuses it for reconnects). The global is restored
  * before this returns — only sockets of `connect`'s connection see it.
  */
-export function withWebSocketProtocols<T>(protocols: string[] | undefined, connect: () => T): T {
+export function withWebSocketProtocols<T>(
+  protocols: string[] | undefined,
+  connect: () => T,
+  impl?: (url: string, protocols?: string[]) => WebSocket,
+): T {
   const Base = globalThis.WebSocket;
+  if (impl) {
+    // A class whose constructor returns the impl's socket — `new
+    // WebSocket(url)` inside the library yields the native impl. The DOM
+    // constants must live on the class: SignalR's transport validates
+    // `socket.readyState === socketConstructor.OPEN` — a class without
+    // them fails every send as "WebSocket is not in the OPEN state".
+    const implFn = impl;
+    globalThis.WebSocket = class {
+      static readonly CONNECTING = 0;
+      static readonly OPEN = 1;
+      static readonly CLOSING = 2;
+      static readonly CLOSED = 3;
+      constructor(url: string | URL) {
+        return implFn(String(url), protocols);
+      }
+    } as unknown as typeof WebSocket;
+    try {
+      return connect();
+    } finally {
+      globalThis.WebSocket = Base;
+    }
+  }
   if (!protocols?.length || typeof Base !== 'function') return connect();
   class ProtocolWebSocket extends Base {
     constructor(url: string | URL, _protocols?: string | string[]) {

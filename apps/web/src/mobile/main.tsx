@@ -6,8 +6,10 @@ import { forEndpoint, setServerConfig } from '../app/serverConfig';
 import { revokeSession } from '@axn-term/session-backend';
 import { clearSession, storedRefreshToken } from './session';
 import { DeviceAuthProvider } from './DeviceAuthProvider';
+import { EmbeddedAuthProvider } from './EmbeddedAuthProvider';
 import { ConnectScreen, UnreachableScreen } from './ConnectScreen';
-import { forgetServer, loadServer, saveServer } from './native';
+import { hasLocalShell, LocalAuthProvider } from './localPty';
+import { forgetServer, loadServer, pinnedFetch, registerStoredPins, saveServer } from './native';
 import '../styles.css';
 
 /**
@@ -23,17 +25,48 @@ const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement)
 
 function changeServer() {
   // End the session on the server too (best effort), then unpair.
+  // Embedded hosts revoke devices from their roster — nothing to call.
   const config = currentIssuer;
   const stored = storedRefreshToken();
-  if (config && stored?.refreshToken) void revokeSession(config, stored.clientId, stored.refreshToken);
+  if (config && stored?.refreshToken && stored.clientId !== 'embedded') {
+    void revokeSession(config, stored.clientId, stored.refreshToken);
+  }
   clearSession();
   forgetServer();
+  // The pairing seeded remoteDevice into the settings blob — drop it so a
+  // stale host card doesn't survive the next pairing.
+  try {
+    const KEY = 'axn-term:settings';
+    const settings = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
+    delete settings.remoteDevice;
+    delete settings.remoteDevices;
+    localStorage.setItem(KEY, JSON.stringify(settings));
+  } catch {
+    // cosmetic only
+  }
   window.location.replace(window.location.pathname);
 }
 
 let currentIssuer: string | undefined;
 
 async function startViewer(server: KnownServer, endpoint: DiscoveryEndpoint) {
+  // Keep the roster's reachable address in step with the resolved
+  // endpoint — remote session backends build their socket URL from
+  // remoteDevice.url, and a network switch changes which endpoint wins.
+  try {
+    const KEY = 'axn-term:settings';
+    const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as {
+      remoteDevice?: { hostId?: string; url?: string };
+      remoteDevices?: { hostId?: string; url?: string }[];
+    };
+    if (s.remoteDevice?.hostId === server.id && s.remoteDevice.url !== endpoint.gateway)
+      s.remoteDevice.url = endpoint.gateway;
+    for (const d of s.remoteDevices ?? [])
+      if (d.hostId === server.id && d.url !== endpoint.gateway) d.url = endpoint.gateway;
+    localStorage.setItem(KEY, JSON.stringify(s));
+  } catch {
+    // roster update failed — remote sessions keep the pairing-time URL
+  }
   const config = forEndpoint(server, endpoint);
   // Prefer a dedicated mobile client when the server names one.
   if (config.keycloak && server.clients.mobile) config.keycloak.clientId = server.clients.mobile;
@@ -41,14 +74,33 @@ async function startViewer(server: KnownServer, endpoint: DiscoveryEndpoint) {
   currentIssuer = config.keycloak ? `${config.keycloak.url}/realms/${config.keycloak.realm}` : undefined;
   watchNetwork(endpoint.gateway);
   const { default: App } = await import('../app/App');
-  // Device-code sign-in, keyed to this server's id (not an address).
-  const Auth = ({ children }: { children: ReactNode }) => (
-    <DeviceAuthProvider serverId={server.id}>{children}</DeviceAuthProvider>
-  );
+  // Auth provider follows the server's mode: device-code sign-in for OIDC
+  // servers, the held pairing refresh token for embedded hosts — both
+  // keyed to this server's id (not an address).
+  const embedded = server.auth?.mode === 'embedded';
+  const Auth = ({ children }: { children: ReactNode }) =>
+    embedded ? (
+      <EmbeddedAuthProvider serverId={server.id}>{children}</EmbeddedAuthProvider>
+    ) : (
+      <DeviceAuthProvider serverId={server.id}>{children}</DeviceAuthProvider>
+    );
   root.render(
     <StrictMode>
       <SettingsProvider>
         <App AuthProvider={Auth} />
+      </SettingsProvider>
+    </StrictMode>,
+  );
+}
+
+/** Unpaired "Work locally" — no server config; sessions are on-device. */
+async function startLocal() {
+  setServerConfig({ source: 'env', remoteOnly: false, changeServer });
+  const { default: App } = await import('../app/App');
+  root.render(
+    <StrictMode>
+      <SettingsProvider>
+        <App AuthProvider={LocalAuthProvider} />
       </SettingsProvider>
     </StrictMode>,
   );
@@ -68,7 +120,8 @@ function watchNetwork(currentGateway: string) {
     if (!server || checking) return;
     checking = true;
     try {
-      const r = await resolveKnownServer(server);
+      await registerStoredPins();
+      const r = await resolveKnownServer(server, { fetchImpl: pinnedFetch });
       if (r.endpoint) saveServer(r.server);
       if (r.endpoint && r.endpoint.gateway !== currentGateway) window.location.reload();
     } finally {
@@ -91,11 +144,13 @@ function Boot() {
 
   const resolve = (server: KnownServer) => {
     setState((s) => (s.kind === 'unreachable' ? { ...s, retrying: true } : s));
-    void resolveKnownServer(server).then((r) => {
-      saveServer(r.server);
-      if (r.endpoint) void startViewer(r.server, r.endpoint);
-      else setState({ kind: 'unreachable', server: r.server, retrying: false });
-    });
+    void registerStoredPins()
+      .then(() => resolveKnownServer(server, { fetchImpl: pinnedFetch }))
+      .then((r) => {
+        saveServer(r.server);
+        if (r.endpoint) void startViewer(r.server, r.endpoint);
+        else setState({ kind: 'unreachable', server: r.server, retrying: false });
+      });
   };
 
   useEffect(() => {
@@ -118,6 +173,7 @@ function Boot() {
   if (state.kind === 'connect')
     return (
       <ConnectScreen
+        onLocal={hasLocalShell ? () => void startLocal() : undefined}
         onPaired={(server) => {
           saveServer(server);
           resolve(server);

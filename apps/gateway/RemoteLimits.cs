@@ -165,7 +165,9 @@ public static class RemoteRateLimit
 
     /// <summary>
     /// Fixed-window limiter keyed by client IP for requests under /remote
-    /// (hub upgrades and /remote/* lookups); other paths are not limited.
+    /// (hub upgrades and /remote/* lookups) and the unauthenticated pairing
+    /// endpoints (/pair, /token) — the trust ceremony. Other paths are not
+    /// limited.
     /// <paramref name="permitsPerWindow"/> &lt;= 0 disables it. Behind a
     /// reverse proxy the IP is the client's only when forwarded headers are
     /// honoured.
@@ -173,8 +175,11 @@ public static class RemoteRateLimit
     public static PartitionedRateLimiter<HttpContext> Create(int permitsPerWindow, TimeSpan window) =>
         PartitionedRateLimiter.Create<HttpContext, string>(context =>
         {
-            if (permitsPerWindow <= 0
-                || !context.Request.Path.StartsWithSegments("/remote", StringComparison.OrdinalIgnoreCase))
+            var path = context.Request.Path;
+            var limited = path.StartsWithSegments("/remote", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWithSegments("/pair", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWithSegments("/token", StringComparison.OrdinalIgnoreCase);
+            if (permitsPerWindow <= 0 || !limited)
             {
                 return RateLimitPartition.GetNoLimiter("unlimited");
             }

@@ -8,15 +8,19 @@ import {
   encodeBootIntent,
   loadExternalPlugins,
   parseBootIntent,
+  pairedDevices,
   settingsFromYaml,
+  settingsToYaml,
   type ShellPlatform,
   type LogLevel,
   type ThemeFile,
 } from '@axn-term/shell-ui';
 import type { Unsubscribe } from '@axn-term/session-backend';
 import { createRemoteAuth } from './remoteAuth';
+import { clearSidecarPublish, ensureSidecarPublish } from './remoteServer';
 import { desktopWorkspaceSetStorage } from './workspaceSetStorage';
 import { connectServer, pairingLink, serverStatus } from './remoteServer';
+import { hostServer, sidecarRun } from './hostServer';
 
 const appWindow = getCurrentWindow();
 
@@ -228,12 +232,63 @@ desktopPlatform.remoteServer = {
 desktopPlatform.remoteAuth = createRemoteAuth(async () => {
   const yaml = await desktopPlatform.configStore?.load().catch(() => null);
   const s = yaml ? (settingsFromYaml(yaml) ?? {}) : {};
-  return { issuer: s.remoteAuthIssuer, clientId: s.remoteAuthClientId };
+  return {
+    issuer: s.remoteAuthIssuer,
+    clientId: s.remoteAuthClientId,
+    device: s.remoteDevice,
+    devices: pairedDevices(s),
+    authorityUrl: s.remoteAuthorityUrl,
+  };
 });
+// Publishing is part of hosting: a sidecar that starts gets this
+// desktop's model published on its own /remote hub (paired devices
+// mirror); stopping unpublishes only an axis that points at it.
+desktopPlatform.host = {
+  ...hostServer,
+  start: async (port) => {
+    const s = await hostServer.start(port);
+    sidecarRun.set(s.state === 'running');
+    if (s.state === 'running' && desktopPlatform.configStore) {
+      void ensureSidecarPublish(hostServer, desktopPlatform.configStore).catch(() => {});
+    }
+    return s;
+  },
+  stop: async () => {
+    if (desktopPlatform.configStore) {
+      await clearSidecarPublish(hostServer, desktopPlatform.configStore).catch(() => {});
+    }
+    const s = await hostServer.stop();
+    sidecarRun.set(false);
+    return s;
+  },
+};
 // Remote-control seam: flow tests trigger signIn() and read the state via
 // the app's remote-control server (POST /remote-auth, GET /remote-auth).
 (window as unknown as { __axnRemoteAuth?: typeof desktopPlatform.remoteAuth }).__axnRemoteAuth =
   desktopPlatform.remoteAuth;
+// Same seam for the flow-test control server: POST /remote-connect evals
+// __axnRemoteConnect(link) — the real connectServer path, persisted
+// through config.yaml so the SettingsProvider watch applies it exactly as
+// a Settings → Remote edit would (authority picks it up live).
+(window as unknown as { __axnRemoteConnect?: (link: string) => Promise<void> }).__axnRemoteConnect =
+  async (link: string) => {
+    try {
+      const yaml = await desktopPlatform.configStore?.load().catch(() => null);
+      const cur = yaml ? (settingsFromYaml(yaml) ?? {}) : {};
+      const patch = await connectServer(link, cur);
+      await desktopPlatform.configStore?.save(
+        settingsToYaml({ ...cur, ...patch } as Parameters<typeof settingsToYaml>[0]),
+      );
+    } catch (e) {
+      // Eval rejections are invisible otherwise — surface on the log feed.
+      emit('log', { level: 'error', target: 'remote', message: `connect failed: ${e}` }).catch(() => {});
+      throw e;
+    }
+  };
+// POST /host-start|/host-stop drive the sidecar the same way the
+// "Share this device" buttons do — the platform wrapper, so the rc path
+// also runs ensureSidecarPublish/sidecarRun like the button would.
+(window as unknown as { __axnHost?: typeof desktopPlatform.host }).__axnHost = desktopPlatform.host;
 desktopPlatform.remoteAuth.subscribe(() => {
   void invoke('remote_auth_report', {
     snapshot: JSON.stringify(desktopPlatform.remoteAuth!.get()),

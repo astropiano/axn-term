@@ -372,7 +372,6 @@ export function ShellTerminal({
         return ok;
       },
     );
-    registerTerminal(session.id, term);
     // A remount after the view was dropped (selection moved, broadcast
     // deck), a session moved in from another window, or a page reload with
     // live PTYs: show the restored screen first — the output listener
@@ -381,12 +380,16 @@ export function ShellTerminal({
     // stash covers the rest. session.output is NOT a replay source — it
     // is a plain-text transcript for plugins/restore, and dumping it into
     // the terminal replays stale content (and any escape-sequence tails
-    // that survived stripping) as literal text.
+    // that survived stripping) as literal text. Resolve BEFORE registering
+    // the new term — serializeTerminal prefers the terminals map, and the
+    // just-created empty terminal would shadow the headless buffer (replay
+    // = nothing or the stale stash → black remount).
     const replay =
       takeReloadReplay(session.id) ??
       serializeTerminal(session.id) ??
       takePendingReplay(session.id);
     if (replay) term.write(replay);
+    registerTerminal(session.id, term);
     // GPU renderers are demand-driven: hidden terminals keep xterm's DOM
     // renderer so a wall of mounted sessions doesn't exhaust the WebGL
     // context pool (iOS kills the whole webview past ~16 contexts).
@@ -489,6 +492,57 @@ export function ShellTerminal({
     termEl?.addEventListener('copy', onCopy, true);
     termEl?.addEventListener('paste', onPaste, true);
 
+    // xterm.js has no touch-scroll: the canvas screen covers the scrollable
+    // viewport, so a one-finger drag lands on it and never scrolls.
+    // Translate vertical drags into scrollLines — the desktop wheel path;
+    // in the alt buffer it no-ops since there's no scrollback to move.
+    let touchScrollId: number | null = null;
+    let touchScrollY = 0;
+    let touchScrollAcc = 0;
+    let suppressClickUntil = 0;
+    const onTermTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) {
+        touchScrollId = null;
+        return;
+      }
+      const t = e.touches[0];
+      touchScrollId = t.identifier;
+      touchScrollY = t.clientY;
+      touchScrollAcc = 0;
+    };
+    const onTermTouchMove = (e: TouchEvent) => {
+      if (touchScrollId === null) return;
+      const t = e.touches[0];
+      if (t.identifier !== touchScrollId) return;
+      const dy = touchScrollY - t.clientY;
+      touchScrollY = t.clientY;
+      touchScrollAcc += dy;
+      const linePx = (termEl?.clientHeight ?? 0) / Math.max(1, term.rows);
+      const lines = Math.trunc(touchScrollAcc / linePx);
+      if (lines !== 0) {
+        touchScrollAcc -= lines * linePx;
+        term.scrollLines(lines);
+        // Swallow the click Chrome synthesizes after a scroll-drag — without
+        // it the gesture refocuses the terminal and pops the keyboard.
+        suppressClickUntil = performance.now() + 400;
+        e.preventDefault();
+      }
+    };
+    const onTermTouchEnd = () => {
+      touchScrollId = null;
+    };
+    const onTermClickCapture = (e: Event) => {
+      if (performance.now() < suppressClickUntil) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    termEl?.addEventListener('touchstart', onTermTouchStart, { passive: true });
+    termEl?.addEventListener('touchmove', onTermTouchMove, { passive: false });
+    termEl?.addEventListener('touchend', onTermTouchEnd);
+    termEl?.addEventListener('touchcancel', onTermTouchEnd);
+    termEl?.addEventListener('click', onTermClickCapture, true);
+
     let onData: { dispose: () => void } | null = null;
     let onResize: { dispose: () => void } | null = null;
     let onTitleChange: { dispose: () => void } | null = null;
@@ -512,7 +566,11 @@ export function ShellTerminal({
       () => setPtyPaused(backend, ptyId, 'view', true),
       () => setPtyPaused(backend, ptyId, 'view', false),
     );
-    const shell = session.shell?.trim() || settings.defaultShell?.trim() || undefined;
+    // Remote sessions spawn on the paired host — its default shell wins;
+    // only an explicit per-session override travels.
+    const shell = session.remote
+      ? session.shell?.trim() || undefined
+      : session.shell?.trim() || settings.defaultShell?.trim() || undefined;
     const pty = acquirePty(backend, ptyId, () => {
       const dims = isVisibleRef.current
         ? (safeFit(), proposeDims())
@@ -986,6 +1044,11 @@ export function ShellTerminal({
       safely('link provider', () => linkProviderDisposable?.dispose());
       termEl?.removeEventListener('copy', onCopy, true);
       termEl?.removeEventListener('paste', onPaste, true);
+      termEl?.removeEventListener('touchstart', onTermTouchStart);
+      termEl?.removeEventListener('touchmove', onTermTouchMove);
+      termEl?.removeEventListener('touchend', onTermTouchEnd);
+      termEl?.removeEventListener('touchcancel', onTermTouchEnd);
+      termEl?.removeEventListener('click', onTermClickCapture, true);
       if (onSelectionMouseUp) termEl?.removeEventListener('mouseup', onSelectionMouseUp);
       if (selectionResolve) unregisterSelectionResolver(term, selectionResolve);
       if (hideOnContextMenu) termEl?.removeEventListener('contextmenu', hideOnContextMenu);

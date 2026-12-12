@@ -20,7 +20,10 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
-keyring = "3"
+# No platform features selected = MockCredential (a per-entry no-op!) —
+# real stores: macOS Keychain, Windows Credential Manager, Linux Secret
+# Service (sync API). Paired-device refresh tokens genuinely persist.
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }
 tauri-plugin-fs = "2"
 arboard = "3"
 tauri-plugin-notification = "2.5"

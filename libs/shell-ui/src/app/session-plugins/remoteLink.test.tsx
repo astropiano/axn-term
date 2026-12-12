@@ -37,12 +37,16 @@ function viewerPlatform(overrides: Partial<ShellPlatform> = {}): ShellPlatform {
   } as unknown as ShellPlatform;
 }
 
-function renderView(platform: ShellPlatform, configYaml?: string) {
+function renderView(
+  platform: ShellPlatform,
+  configYaml?: string,
+  ctx?: Parameters<NonNullable<typeof remoteLinkPlugin.renderView>>[0],
+) {
   registerShellPlatform(platform);
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
-  const view = remoteLinkPlugin.renderView?.({} as never);
+  const view = remoteLinkPlugin.renderView?.((ctx ?? {}) as never);
   const configStore = configYaml
     ? { load: () => Promise.resolve(configYaml), save: () => Promise.resolve() }
     : undefined;
@@ -149,12 +153,22 @@ function hostPlatform(status: (hubUrl: string) => Promise<unknown>): ShellPlatfo
   } as unknown as ShellPlatform;
 }
 
+/** The setup moved into the "Set up remote…" modal — open it first. */
+function openSetup(el: HTMLElement) {
+  const btn = [...el.querySelectorAll('button')].find(
+    (b) => b.textContent?.trim() === 'Set up remote…',
+  );
+  expect(btn).toBeTruthy();
+  act(() => btn!.click());
+}
+
 it('host view: a saved server that does not answer gates sign-in', async () => {
   // Stale saved config (dead ports from an old deployment): the Server step
   // must not show done and Sign in must stay disabled — no login against
   // nonsense.
   const status = vi.fn().mockRejectedValue(new TypeError('unreachable'));
   const el = renderView(hostPlatform(status), STALE_CONFIG);
+  openSetup(el);
   await act(async () => {});
   expect(el.textContent).toContain('needs attention');
   expect(el.textContent).toContain('not answering');
@@ -168,10 +182,81 @@ it('host view: a saved server that does not answer gates sign-in', async () => {
 it('host view: any HTTP answer (even 401) counts as reachable', async () => {
   const status = vi.fn().mockRejectedValue(Object.assign(new Error('HTTP 401'), { status: 401 }));
   const el = renderView(hostPlatform(status), STALE_CONFIG);
+  openSetup(el);
   await act(async () => {});
   const btn = [...el.querySelectorAll('button')].find(
     (b) => b.textContent?.trim() === 'Sign in…',
   ) as HTMLButtonElement | undefined;
   expect(btn).toBeTruthy();
   expect(btn!.disabled).toBe(false);
+});
+
+const PAIRED_CONFIG = [
+  'remoteEnabled: true',
+  'remoteDevice:',
+  '  hostId: axn-AbCdEf0123456789',
+  '  deviceId: dev_1234abcd',
+  '  url: http://192.168.1.10:7683',
+  "  name: 'workstation'",
+].join('\n');
+
+const SIGNED_IN = { state: 'signedIn', user: 'dev_1234abcd' };
+const CONNECTED_STATUS = { state: 'connected' };
+
+it('paired host: card shows the host, its state, and a forget action', async () => {
+  const hostSnapshot: RemoteConsoleSnapshot = { ...VIEWER_SNAPSHOT, role: 'authority', state: 'idle', viewers: {} };
+  const el = renderView(
+    {
+      remoteConsole: { get: () => hostSnapshot, subscribe: () => () => {} },
+      remoteAuthorityStatus: { get: () => CONNECTED_STATUS, subscribe: () => () => {} },
+      remoteAuth: {
+        get: () => SIGNED_IN,
+        subscribe: () => () => {},
+        signIn: vi.fn(),
+        signOut: vi.fn(),
+      },
+    } as unknown as ShellPlatform,
+    PAIRED_CONFIG,
+  );
+  await act(async () => {});
+  expect(el.textContent).toContain('This device');
+  expect(el.textContent).toContain('Hosts');
+  expect(el.textContent).toContain('workstation');
+  expect(el.textContent).toContain('axn-AbCdEf0123456789');
+  expect(el.textContent).toContain('connected');
+  expect(el.textContent).toContain('dev_1234abcd');
+  expect(el.textContent).toContain('publishing');
+  const forget = [...el.querySelectorAll('button')].find(
+    (b) => b.textContent?.trim() === 'Forget',
+  );
+  expect(forget).toBeTruthy();
+});
+
+it('paired host: Open remote session asks the app for a remote-bound session', async () => {
+  const openSession = vi.fn(() => 'new-id');
+  const hostSnapshot: RemoteConsoleSnapshot = { ...VIEWER_SNAPSHOT, role: 'authority', state: 'idle', viewers: {} };
+  const el = renderView(
+    {
+      remoteConsole: { get: () => hostSnapshot, subscribe: () => () => {} },
+      remoteAuthorityStatus: { get: () => CONNECTED_STATUS, subscribe: () => () => {} },
+      remoteAuth: {
+        get: () => SIGNED_IN,
+        subscribe: () => () => {},
+        signIn: vi.fn(),
+        signOut: vi.fn(),
+      },
+    } as unknown as ShellPlatform,
+    PAIRED_CONFIG,
+    { openSession } as never,
+  );
+  await act(async () => {});
+  const btn = [...el.querySelectorAll('button')].find(
+    (b) => b.textContent?.trim() === 'Open remote session',
+  );
+  expect(btn).toBeTruthy();
+  act(() => btn!.click());
+  expect(openSession).toHaveBeenCalledWith({
+    remote: 'axn-AbCdEf0123456789',
+    name: 'workstation',
+  });
 });

@@ -23,6 +23,16 @@ pub(crate) fn remote_auth_report(state: State<'_, AppState>, snapshot: String) {
     }
 }
 
+/// Publish-authority status mirror — the frontend reports authorityStatus
+/// changes so `GET /remote-publish` can assert them in flow tests.
+#[tauri::command]
+pub(crate) fn remote_publish_report(state: State<'_, AppState>, snapshot: String) {
+    log::info!("remote-publish snapshot: {}", snapshot);
+    if let Ok(mut guard) = state.remote_publish.lock() {
+        *guard = Some(snapshot);
+    }
+}
+
 #[derive(serde::Serialize)]
 pub(crate) struct FetchResponse {
     status: u16,
@@ -331,6 +341,78 @@ pub(crate) fn handle_remote_control_request(
                     Response::from_string("ok")
                 }
                 None => Response::from_string("no webview window"),
+            }
+        }
+
+        (Method::Post, "/remote-connect") => {
+            // Body is a raw axn-term://pair#… link — eval runs the app's
+            // real connectServer path (redeem → keychain → config.yaml),
+            // the same code "Connect" on a pasted link runs.
+            let mut body = String::new();
+            let _ = req.as_reader().read_to_string(&mut body);
+            let link = body.trim().to_string();
+            let js = serde_json::to_string(&link)
+                .map(|l| format!("window.__axnRemoteConnect?.({l})"))
+                .unwrap_or_default();
+            let windows = app_handle.webview_windows();
+            match windows.values().next() {
+                Some(w) => {
+                    let _ = w.eval(&js);
+                    Response::from_string("ok")
+                }
+                None => Response::from_string("no webview window"),
+            }
+        }
+
+        // Start/stop the host sidecar inside the app — /host-start?port=N
+        // picks the port so flow tests get a known endpoint to hit.
+        (Method::Post, p) if p.starts_with("/host-start") => {
+            let port = p
+                .split("port=")
+                .nth(1)
+                .and_then(|s| s.split('&').next())
+                .and_then(|s| s.parse::<u16>().ok());
+            let js = match port {
+                Some(n) => format!("window.__axnHost?.start?.({n})"),
+                None => "window.__axnHost?.start?.()".to_string(),
+            };
+            let windows = app_handle.webview_windows();
+            match windows.values().next() {
+                Some(w) => {
+                    let _ = w.eval(&js);
+                    Response::from_string("ok")
+                }
+                None => Response::from_string("no webview window"),
+            }
+        }
+
+        (Method::Post, "/host-stop") => {
+            let windows = app_handle.webview_windows();
+            match windows.values().next() {
+                Some(w) => {
+                    let _ = w.eval("window.__axnHost?.stop?.()");
+                    Response::from_string("ok")
+                }
+                None => Response::from_string("no webview window"),
+            }
+        }
+
+        // Live sidecar status — lets a flow assert hosting is up/down and
+        // learn the auto-picked port (status.url).
+        (Method::Get, "/host-status") => {
+            match serde_json::to_string(&crate::host::snapshot(&state.host)) {
+                Ok(json) => Response::from_string(json),
+                Err(e) => Response::from_string(format!("serialization error: {}", e)),
+            }
+        }
+
+        // Publish-authority status the frontend last reported.
+        (Method::Get, "/remote-publish") => {
+            match state.remote_publish.lock() {
+                Ok(guard) => Response::from_string(
+                    guard.clone().unwrap_or_else(|| "null".to_string()),
+                ),
+                Err(e) => Response::from_string(format!("lock error: {}", e)),
             }
         }
 

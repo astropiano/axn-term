@@ -12,6 +12,7 @@ import {
   bindShellServices,
 } from '../services';
 import type { FileReader, SessionBackend, ShellServices } from '@axn-term/session-backend';
+import { RoutingBackend, defunctBackend } from '@axn-term/session-backend';
 import type { ShellPlatform } from '../platform';
 import { isMac, registerShellPlatform } from '../platform';
 import { resolveFilePreviewPlugin } from './preview-plugins/plugin';
@@ -139,7 +140,7 @@ import { browserTabPatch, ideTabPatch, resolveSessionPath } from './shellCommand
 import { broadcastSet, useBroadcastSet } from './broadcastSet';
 import { installDropGuard } from './dropGuard';
 import type { AgentCli, EditorTab, SessionAttention, SessionMainView, ShellSession, WindowState } from '../types';
-import type { AppSettings } from '../themes';
+import { pairedDevices, type AppSettings } from '../themes';
 import type { PluginConfirmRequest, SessionViewPlugin } from './session-plugins/plugin';
 import { pushSandboxViewData, sandboxRuntime, syncSandboxes } from './session-plugins/sandbox';
 import {
@@ -177,6 +178,14 @@ const RESTORE_SLOT_TIMEOUT_MS = 10_000;
 
 export interface ShellAppProps {
   backend: SessionBackend;
+  /**
+   * Resolve the backend for a paired remote host — given `hostId` (from
+   * `settings.remoteDevices`/`session.remote`), returns that host's
+   * `WsBackend` or undefined when unreachable/unconfigured. Only consulted
+   * for sessions marked `session.remote`; when `backend` is a
+   * `RoutingBackend` this is what its resolver calls.
+   */
+  remoteBackendFor?: (hostId: string) => SessionBackend | undefined;
   /** Environment services (clipboard/open/reveal) for the bound platform. */
   services: ShellServices;
   platform: ShellPlatform;
@@ -199,7 +208,7 @@ interface RailSlot {
   entry?: RailEntry;
 }
 
-export function ShellApp({ backend, services, platform, fileReader, tasksWsUrl }: ShellAppProps) {
+export function ShellApp({ backend, remoteBackendFor, services, platform, fileReader, tasksWsUrl }: ShellAppProps) {
   useEffect(() => perfMark('app_mounted'), []);
   useEffect(() => {
     // Load Monaco in the background once startup has settled, so it never
@@ -238,6 +247,7 @@ export function ShellApp({ backend, services, platform, fileReader, tasksWsUrl }
         <ErrorBoundary kind="app" scope="axn-term">
           <ShellAppInner
             backend={backend}
+            remoteBackendFor={remoteBackendFor}
             services={services}
             platform={platform}
             fileReader={fileReader}
@@ -256,7 +266,7 @@ function resolveAnySessionId(): string | null {
   return liveSessionResolver?.() ?? null;
 }
 
-function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: ShellAppProps) {
+function ShellAppInner({ backend, remoteBackendFor, services, platform, fileReader, tasksWsUrl }: ShellAppProps) {
   const windowId = platform.window?.id ?? 'main';
   // Set when another window opened this one to tear a session off into it.
   const bootIntent = platform.window?.bootIntent ?? null;
@@ -704,6 +714,43 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
   const selectedSessionRef = useRef(selectedSession);
   const pluginTabsRef = useRef(pluginTabs);
   const pluginDataRef = useRef(pluginData);
+
+  // Remote sessions: when the app binds a RoutingBackend, every PTY call
+  // routes through its resolver — a PTY id maps to its owning session, and
+  // `session.remote` maps to the paired host's backend via remoteBackendFor
+  // (or a dead-end backend printing a hint when the pairing is gone —
+  // never a silent local shell under a remote-labelled session). Sub-shell
+  // tabs ride along because their ids appear in session.editors.
+  useEffect(() => {
+    if (!(backend instanceof RoutingBackend)) return;
+    // One defunct backend per host — a fresh one per call would strand the
+    // onOutput listener on a different instance than createSession, so the
+    // hint line would never reach the terminal.
+    const defunct = new Map<string, SessionBackend>();
+    backend.resolve = (ptyId) => {
+      const s = sessionsRef.current.find(
+        (x) =>
+          x.id === ptyId ||
+          x.mainPtyId === ptyId ||
+          (x.editors ?? []).some((e) => e.id === ptyId),
+      );
+      if (!s?.remote) return undefined;
+      const live = remoteBackendFor?.(s.remote.hostId);
+      if (live) return live;
+      let dead = defunct.get(s.remote.hostId);
+      if (!dead) {
+        const label = s.remote.name || s.remote.hostId || 'a paired host';
+        dead = defunctBackend(
+          `\x1b[33mremote host '${label}' is not paired — this session cannot attach\x1b[0m`,
+        );
+        defunct.set(s.remote.hostId, dead);
+      }
+      return dead;
+    };
+    return () => {
+      backend.resolve = undefined;
+    };
+  }, [backend, remoteBackendFor]);
   const activePluginViewRef = useRef(activePluginView);
   // handleSelectSession is declared further down; sandboxRuntime delegates
   // through this ref so the wiring effect can run earlier.
@@ -875,7 +922,14 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
       cwd?: string,
       name?: string,
       background?: boolean,
-      opts?: { mainView?: SessionMainView; acpCommand?: string[]; shell?: string },
+      opts?: {
+        mainView?: SessionMainView;
+        acpCommand?: string[];
+        shell?: string;
+        /** Open on a paired remote host instead of this machine — `true`
+         *  picks the roster's first, a hostId selects it. */
+        remote?: boolean | string;
+      },
     ) => {
       if (!background) setActivePluginView(null);
       const ws = [workspaceId, selectedWorkspaceIdRef.current, workspacesRef.current[0]?.id]
@@ -886,10 +940,32 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
         ws?.acpAgent?.split(/\s+/).filter(Boolean) ??
         settings.sessionDefaults?.acpAgent?.split(/\s+/).filter(Boolean);
       const mainView = opts?.mainView ?? ws?.mainView ?? settings.sessionDefaults?.mainView;
+      // `remote: true` opens on the roster's first host; a hostId selects it.
+      // An unresolved request keeps its remote marking (with an empty
+      // hostId) so the session renders the "not paired" hint — never a
+      // silent local shell under a remote request.
+      // In a mirrored model the authority already runs on the host —
+      // a remote marking would fork a separate host PTY per client.
+      const remote = opts?.remote && !platform.remoteMirroring
+        ? (() => {
+            // `self` entries (publish-while-hosting) stay out — a remote
+            // session onto your own sidecar spawns a shell this window
+            // never sees.
+            const roster = pairedDevices(settings).filter((d) => !d.self);
+            const device =
+              typeof opts.remote === 'string'
+                ? roster.find((d) => d.hostId === opts.remote)
+                : roster[0];
+            return device
+              ? { hostId: device.hostId, name: device.name }
+              : { hostId: '', name: undefined };
+          })()
+        : undefined;
       const id = addSession(workspaceId, cwd, name, background, {
         mainView: mainView && (mainView !== 'agent' || agent?.length) ? mainView : undefined,
         acpCommand: opts?.acpCommand ?? agent,
         shell: opts?.shell,
+        remote,
       });
       // Opening a session navigates to it — like a panel click it becomes
       // the only selection, otherwise a live broadcast set would leave it
@@ -991,6 +1067,10 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
         appState: pluginData[settingsKey],
         updateAppState: (patch) => mergePluginData(settingsKey, patch),
         sessions,
+        openSession: (opts) =>
+          openSession(opts?.workspaceId, opts?.cwd, opts?.name, undefined, {
+            remote: opts?.remote,
+          }),
         sessionApi: (sessionId) => {
           const s = sessionsRef.current.find((x) => x.id === sessionId);
           return s ? buildPluginApi(s, plugin) : undefined;
@@ -1006,6 +1086,7 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
       railDetailIds,
       mergePluginData,
       buildPluginApi,
+      openSession,
     ],
   );
 
@@ -1747,6 +1828,14 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
     pluginSettingsOf: (plugin) =>
       pluginSettingsRef.current[(plugin.settingsKey ?? plugin.id) as keyof typeof pluginSettings],
     openSession,
+    pairedHost: (nameOrId) => {
+      const roster = pairedDevices(settingsRef.current).filter((d) => !d.self);
+      return nameOrId
+        ? roster.find(
+            (d) => d.hostId === nameOrId || d.name?.toLowerCase() === nameOrId.toLowerCase(),
+          )
+        : roster[0];
+    },
     openSubShell,
     openAcpTab,
     addWorkspace,
@@ -1854,7 +1943,11 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
       if (!session) return undefined;
       const handle = acquirePty(backend, ptyId, () =>
         backend.createSession(ptyId, {
-          shell: session.shell?.trim() || settings.defaultShell?.trim() || undefined,
+          // Remote sessions get the HOST's default shell — a local path
+          // (e.g. this mac's defaultShell) is meaningless there.
+          shell: session.remote
+            ? session.shell?.trim() || undefined
+            : session.shell?.trim() || settings.defaultShell?.trim() || undefined,
           cwd: session.cwd,
           // No view exists to fit — the backend default size; a mounted
           // view's post-spawn resize corrects it once it attaches.
@@ -3617,6 +3710,10 @@ function ShellAppInner({ backend, services, platform, fileReader, tasksWsUrl }: 
                     workspaces,
                     selectedSessionId,
                     selectSession: handleSelectSession,
+                    openSession: (opts) =>
+                      openSession(opts?.workspaceId, opts?.cwd, opts?.name, undefined, {
+                        remote: opts?.remote,
+                      }),
                     sessionApi: (sessionId) => {
                       const s = sessionsRef.current.find((x) => x.id === sessionId);
                       return s ? buildPluginApi(s, viewPlugin) : undefined;

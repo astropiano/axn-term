@@ -130,13 +130,26 @@ export const HubUnreachable: Story = {
   ),
 };
 
+/** Android first-run: two equal ways in — local shell or pairing. */
+export const AppPickMode: Story = {
+  args: { children: null },
+  render: () => (
+    <Phone>
+      <ConnectScreen onPaired={noop} onLocal={noop} native discover={async () => []} />
+    </Phone>
+  ),
+};
+
+/** The connect path reached from the picker — back link top-left. */
 export const AppConnect: Story = {
   args: { children: null },
   render: () => (
     <Phone>
       <ConnectScreen
         onPaired={noop}
+        onLocal={noop}
         native
+        initialMode="connect"
         discover={async () => [
           { server: 'https://fedora.local:18092/gw', serverId: 'srv', desktopId: 'host-1', name: 'fedora' },
           { server: 'https://192.168.1.50:18092/gw', serverId: 'srv2', desktopId: 'host-2', name: 'studio-mac' },
@@ -150,7 +163,7 @@ export const AppConnectNothingFound: Story = {
   args: { children: null },
   render: () => (
     <Phone>
-      <ConnectScreen onPaired={noop} native discover={async () => []} />
+      <ConnectScreen onPaired={noop} onLocal={noop} native initialMode="connect" discover={async () => []} />
     </Phone>
   ),
 };

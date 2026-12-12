@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ShellApp } from '@axn-term/shell-ui';
-import type { FileReader } from '@axn-term/session-backend';
-import { browserServices, WsBackend, wsTarget } from '@axn-term/session-backend';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ShellApp, pairedDevices } from '@axn-term/shell-ui';
+import type { FileReader, SessionBackend } from '@axn-term/session-backend';
+import { browserServices, RoutingBackend, WsBackend, wsTarget } from '@axn-term/session-backend';
 import { RemoteBackend, createMirrorStateStore, listRemoteSessions } from '@axn-term/session-backend/remote';
 import { KeycloakProvider, useKeycloak } from './KeycloakContext';
 import { ConnectionGate } from './ConnectionGate';
@@ -9,6 +9,8 @@ import { RemoteWaiting } from './RemoteWaiting';
 import { LoginScreen } from './LoginScreen';
 import { browserPlatform } from './platform';
 import { serverConfig } from './serverConfig';
+import { hasLocalShell, localBackend } from '../mobile/localPty';
+import { ensurePinRegistered, isNative, pinnedFetch, PinnedSocket } from '../mobile/native';
 
 // Server addresses come from the server's discovery document (or the
 // VITE_* build env as fallback) — see serverConfig.ts.
@@ -43,13 +45,42 @@ function AppContent() {
   // mirrored desktop session (gateway /remote/sessions), this device is a
   // remote viewer — otherwise it rides the cloud hub. `?remote` remains
   // the explicit deep-link for tests and pinning.
+  // Pinned transport for the embedded hub: the sidecar's self-signed cert
+  // can't verify in the WebView — fetch and the hub socket ride the native
+  // PinnedTransport once the roster's SPKI pin is registered.
+  const embeddedPinned = useMemo(() => {
+    if (!config.embedded || !isNative || !remoteHubUrl) return undefined;
+    try {
+      const host = new URL(remoteHubUrl).host;
+      const dev = pairedDevices(
+        JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as {
+          remoteDevice?: { url?: string; spki?: string };
+          remoteDevices?: { url?: string; spki?: string }[];
+        },
+      ).find((d) => {
+        try {
+          return !!d.url && new URL(d.url).host === host;
+        } catch {
+          return false;
+        }
+      });
+      return dev?.spki && dev.url ? { url: dev.url, spki: dev.spki } : undefined;
+    } catch {
+      return undefined;
+    }
+  }, []);
+
   const [mirrorDiscovered, setMirrorDiscovered] = useState(false);
   useEffect(() => {
+    // Embedded pairing mirrors too: a paired host that publishes an
+    // authority session turns this device into a synced viewer — same
+    // workspaces, same sessions. A bare sidecar with no publisher just
+    // yields an empty list and the embedded /ws model stays.
     if (!authenticated || mirrorModeParam || mirrorDiscovered || !remoteHubUrl)
       return;
     let alive = true;
     void updateToken(30)
-      .then((t) => listRemoteSessions(remoteHubUrl, t))
+      .then((t) => listRemoteSessions(remoteHubUrl, t, embeddedPinned ? pinnedFetch : undefined))
       .then((s) => {
         if (alive && s.length) setMirrorDiscovered(true);
       })
@@ -57,7 +88,7 @@ function AppContent() {
     return () => {
       alive = false;
     };
-  }, [authenticated, mirrorDiscovered, updateToken]);
+  }, [authenticated, mirrorDiscovered, updateToken, embeddedPinned]);
   const mirrorMode = remoteOnly || mirrorModeParam || mirrorDiscovered;
 
   // Mirror mode wins when a remote session id is present: attach to the
@@ -66,6 +97,9 @@ function AppContent() {
   // the cloud hub — that endpoint creates container PTYs, which is
   // exactly the wrong thing for a viewer.
   const hubUrl = mirrorMode ? remoteHubUrl : cloudUrl;
+  // Android has a real local shell — sessions default to on-device PTYs;
+  // a paired host is a *remote* (--remote / the host card) on its /ws.
+  const local = useMemo(() => (hasLocalShell ? localBackend() : null), []);
   const backend = useMemo(
     () =>
       hubUrl
@@ -80,13 +114,106 @@ function AppContent() {
             getToken: () => updateToken(30),
             // The gateway proxies raw WS only — no negotiate POST.
             webSocketOnly: true,
+            ...(embeddedPinned
+              ? {
+                  fetchImpl: pinnedFetch,
+                  webSocketImpl: (u: string, p?: string[]) =>
+                    new PinnedSocket(
+                      u,
+                      p,
+                      ensurePinRegistered(embeddedPinned.url, embeddedPinned.spki),
+                    ) as unknown as WebSocket,
+                }
+              : {}),
           })
-        : new WsBackend({
-            url: wsUrlBase ?? '',
-            getToken: () => updateToken(30),
-          }),
-    [hubUrl, updateToken],
+        : local
+          ? new RoutingBackend(local)
+          : new WsBackend({
+              url: wsUrlBase ?? '',
+              getToken: () => updateToken(30),
+            }),
+    [hubUrl, updateToken, local],
   );
+  // Session PTYs bound to the paired host's /ws — same model as the
+  // desktop: one cached WsBackend per host id, keyed by remoteDevice.
+  const remoteBackendsRef = useRef(new Map<string, { backend: WsBackend; url: string }>());
+  // Session-channel health per host — the Remote panel's second chip.
+  const channelCbsRef = useRef(new Set<() => void>());
+  const notifyChannels = useCallback(() => {
+    for (const cb of channelCbsRef.current) cb();
+  }, []);
+  const remoteChannels = useMemo(
+    () => ({
+      get: (hostId: string) => remoteBackendsRef.current.get(hostId)?.backend.connStates(),
+      subscribe: (cb: () => void) => {
+        const cbs = channelCbsRef.current;
+        cbs.add(cb);
+        return () => cbs.delete(cb);
+      },
+    }),
+    [],
+  );
+  const remoteBackendFor = useCallback(
+    (hostId: string): SessionBackend | undefined => {
+      let dev: { hostId?: string; url?: string; spki?: string } | undefined;
+      try {
+        dev = pairedDevices(
+          JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as {
+            remoteDevice?: { hostId?: string; url?: string; spki?: string };
+            remoteDevices?: { hostId?: string; url?: string; spki?: string }[];
+          },
+        ).find((d) => d.hostId === hostId);
+      } catch {
+        dev = undefined;
+      }
+      if (!dev?.hostId || !dev.url) {
+        // Forgotten host — evict a stale backend so its fan-in dies with it.
+        const stale = remoteBackendsRef.current.get(hostId);
+        if (stale) {
+          remoteBackendsRef.current.delete(hostId);
+          if (backend instanceof RoutingBackend) backend.removeRemote(stale.backend);
+        }
+        return undefined;
+      }
+      let entry = remoteBackendsRef.current.get(hostId);
+      // A re-paired or re-resolved host moves address — rebuild.
+      if (entry && entry.url !== dev.url) {
+        remoteBackendsRef.current.delete(hostId);
+        if (backend instanceof RoutingBackend) backend.removeRemote(entry.backend);
+        entry = undefined;
+      }
+      if (!entry) {
+        // On Android the WebView can't do pinned TLS — remote sockets ride
+        // the native PinnedTransport once the pin is registered.
+        const pinned = isNative && !!dev.spki;
+        const url = dev.url;
+        const spki = dev.spki;
+        const created = new WsBackend({
+          // dev.url is an http(s) origin — the socket needs ws(s).
+          url: `${url.replace(/\/+$/, '').replace(/^http/, 'ws')}/ws`,
+          getToken: () => updateToken(30),
+          ...(pinned
+            ? {
+                socketFactory: (u: string, p?: string | string[]) =>
+                  new PinnedSocket(u, p, ensurePinRegistered(url, spki!)) as unknown as WebSocket,
+              }
+            : {}),
+        });
+        created.onConnChange(notifyChannels);
+        entry = { backend: created, url };
+        remoteBackendsRef.current.set(hostId, entry);
+        // Broadcasts (PTY exit, anyOutput, control commands) fan in only
+        // through the mux pool — like the desktop's remoteBackendFor.
+        if (backend instanceof RoutingBackend) backend.addRemote(created);
+      }
+      return entry.backend;
+    },
+    [updateToken, backend, notifyChannels],
+  );
+
+  // Stale-backend eviction happens lazily inside remoteBackendFor — the
+  // web settings blob is written outside the provider (seedRemoteDevice),
+  // so useSettings can't see roster changes here anyway.
   // A replaced RemoteBackend (discovery switched the hub) must drop its hub
   // connection and heartbeat. disconnect() leaves it lazily reusable, so the
   // StrictMode re-mount still works.
@@ -97,8 +224,27 @@ function AppContent() {
     [backend],
   );
 
+  // Hidden/backgrounded (phone pocketed, tab switched): release every
+  // viewport claim so the host's PTYs relax back to local geometry;
+  // resumeViewport re-asserts them when the page comes back.
+  useEffect(() => {
+    if (!(backend instanceof RemoteBackend)) return;
+    const onVis = () => backend.setViewportPaused(document.hidden);
+    document.addEventListener('visibilitychange', onVis);
+    onVis();
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [backend]);
+
   const platform = useMemo(() => {
-    const p = browserPlatform(username, logout);
+    const p = browserPlatform(
+      username,
+      logout,
+      authenticated === null ? undefined : authenticated ? 'signedIn' : 'signedOut',
+      login,
+    );
+    p.localShell = hasLocalShell;
+    p.remoteChannels = remoteChannels;
+    p.remoteMirroring = mirrorMode;
     if (backend instanceof RemoteBackend) {
       // The session list is the authority's model (desktop via /remote, or
       // the session host's AxnHostVm in hosted mode), not browser state —
@@ -122,7 +268,7 @@ function AppContent() {
       };
     }
     return p;
-  }, [username, logout, backend]);
+  }, [username, logout, login, backend, authenticated, remoteChannels, mirrorMode]);
 
   // Web fileReader routes through the owning session's WS connection.
   const fileReader = useCallback(
@@ -190,10 +336,12 @@ function AppContent() {
           getToken={tokenForStatus}
           onDesktopOnline={retryAttach}
           onSignOut={logout}
+          fetchImpl={embeddedPinned ? pinnedFetch : undefined}
         />
       ) : null}
       <ShellApp
         backend={backend}
+        remoteBackendFor={local ? remoteBackendFor : undefined}
         services={browserServices}
         platform={platform}
         fileReader={fileReader}

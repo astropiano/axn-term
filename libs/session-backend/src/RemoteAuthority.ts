@@ -58,6 +58,14 @@ export interface RemoteAuthorityOptions {
    * Local `setSharedState` writes do not re-fire it.
    */
   onSharedState?: (key: string, data: string | undefined) => void;
+  /**
+   * Allow remote clients to spawn PTYs (`createPty`). Off by default: a
+   * mirroring authority's model comes from the host's window state, and a
+   * remote-spawned PTY could never become a model entry — it only leaked
+   * into /ptys as a ghost session no device owns. One-shot `exec` spawns
+   * (a `cmd`) stay allowed but unpublished — they are stream-only.
+   */
+  remoteSpawn?: boolean;
 }
 
 type PtyStatus = 'running' | 'exited';
@@ -185,12 +193,20 @@ export class RemoteAuthority {
     this.startRetryDelay = 3000;
     this.authority = authority;
 
-    this.defaultShell = (await this.opts.backend.getDefaultShell?.()) ?? '/bin/sh';
-
+    // Subscribe before ANY further await — a fast authority_replaced (a
+    // stale duplicate instance winning the attach race, then disconnecting
+    // itself) can arrive in microseconds; the client lib closes a replaced
+    // transport without emitting 'closed', so the onError channel is the
+    // only signal — an empty listener set drops it and leaves the session
+    // authority-less with an empty replica while we read 'connected'.
     authority.onInvoke((invoke) => this.handleInvoke(invoke.path, invoke.args));
     authority.onStreamRequest((req) => this.handleStreamRequest(req.stream));
     authority.onStream((s) => this.onStreamAnnounced(s));
     authority.onReady(() => this.publishSnapshot());
+    authority.onError((e) => {
+      if (e.body?.code === 'authority_replaced' && this.started && this.authority === authority)
+        void this.reconnect();
+    });
     this.subscribeBackendExit();
 
     // The connection's token was baked into the URL at connect() time and
@@ -220,6 +236,20 @@ export class RemoteAuthority {
         }, 12000);
       }
     });
+
+    this.defaultShell = (await this.opts.backend.getDefaultShell?.()) ?? '/bin/sh';
+
+    // The replace can land while connect() was still resolving — before any
+    // listener existed — and the lib intentionalClose's the transport while
+    // _state stays 'ready', so publishes drop silently on a dead conn
+    // forever. Reconcile against the actual transport state; the field is
+    // lib-internal (TS-private, runtime-readable) — if it changes shape the
+    // check degrades to the old behaviour, it never misfires.
+    const conn = (authority as unknown as { conn?: { state?: string } }).conn;
+    if (conn && conn.state !== 'Connected') {
+      void this.reconnect();
+      return;
+    }
 
     // 'ready' fired inside connect() — before our subscription landed — so
     // seed the console state here; without this it sits at 'idle' forever
@@ -292,6 +322,7 @@ export class RemoteAuthority {
     if (this.reconnecting) return;
     this.reconnecting = true;
     try {
+      this.emitState('reconnecting');
       for (let i = 0; this.started; i++) {
         await new Promise((r) => setTimeout(r, Math.min(500 * 2 ** Math.min(i, 5), 15000)));
         if (!this.started) return;
@@ -378,7 +409,7 @@ export class RemoteAuthority {
       hostname: hostname(),
       defaultCwd: '/',
       defaultShell: this.defaultShell,
-      ptys: [...this.ptys.values()].map(publicEntry),
+      ptys: [...this.ptys.values()].filter((e) => !e.remote).map(publicEntry),
       workspaces: this.workspaceEntries(),
       viewportClaims,
       pluginStates: [...this.pluginStates].map(([key, data]) => ({ key, data })),
@@ -432,7 +463,9 @@ export class RemoteAuthority {
   private patchPtys(): void {
     // Whole-array replace — the set is small and the diff bookkeeping of
     // index-addressed ops buys nothing here.
-    this.patchReplace('/ptys', [...this.ptys.values()].map(publicEntry));
+    // remote-spawned entries are stream-only — never published, so the
+    // shared model mirrors the host's sessions and nothing else.
+    this.patchReplace('/ptys', [...this.ptys.values()].filter((e) => !e.remote).map(publicEntry));
     this.refreshConsole();
   }
 
@@ -535,17 +568,22 @@ export class RemoteAuthority {
     let rosterChanged = false;
     for (const [viewer, v] of this.viewers) {
       if (v.lastSeen >= cutoff) continue;
-      let streaming = false;
-      for (const ref of this.streamViewers.values()) {
-        if (ref.viewer === viewer) { streaming = true; break; }
-      }
-      if (streaming) continue;
+      // Claims pin the effective viewport — they expire on a stale
+      // heartbeat no matter what. A lingering stream proves output
+      // subscription, not an active viewport: a dead client whose socket
+      // the server hasn't reaped yet must not keep the host's PTY pinned
+      // at its geometry forever.
       for (const [id, m] of this.claims) {
         if (!m.delete(viewer)) continue;
         if (!m.size) this.claims.delete(id);
         this.applyEffectiveSize(id);
         claimsChanged = true;
       }
+      let streaming = false;
+      for (const ref of this.streamViewers.values()) {
+        if (ref.viewer === viewer) { streaming = true; break; }
+      }
+      if (streaming) continue;
       this.viewers.delete(viewer);
       rosterChanged = true;
     }
@@ -894,6 +932,11 @@ export class RemoteAuthority {
     cwd?: string,
   ): Promise<Record<string, unknown>> {
     if (this.ptys.has(id)) return { ok: true, spawned: false, id };
+    if (cmd === undefined && !this.opts.remoteSpawn) {
+      // Mirroring means mirroring — a remote interactive spawn could never
+      // land in the host's model; reject instead of inventing a ghost.
+      return { ok: false, error: 'mirrored host — sessions are created in the shared model' };
+    }
     const backend = this.opts.backend;
     try {
       // One-shot commands spawn as detached sub-shell PTYs; interactive

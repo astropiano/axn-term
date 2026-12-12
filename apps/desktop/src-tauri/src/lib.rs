@@ -6,6 +6,7 @@ mod devhmr;
 mod exec;
 mod files;
 mod git;
+mod host;
 mod logfile;
 mod perf_trace;
 mod persist;
@@ -67,6 +68,9 @@ pub(crate) struct AppState {
     /// Last remoteAuth snapshot the frontend reported — only read by the
     /// remote-control `GET /remote-auth` endpoint.
     pub(crate) remote_auth: Mutex<Option<String>>,
+    /// Last publish-authority snapshot the frontend reported — read by
+    /// `GET /remote-publish`.
+    pub(crate) remote_publish: Mutex<Option<String>>,
     /// Per-webview output channels (`attach_output`), keyed by label. Every
     /// window receives every session's output, as with a broadcast event.
     pub(crate) output_channels: OutputChannels,
@@ -74,6 +78,8 @@ pub(crate) struct AppState {
     /// `~/.axn-term/state.json` — in-memory so the dev app never touches
     /// the real app's state (a page reload still finds it).
     pub(crate) mem_shell_state: Mutex<persist::ShellState>,
+    /// The standalone host sidecar ("Share this device").
+    pub(crate) host: std::sync::Arc<host::HostChild>,
 }
 
 pub(crate) type OutputChannels = Arc<Mutex<HashMap<String, OutputSink>>>;
@@ -97,8 +103,10 @@ impl AppState {
             window_counter: AtomicU64::new(0),
             capture_output,
             remote_auth: Mutex::new(None),
+            remote_publish: Mutex::new(None),
             output_channels: Arc::default(),
             mem_shell_state: Mutex::new(persist::ShellState::default()),
+            host: std::sync::Arc::new(host::HostChild::new()),
         }
     }
 }
@@ -464,6 +472,7 @@ pub fn run() {
             files::save_dropped_file,
             persist::secure_get,
             remote::remote_auth_report,
+            remote::remote_publish_report,
             remote::remote_fetch,
             announce::remote_announce,
             persist::secure_set,
@@ -477,6 +486,10 @@ pub fn run() {
             devhmr::dev_hmr_free_port,
             devhmr::dev_hmr_install,
             devhmr::dev_hmr_open_main,
+            host::host_start,
+            host::host_stop,
+            host::host_status,
+            host::host_admin_token,
             perf_trace::perf_mark,
             acp::acp_spawn,
             acp::acp_write,
@@ -530,6 +543,9 @@ pub fn run() {
                 if let Some(state) = app_handle.try_state::<devhmr::DevHmrState>() {
                     devhmr::stop_vite(&state);
                 }
+                // The host sidecar must not outlive the app either — an
+                // orphaned process would keep serving /ws and /pair.
+                host::host_stop(app_handle.state::<AppState>());
             }
         });
 }

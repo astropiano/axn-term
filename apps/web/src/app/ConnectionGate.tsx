@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { pinnedFetch } from '../mobile/native';
 
 /**
  * Startup reachability gate: browsers report self-signed-certificate
@@ -27,7 +28,9 @@ async function reachable(url: string, timeoutMs = 5000): Promise<boolean> {
     // no-cors: the gateway doesn't emit CORS headers and doesn't need to —
     // WebSocket has no same-origin rule. An opaque response means the
     // endpoint is reachable; cert errors and dead hosts still reject.
-    await fetch(probeUrl(url), { signal: ctrl.signal, cache: 'no-store', mode: 'no-cors' });
+    // pinnedFetch: on native, a paired self-signed https origin goes
+    // through the SPKI-pinned plugin instead of the untrusting WebView.
+    await pinnedFetch(probeUrl(url), { signal: ctrl.signal, cache: 'no-store', mode: 'no-cors' });
     clearTimeout(timer);
     return true;
   } catch {

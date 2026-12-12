@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flows>
+  <flow name="axn-term - remote autostart: hosting off → enabled → pair → mirror survives restart">
+    <description>
+      End-to-end "Start hosting automatically" through the REAL desktop
+      app, three phases:
+
+        Phase A — feature OFF (fresh state): boot shows the sidecar down
+        and publish idle (no phantom "publish failed"), a manual "Start
+        hosting" self-pairs and publishes, and a paired viewer (the
+        phone-equivalent: pair-issue → /pair → RamphastosSession attach)
+        mirrors the app's workspaces + PTYs.
+
+        Phase B — restart still OFF: the persisted self-axis points at a
+        dead sidecar — the authority must stay idle, not paint a phantom
+        publish failure.
+
+        Phase C — hostAutoStart enabled + restart: the sidecar comes up
+        by itself (new port), ensureSidecarPublish repoints axis/roster
+        to the live endpoint, publish resumes, and the mirror is live
+        for a freshly paired viewer.
+
+      Prerequisite: dotnet build apps/host (AXN_HOST_DLL below) and a
+      tauri-built binary (pnpm build:desktop) — plain cargo builds load
+      the vite dev URL and never start a session.
+    </description>
+    <setup>
+      <env>
+        <var name="AXN_TERM_BINARY" value="target/release/axn-term" />
+        <var name="AXN_TERM_TEST_VARIANT" value="shell" />
+        <var name="AXN_HOST_DLL" value="apps/host/bin/Debug/net10.0/AxnTerm.Host.dll" />
+      </env>
+    </setup>
+    <steps>
+      <step adapter="axn-term" action="prepare" description="Temp state dir + remote-control port/token" >
+        <assert that="contains" value="state dir prepared" description="The test harness is ready" />
+      </step>
+      <step adapter="axn-term" action="start" description="Launch the real axn-term — hosting off, nothing persisted" >
+        <assert that="contains" value="app started" description="The app started" />
+      </step>
+
+      <!-- Phase A: feature off -->
+      <step adapter="axn-term" action="hostStatus" expect="stopped"
+            description="Boot with hosting off — sidecar must stay down" >
+        <assert that="contains" value="host status stopped" description="No auto-start without the setting" />
+      </step>
+      <step adapter="axn-term" action="remotePublish" expect="idle"
+            description="Nothing configured — publish never attempted" >
+        <assert that="contains" value="remote publish idle" description="Authority idle, not failed" />
+      </step>
+      <step adapter="axn-term" action="hostSidecarStart"
+            description="Manual 'Start hosting' — same path the button runs (wrapper seam)" >
+        <assert that="contains" value="host sidecar up" description="Sidecar serves /.well-known/axn-term" />
+      </step>
+      <step adapter="axn-term" action="remotePublish" expect="connected"
+            description="ensureSidecarPublish self-pairs and the authority connects" >
+        <assert that="contains" value="remote publish connected" description="Publishing to the own sidecar" />
+      </step>
+      <step adapter="axn-term" action="hostModelSync"
+            description="The 'phone': pair-issue + /pair + attach — mirrored model must equal the app's" >
+        <assert that="contains" value="mirrored model in sync" description="Viewer sees same workspaces + ptys" />
+      </step>
+
+      <!-- Phase B: restart with hosting off — phantom-publish regression -->
+      <step adapter="axn-term" action="close" description="Quit — sidecar dies with the app" >
+        <assert that="contains" value="app closed" description="The app closed" />
+      </step>
+      <step adapter="axn-term" action="start" description="Reboot — self-axis persisted, sidecar dead, autostart off" >
+        <assert that="contains" value="app started" description="The app restarted" />
+      </step>
+      <step adapter="axn-term" action="hostStatus" expect="stopped"
+            description="No auto-start — the setting is still off" >
+        <assert that="contains" value="host status stopped" description="Sidecar stays down" />
+      </step>
+      <step adapter="axn-term" action="remotePublish" expect="idle"
+            description="Persisted self-axis + dead sidecar — no phantom 'publish failed'" >
+        <assert that="contains" value="remote publish idle" description="Self-axis gated on hosting state" />
+      </step>
+
+      <!-- Phase C: enable autostart, restart -->
+      <step adapter="axn-term" action="hostAutoStart" value="true"
+            description="Enable 'Start hosting automatically' in config.yaml" >
+        <assert that="contains" value="hostAutoStart: true" description="Setting persisted" />
+      </step>
+      <step adapter="axn-term" action="close" description="Quit again" >
+        <assert that="contains" value="app closed" description="The app closed" />
+      </step>
+      <step adapter="axn-term" action="start" description="Reboot — autostart should raise the sidecar" >
+        <assert that="contains" value="app started" description="The app restarted" />
+      </step>
+      <step adapter="axn-term" action="hostStatus" expect="running"
+            description="Sidecar came up by itself — no manual start" >
+        <assert that="contains" value="host status running" description="Auto-start worked" />
+      </step>
+      <step adapter="axn-term" action="remotePublish" expect="connected"
+            description="Axis repointed to the live endpoint, publish resumed" >
+        <assert that="contains" value="remote publish connected" description="Publishing resumed after restart" />
+      </step>
+      <step adapter="axn-term" action="hostModelSync"
+            description="Fresh viewer pair — the mirror is live again on the new port" >
+        <assert that="contains" value="mirrored model in sync" description="Mirror works after restart" />
+      </step>
+      <step adapter="axn-term" action="close" description="Close axn-term" >
+        <assert that="contains" value="app closed" description="The app closed" />
+      </step>
+    </steps>
+  </flow>
+</flows>

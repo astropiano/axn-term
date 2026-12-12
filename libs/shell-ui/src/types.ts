@@ -332,6 +332,14 @@ export interface ShellSession {
    */
   shell?: string;
   /**
+   * Remote session — its PTYs live on the paired embedded host `hostId`
+   * (settings.remoteDevices). The session layer resolves this through the
+   * routing backend, so every backend call for its PTY ids hits that
+   * host's `/ws`; `name` is the paired host's display name for cards and
+   * fallbacks when the pairing is gone.
+   */
+  remote?: { hostId: string; name?: string };
+  /**
    * Id of the plugin whose `agentInput` agent is running in the session —
    * set from the foreground process or the terminal title. Runtime only.
    */

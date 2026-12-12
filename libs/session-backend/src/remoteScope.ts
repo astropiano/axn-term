@@ -54,9 +54,10 @@ export interface RemoteSessionInfo {
 export async function listRemoteSessions(
   url: string,
   token: string | undefined,
+  fetchImpl: typeof fetch = fetch,
 ): Promise<RemoteSessionInfo[]> {
   const http = url.replace(/^ws/, 'http').replace(/\/+$/, '');
-  const res = await fetch(`${http}/sessions`, {
+  const res = await fetchImpl(`${http}/sessions`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     signal: AbortSignal.timeout(5_000),
   });

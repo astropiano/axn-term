@@ -11,20 +11,33 @@ import {
   useWindowIds,
   windowRank,
   remoteSessionName,
+  pairedDevices,
   resyncScrollPositions,
   isMac,
 } from '@axn-term/shell-ui';
 import { tauriBackend, tauriServices, tauriFileReader } from '@axn-term/session-backend/tauri';
+import { RoutingBackend, WsBackend } from '@axn-term/session-backend';
 import type { RemoteAuthority } from '@axn-term/session-backend/remote';
 import { desktopPlatform } from './platform';
 import { DevHmrWindow } from './DevHmr';
 import { authorityStatus, createRemoteAuthority, withAuthorityReflect } from './remoteAuthority';
-import { announce, refreshServer } from './remoteServer';
+import { announce, ensureSidecarPublish, isSelfAxis, refreshServer } from './remoteServer';
+import { sidecarRun } from './hostServer';
 
 // Publish status is shown even while nothing publishes (not signed in,
 // no server) — that is exactly when the user needs to see why.
 desktopPlatform.remoteAuthorityStatus = authorityStatus;
-import { listen } from '@tauri-apps/api/event';
+// Mirror it into Rust state so the remote-control GET /remote-publish
+// endpoint can assert it in flow tests. Invoke rejections (e.g. a missing
+// capability) are invisible otherwise — surface them on the log feed.
+authorityStatus.subscribe(() => {
+  void invoke('remote_publish_report', {
+    snapshot: JSON.stringify(authorityStatus.get()),
+  }).catch((e) => {
+    emit('log', { level: 'error', target: 'remote', message: `publish report failed: ${e}` }).catch(() => {});
+  });
+});
+import { emit, listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
 // macOS Preferences… opens this app in a second native window with
@@ -239,14 +252,22 @@ export default function App() {
   // (a static dev token still publishes right away).
   const awaitingSignIn =
     Boolean(settings.remoteAuthIssuer) &&
+    // Paired hosts need no OIDC sign-in — the keychain refresh token is
+    // the session, and getAccessToken() mints JWTs from it directly.
+    pairedDevices(settings).length === 0 &&
     !settings.remoteAuthorityToken &&
     Boolean(desktopPlatform.remoteAuth) &&
     remoteAuthState !== 'signedIn';
 
+  // Is the publish axis this device's own sidecar? It only exists while
+  // hosting runs — connecting to it before that paints a phantom
+  // "publish failed" on a cold start. sidecarRun flips on start/stop.
+  const hosting = useSyncExternalStore(sidecarRun.subscribe, sidecarRun.get);
+  const selfAxis = isSelfAxis(settings, settings.remoteAuthorityUrl);
   useEffect(() => {
     const hubConfigured = Boolean(
       settings.remoteAuthorityUrl || import.meta.env.VITE_REMOTE_AUTHORITY_URL,
-    );
+    ) && !(selfAxis && !hosting);
     if (settings.remoteEnabled === false || !hubConfigured) {
       setAuthority(undefined);
       authorityStatus.set('idle');
@@ -289,7 +310,34 @@ export default function App() {
     return () => {
       next?.stop().catch(() => {});
     };
-  }, [settings.remoteEnabled, settings.remoteAuthorityUrl, remoteSession, settings.remoteAuthorityToken, remoteAuthState, awaitingSignIn]);
+    // remoteAuthState is deliberately NOT a dep: nothing in this effect
+    // reads it — awaitingSignIn already re-fires on the sign-in gate
+    // boundary. The flip used to tear down a mid-connect() authority, and
+    // its in-flight hello won the server-side attach race, leaving the
+    // live conn authority-less with an empty replica.
+  }, [settings.remoteEnabled, settings.remoteAuthorityUrl, remoteSession, settings.remoteAuthorityToken, awaitingSignIn, hosting, selfAxis]);
+
+  // A sidecar already running when this window opens (second window, or a
+  // host that outlived the last run) still gets the publish wiring — and
+  // "Start hosting automatically" brings the sidecar back up so pairing
+  // and publish-to-sidecar resume across restarts. Deps: settings hydrate
+  // async (config.yaml lands after first mount), so the flag must re-fire
+  // the check or the setting is missed on a cold boot.
+  useEffect(() => {
+    const host = desktopPlatform.host;
+    const store = desktopPlatform.configStore;
+    if (!host) return;
+    void (async () => {
+      const s = await host.status().catch(() => null);
+      if (s?.state !== 'running' && settings.hostAutoStart && settings.remoteEnabled !== false) {
+        await host.start().catch(() => null);
+      }
+      sidecarRun.set(
+        (await host.status().catch(() => null))?.state === 'running',
+      );
+      if (store) await ensureSidecarPublish(host, store).catch(() => {});
+    })();
+  }, [settings.hostAutoStart]);
 
   // Local xterm resizes join the claim set instead of writing the PTY
   // size directly — a viewer's smaller claim still wins, so the mirrored
@@ -320,17 +368,94 @@ export default function App() {
       }),
     [],
   );
-  const platform = useMemo(
-    () => (authority ? withAuthorityReflect(authority, desktopPlatform) : desktopPlatform),
-    [authority],
+
+  // Per-session backend routing: local sessions hit the arbitrated local
+  // backend; sessions marked `session.remote` (opened on the paired host)
+  // route to a WsBackend against that host's /ws, authenticated with the
+  // device JWT. Identity is stable (ptyLifetime keys leases on it).
+  const routingBackend = useMemo(() => new RoutingBackend(arbitratedBackend), [arbitratedBackend]);
+  const remoteBackendsRef = useRef(new Map<string, { backend: WsBackend; url: string }>());
+  // Session-channel health per host — the Remote panel's second chip.
+  const channelCbsRef = useRef(new Set<() => void>());
+  const notifyChannels = useCallback(() => {
+    for (const cb of channelCbsRef.current) cb();
+  }, []);
+  const remoteChannels = useMemo(
+    () => ({
+      get: (hostId: string) => remoteBackendsRef.current.get(hostId)?.backend.connStates(),
+      subscribe: (cb: () => void) => {
+        const cbs = channelCbsRef.current;
+        cbs.add(cb);
+        return () => cbs.delete(cb);
+      },
+    }),
+    [],
   );
+  const platform = useMemo(() => {
+    const p = authority ? withAuthorityReflect(authority, desktopPlatform) : desktopPlatform;
+    p.remoteChannels = remoteChannels;
+    return p;
+  }, [authority, remoteChannels]);
+  const remoteBackendFor = useCallback(
+    (hostId: string) => {
+      const device = pairedDevices(remoteServerRef.current).find(
+        (d) => d.hostId === hostId,
+      );
+      if (!device) {
+        // Forgotten host — evict a stale backend so its fan-in dies with it.
+        const stale = remoteBackendsRef.current.get(hostId);
+        if (stale) {
+          remoteBackendsRef.current.delete(hostId);
+          routingBackend.removeRemote(stale.backend);
+        }
+        return undefined;
+      }
+      let entry = remoteBackendsRef.current.get(hostId);
+      // Prefer the endpoint that actually answered the last refresh —
+      // remoteAuth tracks reachability across the advertised alternates.
+      const url = desktopPlatform.remoteAuth?.resolvedDeviceUrl?.(hostId) ?? device.url;
+      // A re-paired or re-resolved host moves address — a cached backend
+      // would keep pointing at the old URL, so rebuild it.
+      if (entry && entry.url !== url) {
+        remoteBackendsRef.current.delete(hostId);
+        routingBackend.removeRemote(entry.backend);
+        entry = undefined;
+      }
+      if (!entry) {
+        const backend = new WsBackend({
+          url: `${url.replace(/^http/, 'ws')}/ws`,
+          getToken: () =>
+            desktopPlatform.remoteAuth?.getAccessToken?.(hostId).catch(() => undefined),
+        });
+        backend.onConnChange(notifyChannels);
+        entry = { backend, url };
+        remoteBackendsRef.current.set(hostId, entry);
+        routingBackend.addRemote(backend);
+      }
+      return entry.backend;
+    },
+    [routingBackend, notifyChannels],
+  );
+
+  // Forgotten hosts must leave the pool — a dead backend's fan-in would
+  // otherwise live on (and re-adding would double-subscribe).
+  useEffect(() => {
+    const roster = new Set(pairedDevices(settings).map((d) => d.hostId));
+    for (const [hostId, entry] of remoteBackendsRef.current) {
+      if (!roster.has(hostId)) {
+        remoteBackendsRef.current.delete(hostId);
+        routingBackend.removeRemote(entry.backend);
+      }
+    }
+  }, [settings, routingBackend]);
 
   if (isDevWindow) return <DevHmrWindow />;
   if (isSettingsWindow) return <SettingsWindow />;
 
   return (
     <ShellApp
-      backend={arbitratedBackend}
+      backend={routingBackend}
+      remoteBackendFor={remoteBackendFor}
       services={tauriServices}
       platform={platform}
       fileReader={fileReader}
