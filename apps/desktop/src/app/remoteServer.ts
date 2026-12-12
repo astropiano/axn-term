@@ -179,6 +179,12 @@ export async function refreshServer(
   const resolved = await resolveKnownServer(known, { fetchImpl: remoteFetch });
   if (!resolved.endpoint) return null;
   const next = settingsFor(resolved.server, resolved.endpoint);
+  // The own-sidecar axis is pinned to loopback (ensureSidecarPublish):
+  // a LAN endpoint reaches the same hub but the webview refuses ws:// to
+  // a non-loopback private address — repointing kills publish every tick.
+  if (pairedDevices(current).some((d) => d.self && d.hostId === known.id)) {
+    next.remoteAuthorityUrl = current.remoteAuthorityUrl;
+  }
   // Paired host: the endpoint's issuer field is the host origin, not an
   // OIDC realm — re-deriving it would gate the authority on a sign-in
   // that has no flow (the refresh token IS the sign-in).
@@ -210,9 +216,15 @@ const loadYamlSettings = async (configStore: YamlStore): Promise<Partial<AppSett
 const saveYamlSettings = (configStore: YamlStore, cur: Partial<AppSettings>, patch: Partial<AppSettings>) =>
   configStore.save(settingsToYaml({ ...cur, ...patch } as AppSettings));
 
-export const urlOrigin = (url: string): string | undefined => {
+/**
+ * host:port of a URL, scheme-normalized — the persisted axis is a ws(s)
+ * hub URL while roster endpoints are http(s), and both address the same
+ * sidecar, so origin's scheme-strict comparison never matches.
+ */
+const urlHostKey = (url: string | undefined): string | undefined => {
+  if (!url) return undefined;
   try {
-    return new URL(url).origin;
+    return new URL(url.replace(/^ws/, 'http')).host;
   } catch {
     return undefined;
   }
@@ -221,19 +233,18 @@ export const urlOrigin = (url: string): string | undefined => {
 /**
  * Does `url` point at this device's own sidecar? The self-pairing that
  * "publish while hosting" makes is flagged `self` in the roster — an
- * axis URL matching one of its origins is only meaningful while the
+ * axis URL matching one of its endpoints is only meaningful while the
  * sidecar runs.
  */
 export function isSelfAxis(
   settings: Pick<AppSettings, 'remoteDevice' | 'remoteDevices'>,
   url: string | undefined,
 ): boolean {
-  if (!url) return false;
+  const axis = urlHostKey(url);
+  if (!axis) return false;
   const self = pairedDevices(settings).find((d) => d.self);
   if (!self) return false;
-  const axis = urlOrigin(url);
-  if (!axis) return false;
-  return [self.url, ...(self.endpoints ?? [])].map(urlOrigin).includes(axis);
+  return [self.url, ...(self.endpoints ?? [])].map(urlHostKey).includes(axis);
 }
 
 /**
@@ -250,26 +261,48 @@ export async function ensureSidecarPublish(host: SidecarHost, configStore: YamlS
   const cur = await loadYamlSettings(configStore);
   const doc = await fetchServerDiscovery(status.url, { fetchImpl: remoteFetch }).catch(() => null);
   const self = doc?.id ? pairedDevices(cur).find((d) => d.hostId === doc.id) : undefined;
-  const selfOrigins = new Set(
+  const docGateways = (doc?.endpoints ?? []).map((e) => e.gateway);
+  const docHosts = new Set(
+    docGateways.map(urlHostKey).filter((o): o is string => Boolean(o)),
+  );
+  const selfHosts = new Set(
     (self ? [self.url, ...(self.endpoints ?? [])] : [])
-      .map(urlOrigin)
+      .map(urlHostKey)
       .filter((o): o is string => Boolean(o)),
   );
-  const axisIsSelf = Boolean(
-    cur.remoteAuthorityUrl && selfOrigins.has(urlOrigin(cur.remoteAuthorityUrl) ?? ''),
-  );
+  const axisHost = urlHostKey(cur.remoteAuthorityUrl);
+  // The axis belongs to this sidecar when it matches the live discovery
+  // doc or a stale self endpoint — the matching hostId already proves
+  // ownership, so a restart on a new port repoints rather than "protects"
+  // a dead address.
+  const axisIsSelf = Boolean(axisHost && (selfHosts.has(axisHost) || docHosts.has(axisHost)));
   const serverIsSelf = Boolean(doc?.id && cur.remoteServer?.id === doc.id);
   // A publish axis that isn't this sidecar's wins — never repoint it.
   if (cur.remoteEnabled === false || (cur.remoteAuthorityUrl && !axisIsSelf) || (cur.remoteServer && !serverIsSelf))
     return;
-  if (axisIsSelf) return; // already publishing to it
   if (self) {
-    // Self-pairing exists (host restart, second window) — only the axis.
+    // Self-pairing exists — normalize every self-facing entry from the
+    // live doc (axis, roster endpoints, the adopted "server" the pairing
+    // QR is built from). Write only on a real diff — a no-change save
+    // re-triggers the config watch and the authority reconnect loop.
+    const axisUrl = `${status.url}/remote`;
+    const devices = (cur.remoteDevices ?? []).map((d) =>
+      d.hostId === self.hostId ? { ...d, url: status.url!, endpoints: docGateways } : d,
+    );
+    const server = serverIsSelf && doc ? knownServerFrom(status.url!, doc) : cur.remoteServer;
+    const changed =
+      cur.remoteEnabled !== true ||
+      cur.remoteAuthorityUrl !== axisUrl ||
+      JSON.stringify(devices) !== JSON.stringify(cur.remoteDevices) ||
+      JSON.stringify(server) !== JSON.stringify(cur.remoteServer);
+    if (!changed) return;
     await saveYamlSettings(configStore, cur, {
       remoteEnabled: true,
-      remoteAuthorityUrl: `${self.url}/remote`,
+      remoteAuthorityUrl: axisUrl,
       remoteAuthIssuer: undefined,
       remoteAuthClientId: undefined,
+      remoteDevices: devices,
+      remoteServer: server,
     });
     return;
   }
@@ -305,9 +338,9 @@ export async function clearSidecarPublish(host: Pick<SidecarHost, 'status'>, con
   const doc = await fetchServerDiscovery(status.url, { fetchImpl: remoteFetch }).catch(() => null);
   const self = doc?.id ? pairedDevices(cur).find((d) => d.hostId === doc.id) : undefined;
   if (!self) return;
-  const axisOrigin = urlOrigin(cur.remoteAuthorityUrl);
+  const axisOrigin = urlHostKey(cur.remoteAuthorityUrl);
   const selfOrigins = new Set(
-    [self.url, ...(self.endpoints ?? [])].map(urlOrigin).filter((o): o is string => Boolean(o)),
+    [self.url, ...(self.endpoints ?? [])].map(urlHostKey).filter((o): o is string => Boolean(o)),
   );
   if (!axisOrigin || !selfOrigins.has(axisOrigin)) return;
   await saveYamlSettings(configStore, cur, {

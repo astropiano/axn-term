@@ -28,6 +28,11 @@ class FakeAuthority {
   onReady() {
     return () => {};
   }
+  errorCb?: (e: { body?: { code?: string } }) => void;
+  onError(cb: FakeAuthority['errorCb']) {
+    this.errorCb = cb;
+    return () => {};
+  }
   onStateChange() {
     return () => {};
   }
@@ -210,6 +215,48 @@ describe('RemoteAuthority', () => {
       const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend: fakeBackend() });
       await expect(a.start()).rejects.toThrow();
       await a.stop();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(connectMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reclaims the session when a stale duplicate authority replaces the live conn', async () => {
+    // Regression (empty mirror / authority_offline): an app effect re-run
+    // can spawn a second RemoteAuthority while the first's connect() is
+    // in flight; whichever hello lands last wins the session, so the
+    // stale instance can supersede the live conn — and the client lib
+    // closes a replaced transport without emitting 'closed'. The live
+    // instance must re-hello and reclaim, else the mirror sits
+    // authority-less with an empty replica for ~60s.
+    vi.useFakeTimers();
+    try {
+      connectMock.mockClear();
+      const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend: fakeBackend() });
+      await a.start();
+      const first = inner(a);
+      expect(connectMock).toHaveBeenCalledTimes(1);
+      first.errorCb!({ body: { code: 'authority_replaced', message: 'replaced' } });
+      await vi.advanceTimersByTimeAsync(500);
+      expect(connectMock).toHaveBeenCalledTimes(2);
+      expect(inner(a)).not.toBe(first);
+      expect(inner(a).publishSnapshot).toHaveBeenCalled();
+      expect(a.remoteConsole.get().state).toBe('ready');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a stopped authority does not reclaim on authority_replaced', async () => {
+    vi.useFakeTimers();
+    try {
+      connectMock.mockClear();
+      const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend: fakeBackend() });
+      await a.start();
+      const first = inner(a);
+      await a.stop();
+      first.errorCb!({ body: { code: 'authority_replaced', message: 'replaced' } });
       await vi.advanceTimersByTimeAsync(60_000);
       expect(connectMock).toHaveBeenCalledTimes(1);
     } finally {

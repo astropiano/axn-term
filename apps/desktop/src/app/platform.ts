@@ -286,8 +286,9 @@ desktopPlatform.host = {
     }
   };
 // POST /host-start|/host-stop drive the sidecar the same way the
-// "Share this device" buttons do.
-(window as unknown as { __axnHost?: typeof hostServer }).__axnHost = hostServer;
+// "Share this device" buttons do — the platform wrapper, so the rc path
+// also runs ensureSidecarPublish/sidecarRun like the button would.
+(window as unknown as { __axnHost?: typeof desktopPlatform.host }).__axnHost = desktopPlatform.host;
 desktopPlatform.remoteAuth.subscribe(() => {
   void invoke('remote_auth_report', {
     snapshot: JSON.stringify(desktopPlatform.remoteAuth!.get()),

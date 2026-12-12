@@ -784,7 +784,7 @@ function GeneralTab() {
         </div>
       )}
 
-      <div className="mb-4" hidden={!matchSetting(query, 'remote access ramphastos authority session token url')}>
+      <div className="mb-4" hidden={!matchSetting(query, 'remote access ramphastos authority session token url hosting')}>
         <label className="mb-1 block text-[13px] text-[var(--text-secondary)]"><Trans>Remote access</Trans></label>
         <label className="flex items-center gap-2">
           <input
@@ -797,6 +797,29 @@ function GeneralTab() {
             <Trans>Enable remote — show the Remote console in the rail</Trans>
           </span>
         </label>
+        {platform.host && (
+          <label className="mt-1 flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={Boolean(settings.hostAutoStart)}
+              onChange={(e) =>
+                updateSettings({ hostAutoStart: e.currentTarget.checked || undefined })
+              }
+              className="h-3.5 w-3.5 accent-[var(--accent)]"
+            />
+            <span className="text-[13px] text-[var(--text-primary)]">
+              <Trans>Start hosting automatically</Trans>
+            </span>
+          </label>
+        )}
+        {platform.host && (
+          <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+            <Trans>
+              When hosting was on, restarting the app brings the local share server
+              back up and resumes publishing — pairings survive.
+            </Trans>
+          </p>
+        )}
       </div>
       </div>
     </div>
