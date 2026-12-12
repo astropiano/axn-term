@@ -27,7 +27,17 @@ import { sidecarRun } from './hostServer';
 // Publish status is shown even while nothing publishes (not signed in,
 // no server) — that is exactly when the user needs to see why.
 desktopPlatform.remoteAuthorityStatus = authorityStatus;
-import { listen } from '@tauri-apps/api/event';
+// Mirror it into Rust state so the remote-control GET /remote-publish
+// endpoint can assert it in flow tests. Invoke rejections (e.g. a missing
+// capability) are invisible otherwise — surface them on the log feed.
+authorityStatus.subscribe(() => {
+  void invoke('remote_publish_report', {
+    snapshot: JSON.stringify(authorityStatus.get()),
+  }).catch((e) => {
+    emit('log', { level: 'error', target: 'remote', message: `publish report failed: ${e}` }).catch(() => {});
+  });
+});
+import { emit, listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
 // macOS Preferences… opens this app in a second native window with
@@ -300,19 +310,26 @@ export default function App() {
     return () => {
       next?.stop().catch(() => {});
     };
-  }, [settings.remoteEnabled, settings.remoteAuthorityUrl, remoteSession, settings.remoteAuthorityToken, remoteAuthState, awaitingSignIn, hosting, selfAxis]);
+    // remoteAuthState is deliberately NOT a dep: nothing in this effect
+    // reads it — awaitingSignIn already re-fires on the sign-in gate
+    // boundary. The flip used to tear down a mid-connect() authority, and
+    // its in-flight hello won the server-side attach race, leaving the
+    // live conn authority-less with an empty replica.
+  }, [settings.remoteEnabled, settings.remoteAuthorityUrl, remoteSession, settings.remoteAuthorityToken, awaitingSignIn, hosting, selfAxis]);
 
   // A sidecar already running when this window opens (second window, or a
   // host that outlived the last run) still gets the publish wiring — and
   // "Start hosting automatically" brings the sidecar back up so pairing
-  // and publish-to-sidecar resume across restarts.
+  // and publish-to-sidecar resume across restarts. Deps: settings hydrate
+  // async (config.yaml lands after first mount), so the flag must re-fire
+  // the check or the setting is missed on a cold boot.
   useEffect(() => {
     const host = desktopPlatform.host;
     const store = desktopPlatform.configStore;
     if (!host) return;
     void (async () => {
       const s = await host.status().catch(() => null);
-      if (s?.state !== 'running' && settings.hostAutoStart) {
+      if (s?.state !== 'running' && settings.hostAutoStart && settings.remoteEnabled !== false) {
         await host.start().catch(() => null);
       }
       sidecarRun.set(
@@ -320,7 +337,7 @@ export default function App() {
       );
       if (store) await ensureSidecarPublish(host, store).catch(() => {});
     })();
-  }, []);
+  }, [settings.hostAutoStart]);
 
   // Local xterm resizes join the claim set instead of writing the PTY
   // size directly — a viewer's smaller claim still wins, so the mirrored

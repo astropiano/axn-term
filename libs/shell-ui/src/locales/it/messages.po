@@ -131,7 +131,7 @@ msgstr "<0>{0}</0> è ancora in esecuzione — verrà terminato."
 msgid "1 file"
 msgstr "1 file"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1268
+#: libs/shell-ui/src/app/SettingsModal.tsx:1291
 msgid "A Lucide icon name (e.g. <0>GitFork</0>) or an inline SVG tag, e.g. <1>{SVG_HINT_EXAMPLE}</1>"
 msgstr "Un nome di icona Lucide (es. <0>GitFork</0>) o un tag SVG inline, es. <1>{SVG_HINT_EXAMPLE}</1>"
 
@@ -166,8 +166,8 @@ msgstr "Aggiungi come cartella correlata"
 msgid "Add host…"
 msgstr "Aggiungi host…"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1293
-#: libs/shell-ui/src/app/SettingsModal.tsx:1295
+#: libs/shell-ui/src/app/SettingsModal.tsx:1316
+#: libs/shell-ui/src/app/SettingsModal.tsx:1318
 msgid "Add icon"
 msgstr "Aggiungi icona"
 
@@ -213,7 +213,7 @@ msgstr "Agenti"
 msgid "All"
 msgstr "Tutti"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1097
+#: libs/shell-ui/src/app/SettingsModal.tsx:1120
 msgid "Also used as the session icon while this process is foreground."
 msgstr "Usato anche come icona della sessione mentre questo processo è in primo piano."
 
@@ -264,7 +264,7 @@ msgid "Assignees"
 msgstr "Assegnatari"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:69
-#: libs/shell-ui/src/app/SettingsModal.tsx:998
+#: libs/shell-ui/src/app/SettingsModal.tsx:1021
 msgid "Auto"
 msgstr "Auto"
 
@@ -343,7 +343,7 @@ msgstr "Font integrato"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:145
 #: libs/shell-ui/src/app/SessionPanel.tsx:862
 #: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:68
-#: libs/shell-ui/src/app/SettingsModal.tsx:1279
+#: libs/shell-ui/src/app/SettingsModal.tsx:1302
 #: libs/shell-ui/src/app/TagModal.tsx:185
 msgid "Cancel"
 msgstr "Annulla"
@@ -760,7 +760,7 @@ msgstr "diretto disattivo"
 msgid "Directory"
 msgstr "Directory"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:902
+#: libs/shell-ui/src/app/SettingsModal.tsx:925
 msgid "disabled"
 msgstr "disabilitato"
 
@@ -805,7 +805,7 @@ msgstr "Ogni vista ha il proprio elemento nella barra. Indica un URL, o un coman
 msgid "Edit"
 msgstr "Modifica"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1222
+#: libs/shell-ui/src/app/SettingsModal.tsx:1245
 msgid "Edit icon"
 msgstr "Modifica icona"
 
@@ -841,8 +841,8 @@ msgstr "Abilita remote — mostra la console Remote nella barra"
 #~ msgid "Enable the worktrees plugin and open a session to start a worktree."
 #~ msgstr "Attiva il plugin worktrees e apri una sessione per avviare un worktree."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:902
-#: libs/shell-ui/src/app/SettingsModal.tsx:965
+#: libs/shell-ui/src/app/SettingsModal.tsx:925
+#: libs/shell-ui/src/app/SettingsModal.tsx:988
 msgid "enabled"
 msgstr "abilitato"
 
@@ -906,11 +906,11 @@ msgstr "Non superati"
 msgid "Faster: F2 on the selected session, or double-click its name"
 msgstr "Più veloce: F2 sulla sessione selezionata o doppio clic sul nome"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:921
+#: libs/shell-ui/src/app/SettingsModal.tsx:944
 msgid "file preview"
 msgstr "anteprima file"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:831
+#: libs/shell-ui/src/app/SettingsModal.tsx:854
 msgid "File previews"
 msgstr "Anteprime file"
 
@@ -942,7 +942,7 @@ msgstr "Filtra bozze…"
 msgid "Filter merge requests…"
 msgstr "Filtra merge request…"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:873
+#: libs/shell-ui/src/app/SettingsModal.tsx:896
 msgid "Filter plugins…"
 msgstr "Filtra plugin…"
 
@@ -1291,7 +1291,7 @@ msgstr "Shell locale"
 msgid "Log level"
 msgstr "Livello di log"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1077
+#: libs/shell-ui/src/app/SettingsModal.tsx:1100
 msgid "Logo"
 msgstr "Logo"
 
@@ -1479,7 +1479,7 @@ msgstr "Nessuna descrizione."
 msgid "No epic"
 msgstr "Nessun epic"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1232
+#: libs/shell-ui/src/app/SettingsModal.tsx:1255
 msgid "No icons configured — every session shows the default terminal icon."
 msgstr "Nessuna icona configurata — ogni sessione mostra l'icona di terminale predefinita."
 
@@ -1777,7 +1777,7 @@ msgstr "Dispositivi associati"
 msgid "Pairing code for the axn-term app"
 msgstr "Codice di abbinamento per l'app axn-term"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:999
+#: libs/shell-ui/src/app/SettingsModal.tsx:1022
 msgid "Panel accordion"
 msgstr "Pannello a fisarmonica"
 
@@ -1802,7 +1802,7 @@ msgstr "Metti in pausa la vista"
 msgid "Permission denied running agent command \"{command}\". Make it executable, or fix the acpAgents command in Settings → plugins."
 msgstr "Permesso negato per eseguire il comando agente \"{command}\". Rendilo eseguibile oppure correggi il comando acpAgents in Impostazioni → plugin."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:945
+#: libs/shell-ui/src/app/SettingsModal.tsx:968
 msgid "permissions:"
 msgstr "permessi:"
 
@@ -1841,7 +1841,7 @@ msgstr "Pagina precedente"
 msgid "Priority"
 msgstr "Priorità"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1241
+#: libs/shell-ui/src/app/SettingsModal.tsx:1264
 msgid "Process"
 msgstr "Processo"
 
@@ -1900,11 +1900,11 @@ msgstr "Pubblicazione"
 msgid "Pull requests"
 msgstr "Pull request"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1002
+#: libs/shell-ui/src/app/SettingsModal.tsx:1025
 msgid "Rail icon only"
 msgstr "Solo icona della barra"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1002
+#: libs/shell-ui/src/app/SettingsModal.tsx:1025
 msgid "Rail item"
 msgstr "Elemento della barra"
 
@@ -2018,7 +2018,7 @@ msgstr "Configurazione remota"
 msgid "Remove"
 msgstr "Rimuovi"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1225
+#: libs/shell-ui/src/app/SettingsModal.tsx:1248
 msgid "Remove icon"
 msgstr "Rimuovi icona"
 
@@ -2057,7 +2057,7 @@ msgstr "Repository"
 
 #. placeholder {0}: dep.id
 #. placeholder {1}: dep.version ? ` ${dep.version}` : ''
-#: libs/shell-ui/src/app/SettingsModal.tsx:937
+#: libs/shell-ui/src/app/SettingsModal.tsx:960
 msgid "requires {0}{1}"
 msgstr "richiede {0}{1}"
 
@@ -2165,7 +2165,7 @@ msgstr "Esegui l'accesso in una shell, poi controlla di nuovo."
 msgid "Running"
 msgstr "Attive"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:951
+#: libs/shell-ui/src/app/SettingsModal.tsx:974
 msgid "sandboxed — no permissions (no shell, files or terminal access)"
 msgstr "in sandbox — nessun permesso (nessun accesso a shell, file o terminale)"
 
@@ -2173,7 +2173,7 @@ msgstr "in sandbox — nessun permesso (nessun accesso a shell, file o terminale
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:358
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:359
 #: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:75
-#: libs/shell-ui/src/app/SettingsModal.tsx:1287
+#: libs/shell-ui/src/app/SettingsModal.tsx:1310
 msgid "Save"
 msgstr "Salva"
 
@@ -2266,11 +2266,11 @@ msgstr "Icone delle sessioni"
 #~ msgid "Session name on the hub (optional)"
 #~ msgstr "Nome sessione sull'hub (facoltativo)"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:921
+#: libs/shell-ui/src/app/SettingsModal.tsx:944
 msgid "session plugin"
 msgstr "plugin di sessione"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:825
+#: libs/shell-ui/src/app/SettingsModal.tsx:848
 msgid "Session plugins"
 msgstr "Plugin di sessione"
 
@@ -2396,7 +2396,7 @@ msgstr "Mostra scenari dei worktree collegati"
 msgid "Show sessions"
 msgstr "Mostra sessioni"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:994
+#: libs/shell-ui/src/app/SettingsModal.tsx:1017
 msgid "Show this plugin's status as an accordion in the session panel, or keep only its rail icon."
 msgstr "Mostra lo stato di questo plugin come fisarmonica nel pannello delle sessioni, oppure mantieni solo la sua icona nella barra."
 
@@ -2457,6 +2457,7 @@ msgid "Start hosting"
 msgstr "Avvia hosting"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:914
+#: libs/shell-ui/src/app/SettingsModal.tsx:811
 msgid "Start hosting automatically"
 msgstr "Avvia l'hosting automaticamente"
 
@@ -2485,7 +2486,7 @@ msgstr "Stato cambiato"
 msgid "Status"
 msgstr "Stato"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:991
+#: libs/shell-ui/src/app/SettingsModal.tsx:1014
 msgid "Status display"
 msgstr "Visualizzazione stato"
 
@@ -2505,7 +2506,7 @@ msgstr "Arresta l'intero stack"
 msgid "Stored in ~/.axn-term/config.yaml"
 msgstr "Salvato in ~/.axn-term/config.yaml"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1029
+#: libs/shell-ui/src/app/SettingsModal.tsx:1052
 msgid "Stored in ~/.axn-term/plugins.yaml"
 msgstr "Salvato in ~/.axn-term/plugins.yaml"
 
@@ -2656,7 +2657,7 @@ msgstr "questo dispositivo è {0} · i token si rinnovano automaticamente"
 msgid "This machine is the host"
 msgstr "Questa macchina è l'host"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1024
+#: libs/shell-ui/src/app/SettingsModal.tsx:1047
 msgid "This plugin declares no settings."
 msgstr "Questo plugin non dichiara impostazioni."
 
@@ -2743,7 +2744,7 @@ msgstr "Rimuovi la mia assegnazione"
 msgid "Unassigned"
 msgstr "Non assegnato"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:938
+#: libs/shell-ui/src/app/SettingsModal.tsx:961
 msgid "unmet, plugin disabled"
 msgstr "non soddisfatto, plugin disabilitato"
 
@@ -2798,11 +2799,15 @@ msgstr "Visualizzatore{0}"
 msgid "Weight"
 msgstr "Peso"
 
+#: libs/shell-ui/src/app/SettingsModal.tsx:817
+msgid "When hosting was on, restarting the app brings the local share server back up and resumes publishing — pairings survive."
+msgstr "Se l'hosting era attivo, al riavvio dell'app il server di condivisione locale riparte e la pubblicazione riprende — gli abbinamenti restano."
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:627
 msgid "Where the \"+\" for a new session appears: a ghost row at the end of each workspace's session list, the workspace header, or both."
 msgstr "Dove appare il \"+\" per una nuova sessione: una riga segnaposto alla fine dell'elenco sessioni di ogni area di lavoro, l'intestazione dell'area di lavoro o entrambi."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:993
+#: libs/shell-ui/src/app/SettingsModal.tsx:1016
 msgid "Where this plugin's status meters appear. Auto uses the rail on touch devices and the session panel otherwise."
 msgstr "Dove appaiono gli indicatori di stato di questo plugin. «Auto» usa la barra laterale sui dispositivi touch e il pannello delle sessioni altrimenti."
 

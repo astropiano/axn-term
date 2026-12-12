@@ -50,7 +50,7 @@ pub(crate) struct HostStatus {
     pub(crate) log_tail: Vec<String>,
 }
 
-fn snapshot(host: &HostChild) -> HostStatus {
+pub(crate) fn snapshot(host: &HostChild) -> HostStatus {
     let mut child_guard = host.child.lock().unwrap();
     // A child that exited on its own is 'error' — surface its log tail.
     let mut dead = false;

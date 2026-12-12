@@ -68,6 +68,9 @@ pub(crate) struct AppState {
     /// Last remoteAuth snapshot the frontend reported — only read by the
     /// remote-control `GET /remote-auth` endpoint.
     pub(crate) remote_auth: Mutex<Option<String>>,
+    /// Last publish-authority snapshot the frontend reported — read by
+    /// `GET /remote-publish`.
+    pub(crate) remote_publish: Mutex<Option<String>>,
     /// Per-webview output channels (`attach_output`), keyed by label. Every
     /// window receives every session's output, as with a broadcast event.
     pub(crate) output_channels: OutputChannels,
@@ -100,6 +103,7 @@ impl AppState {
             window_counter: AtomicU64::new(0),
             capture_output,
             remote_auth: Mutex::new(None),
+            remote_publish: Mutex::new(None),
             output_channels: Arc::default(),
             mem_shell_state: Mutex::new(persist::ShellState::default()),
             host: std::sync::Arc::new(host::HostChild::new()),
@@ -468,6 +472,7 @@ pub fn run() {
             files::save_dropped_file,
             persist::secure_get,
             remote::remote_auth_report,
+            remote::remote_publish_report,
             remote::remote_fetch,
             announce::remote_announce,
             persist::secure_set,

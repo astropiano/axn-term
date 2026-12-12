@@ -193,12 +193,20 @@ export class RemoteAuthority {
     this.startRetryDelay = 3000;
     this.authority = authority;
 
-    this.defaultShell = (await this.opts.backend.getDefaultShell?.()) ?? '/bin/sh';
-
+    // Subscribe before ANY further await — a fast authority_replaced (a
+    // stale duplicate instance winning the attach race, then disconnecting
+    // itself) can arrive in microseconds; the client lib closes a replaced
+    // transport without emitting 'closed', so the onError channel is the
+    // only signal — an empty listener set drops it and leaves the session
+    // authority-less with an empty replica while we read 'connected'.
     authority.onInvoke((invoke) => this.handleInvoke(invoke.path, invoke.args));
     authority.onStreamRequest((req) => this.handleStreamRequest(req.stream));
     authority.onStream((s) => this.onStreamAnnounced(s));
     authority.onReady(() => this.publishSnapshot());
+    authority.onError((e) => {
+      if (e.body?.code === 'authority_replaced' && this.started && this.authority === authority)
+        void this.reconnect();
+    });
     this.subscribeBackendExit();
 
     // The connection's token was baked into the URL at connect() time and
@@ -228,6 +236,20 @@ export class RemoteAuthority {
         }, 12000);
       }
     });
+
+    this.defaultShell = (await this.opts.backend.getDefaultShell?.()) ?? '/bin/sh';
+
+    // The replace can land while connect() was still resolving — before any
+    // listener existed — and the lib intentionalClose's the transport while
+    // _state stays 'ready', so publishes drop silently on a dead conn
+    // forever. Reconcile against the actual transport state; the field is
+    // lib-internal (TS-private, runtime-readable) — if it changes shape the
+    // check degrades to the old behaviour, it never misfires.
+    const conn = (authority as unknown as { conn?: { state?: string } }).conn;
+    if (conn && conn.state !== 'Connected') {
+      void this.reconnect();
+      return;
+    }
 
     // 'ready' fired inside connect() — before our subscription landed — so
     // seed the console state here; without this it sits at 'idle' forever
@@ -300,6 +322,7 @@ export class RemoteAuthority {
     if (this.reconnecting) return;
     this.reconnecting = true;
     try {
+      this.emitState('reconnecting');
       for (let i = 0; this.started; i++) {
         await new Promise((r) => setTimeout(r, Math.min(500 * 2 ** Math.min(i, 5), 15000)));
         if (!this.started) return;

@@ -3035,6 +3035,69 @@ export async function run(step, env) {
       return "host sidecar stop dispatched";
     }
 
+    // GET /host-status — the app's own view of its sidecar (state, url,
+    // port). expect=running polls until it is (auto-start needs a few
+    // seconds); expect=stopped asserts it stays down through a grace
+    // window — a delayed auto-start that fires later still fails.
+    case "hostStatus": {
+      const want = step.args?.expect;
+      const pollMs = want === "running" ? Number(env.AXN_TERM_HOST_TIMEOUT ?? 45000) : 8000;
+      const deadline = Date.now() + pollMs;
+      let last;
+      while (Date.now() < deadline) {
+        const res = await rc(env, "/host-status");
+        const st = JSON.parse(await res.text());
+        last = st;
+        if (st?.state === "running") env.AXN_TERM_HOST_URL = st.url;
+        if (want === "running" && st?.state === "running") {
+          return `host status running: ${st.url}`;
+        }
+        if (want === "stopped" && st?.state === "running") {
+          throw new Error(`host is running but expected stopped (${st.url}) — auto-start fired while off?`);
+        }
+        await sleep(400);
+      }
+      if (!want || last?.state === want) {
+        return `host status ${last?.state}${last?.url ? ` ${last.url}` : ""}`;
+      }
+      throw new Error(`host status never became ${want}: ${JSON.stringify(last)} ${logTail(env)}`);
+    }
+
+    // Merge a key into config.yaml (not a rewrite — the pairing state
+    // must survive). hostAutoStart only takes effect on the next boot.
+    case "hostAutoStart": {
+      const value = step.args?.value ?? "true";
+      const cfgPath = join(env.AXN_TERM_STATE_DIR, "config.yaml");
+      let yaml = existsSync(cfgPath) ? readFileSync(cfgPath, "utf8") : "";
+      if (/^hostAutoStart:/m.test(yaml)) {
+        yaml = yaml.replace(/^hostAutoStart:.*$/m, `hostAutoStart: ${value}`);
+      } else {
+        yaml = `${yaml.trimEnd()}\nhostAutoStart: ${value}\n`;
+      }
+      writeFileSync(cfgPath, yaml);
+      return `hostAutoStart: ${value} written to config.yaml`;
+    }
+
+    // GET /remote-publish — the authority status the app reported. `null`
+    // (never reported) means it never moved off 'idle' — which is the
+    // correct answer for "no phantom publish while the sidecar is down".
+    case "remotePublish": {
+      const want = step.args?.expect ?? "connected";
+      const deadline = Date.now() + Number(env.AXN_TERM_PUBLISH_TIMEOUT ?? 30000);
+      let last = "idle";
+      while (Date.now() < deadline) {
+        const res = await rc(env, "/remote-publish");
+        const text = (await res.text()).trim();
+        const snap = text === "null" ? null : JSON.parse(text);
+        last = snap?.state ?? "idle";
+        if (last === want) {
+          return `remote publish ${want}${snap?.error ? ` (${snap.error})` : ""}`;
+        }
+        await sleep(500);
+      }
+      throw new Error(`publish never reached ${want}: ${last} ${logTail(env)}`);
+    }
+
     // Remote session end-to-end: axn-session create --remote through the
     // real hidden-command dispatch → the session binds the RoutingBackend
     // route to the paired host's /ws (bearer device JWT) → a PTY spawns on

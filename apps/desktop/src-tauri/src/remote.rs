@@ -23,6 +23,16 @@ pub(crate) fn remote_auth_report(state: State<'_, AppState>, snapshot: String) {
     }
 }
 
+/// Publish-authority status mirror — the frontend reports authorityStatus
+/// changes so `GET /remote-publish` can assert them in flow tests.
+#[tauri::command]
+pub(crate) fn remote_publish_report(state: State<'_, AppState>, snapshot: String) {
+    log::info!("remote-publish snapshot: {}", snapshot);
+    if let Ok(mut guard) = state.remote_publish.lock() {
+        *guard = Some(snapshot);
+    }
+}
+
 #[derive(serde::Serialize)]
 pub(crate) struct FetchResponse {
     status: u16,
@@ -384,6 +394,25 @@ pub(crate) fn handle_remote_control_request(
                     Response::from_string("ok")
                 }
                 None => Response::from_string("no webview window"),
+            }
+        }
+
+        // Live sidecar status — lets a flow assert hosting is up/down and
+        // learn the auto-picked port (status.url).
+        (Method::Get, "/host-status") => {
+            match serde_json::to_string(&crate::host::snapshot(&state.host)) {
+                Ok(json) => Response::from_string(json),
+                Err(e) => Response::from_string(format!("serialization error: {}", e)),
+            }
+        }
+
+        // Publish-authority status the frontend last reported.
+        (Method::Get, "/remote-publish") => {
+            match state.remote_publish.lock() {
+                Ok(guard) => Response::from_string(
+                    guard.clone().unwrap_or_else(|| "null".to_string()),
+                ),
+                Err(e) => Response::from_string(format!("lock error: {}", e)),
             }
         }
 
