@@ -3098,6 +3098,76 @@ export async function run(step, env) {
       throw new Error(`publish never reached ${want}: ${last} ${logTail(env)}`);
     }
 
+    // POST /ui — a constrained DOM ops surface in the main webview (no
+    // eval — the CSP forbids it). The UI-truth seam: DOM assertions that
+    // catch wiring defects the rc/report path can't see.
+    //   uiWait op=attr selector=[data-publish] name=data-publish equals=connected
+    //   uiWait op=exists selector=p[role=alert] equals=false
+    //   uiWait op=text contains=Server        (body innerText substring)
+    case "uiWait": {
+      const op = {
+        op: step.args?.op ?? "attr",
+        selector: step.args?.selector,
+        name: step.args?.name,
+      };
+      const want = step.args?.equals;
+      const contains = step.args?.contains;
+      const deadline = Date.now() + Number(env.AXN_TERM_UI_TIMEOUT ?? 15000);
+      let last;
+      while (Date.now() < deadline) {
+        const res = await rc(env, "/ui", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(op),
+        });
+        const text = await res.text();
+        try { last = JSON.parse(text); } catch { last = text; }
+        if (last?.__error) throw new Error(`uiWait op failed: ${last.__error}`);
+        if (contains !== undefined && String(last ?? "").includes(contains)) {
+          return `uiWait satisfied: text contains ${JSON.stringify(contains)}`;
+        }
+        if (contains === undefined && (want === undefined ? last : last === want || String(last) === want)) {
+          return `uiWait satisfied: ${JSON.stringify(last)}`;
+        }
+        await sleep(300);
+      }
+      throw new Error(`uiWait timed out: ${JSON.stringify(last)} for ${JSON.stringify(op)}`);
+    }
+
+    // Click a real DOM element — the button's own React handler runs, so
+    // wiring defects are covered rather than bypassed.
+    case "uiClick": {
+      const sel = step.args?.selector;
+      if (!sel) throw new Error("uiClick needs selector=");
+      const res = await rc(env, "/ui", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "click", selector: sel }),
+      });
+      if ((await res.text()).trim() !== "true") {
+        throw new Error(`uiClick: no element for ${sel}`);
+      }
+      return `clicked ${sel}`;
+    }
+
+    // Revoke the self-paired device on the sidecar — devices.json rebuilds
+    // and keychain wipes leave exactly this dead pairing behind; the app's
+    // ensureSidecarPublish probe must detect it and re-pair on next boot.
+    case "revokeSelfDevice": {
+      const cfg = readFileSync(join(env.AXN_TERM_STATE_DIR, "config.yaml"), "utf8");
+      const selfBlock = cfg.match(/deviceId:\s*(dev_\w+)[\s\S]*?self:\s*true/);
+      if (!selfBlock) throw new Error(`no self device in config.yaml: ${cfg.slice(-600)}`);
+      const admin = readFileSync(join(env.AXN_TERM_STATE_DIR, "host", "admin-token"), "utf8").trim();
+      const res = await fetch(`${env.AXN_TERM_HOST_URL}/devices/${selfBlock[1]}`, {
+        method: "DELETE",
+        headers: { "X-Axn-Host-Admin": admin },
+      });
+      if (!res.ok && res.status !== 404) {
+        throw new Error(`revoke ${selfBlock[1]} failed: ${res.status}`);
+      }
+      return `self device ${selfBlock[1]} revoked`;
+    }
+
     // Remote session end-to-end: axn-session create --remote through the
     // real hidden-command dispatch → the session binds the RoutingBackend
     // route to the paired host's /ws (bearer device JWT) → a PTY spawns on

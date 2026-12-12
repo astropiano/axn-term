@@ -1013,7 +1013,11 @@ function ShareDeviceSection() {
   return (
     <div className="flex flex-col gap-2">
       {/* Status — one chip per share mode; the controls live inline below. */}
-      <div className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--text-secondary)]">
+      <div
+        className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--text-secondary)]"
+        data-publish={publishState}
+        data-host={running ? 'running' : 'off'}
+      >
         <StatusChip tone={running ? 'done' : 'neutral'}>
           {running ? t`hosting` : t`direct off`}
         </StatusChip>

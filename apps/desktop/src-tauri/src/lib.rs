@@ -71,6 +71,9 @@ pub(crate) struct AppState {
     /// Last publish-authority snapshot the frontend reported — read by
     /// `GET /remote-publish`.
     pub(crate) remote_publish: Mutex<Option<String>>,
+    /// Results of `POST /eval` runs, keyed by seq — the frontend posts
+    /// them back via `remote_eval_result`.
+    pub(crate) remote_eval: Mutex<HashMap<u64, String>>,
     /// Per-webview output channels (`attach_output`), keyed by label. Every
     /// window receives every session's output, as with a broadcast event.
     pub(crate) output_channels: OutputChannels,
@@ -104,6 +107,7 @@ impl AppState {
             capture_output,
             remote_auth: Mutex::new(None),
             remote_publish: Mutex::new(None),
+            remote_eval: Mutex::new(HashMap::new()),
             output_channels: Arc::default(),
             mem_shell_state: Mutex::new(persist::ShellState::default()),
             host: std::sync::Arc::new(host::HostChild::new()),
@@ -473,6 +477,7 @@ pub fn run() {
             persist::secure_get,
             remote::remote_auth_report,
             remote::remote_publish_report,
+            remote::remote_eval_result,
             remote::remote_fetch,
             announce::remote_announce,
             persist::secure_set,

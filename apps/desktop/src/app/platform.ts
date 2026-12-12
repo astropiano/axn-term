@@ -249,7 +249,9 @@ desktopPlatform.host = {
     const s = await hostServer.start(port);
     sidecarRun.set(s.state === 'running');
     if (s.state === 'running' && desktopPlatform.configStore) {
-      void ensureSidecarPublish(hostServer, desktopPlatform.configStore).catch(() => {});
+      void ensureSidecarPublish(hostServer, desktopPlatform.configStore, (id) =>
+        desktopPlatform.remoteAuth?.getAccessToken?.(id) ?? Promise.resolve(true),
+      ).catch(() => {});
     }
     return s;
   },
@@ -289,6 +291,36 @@ desktopPlatform.host = {
 // "Share this device" buttons do — the platform wrapper, so the rc path
 // also runs ensureSidecarPublish/sidecarRun like the button would.
 (window as unknown as { __axnHost?: typeof desktopPlatform.host }).__axnHost = desktopPlatform.host;
+// POST /ui's webview half: a constrained DOM ops surface (no eval — the
+// CSP forbids it) for UI-driven flow steps: click real buttons, read real
+// rendered state. Result posts back through remote_eval_result.
+type AxnUiOp = { op: string; selector?: string; name?: string };
+(window as unknown as { __axnUi?: (seq: number, op: AxnUiOp) => void }).__axnUi = (seq, op) => {
+  const run = (): unknown => {
+    const el = op.selector ? document.querySelector(op.selector) : null;
+    switch (op.op) {
+      case 'click':
+        return el ? ((el as HTMLElement).click(), true) : false;
+      case 'exists':
+        return el !== null;
+      case 'count':
+        return op.selector ? document.querySelectorAll(op.selector).length : 0;
+      case 'attr':
+        return el && op.name ? el.getAttribute(op.name) : null;
+      case 'text':
+        return el ? el.textContent : document.body.innerText;
+      default:
+        throw new Error(`unknown ui op ${op.op}`);
+    }
+  };
+  Promise.resolve()
+    .then(run)
+    .then(
+      (v) => invoke('remote_eval_result', { seq, value: JSON.stringify(v === undefined ? null : v) }),
+      (e) => invoke('remote_eval_result', { seq, value: JSON.stringify({ __error: String(e) }) }),
+    )
+    .catch(() => {});
+};
 desktopPlatform.remoteAuth.subscribe(() => {
   void invoke('remote_auth_report', {
     snapshot: JSON.stringify(desktopPlatform.remoteAuth!.get()),

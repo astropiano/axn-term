@@ -498,6 +498,7 @@
     "allow-secure-get",
     "allow-remote-auth-report",
     "allow-remote-publish-report",
+    "allow-remote-eval-result",
     "allow-remote-announce",
     "allow-secure-set",
     "allow-set-log-level",

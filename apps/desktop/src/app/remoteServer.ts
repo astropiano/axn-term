@@ -255,7 +255,27 @@ export function isSelfAxis(
  * repoints it. Idempotent: a roster entry matching the sidecar's
  * discovery id is an existing self-pairing and only re-points the axis.
  */
-export async function ensureSidecarPublish(host: SidecarHost, configStore: YamlStore): Promise<void> {
+let ensureInflight: Promise<void> | undefined;
+
+export function ensureSidecarPublish(
+  host: SidecarHost,
+  configStore: YamlStore,
+  probeAuth?: (hostId: string) => Promise<unknown>,
+): Promise<void> {
+  // The host.start wrapper and the autostart effect can call this
+  // concurrently — without sharing the run, both load config before
+  // either saves and mint a self-pair each (orphan devices on the host).
+  ensureInflight ??= ensureSidecarPublishInner(host, configStore, probeAuth).finally(() => {
+    ensureInflight = undefined;
+  });
+  return ensureInflight;
+}
+
+async function ensureSidecarPublishInner(
+  host: SidecarHost,
+  configStore: YamlStore,
+  probeAuth?: (hostId: string) => Promise<unknown>,
+): Promise<void> {
   const status = await host.status().catch(() => null);
   if (!status || status.state !== 'running' || !status.url) return;
   const cur = await loadYamlSettings(configStore);
@@ -285,6 +305,8 @@ export async function ensureSidecarPublish(host: SidecarHost, configStore: YamlS
     // live doc (axis, roster endpoints, the adopted "server" the pairing
     // QR is built from). Write only on a real diff — a no-change save
     // re-triggers the config watch and the authority reconnect loop.
+    // Normalize FIRST so the credential probe below posts the refresh to
+    // the live endpoint, not a stale port.
     const axisUrl = `${status.url}/remote`;
     const devices = (cur.remoteDevices ?? []).map((d) =>
       d.hostId === self.hostId ? { ...d, url: status.url!, endpoints: docGateways } : d,
@@ -295,16 +317,23 @@ export async function ensureSidecarPublish(host: SidecarHost, configStore: YamlS
       cur.remoteAuthorityUrl !== axisUrl ||
       JSON.stringify(devices) !== JSON.stringify(cur.remoteDevices) ||
       JSON.stringify(server) !== JSON.stringify(cur.remoteServer);
-    if (!changed) return;
-    await saveYamlSettings(configStore, cur, {
-      remoteEnabled: true,
-      remoteAuthorityUrl: axisUrl,
-      remoteAuthIssuer: undefined,
-      remoteAuthClientId: undefined,
-      remoteDevices: devices,
-      remoteServer: server,
-    });
-    return;
+    if (changed) {
+      await saveYamlSettings(configStore, cur, {
+        remoteEnabled: true,
+        remoteAuthorityUrl: axisUrl,
+        remoteAuthIssuer: undefined,
+        remoteAuthClientId: undefined,
+        remoteDevices: devices,
+        remoteServer: server,
+      });
+    }
+    // The roster entry is only as good as its credential: a rebuilt
+    // devices.json or a cleared keychain leaves the pairing dead and the
+    // hello rejects 'forbidden' forever. A denied refresh drops through
+    // to a fresh self-pair (the redeem dedupes by hostId).
+    const alive =
+      !probeAuth || (await probeAuth(self.hostId).then(Boolean).catch(() => false));
+    if (alive) return;
   }
   // Mint + redeem a one-time link exactly like a phone would — but
   // rewritten onto the loopback http endpoint: the self connection needs
@@ -321,7 +350,16 @@ export async function ensureSidecarPublish(host: SidecarHost, configStore: YamlS
   const devices = patch.remoteDevices?.map((d) =>
     doc?.id && d.hostId === doc.id ? { ...d, self: true } : d,
   );
-  await saveYamlSettings(configStore, cur, { ...patch, remoteDevices: devices ?? patch.remoteDevices });
+  await saveYamlSettings(configStore, cur, {
+    ...patch,
+    remoteEnabled: true,
+    // redeemPairLinkDesktop only supplies an axis on a FIRST connection —
+    // repairing a dead self-pair would otherwise keep the stale (dead)
+    // axis it came to replace. Pin it, and the adopted server, to live.
+    remoteAuthorityUrl: `${status.url}/remote`,
+    remoteServer: doc ? knownServerFrom(status.url, doc) : patch.remoteServer,
+    remoteDevices: devices ?? patch.remoteDevices,
+  });
 }
 
 /**

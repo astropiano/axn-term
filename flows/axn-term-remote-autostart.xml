@@ -20,6 +20,15 @@
         to the live endpoint, publish resumes, and the mirror is live
         for a freshly paired viewer.
 
+        Phase D — self-heal: the self-paired device is revoked on the
+        sidecar (devices.json rebuild / keychain wipe leave exactly this
+        dead pairing). Next boot's ensureSidecarPublish probe must detect
+        it and re-pair — not publish 'forbidden: hello rejected' forever.
+
+        UI truth: uiClick drives the real rail button and uiWait asserts
+        the rendered publish/host chips (data-publish / data-host), so a
+        backend-healthy but UI-broken state fails the flow.
+
       Prerequisite: dotnet build apps/host (AXN_HOST_DLL below) and a
       tauri-built binary (pnpm build:desktop) — plain cargo builds load
       the vite dev URL and never start a session.
@@ -60,6 +69,25 @@
             description="The 'phone': pair-issue + /pair + attach — mirrored model must equal the app's" >
         <assert that="contains" value="mirrored model in sync" description="Viewer sees same workspaces + ptys" />
       </step>
+      <step adapter="axn-term" action="uiClick" selector="button[aria-label='Remote']"
+            description="Open the Remote panel through the real rail button" >
+        <assert that="contains" value="clicked" description="Rail button clicked" />
+      </step>
+      <step adapter="axn-term" action="uiWait"
+            selector="[data-publish]" name="data-publish" equals="connected"
+            description="UI truth: the rendered publish chip must say publishing — not 'publish failed'" >
+        <assert that="contains" value="uiWait satisfied" description="Publish chip shows publishing" />
+      </step>
+      <step adapter="axn-term" action="uiWait"
+            selector="[data-host]" name="data-host" equals="running"
+            description="UI truth: the hosting chip reads hosted" >
+        <assert that="contains" value="uiWait satisfied" description="Host chip shows hosting" />
+      </step>
+      <step adapter="axn-term" action="uiWait"
+            op="exists" selector="p[role=alert]" equals="false"
+            description="UI truth: no error alert rendered — the 'forbidden: hello rejected' case would paint one" >
+        <assert that="contains" value="uiWait satisfied" description="No publish error alert" />
+      </step>
 
       <!-- Phase B: restart with hosting off — phantom-publish regression -->
       <step adapter="axn-term" action="close" description="Quit — sidecar dies with the app" >
@@ -99,6 +127,49 @@
       <step adapter="axn-term" action="hostModelSync"
             description="Fresh viewer pair — the mirror is live again on the new port" >
         <assert that="contains" value="mirrored model in sync" description="Mirror works after restart" />
+      </step>
+      <step adapter="axn-term" action="uiClick" selector="button[aria-label='Remote']"
+            description="Reopen the Remote panel after restart" >
+        <assert that="contains" value="clicked" description="Rail button clicked" />
+      </step>
+      <step adapter="axn-term" action="uiWait"
+            selector="[data-publish]" name="data-publish" equals="connected"
+            description="UI truth: publish chip shows publishing after auto-start" >
+        <assert that="contains" value="uiWait satisfied" description="Publish chip shows publishing" />
+      </step>
+      <step adapter="axn-term" action="uiWait"
+            op="exists" selector="p[role=alert]" equals="false"
+            description="UI truth: still no error alert" >
+        <assert that="contains" value="uiWait satisfied" description="No publish error alert" />
+      </step>
+
+      <!-- Phase D: revoke the self device — dead-pairing self-heal -->
+      <step adapter="axn-term" action="revokeSelfDevice"
+            description="Kill the pairing on the sidecar — the 'forbidden: hello rejected' state" >
+        <assert that="contains" value="revoked" description="Device revoked" />
+      </step>
+      <step adapter="axn-term" action="close" description="Quit" >
+        <assert that="contains" value="app closed" description="The app closed" />
+      </step>
+      <step adapter="axn-term" action="start" description="Reboot with a dead pairing — probe must detect + re-pair" >
+        <assert that="contains" value="app started" description="The app restarted" />
+      </step>
+      <step adapter="axn-term" action="hostStatus" expect="running"
+            description="Autostart raises the sidecar again" >
+        <assert that="contains" value="host status running" description="Auto-start worked" />
+      </step>
+      <step adapter="axn-term" action="remotePublish" expect="connected"
+            description="Self-heal: fresh self-pair minted, publish recovers — not forbidden forever" >
+        <assert that="contains" value="remote publish connected" description="Dead pairing re-paired" />
+      </step>
+      <step adapter="axn-term" action="uiClick" selector="button[aria-label='Remote']"
+            description="Open the Remote panel" >
+        <assert that="contains" value="clicked" description="Rail button clicked" />
+      </step>
+      <step adapter="axn-term" action="uiWait"
+            selector="[data-publish]" name="data-publish" equals="connected"
+            description="UI truth: chip shows publishing after self-heal — no stale 'publish failed'" >
+        <assert that="contains" value="uiWait satisfied" description="Publish chip shows publishing" />
       </step>
       <step adapter="axn-term" action="close" description="Close axn-term" >
         <assert that="contains" value="app closed" description="The app closed" />

@@ -335,7 +335,10 @@ export default function App() {
       sidecarRun.set(
         (await host.status().catch(() => null))?.state === 'running',
       );
-      if (store) await ensureSidecarPublish(host, store).catch(() => {});
+      if (store)
+        await ensureSidecarPublish(host, store, (id) =>
+          desktopPlatform.remoteAuth?.getAccessToken?.(id) ?? Promise.resolve(true),
+        ).catch(() => {});
     })();
   }, [settings.hostAutoStart]);
 

@@ -33,6 +33,15 @@ pub(crate) fn remote_publish_report(state: State<'_, AppState>, snapshot: String
     }
 }
 
+/// Result a `window.__axnEval` call posted back — the return half of
+/// `POST /eval` (webview eval itself is fire-and-forget).
+#[tauri::command]
+pub(crate) fn remote_eval_result(state: State<'_, AppState>, seq: u64, value: String) {
+    if let Ok(mut guard) = state.remote_eval.lock() {
+        guard.insert(seq, value);
+    }
+}
+
 #[derive(serde::Serialize)]
 pub(crate) struct FetchResponse {
     status: u16,
@@ -394,6 +403,37 @@ pub(crate) fn handle_remote_control_request(
                     Response::from_string("ok")
                 }
                 None => Response::from_string("no webview window"),
+            }
+        }
+
+        // Two-way DOM seam: run a constrained UI op in the main webview
+        // (click/exists/attr/text/count — no eval; the CSP forbids it) and
+        // return its result — UI-driven flow steps click through and
+        // assert against this. Body is the op object {"op","selector","name"}.
+        (Method::Post, "/ui") => {
+            let mut body = String::new();
+            let _ = req.as_reader().read_to_string(&mut body);
+            static EVAL_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+            let seq = EVAL_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let call = format!("window.__axnUi?.({seq}, {body})");
+            let windows = app_handle.webview_windows();
+            let Some(w) = windows.values().next() else {
+                return Response::from_string("no webview window");
+            };
+            if w.eval(&call).is_err() {
+                return Response::from_string("eval dispatch failed");
+            }
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            loop {
+                if let Ok(mut guard) = state.remote_eval.lock() {
+                    if let Some(value) = guard.remove(&seq) {
+                        return Response::from_string(value);
+                    }
+                }
+                if std::time::Instant::now() >= deadline {
+                    return Response::from_string("eval timed out");
+                }
+                std::thread::sleep(std::time::Duration::from_millis(25));
             }
         }
 
