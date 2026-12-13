@@ -15,6 +15,7 @@ import {
   resyncScrollPositions,
   isMac,
   mergePluginEnabledYaml,
+  applySharedState,
 } from '@axn-term/shell-ui';
 import { tauriBackend, tauriServices, tauriFileReader } from '@axn-term/session-backend/tauri';
 import { RoutingBackend, WsBackend } from '@axn-term/session-backend';
@@ -298,6 +299,16 @@ export default function App() {
             // A remote viewer edited shared icons — persist into config.yaml.
             try {
               updateSettings({ customIcons: (data ? JSON.parse(data) : {}) as Record<string, string> });
+            } catch {
+              // opaque/invalid payload — ignore
+            }
+            return;
+          }
+          if (key === 'app:axn-rail') {
+            // A remote viewer reordered the rail — apply into live window
+            // state via the ShellApp-bound sink (rail order isn't a file).
+            try {
+              applySharedState.current?.(key, data ? JSON.parse(data) : []);
             } catch {
               // opaque/invalid payload — ignore
             }

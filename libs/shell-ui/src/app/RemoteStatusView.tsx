@@ -17,10 +17,13 @@ export function RemoteStatusView({
   state,
   hostLabel,
   detail,
+  onRetry,
 }: {
   state: RemoteViewState;
   hostLabel?: string;
   detail?: string;
+  /** Offered on 'unreachable' — skips the reconnect backoff wait. */
+  onRetry?: () => void;
 }) {
   const { t } = useLingui();
   const host = hostLabel?.trim() || t`the remote host`;
@@ -77,6 +80,15 @@ export function RemoteStatusView({
             </span>
             <Trans>Reconnects automatically</Trans>
           </span>
+        ) : null}
+        {state === 'unreachable' && onRetry ? (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="rounded-[var(--radius-1,6px)] border border-[var(--hairline)] bg-[var(--fill-accent)] px-3 py-1.5 text-[13px] text-[var(--accent)] hover:bg-[var(--fill-accent-hover,var(--fill-accent))]"
+          >
+            <Trans>Retry now</Trans>
+          </button>
         ) : null}
       </div>
     </div>

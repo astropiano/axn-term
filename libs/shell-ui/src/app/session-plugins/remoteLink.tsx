@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useReducer, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { renderSVG } from 'uqr';
-import { createPortal } from 'react-dom';
+
 import { shellPlatform, type HostDevice, type HostStatus, type PairIssue, type ShellPlatform } from '../../platform';
 import { useShellPlatform } from '../../services';
 import { useSettings } from '../../SettingsProvider';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { ChevronRight, ChevronsLeftRightEllipsis, Circle, CircleCheck, CircleX, LoaderCircle, Monitor, QrCode, RefreshCw, Server } from 'lucide-react';
+import { ChevronRight, Circle, CircleCheck, CircleX, LoaderCircle, Monitor, QrCode, RefreshCw, Server } from 'lucide-react';
 import { RailItem } from '../RailItem';
 import { StatusChip } from '../StatusChip';
 import { PublishPanelStatus } from '../PanelStatusSection';
@@ -183,85 +183,6 @@ function stateLabel(snap: RemoteConsoleSnapshot): string {
   return snap.state;
 }
 
-/**
- * Full-window "connection lost" overlay for remote viewers. Fades in when
- * the hub transport has been down for a moment (avoids flashing on blips),
- * shows classified failure + retry. Portalled to <body> — the rail's zoom
- * would otherwise offset position:fixed.
- */
-function RemoteConnectionOverlay({
-  snap,
-  retryNow,
-  signOut,
-}: {
-  snap: RemoteConsoleSnapshot;
-  retryNow?: () => void;
-  signOut?: () => void;
-}) {
-  const { t } = useLingui();
-  const lost = snap.role === 'viewer' &&
-    (snap.state === 'reconnecting' || snap.state === 'closed' || snap.state === 'failed');
-  const [show, setShow] = useState(false);
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    if (!lost) { setShow(false); return; }
-    const timer = setTimeout(() => setShow(true), 1200);
-    return () => clearTimeout(timer);
-  }, [lost]);
-  useEffect(() => {
-    if (!show) { setVisible(false); return; }
-    const raf = requestAnimationFrame(() => setVisible(true));
-    return () => cancelAnimationFrame(raf);
-  }, [show]);
-  if (!show || typeof document === 'undefined') return null;
-  const detail =
-    snap.errorKind === 'unreachable'
-      ? t`The remote host is unreachable — is it running?`
-      : snap.errorKind === 'ws-broken'
-        ? t`The server is reachable, but the remote channel failed.`
-        : snap.error;
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/60 backdrop-blur-sm transition-opacity duration-300"
-      style={{ opacity: visible ? 1 : 0 }}
-    >
-      <div className="mx-4 flex max-w-sm flex-col items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-6 text-center shadow-xl">
-        <ChevronsLeftRightEllipsis className="h-8 w-8 text-[var(--error,#e5534b)]" />
-        <div className="text-sm font-semibold text-[var(--text-primary)]">
-          <Trans>Connection lost</Trans>
-        </div>
-        {detail && (
-          <div className="text-[13px] text-[var(--text-secondary)]">{detail}</div>
-        )}
-        {snap.retrying && (
-          <div className="text-[13px] text-[var(--text-secondary)]">
-            <Trans>Retrying…</Trans>
-          </div>
-        )}
-        {retryNow && (
-          <button
-            type="button"
-            onClick={retryNow}
-            className="rounded border border-[var(--border)] bg-[var(--accent)]/15 px-3 py-1 text-[13px] text-[var(--accent)] hover:bg-[var(--accent)]/25"
-          >
-            <Trans>Retry now</Trans>
-          </button>
-        )}
-        {signOut && (
-          <button
-            type="button"
-            onClick={signOut}
-            className="rounded border border-[var(--border)] px-3 py-1 text-[13px] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
-          >
-            <Trans>Sign out</Trans>
-          </button>
-        )}
-      </div>
-    </div>,
-    document.body,
-  );
-}
-
 function RemoteRailItem({
   active,
   onToggle,
@@ -318,7 +239,6 @@ function RemoteRailItem({
   );
   return (
     <>
-      <RemoteConnectionOverlay snap={snap} retryNow={console_?.retryNow} signOut={shellPlatform()?.signOut} />
       {devices.length > 0 ? (
         // Paired hosts exist → the rail remote element is a boxed list of
         // shell targets: the globe opens this view, each entry spawns a

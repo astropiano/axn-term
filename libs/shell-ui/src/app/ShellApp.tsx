@@ -11,7 +11,7 @@ import {
   ShellServicesProvider,
   bindShellServices,
 } from '../services';
-import type { FileReader, SessionBackend, ShellServices } from '@axn-term/session-backend';
+import type { FileReader, RemoteConsole, SessionBackend, ShellServices } from '@axn-term/session-backend';
 import { RoutingBackend, defunctBackend } from '@axn-term/session-backend';
 import type { ShellPlatform } from '../platform';
 import { isMac, registerShellPlatform } from '../platform';
@@ -127,6 +127,7 @@ import {
   railViewIds,
   storedRailOrder,
 } from './railOrder';
+import { applySharedState, RAIL_ORDER_SHARED_KEY } from './sharedStateApply';
 import { ptyIdOf } from '../types';
 import { CloseConfirmModal } from './CloseConfirmModal';
 import { PluginConfirmModal } from './PluginConfirmModal';
@@ -793,7 +794,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         : undefined,
   );
   const remoteStatus = useMemo(():
-    | { state: RemoteViewState; hostLabel?: string; detail?: string }
+    | { state: RemoteViewState; hostLabel?: string; detail?: string; onRetry?: () => void }
     | null => {
     if (
       platform.remoteMirroring &&
@@ -815,20 +816,28 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
           consoleSnap?.errorKind === 'ws-broken'
             ? t`The server is reachable, but the remote channel failed.`
             : undefined,
+        onRetry: remoteConsole?.retryNow,
       };
     }
     if (platform.remoteMirroring && !selectedSession?.remote) return null;
     const remote = selectedSession?.remote;
     if (!remote) return null;
     const hostLabel = remote.name ?? remote.hostId;
-    if (!remote.hostId || !remoteBackendFor?.(remote.hostId))
+    const remoteBackend = remote.hostId ? remoteBackendFor?.(remote.hostId) : undefined;
+    if (!remote.hostId || !remoteBackend)
       return { state: 'unpaired', hostLabel };
     if (!channelSnap || channelSnap.open.length > 0) return null;
     if (channelSnap.connecting.length > 0)
       return { state: 'connecting', hostLabel };
-    if (channelSnap.lost.length > 0) return { state: 'unreachable', hostLabel };
+    if (channelSnap.lost.length > 0)
+      return {
+        state: 'unreachable',
+        hostLabel,
+        onRetry: (remoteBackend as { remoteConsole?: RemoteConsole }).remoteConsole
+          ?.retryNow,
+      };
     return null;
-  }, [platform.remoteMirroring, platform.remoteMirrorHostId, consoleSnap, channelSnap, selectedSession, remoteBackendFor, t]);
+  }, [platform.remoteMirroring, platform.remoteMirrorHostId, consoleSnap, channelSnap, selectedSession, remoteBackendFor, remoteConsole, t]);
 
   const activePluginViewRef = useRef(activePluginView);
   // handleSelectSession is declared further down; sandboxRuntime delegates
@@ -3128,6 +3137,31 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     platform.publishSharedState?.(PLUGINS_ENABLED_SHARED_KEY, pluginEnabledDigest);
   }, [loaded, pluginEnabledDigest, platform]);
 
+  // Rail order syncs too — `app:axn-rail` carries the ordered slot keys so
+  // every device lays the rail out identically. A drag on any device
+  // publishes the new order; last writer wins.
+  const railOrderJson = JSON.stringify(storedRailOrder(pluginData));
+  const lastPublishedRailOrder = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!loaded || railOrderJson === lastPublishedRailOrder.current) return;
+    lastPublishedRailOrder.current = railOrderJson;
+    platform.publishSharedState?.(RAIL_ORDER_SHARED_KEY, railOrderJson);
+  }, [loaded, railOrderJson, platform]);
+
+  // Sink for shared-state writes that land in live window state rather
+  // than a file — the desktop authority applies a viewer's `app:axn-rail`
+  // order here (mergePluginData → republished → all devices converge).
+  useEffect(() => {
+    applySharedState.current = (key, data) => {
+      if (key !== RAIL_ORDER_SHARED_KEY || !Array.isArray(data)) return;
+      const order = data.filter((x): x is string => typeof x === 'string');
+      mergePluginData(RAIL_ORDER_KEY, { order });
+    };
+    return () => {
+      applySharedState.current = undefined;
+    };
+  }, [mergePluginData]);
+
   // uiZoom scales the chrome; insets that must match the unscaled window
   // (the macOS traffic lights) are computed against it.
   const uiScale = settings.uiZoom && settings.uiZoom > 0 ? settings.uiZoom / 100 : 1;
@@ -3177,6 +3211,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
             state={remoteStatus?.state ?? 'waiting'}
             hostLabel={remoteStatus?.hostLabel}
             detail={remoteStatus?.detail}
+            onRetry={remoteStatus?.onRetry}
           />
         </div>
       );
@@ -3609,6 +3644,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                   state={remoteStatus.state}
                   hostLabel={remoteStatus.hostLabel}
                   detail={remoteStatus.detail}
+                  onRetry={remoteStatus.onRetry}
                 />
               )}
               {/* A broadcast-selected session's real view is mounted in its
