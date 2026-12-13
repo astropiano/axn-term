@@ -1,5 +1,5 @@
 import { createTargetHost, registerTargetHost } from './textTargets';
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ErrorBoundary } from './ErrorBoundary';
 import { dump } from 'js-yaml';
@@ -37,6 +37,7 @@ import {
 } from './lazyViews';
 import { useEditorClose } from './useEditorClose';
 import { SubShellView } from './SubShellView';
+import { RemoteStatusView, type RemoteViewState } from './RemoteStatusView';
 import { perfMark } from '../perf';
 import { AcpSessionTab } from './acp/AcpSessionTab';
 import { backendFileService, resolvePath } from './fileService';
@@ -751,6 +752,55 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       backend.resolve = undefined;
     };
   }, [backend, remoteBackendFor]);
+  // Per-remote status: a session bound to a remote that is down gets that
+  // remote's state over its whole view area — never over a local session
+  // or another host's. Mirror mode: every session belongs to the attached
+  // authority, so its console state decides. The conn state is the truth;
+  // terminals stay mounted underneath and re-sync on return.
+  const remoteConsole = platform.remoteConsole;
+  const remoteChannels = platform.remoteChannels;
+  const consoleSnap = useSyncExternalStore(
+    remoteConsole?.subscribe ?? (() => () => {}),
+    remoteConsole?.get ?? (() => undefined),
+  );
+  const channelSnap = useSyncExternalStore(
+    remoteChannels?.subscribe ?? (() => () => {}),
+    () =>
+      selectedSession?.remote
+        ? remoteChannels?.get(selectedSession.remote.hostId)
+        : undefined,
+  );
+  const remoteStatus = useMemo(():
+    | { state: RemoteViewState; hostLabel?: string; detail?: string }
+    | null => {
+    if (platform.remoteMirroring) {
+      const st = consoleSnap?.state ?? 'idle';
+      if (st === 'ready') return null;
+      const hostLabel = consoleSnap?.hostName ?? consoleSnap?.hostDevice;
+      if (st === 'idle') return { state: 'waiting', hostLabel };
+      if (st === 'connecting' || st === 'reconnecting')
+        return { state: 'connecting', hostLabel };
+      return {
+        state: 'unreachable',
+        hostLabel,
+        detail:
+          consoleSnap?.errorKind === 'ws-broken'
+            ? t`The server is reachable, but the remote channel failed.`
+            : undefined,
+      };
+    }
+    const remote = selectedSession?.remote;
+    if (!remote) return null;
+    const hostLabel = remote.name ?? remote.hostId;
+    if (!remote.hostId || !remoteBackendFor?.(remote.hostId))
+      return { state: 'unpaired', hostLabel };
+    if (!channelSnap || channelSnap.open.length > 0) return null;
+    if (channelSnap.connecting.length > 0)
+      return { state: 'connecting', hostLabel };
+    if (channelSnap.lost.length > 0) return { state: 'unreachable', hostLabel };
+    return null;
+  }, [platform.remoteMirroring, consoleSnap, channelSnap, selectedSession, remoteBackendFor, t]);
+
   const activePluginViewRef = useRef(activePluginView);
   // handleSelectSession is declared further down; sandboxRuntime delegates
   // through this ref so the wiring effect can run earlier.
@@ -3043,6 +3093,18 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   );
 
   if (!loaded || !selectedSession) {
+    // Mirroring with an empty model: the authority is the only session
+    // source — show its state instead of an endless loader.
+    if (loaded && platform.remoteMirroring)
+      return (
+        <div className="relative h-screen w-full bg-[var(--bg)]">
+          <RemoteStatusView
+            state={remoteStatus?.state ?? 'waiting'}
+            hostLabel={remoteStatus?.hostLabel}
+            detail={remoteStatus?.detail}
+          />
+        </div>
+      );
     return (
       <div className="flex h-screen w-full items-center justify-center bg-[var(--chrome)] text-[var(--text-secondary)]">
         <span className="text-[13px]">Loading sessions…</span>
@@ -3465,8 +3527,15 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
           return (
             <div
               key={session.id}
-              className={isVisible ? 'flex h-full w-full flex-col' : 'hidden'}
+              className={isVisible ? 'relative flex h-full w-full flex-col' : 'hidden'}
             >
+              {remoteStatus && (
+                <RemoteStatusView
+                  state={remoteStatus.state}
+                  hostLabel={remoteStatus.hostLabel}
+                  detail={remoteStatus.detail}
+                />
+              )}
               {/* A broadcast-selected session's real view is mounted in its
                   deck tile — mounting a second copy here would put two
                   xterms on one PTY. The row itself stays so the session

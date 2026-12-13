@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { KnownServer } from '@axn-term/session-backend';
 import { LoginScreen } from './LoginScreen';
-import { RemoteWaitingView } from './RemoteWaiting';
+import { RemoteStatusView } from '@axn-term/shell-ui';
 import { ConnectScreen, UnreachableScreen } from '../mobile/ConnectScreen';
 
 /**
@@ -79,11 +79,7 @@ export const NoDesktopYet: Story = {
   args: { children: null },
   render: () => (
     <Phone>
-      <RemoteWaitingView
-        summary={{ kind: 'waiting', title: 'No desktop is publishing for demo yet', detail: '' }}
-        user="demo"
-        onSignOut={noop}
-      />
+      <RemoteStatusView state="waiting" hostLabel="fedora.local" />
     </Phone>
   ),
 };
@@ -92,14 +88,10 @@ export const DesktopRefused: Story = {
   args: { children: null },
   render: () => (
     <Phone>
-      <RemoteWaitingView
-        summary={{
-          kind: 'denied',
-          title: 'Your desktop was refused',
-          detail:
-            'It tried to connect 2 min ago: sign-in expired — sign in again. In axn-term on the computer, open Remote and sign in again with this same account.',
-        }}
-        onSignOut={noop}
+      <RemoteStatusView
+        state="unreachable"
+        hostLabel="fedora.local"
+        detail="The server is reachable, but the remote channel failed — the host may have refused this device."
       />
     </Phone>
   ),
@@ -109,14 +101,7 @@ export const DesktopOffline: Story = {
   args: { children: null },
   render: () => (
     <Phone>
-      <RemoteWaitingView
-        summary={{
-          kind: 'offline',
-          title: 'Your desktop is offline',
-          detail: 'It was connected before. Check that axn-term is running on the computer and has network.',
-        }}
-        onSignOut={noop}
-      />
+      <RemoteStatusView state="connecting" hostLabel="fedora.local" />
     </Phone>
   ),
 };
@@ -125,7 +110,7 @@ export const HubUnreachable: Story = {
   args: { children: null },
   render: () => (
     <Phone>
-      <RemoteWaitingView summary={null} error="Cannot reach the server's remote hub (Failed to fetch)." onSignOut={noop} />
+      <RemoteStatusView state="unreachable" hostLabel="fedora.local" />
     </Phone>
   ),
 };

@@ -5,7 +5,6 @@ import { browserServices, RoutingBackend, WsBackend, wsTarget } from '@axn-term/
 import { RemoteBackend, createMirrorStateStore, listRemoteSessions } from '@axn-term/session-backend/remote';
 import { KeycloakProvider, useKeycloak } from './KeycloakContext';
 import { ConnectionGate } from './ConnectionGate';
-import { RemoteWaiting } from './RemoteWaiting';
 import { LoginScreen } from './LoginScreen';
 import { browserPlatform } from './platform';
 import { serverConfig } from './serverConfig';
@@ -300,12 +299,6 @@ function AppContent() {
     return wsTarget(`${base}/tasks`, token);
   }, [updateToken]);
 
-  const tokenForStatus = useCallback(() => updateToken(30), [updateToken]);
-  // A desktop just came online: attach now instead of after the backoff.
-  const retryAttach = useCallback(() => {
-    if (backend instanceof RemoteBackend) backend.remoteConsole?.retryNow?.();
-  }, [backend]);
-
   if (authenticated === null) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-[var(--bg)] text-[var(--text-primary)]">
@@ -330,15 +323,6 @@ function AppContent() {
 
   return (
     <ConnectionGate endpoints={[hubUrl ?? wsUrlBase]}>
-      {mirrorMode && hubUrl ? (
-        <RemoteWaiting
-          hubUrl={hubUrl}
-          getToken={tokenForStatus}
-          onDesktopOnline={retryAttach}
-          onSignOut={logout}
-          fetchImpl={embeddedPinned ? pinnedFetch : undefined}
-        />
-      ) : null}
       <ShellApp
         backend={backend}
         remoteBackendFor={local ? remoteBackendFor : undefined}
