@@ -1,4 +1,4 @@
-import { t } from '@lingui/core/macro';
+import { plural, t } from '@lingui/core/macro';
 import { Plural } from '@lingui/react/macro';
 import { axnLog } from '../log';
 import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
@@ -16,7 +16,9 @@ import {
   GitMerge,
   Globe,
   History,
+  List,
   MessageSquare,
+  Orbit,
   PenLine,
   RefreshCw,
   Text,
@@ -42,6 +44,8 @@ import {
 } from './mrActions';
 import { branchIdentifiers } from '../sessionBranches';
 import { MrActionColumn, useSharedActionColumnWidth } from './MrActionColumn';
+import { MrMap } from './mrMap';
+import { Segmented } from './tracker/parts';
 import { CardChips, NAMED_CHIP_COLORS } from './cardEnrichers';
 import { MrStatusChip, worstTone, type MrTone } from './mrStatus';
 import {
@@ -258,6 +262,17 @@ export function mrNeedsAction(
   if (!summary) return mr.approved || open > 0;
   if (summary.waitingForMe > 0) return true;
   return mr.approved && !(open > 0 && mr.mergeStatus !== 'mergeable');
+}
+
+/**
+ * Things to do on an MR — the number inside its map dot: unresolved threads,
+ * plus one each for a failing pipeline and merge conflicts (the `mrNeedsAction`
+ * reasons a count can express).
+ */
+export function mrTodoCount(
+  mr: Pick<GlabMrItem, 'conflicts' | 'pipeline' | 'discussions' | 'openThreadCount'>,
+): number {
+  return openThreads(mr) + (mr.pipeline === 'failed' ? 1 : 0) + (mr.conflicts ? 1 : 0);
 }
 
 /** Open threads that only others can resolve (every one was last answered by me). */
@@ -1830,7 +1845,7 @@ function GlabMrView({
   close: () => void;
   env: MrRowEnv;
   /** The plugin's settings — carries `hostname`; without it the CLI queries its default host. */
-  settings?: { hostname?: unknown; staleDays?: unknown };
+  settings?: { hostname?: unknown; staleDays?: unknown; ticketRegex?: unknown };
   /** The session selected in the panel — hosts the sign-in shell of the onboarding. */
   selectedSessionId?: string;
   appState: unknown;
@@ -1840,12 +1855,16 @@ function GlabMrView({
   const columnsRef = useSharedActionColumnWidth<HTMLDivElement>();
   const me = data.username ?? '';
   const state = (appState ?? {}) as {
+    view?: string;
+    mapSet?: string;
     showDescriptions?: boolean;
     query?: string;
     hideDrafts?: boolean;
     hideStale?: boolean;
     sort?: string;
   };
+  const view = state.view === 'map' ? 'map' : 'list';
+  const mapSet = state.mapSet === 'review' ? 'review' : 'assigned';
   const showDescriptions = state.showDescriptions !== false;
   const query = state.query ?? '';
   const hideDrafts = state.hideDrafts === true;
@@ -1905,6 +1924,15 @@ function GlabMrView({
             placeholder={t`Filter merge requests…`}
           />
         </div>
+        <Segmented
+          ariaLabel={t`View`}
+          value={view}
+          onChange={(v) => updateAppState({ view: v })}
+          options={[
+            { value: 'list', label: t`List`, icon: <List /> },
+            { value: 'map', label: t`Map`, icon: <Orbit /> },
+          ]}
+        />
         <PanelHeaderButton
           title={
             sort === 'attention'
@@ -2024,6 +2052,30 @@ function GlabMrView({
               <div className="mt-1 text-[var(--text-secondary)]">{defaultHostNote('glab', 'GitLab')}</div>
             )}
           </div>
+        ) : view === 'map' ? (
+          <MrMap
+            sets={[
+              { id: 'assigned', label: t`Assigned`, mrs: mine },
+              { id: 'review', label: t`Review`, mrs: review },
+            ]}
+            activeSet={mapSet}
+            onSetChange={(id) => updateAppState({ mapSet: id })}
+            statusOf={(m) =>
+              mrStatusTone({
+                draft: m.draft,
+                conflicts: m.conflicts,
+                pipeline: m.pipeline,
+                mergeStatus: m.mergeStatus,
+                openThreads: openThreads(m),
+                threadSummary: m.threadSummary,
+              })
+            }
+            todoOf={mrTodoCount}
+            ticketOf={(m) => extractTicketFromTitle(m.title, settings?.ticketRegex)}
+            env={env}
+            itemCount={(n) => (n === 1 ? t`1 merge request` : t`${n} merge requests`)}
+            itemCountShort={(n) => plural(n, { one: '# MR', other: '# MRs' })}
+          />
         ) : (
           <>
             <MrSection
