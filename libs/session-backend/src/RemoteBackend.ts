@@ -349,6 +349,13 @@ export class RemoteBackend implements SessionBackend {
     void this.probeAuthority();
   }
 
+  /** Discovery ids are account-scoped (`sub/name`) — a pinned attach may
+   *  hold the bare name; match either form. */
+  private findSessionRecord(id: string | undefined): RemoteSessionInfo | undefined {
+    if (!id) return undefined;
+    return this.availableSessions.find((s) => s.id === id || s.id.endsWith(`/${id}`));
+  }
+
   private async probeAuthority(): Promise<void> {
     const id = this.attachedSessionId;
     if (!id) return;
@@ -360,7 +367,18 @@ export class RemoteBackend implements SessionBackend {
         this.opts.fetchImpl ?? fetch,
       );
       this.availableSessions = sessions;
-      if (sessions.find((s) => s.id === id)?.online) this.authorityRecovered();
+      const record = this.findSessionRecord(id);
+      if (record?.online) {
+        this.authorityRecovered();
+        return;
+      }
+      // Our record vanished entirely (hub dropped it): it can never come
+      // back online. When exactly one other session is online there is no
+      // ambiguity about where to go — hop instead of waiting on a corpse.
+      if (!record) {
+        const online = sessions.filter((s) => s.online);
+        if (online.length === 1) this.chooseSession(online[0].id);
+      }
     } catch {
       // Hub unreachable too — keep polling; the transport watchdog owns
       // that state and the probe can't distinguish authority vs hub down.
@@ -553,6 +571,11 @@ export class RemoteBackend implements SessionBackend {
     });
     if (this.consoleCbs.size) this.bindConsole(session);
     this.resumeStreams(session);
+    // Attached to a record whose authority is already gone — the transport
+    // is 'ready' but every invoke/stream would dead-end. Surface it now:
+    // the probe flips the state back the moment the desktop republishes.
+    if (this.findSessionRecord(this.attachedSessionId)?.online === false)
+      this.markAuthorityOffline();
     return session;
   }
 
@@ -583,6 +606,37 @@ export class RemoteBackend implements SessionBackend {
       if (!this.streamWaiters.has(id) && !this.ptys.get(id)?.reacquiring)
         void this.waitForStream(id).catch(() => {});
     }
+  }
+
+  /** Is `id` a PTY the authority's model currently publishes? */
+  private replicaHasPty(session: RamphastosSession, id: string): boolean {
+    return ((session.vm().ptys as { id?: unknown }[] | undefined) ?? []).some(
+      (p) => p?.id === id,
+    );
+  }
+
+  /**
+   * Wait for a replica patch to publish `id` (post-reconnect the model
+   * lands a tick after the session list was rendered). Resolves silently
+   * either way — callers re-check `replicaHasPty`.
+   */
+  private waitForReplicaPty(
+    session: RamphastosSession,
+    id: string,
+    timeoutMs: number,
+  ): Promise<void> {
+    return new Promise((resolve) => {
+      let un = () => {};
+      const done = () => {
+        clearTimeout(timer);
+        un();
+        resolve();
+      };
+      const timer = setTimeout(done, timeoutMs);
+      un = session.onChange(() => {
+        if (this.session !== session || this.replicaHasPty(session, id)) done();
+      });
+    });
   }
 
   /** Send input queued while the transport was reconnecting. */
@@ -783,17 +837,25 @@ export class RemoteBackend implements SessionBackend {
       console.error(`[remote] connect failed for ${clientId}`, e);
       throw e;
     });
-    // Attach, don't recreate: on a client-authoritative (mirrored) host the
-    // replica already lists every running PTY — clicking an existing mirror
-    // session only opens its stream. A createPty invoke for it races the
-    // authority's model sync and gets rejected as "sessions are created in
-    // the shared model". Unknown ids are the real spawn requests.
-    const known =
-      session.vmType === 'client' &&
-      ((session.vm().ptys as { id?: unknown }[] | undefined) ?? []).some(
-        (p) => p?.id === clientId,
-      );
-    if (known) {
+    // Attach-only on mirrored (client-authoritative) sessions: interactive
+    // PTYs come from the host's own model — a createPty invoke for an id
+    // the replica doesn't know either gets rejected ("sessions are created
+    // in the shared model") or spawns a detached ghost no device renders.
+    // An unknown id is a stale session row or a replica still catching up
+    // after reconnect — wait a beat for the patch, then fail honestly.
+    if (session.vmType === 'client') {
+      if (!this.replicaHasPty(session, clientId)) {
+        await this.waitForReplicaPty(session, clientId, 3_000);
+      }
+      if (!this.replicaHasPty(session, clientId)) {
+        // Discovery knows whether the authority went away — if so the
+        // overlay/probe own the recovery path, not a spawn retry.
+        if (this.findSessionRecord(this.attachedSessionId)?.online === false)
+          this.markAuthorityOffline();
+        throw new Error(
+          `the host doesn't publish session '${clientId}' — it closed or the mirror is stale`,
+        );
+      }
       this.ptys.set(clientId, this.ptys.get(clientId) ?? {});
       await this.waitForStream(clientId);
       return false;
@@ -1129,6 +1191,18 @@ export class RemoteBackend implements SessionBackend {
     this.parents.set(ptyId, opts.parentId);
     try {
       const session = await this.connect();
+      // Mirrored session: the tab's pty is already in the replica — attach.
+      // An unknown id is a spawn request, and mirroring is attach-only —
+      // on the authority it becomes a detached ghost no model publishes.
+      if (session.vmType === 'client') {
+        if (!this.replicaHasPty(session, ptyId))
+          throw new Error(
+            `the host doesn't publish sub-shell '${ptyId}' — mirrored sessions are attach-only`,
+          );
+        this.ptys.set(ptyId, this.ptys.get(ptyId) ?? {});
+        await this.waitForStream(ptyId);
+        return false;
+      }
       const result = await invoke(session, 'createPty', ptyId, opts.cols, opts.rows,
         opts.command, opts.cwd,
         // kind=subshell; sessionId = owning session (resolve through the

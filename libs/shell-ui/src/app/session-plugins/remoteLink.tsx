@@ -1395,12 +1395,29 @@ function MobilePairingInner({
   pairing: NonNullable<ShellPlatform['mobilePairing']>;
   t: ReturnType<typeof useLingui>['t'];
 }) {
+  const { settings } = useSettings();
   const [desktops, setDesktops] = useState<AnnouncedDesktop[]>([]);
   const [scanning, setScanning] = useState(false);
   const [address, setAddress] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const busyName = desktops.find((d) => (d.desktopId ?? d.server) === busy)?.name;
+  // A host this device already paired with is not a pairing offer — hide
+  // it from the discovery list (matched by identity or any known address).
+  const discovered = useMemo(() => {
+    const paired = pairedDevices(settings);
+    if (!paired.length) return desktops;
+    const hostIds = new Set(paired.map((d) => d.hostId).filter(Boolean));
+    const hosts = new Set(
+      paired.flatMap((d) => [d.url, ...(d.endpoints ?? [])]).map(urlHost).filter(Boolean),
+    );
+    return desktops.filter(
+      (d) =>
+        !(d.desktopId && hostIds.has(d.desktopId)) &&
+        !(d.serverId && hostIds.has(d.serverId)) &&
+        !hosts.has(urlHost(d.server)),
+    );
+  }, [desktops, settings]);
 
   const scanWifi = useCallback(() => {
     if (!pairing.discover) return;
@@ -1459,9 +1476,9 @@ function MobilePairingInner({
               {scanning ? t`Looking…` : t`Look again`}
             </button>
           </div>
-          {desktops.length ? (
+          {discovered.length ? (
             <ul className="flex flex-col gap-1.5">
-              {desktops.map((d) => (
+              {discovered.map((d) => (
                 <li key={d.desktopId ?? d.server}>
                   <button
                     type="button"
@@ -1489,6 +1506,8 @@ function MobilePairingInner({
             <p className="text-[13px] text-[var(--text-secondary)]">
               {scanning ? (
                 <Trans>Looking for desktops…</Trans>
+              ) : desktops.length ? (
+                <Trans>Every desktop found here is already paired.</Trans>
               ) : (
                 <Trans>No desktop found on this Wi-Fi. Check that Remote is on and both devices use the same network.</Trans>
               )}
@@ -1502,7 +1521,7 @@ function MobilePairingInner({
           onClick={scanCode}
           disabled={busy !== null}
           className={`flex items-center justify-center gap-2 rounded px-3 py-2 text-[13px] font-medium disabled:opacity-60 ${
-            desktops.length
+            discovered.length
               ? 'border border-[var(--border)] hover:bg-[var(--surface-hover)]'
               : 'bg-[var(--accent)] text-[var(--text-inverted)] hover:opacity-90'
           }`}

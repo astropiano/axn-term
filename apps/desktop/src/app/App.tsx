@@ -242,11 +242,20 @@ export default function App() {
   }, [isLeadWindow, settings.remoteServer?.id, settings.remoteEnabled, updateSettings]);
 
   // Announce this desktop on the local network while it publishes to a
-  // known server, so a phone on the same Wi-Fi finds it.
+  // known server, so a phone on the same Wi-Fi finds it. The own sidecar
+  // announces itself already — a second announcement from the app (under
+  // the *session* device id, not the host's) lists the same machine twice
+  // on phone discovery, once looking unpaired.
+  const selfHostId = pairedDevices(settings).find((d) => d.self)?.hostId;
   useEffect(() => {
     if (!isLeadWindow) return;
-    announce(settings.remoteServer, remoteDevice, settings.remoteEnabled !== false);
-  }, [isLeadWindow, settings.remoteServer, settings.remoteEnabled, remoteDevice]);
+    const serverIsSelf = selfHostId !== undefined && settings.remoteServer?.id === selfHostId;
+    announce(
+      settings.remoteServer,
+      remoteDevice,
+      settings.remoteEnabled !== false && !serverIsSelf,
+    );
+  }, [isLeadWindow, settings.remoteServer, settings.remoteEnabled, remoteDevice, selfHostId]);
   useEffect(() => () => announce(undefined, remoteDevice, false), [remoteDevice]);
 
   // Sign-in-bound servers refuse an anonymous hello — connecting before

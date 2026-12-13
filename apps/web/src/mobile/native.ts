@@ -23,10 +23,18 @@ export async function discoverDesktops(timeoutMs = 3500): Promise<AnnouncedDeskt
   if (!isNative) return [];
   const { services } = await Nsd.discover({ timeoutMs });
   const byId = new Map<string, AnnouncedDesktop>();
+  const byServer = new Map<string, string>();
   for (const s of services) {
     const desktop = parseAnnouncement(s.txt, s.host);
     if (!desktop) continue;
-    byId.set(desktop.desktopId ?? `${desktop.server}|${s.name}`, { ...desktop, name: desktop.name ?? s.name });
+    // Two announcers can point at the same pairing target (an older app's
+    // own announcement plus its sidecar's) — the pairing redeems the
+    // *server*, so a shared server URL is one list entry (later wins).
+    const key = desktop.desktopId ?? `${desktop.server}|${s.name}`;
+    const seen = byServer.get(desktop.server);
+    if (seen && seen !== key) byId.delete(seen);
+    byId.set(key, { ...desktop, name: desktop.name ?? s.name });
+    byServer.set(desktop.server, key);
   }
   return [...byId.values()];
 }

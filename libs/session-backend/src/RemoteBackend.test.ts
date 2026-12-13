@@ -57,15 +57,22 @@ const { RemoteBackend } = await import('./RemoteBackend.ts');
 function fakeSession(overrides: Record<string, unknown> = {}) {
   const stateCbs = new Set<(s: string) => void>();
   const changeCbs = new Set<() => void>();
+  const streamCbs = new Set<(s: FakeStream) => void>();
   const s = {
     sessionId: 'sess-1',
     state: 'ready',
     vmType: 'client',
     streams: new Map(),
-    vm: () => ({ defaultShell: '/bin/zsh' }),
+    vm: () => ({ defaultShell: '/bin/zsh', ptys: [{ id: 'p1' }] }),
     invoke: vi.fn(async (..._a: unknown[]): Promise<unknown> => ({ ok: true })),
     openStream: vi.fn(async (name: string) => new FakeStream(name)),
-    onStream: vi.fn(() => () => {}),
+    onStream: vi.fn((cb: (s: FakeStream) => void) => {
+      streamCbs.add(cb);
+      return () => streamCbs.delete(cb);
+    }),
+    fireStream(stream: FakeStream) {
+      for (const cb of [...streamCbs]) cb(stream);
+    },
     onChange: vi.fn((cb: () => void) => {
       changeCbs.add(cb);
       return () => changeCbs.delete(cb);
@@ -335,18 +342,47 @@ describe('RemoteBackend stream lifecycle', () => {
     await b.disconnect();
   });
 
-  it('still invokes createPty for ids the replica does not know', async () => {
+  it('spawns via createPty on a server-authoritative session', async () => {
+    // createPty is the spawn mechanism on hosted (AxnHostVm) sessions;
+    // the pty stream is then announced eagerly by the host.
     connectMock.mockReset();
-    const streams: FakeStream[] = [];
     const invoke = vi.fn(async (): Promise<unknown> => ({ ok: true, spawned: true }));
-    const session = fakeSession({ invoke, openStream: recordStreams(streams) });
+    const session = fakeSession({ vmType: 'AxnHostVm', invoke });
     connectMock.mockResolvedValue(session);
     const b = new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1' });
-    b.onOutput('p1', () => {});
-    const spawned = await b.createSession('p1', { cols: 80, rows: 24 });
-    expect(spawned).toBe(true);
-    expect(invoke).toHaveBeenCalledWith('/vm/createPty', expect.anything());
+    const p = b.createSession('p1', { cols: 80, rows: 24 });
+    await vi.waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith('/vm/createPty', expect.anything()),
+    );
+    session.fireStream(new FakeStream('pty:p1@v'));
+    await expect(p).resolves.toBe(true);
     await b.disconnect();
+  });
+
+  it('never invokes createPty for a mirror-unknown id — errors instead of spawning', async () => {
+    // Regression: a stale session row (or a replica still syncing after
+    // reconnect) ran createPty on the mirrored authority — rejected as
+    // "sessions are created in the shared model" or spawning a ghost pty
+    // no device renders. Mirrored sessions are attach-only.
+    vi.useFakeTimers();
+    try {
+      connectMock.mockReset();
+      const invoke = vi.fn(async (): Promise<unknown> => ({ ok: true }));
+      const session = fakeSession({
+        vm: () => ({ defaultShell: '/bin/zsh', ptys: [] }),
+        invoke,
+      });
+      connectMock.mockResolvedValue(session);
+      const b = new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1' });
+      const p = b.createSession('ghost', { cols: 80, rows: 24 });
+      p.catch(() => {});
+      await vi.advanceTimersByTimeAsync(3_100);
+      await expect(p).rejects.toThrow(/doesn't publish session 'ghost'/);
+      expect(invoke).not.toHaveBeenCalledWith('/vm/createPty', expect.anything());
+      await b.disconnect();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('re-acquires the stream and replays the tail when a hidden tab is shown again', async () => {
