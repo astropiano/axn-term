@@ -9,13 +9,12 @@ import {
   type AppSettings,
   type ShellPlatform,
 } from '@axn-term/shell-ui';
-import { ConnectScreen } from './ConnectScreen';
 
 /**
  * The mobile app's screens the way a phone sees them, end to end: the
- * launch picker (local shell vs. pairing), the connect flow, and the
- * Remote panel in its two phone states — local-only and paired.
- * Everything renders at phone width.
+ * Remote panel in its phone states — unpaired (with the in-plugin
+ * pairing flow: Wi-Fi discovery, QR scan, address), paired, and the
+ * rail's per-remote marks. Everything renders at phone width.
  */
 
 const noop = () => {};
@@ -76,35 +75,6 @@ const meta = { title: 'Mobile/Screens', component: Phone } satisfies Meta<typeof
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** What the app shows on first launch — two equal ways in. */
-export const Start: Story = {
-  args: { children: null },
-  render: () => (
-    <Phone>
-      <ConnectScreen onPaired={noop} onLocal={noop} native discover={async () => []} />
-    </Phone>
-  ),
-};
-
-/** The connect path — desktops found on the Wi-Fi, QR + address below. */
-export const Connect: Story = {
-  args: { children: null },
-  render: () => (
-    <Phone>
-      <ConnectScreen
-        onPaired={noop}
-        onLocal={noop}
-        native
-        initialMode="connect"
-        discover={async () => [
-          { server: 'https://fedora.local:18092/gw', serverId: 'srv', desktopId: 'host-1', name: 'fedora' },
-          { server: 'https://192.168.1.50:18092/gw', serverId: 'srv2', desktopId: 'host-2', name: 'studio-mac' },
-        ]}
-      />
-    </Phone>
-  ),
-};
-
 /** Remote panel after "Work on this device" — no pairing, no host
  *  capability: plain "Remote" title, "This device" reads Local shell.
  *  This must never claim the phone is a host. */
@@ -113,6 +83,51 @@ export const RemoteLocal: Story = {
   render: () => (
     <Phone>
       <RemoteView platform={localPlatform} settings={{}} />
+    </Phone>
+  ),
+};
+
+/** Unpaired + mobile pairing capability: the Hosts section carries the
+ *  pairing flow in-panel — discovered desktops, QR scan, address field. */
+export const RemotePairing: Story = {
+  args: { children: null },
+  render: () => (
+    <Phone>
+      <RemoteView
+        platform={{
+          ...localPlatform,
+          mobilePairing: {
+            discover: async () => [
+              { server: 'https://fedora.local:18092/gw', serverId: 'srv', desktopId: 'host-1', name: 'fedora' },
+              { server: 'https://192.168.1.50:18092/gw', serverId: 'srv2', desktopId: 'host-2', name: 'studio-mac' },
+            ],
+            scanCode: async () => 'axn-term://pair#demo',
+            pair: async () => {},
+          },
+        } as ShellPlatform}
+        settings={{}}
+      />
+    </Phone>
+  ),
+};
+
+/** Same pairing section with nothing found on the Wi-Fi — the QR button
+ *  becomes the primary action. */
+export const RemotePairingEmpty: Story = {
+  args: { children: null },
+  render: () => (
+    <Phone>
+      <RemoteView
+        platform={{
+          ...localPlatform,
+          mobilePairing: {
+            discover: async () => [],
+            scanCode: async () => null,
+            pair: async () => {},
+          },
+        } as ShellPlatform}
+        settings={{}}
+      />
     </Phone>
   ),
 };

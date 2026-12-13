@@ -1,13 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { KnownServer } from '@axn-term/session-backend';
 import { LoginScreen } from './LoginScreen';
 import { RemoteStatusView } from '@axn-term/shell-ui';
-import { ConnectScreen, UnreachableScreen } from '../mobile/ConnectScreen';
 
 /**
- * The viewer's full-screen states (browser and mobile app): sign-in, the
- * device-code wait, "no desktop yet", refused/offline/unreachable, and the
- * app's connect and unreachable screens. Phone-sized frame.
+ * The viewer's states (browser and mobile app): sign-in, the device-code
+ * wait, and the per-remote status view that replaces a remote's session
+ * content when it's down — never the whole app. Phone-sized frame.
  */
 
 function Phone({ children }: { children: React.ReactNode }) {
@@ -22,19 +20,6 @@ const meta = { title: 'web/RemoteScreens', component: Phone } satisfies Meta<typ
 export default meta;
 type Story = StoryObj<typeof meta>;
 const noop = () => {};
-
-const server: KnownServer = {
-  id: 'srv',
-  name: 'fedora.local',
-  url: 'https://192.168.1.41:18092',
-  endpoints: [
-    { label: 'lan', gateway: 'https://fedora.local:18092/gw', issuer: 'https://fedora.local:18092/auth/realms/axn-term' },
-    { label: 'lan-ip', gateway: 'https://192.168.1.41:18092/gw', issuer: 'https://192.168.1.41:18092/auth/realms/axn-term' },
-    { label: 'tailnet', gateway: 'https://fedora.taila3c9a7.ts.net/gw', issuer: 'https://fedora.taila3c9a7.ts.net/auth/realms/axn-term' },
-  ],
-  clients: {},
-  features: { remote: true, cloud: false },
-};
 
 export const Login: Story = {
   args: { children: null },
@@ -146,49 +131,3 @@ export const OverlayInsideSession: Story = {
   ),
 };
 
-/** Android first-run: two equal ways in — local shell or pairing. */
-export const AppPickMode: Story = {
-  args: { children: null },
-  render: () => (
-    <Phone>
-      <ConnectScreen onPaired={noop} onLocal={noop} native discover={async () => []} />
-    </Phone>
-  ),
-};
-
-/** The connect path reached from the picker — back link top-left. */
-export const AppConnect: Story = {
-  args: { children: null },
-  render: () => (
-    <Phone>
-      <ConnectScreen
-        onPaired={noop}
-        onLocal={noop}
-        native
-        initialMode="connect"
-        discover={async () => [
-          { server: 'https://fedora.local:18092/gw', serverId: 'srv', desktopId: 'host-1', name: 'fedora' },
-          { server: 'https://192.168.1.50:18092/gw', serverId: 'srv2', desktopId: 'host-2', name: 'studio-mac' },
-        ]}
-      />
-    </Phone>
-  ),
-};
-
-export const AppConnectNothingFound: Story = {
-  args: { children: null },
-  render: () => (
-    <Phone>
-      <ConnectScreen onPaired={noop} onLocal={noop} native initialMode="connect" discover={async () => []} />
-    </Phone>
-  ),
-};
-
-export const AppUnreachable: Story = {
-  args: { children: null },
-  render: () => (
-    <Phone>
-      <UnreachableScreen server={server} retrying={false} onRetry={noop} onChangeServer={noop} />
-    </Phone>
-  ),
-};

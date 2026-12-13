@@ -1,4 +1,8 @@
 import type { LogLevel, ShellPlatform } from '@axn-term/shell-ui';
+import { PAIR_LINK_RE, parseConnectInput } from '@axn-term/session-backend';
+import { Capacitor } from '@capacitor/core';
+import { pairEmbedded, pairWith } from '../mobile/connect';
+import { discoverDesktops, isNative, saveServer, scanPairingCode } from '../mobile/native';
 
 const STATE_PREFIX = 'axn-term:state:';
 const PLUGINS_KEY = 'axn-term:plugins.yaml';
@@ -75,6 +79,30 @@ export function browserPlatform(
               signOut: () => Promise.resolve(signOut?.()),
             };
           })(),
+        }
+      : {}),
+    // The phone pairs from the Remote panel — no boot screen. Success
+    // persists the server and reloads onto it: serverConfig/auth are
+    // module-bound, so a reload is how the new pairing takes over.
+    ...(isNative
+      ? {
+          mobilePairing: {
+            discover: discoverDesktops,
+            scanCode: scanPairingCode,
+            pair: async (input: string) => {
+              const trimmed = input.trim();
+              const platform = Capacitor.getPlatform();
+              const server = PAIR_LINK_RE.test(trimmed)
+                ? await pairEmbedded(trimmed, `axn-term ${platform}`)
+                : await (() => {
+                    const target = parseConnectInput(trimmed);
+                    if (!target) throw new Error('Enter a server address or an axn-term://pair#… link');
+                    return pairWith(target);
+                  })();
+              saveServer(server);
+              window.location.reload();
+            },
+          },
         }
       : {}),
     homeDir: () => Promise.resolve(username ? `/home/${username}` : '/'),

@@ -1,4 +1,4 @@
-import type { ControlReply, KnownServer, RemoteConnStates, RemoteConsole, Unsubscribe } from '@axn-term/session-backend';
+import type { AnnouncedDesktop, ControlReply, KnownServer, RemoteConnStates, RemoteConsole, Unsubscribe } from '@axn-term/session-backend';
 import type { RemoteStatus } from '@axn-term/session-backend/remote';
 import type { AppSettings } from './themes';
 import type { WindowBootIntent } from './app/sessionTearOff';
@@ -222,6 +222,20 @@ export interface ShellPlatform {
    * sessions only, leaving local sessions unaffected by a dead remote.
    */
   remoteMirrorHostId?: string;
+  /**
+   * Mobile-only pairing: this device can pair to a host from inside the
+   * Remote panel — Wi-Fi discovery, QR scan, pair-link/address redeem.
+   * Present only on the native app; `pair` persists the pairing and the
+   * platform reloads onto the (possibly new) server.
+   */
+  mobilePairing?: {
+    /** Desktops announcing themselves on the local network. */
+    discover?(): Promise<AnnouncedDesktop[]>;
+    /** Camera QR scan — resolves the scanned payload or null. */
+    scanCode?(): Promise<string | null>;
+    /** Pair link (`axn-term://pair#…`) or server address — throws on failure. */
+    pair(input: string): Promise<void>;
+  };
   /**
    * Publish a shared app-level state entry to every connected device —
    * desktop authority: a `setPluginState`-equivalent local write + replica

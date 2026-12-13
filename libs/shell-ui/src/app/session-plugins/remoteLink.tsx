@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useReducer, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { renderSVG } from 'uqr';
 import { createPortal } from 'react-dom';
-import { shellPlatform, type HostDevice, type HostStatus, type PairIssue } from '../../platform';
+import { shellPlatform, type HostDevice, type HostStatus, type PairIssue, type ShellPlatform } from '../../platform';
 import { useShellPlatform } from '../../services';
 import { useSettings } from '../../SettingsProvider';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { ChevronsLeftRightEllipsis, Circle, CircleCheck, CircleX, LoaderCircle, Monitor, Server } from 'lucide-react';
+import { ChevronRight, ChevronsLeftRightEllipsis, Circle, CircleCheck, CircleX, LoaderCircle, Monitor, QrCode, RefreshCw, Server } from 'lucide-react';
 import { RailItem } from '../RailItem';
 import { StatusChip } from '../StatusChip';
 import { PublishPanelStatus } from '../PanelStatusSection';
 import { RemoteIcon } from './remoteIcon';
-import type { RemoteConsoleSnapshot } from '@axn-term/session-backend';
+import type { AnnouncedDesktop, RemoteConsoleSnapshot } from '@axn-term/session-backend';
 import type { SessionViewPlugin } from './plugin';
 import { pairedDevices, type AppSettings, type RemoteDeviceRef } from '../../themes';
 
@@ -1277,6 +1277,162 @@ function PairedHostCard({
   );
 }
 
+/** Mobile-only: pair this device to a host — the Wi-Fi discovery list,
+ *  camera QR scan, and pair-link/address field. Absent entirely when the
+ *  platform offers no `mobilePairing` (desktop, browser). */
+function MobilePairingSection() {
+  const { t } = useLingui();
+  const pairing = shellPlatform()?.mobilePairing;
+  return pairing ? <MobilePairingInner pairing={pairing} t={t} /> : null;
+}
+
+function MobilePairingInner({
+  pairing,
+  t,
+}: {
+  pairing: NonNullable<ShellPlatform['mobilePairing']>;
+  t: ReturnType<typeof useLingui>['t'];
+}) {
+  const [desktops, setDesktops] = useState<AnnouncedDesktop[]>([]);
+  const [scanning, setScanning] = useState(false);
+  const [address, setAddress] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const scanWifi = useCallback(() => {
+    if (!pairing.discover) return;
+    setScanning(true);
+    pairing.discover()
+      .then(setDesktops)
+      .catch(() => setDesktops([]))
+      .finally(() => setScanning(false));
+  }, [pairing]);
+  useEffect(scanWifi, [scanWifi]);
+
+  const pair = (input: string, label: string) => {
+    setBusy(label);
+    setError(null);
+    pairing
+      .pair(input)
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+      .finally(() => setBusy(null));
+  };
+  const scanCode = () => {
+    if (!pairing.scanCode) return;
+    setError(null);
+    pairing.scanCode()
+      .then((code) => {
+        if (code) pair(code, 'qr');
+      })
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  };
+
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3">
+      <span className="text-[13px] text-[var(--text-secondary)]">
+        <Trans>Turn on Remote in axn-term on your computer, then pick it here.</Trans>
+      </span>
+      {pairing.discover && (
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+              <Trans>On this Wi-Fi</Trans>
+            </span>
+            <button
+              type="button"
+              onClick={scanWifi}
+              disabled={scanning}
+              className="flex items-center gap-1 text-[11px] text-[var(--accent)] disabled:opacity-60"
+            >
+              <RefreshCw aria-hidden className={`h-3 w-3 ${scanning ? 'motion-safe:animate-spin' : ''}`} />
+              {scanning ? t`Looking…` : t`Look again`}
+            </button>
+          </div>
+          {desktops.length ? (
+            <ul className="flex flex-col gap-1.5">
+              {desktops.map((d) => (
+                <li key={d.desktopId ?? d.server}>
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => pair(d.server, d.desktopId ?? d.server)}
+                    className="flex w-full items-center gap-2.5 rounded border border-[var(--border)] px-2.5 py-2 text-left hover:bg-[var(--surface-hover)] disabled:opacity-60"
+                  >
+                    <Monitor aria-hidden strokeWidth={1.5} className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-[13px] font-medium">{d.name ?? 'Desktop'}</span>
+                      <span className="truncate text-[11px] text-[var(--text-secondary)]">
+                        {new URL(d.server).host}
+                      </span>
+                    </span>
+                    {busy === (d.desktopId ?? d.server) ? (
+                      <span className="text-[11px] text-[var(--text-secondary)]"><Trans>Connecting…</Trans></span>
+                    ) : (
+                      <ChevronRight aria-hidden className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-[13px] text-[var(--text-secondary)]">
+              {scanning ? (
+                <Trans>Looking for desktops…</Trans>
+              ) : (
+                <Trans>No desktop found on this Wi-Fi. Check that Remote is on and both devices use the same network.</Trans>
+              )}
+            </p>
+          )}
+        </div>
+      )}
+      {pairing.scanCode && (
+        <button
+          type="button"
+          onClick={scanCode}
+          disabled={busy !== null}
+          className={`flex items-center justify-center gap-2 rounded px-3 py-2 text-[13px] font-medium disabled:opacity-60 ${
+            desktops.length
+              ? 'border border-[var(--border)] hover:bg-[var(--surface-hover)]'
+              : 'bg-[var(--accent)] text-[var(--text-inverted)] hover:opacity-90'
+          }`}
+        >
+          <QrCode aria-hidden className="h-4 w-4" />
+          {busy === 'qr' ? t`Connecting…` : t`Scan QR code`}
+        </button>
+      )}
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (address.trim() && !busy) pair(address, 'address');
+        }}
+      >
+        <input
+          type="text"
+          inputMode="url"
+          autoCapitalize="none"
+          autoCorrect="off"
+          value={address}
+          onChange={(e) => setAddress(e.currentTarget.value)}
+          placeholder="https://term.example.com or axn-term://pair#…"
+          aria-label={t`Server address or pairing link`}
+          className="min-w-0 flex-1 rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+        />
+        <button
+          type="submit"
+          disabled={!address.trim() || busy !== null}
+          className={authBtnCls}
+        >
+          {busy === 'address' ? '…' : <Trans>Connect</Trans>}
+        </button>
+      </form>
+      {error ? (
+        <p role="alert" className="text-xs text-[var(--error,#e5534b)]">{error}</p>
+      ) : null}
+    </div>
+  );
+}
+
 function RemoteConsoleView({
   openSession,
 }: {
@@ -1532,6 +1688,11 @@ function RemoteConsoleView({
       ) : (
         // No `connect` (web/hand-configured) — the setup stays inline.
         configSection
+      )}
+      {platform.mobilePairing && (
+        <div className="mt-3">
+          <MobilePairingSection />
+        </div>
       )}
       {setupOpen && connect && (
         <RemoteModal title={t`Remote setup`} onClose={() => setSetupOpen(false)}>
