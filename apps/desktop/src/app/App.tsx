@@ -14,6 +14,7 @@ import {
   pairedDevices,
   resyncScrollPositions,
   isMac,
+  mergePluginEnabledYaml,
 } from '@axn-term/shell-ui';
 import { tauriBackend, tauriServices, tauriFileReader } from '@axn-term/session-backend/tauri';
 import { RoutingBackend, WsBackend } from '@axn-term/session-backend';
@@ -293,10 +294,31 @@ export default function App() {
           settings.remoteAuthorityToken,
         webSocketOnly: true,
         onSharedState: (key, data) => {
-          // A remote viewer edited shared icons — persist into config.yaml.
-          if (key !== 'app:icons') return;
+          if (key === 'app:icons') {
+            // A remote viewer edited shared icons — persist into config.yaml.
+            try {
+              updateSettings({ customIcons: (data ? JSON.parse(data) : {}) as Record<string, string> });
+            } catch {
+              // opaque/invalid payload — ignore
+            }
+            return;
+          }
+          if (key !== 'app:axn-plugins') return;
+          // A remote viewer toggled plugin activation — merge the shared
+          // enabled-flag digest into plugins.yaml (the provider's file
+          // watch reloads it into the shell).
           try {
-            updateSettings({ customIcons: (data ? JSON.parse(data) : {}) as Record<string, string> });
+            const flags = (data ? JSON.parse(data) : {}) as Record<string, unknown>;
+            void (async () => {
+              const raw = await desktopPlatform.pluginSettingsStore.read();
+              const yaml = mergePluginEnabledYaml(
+                raw,
+                Object.fromEntries(
+                  Object.entries(flags).filter(([, v]) => typeof v === 'boolean'),
+                ) as Record<string, boolean>,
+              );
+              if (yaml !== null) await desktopPlatform.pluginSettingsStore.write(yaml);
+            })();
           } catch {
             // opaque/invalid payload — ignore
           }

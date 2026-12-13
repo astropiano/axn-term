@@ -95,7 +95,7 @@ import {
   PLUGINS_ATTENTION_SOURCE,
   usePluginSettings,
 } from './PluginSettingsProvider';
-import { normalizePluginSettings, pluginSettingsToYaml } from './pluginSettings';
+import { normalizePluginSettings, pluginSettingsToYaml, PLUGINS_ENABLED_DATA_KEY, PLUGINS_ENABLED_SHARED_KEY, type PluginSettings } from './pluginSettings';
 import { axnLog } from './log';
 import { IconBagContext, collectIconBag, ICONS_PLUGIN_DATA_KEY, ICONS_SHARED_KEY, type IconBag } from './iconModel';
 import { bindAppRuntime } from './appRuntime';
@@ -413,15 +413,37 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     return out;
   }, [restoring]);
 
+  // Plugin activation is shared across devices: `app:axn-plugins` carries
+  // the authority's explicit enabled flags ({settingsKey: bool}), overlaid
+  // per key onto the local plugins.yaml — same convergence model as
+  // `app:icons` (remote wins, every device publishes the effective set).
+  const remoteEnabledJson = JSON.stringify(
+    pluginData[PLUGINS_ENABLED_DATA_KEY] ?? {},
+  );
+  const effectivePluginSettings = useMemo<PluginSettings>(() => {
+    let remote: Record<string, unknown>;
+    try {
+      remote = JSON.parse(remoteEnabledJson);
+    } catch {
+      return pluginSettings;
+    }
+    if (!Object.keys(remote).length) return pluginSettings;
+    const out: PluginSettings = { ...pluginSettings };
+    for (const [key, value] of Object.entries(remote)) {
+      if (typeof value === 'boolean') out[key] = { ...out[key], enabled: value };
+    }
+    return out;
+  }, [pluginSettings, remoteEnabledJson]);
+
   // Only plugins the user enabled (with met dependencies) run hooks or
   // render into the session view.
   const enabledPlugins = useMemo(
     () => {
       const all = getSessionViewPlugins();
-      return all.filter((p) => isPluginEnabled(p, pluginSettings, all));
+      return all.filter((p) => isPluginEnabled(p, effectivePluginSettings, all));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pluginSettings, pluginsVersion],
+    [effectivePluginSettings, pluginsVersion],
   );
 
   // Rail plugins render in a user-chosen order persisted under a reserved
@@ -436,7 +458,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       if (!plugin.railEntries) {
         return plugin.renderRail ? [{ key: plugin.id, plugin }] : [];
       }
-      const settings = pluginSettings[(plugin.settingsKey ?? plugin.id) as keyof typeof pluginSettings];
+      const settings = effectivePluginSettings[(plugin.settingsKey ?? plugin.id) as keyof typeof effectivePluginSettings];
       try {
         return plugin.railEntries({ pluginSettings: settings })
           .filter((entry) => !entry.id.includes('/'))
@@ -448,7 +470,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     },
     // runtimeViewList: railEntries reads the runtime views
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pluginSettings, runtimeViewList],
+    [effectivePluginSettings, runtimeViewList],
   );
   const railPlugins = useMemo(
     () => orderRailSlots(enabledPlugins.filter((p) => !p.pinned).flatMap(slotsOf), pluginData),
@@ -3088,6 +3110,23 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     lastPublishedIcons.current = iconBagJson;
     platform.publishSharedState?.(ICONS_SHARED_KEY, iconBagJson);
   }, [loaded, iconBagJson, platform]);
+
+  // Same convergence for plugin activation: the effective enabled flags
+  // publish whenever they change — the authority's write lands in the
+  // replica, a viewer's write rides upstream and applies into plugins.yaml.
+  const pluginEnabledDigest = useMemo(() => {
+    const flags: Record<string, boolean> = {};
+    for (const [key, section] of Object.entries(effectivePluginSettings)) {
+      if (typeof section.enabled === 'boolean') flags[key] = section.enabled;
+    }
+    return JSON.stringify(flags);
+  }, [effectivePluginSettings]);
+  const lastPublishedPlugins = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!loaded || pluginEnabledDigest === lastPublishedPlugins.current) return;
+    lastPublishedPlugins.current = pluginEnabledDigest;
+    platform.publishSharedState?.(PLUGINS_ENABLED_SHARED_KEY, pluginEnabledDigest);
+  }, [loaded, pluginEnabledDigest, platform]);
 
   // uiZoom scales the chrome; insets that must match the unscaled window
   // (the macOS traffic lights) are computed against it.
