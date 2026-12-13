@@ -773,7 +773,13 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   const remoteStatus = useMemo(():
     | { state: RemoteViewState; hostLabel?: string; detail?: string }
     | null => {
-    if (platform.remoteMirroring) {
+    if (
+      platform.remoteMirroring &&
+      (!platform.remoteMirrorHostId ||
+        selectedSession?.remote?.hostId === platform.remoteMirrorHostId)
+    ) {
+      // Locally-routed mirrors stamp their sessions — a session that isn't
+      // the mirror's own falls through to the per-remote check below.
       const st = consoleSnap?.state ?? 'idle';
       if (st === 'ready') return null;
       const hostLabel = consoleSnap?.hostName ?? consoleSnap?.hostDevice;
@@ -789,6 +795,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
             : undefined,
       };
     }
+    if (platform.remoteMirroring && !selectedSession?.remote) return null;
     const remote = selectedSession?.remote;
     if (!remote) return null;
     const hostLabel = remote.name ?? remote.hostId;
@@ -799,7 +806,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       return { state: 'connecting', hostLabel };
     if (channelSnap.lost.length > 0) return { state: 'unreachable', hostLabel };
     return null;
-  }, [platform.remoteMirroring, consoleSnap, channelSnap, selectedSession, remoteBackendFor, t]);
+  }, [platform.remoteMirroring, platform.remoteMirrorHostId, consoleSnap, channelSnap, selectedSession, remoteBackendFor, t]);
 
   const activePluginViewRef = useRef(activePluginView);
   // handleSelectSession is declared further down; sandboxRuntime delegates
@@ -1033,8 +1040,10 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       // hostId) so the session renders the "not paired" hint — never a
       // silent local shell under a remote request.
       // In a mirrored model the authority already runs on the host —
-      // a remote marking would fork a separate host PTY per client.
-      const remote = opts?.remote && !platform.remoteMirroring
+      // a remote marking for the MIRROR host would fork a separate host
+      // PTY per client; other hosts keep their marking (routed remotes).
+      const remote = opts?.remote &&
+        (!platform.remoteMirroring || platform.remoteMirrorHostId)
         ? (() => {
             // `self` entries (publish-while-hosting) stay out — a remote
             // session onto your own sidecar spawns a shell this window
@@ -1044,9 +1053,13 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
               typeof opts.remote === 'string'
                 ? roster.find((d) => d.hostId === opts.remote)
                 : roster[0];
-            return device
-              ? { hostId: device.hostId, name: device.name }
-              : { hostId: '', name: undefined };
+            if (!device) return { hostId: '', name: undefined };
+            if (
+              platform.remoteMirroring &&
+              device.hostId === platform.remoteMirrorHostId
+            )
+              return undefined;
+            return { hostId: device.hostId, name: device.name };
           })()
         : undefined;
       const id = addSession(workspaceId, cwd, name, background, {
@@ -3115,8 +3128,10 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
 
   if (!loaded || !selectedSession) {
     // Mirroring with an empty model: the authority is the only session
-    // source — show its state instead of an endless loader.
-    if (loaded && platform.remoteMirroring)
+    // source — show its state instead of an endless loader. With a local
+    // backend routing the mirror (remoteMirrorHostId) the normal empty
+    // state wins — local sessions can always be opened.
+    if (loaded && platform.remoteMirroring && !platform.remoteMirrorHostId)
       return (
         <div className="relative h-screen w-full bg-[var(--bg)]">
           <RemoteStatusView

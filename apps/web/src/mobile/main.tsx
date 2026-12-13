@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState, type ReactNode } from 'react';
+import { StrictMode, useEffect, type ReactNode } from 'react';
 import * as ReactDOM from 'react-dom/client';
 import { SettingsProvider } from '@axn-term/shell-ui';
 import { resolveKnownServer, type DiscoveryEndpoint, type KnownServer } from '@axn-term/session-backend';
@@ -7,8 +7,7 @@ import { revokeSession } from '@axn-term/session-backend';
 import { clearSession, storedRefreshToken } from './session';
 import { DeviceAuthProvider } from './DeviceAuthProvider';
 import { EmbeddedAuthProvider } from './EmbeddedAuthProvider';
-import { ConnectScreen, UnreachableScreen } from './ConnectScreen';
-import { hasLocalShell, LocalAuthProvider } from './localPty';
+import { LocalAuthProvider } from './localPty';
 import { forgetServer, loadServer, pinnedFetch, registerStoredPins, saveServer } from './native';
 import '../styles.css';
 
@@ -136,59 +135,30 @@ function watchNetwork(currentGateway: string) {
 }
 
 function Boot() {
-  const [state, setState] = useState<
-    | { kind: 'loading' }
-    | { kind: 'connect' }
-    | { kind: 'unreachable'; server: KnownServer; retrying: boolean }
-  >(() => (loadServer() ? { kind: 'loading' } : { kind: 'connect' }));
-
-  const resolve = (server: KnownServer) => {
-    setState((s) => (s.kind === 'unreachable' ? { ...s, retrying: true } : s));
+  // No boot walls: the app always renders. A paired server starts the
+  // viewer on its last-known endpoint even when nothing answers right
+  // now — the remote just shows down (rail mark + per-remote overlay)
+  // and watchNetwork re-resolves onto a live route later. Unpaired
+  // means local-only until the Remote plugin pairs a host.
+  useEffect(() => {
+    const server = loadServer();
+    if (!server) {
+      void startLocal();
+      return;
+    }
     void registerStoredPins()
       .then(() => resolveKnownServer(server, { fetchImpl: pinnedFetch }))
       .then((r) => {
         saveServer(r.server);
-        if (r.endpoint) void startViewer(r.server, r.endpoint);
-        else setState({ kind: 'unreachable', server: r.server, retrying: false });
-      });
-  };
-
-  useEffect(() => {
-    const server = loadServer();
-    if (server) resolve(server);
+        const endpoint =
+          r.endpoint ??
+          r.server.endpoints.find((e) => e.gateway === r.server.lastGateway) ??
+          r.server.endpoints[0];
+        if (endpoint) void startViewer(r.server, endpoint);
+        else void startLocal();
+      })
+      .catch(() => void startLocal());
   }, []);
-
-  // Unreachable: keep trying when the network changes.
-  useEffect(() => {
-    if (state.kind !== 'unreachable') return;
-    const retry = () => resolve(state.server);
-    window.addEventListener('online', retry);
-    const timer = window.setInterval(retry, 15_000);
-    return () => {
-      window.removeEventListener('online', retry);
-      window.clearInterval(timer);
-    };
-  }, [state.kind]);
-
-  if (state.kind === 'connect')
-    return (
-      <ConnectScreen
-        onLocal={hasLocalShell ? () => void startLocal() : undefined}
-        onPaired={(server) => {
-          saveServer(server);
-          resolve(server);
-        }}
-      />
-    );
-  if (state.kind === 'unreachable')
-    return (
-      <UnreachableScreen
-        server={state.server}
-        retrying={state.retrying}
-        onRetry={() => resolve(state.server)}
-        onChangeServer={changeServer}
-      />
-    );
   return (
     <div className="flex h-screen w-full items-center justify-center bg-[var(--bg)] text-sm text-[var(--text-secondary)]">
       Connecting…

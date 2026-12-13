@@ -115,6 +115,37 @@ export const HubUnreachable: Story = {
   ),
 };
 
+/** The host was forgotten — this session can never attach again. */
+export const HostUnpaired: Story = {
+  args: { children: null },
+  render: () => (
+    <Phone>
+      <RemoteStatusView state="unpaired" hostLabel="fedora.local" />
+    </Phone>
+  ),
+};
+
+/** The overlay's real home: it sits inside ONE remote's session view —
+ *  a second session tab and the local shell stay usable underneath. */
+export const OverlayInsideSession: Story = {
+  args: { children: null },
+  render: () => (
+    <Phone>
+      <div className="flex h-full flex-col">
+        <div className="flex items-center gap-2 border-b border-[var(--border)] bg-[var(--chrome)] px-3 py-2 text-xs text-[var(--text-secondary)]">
+          <span className="rounded bg-[var(--accent)]/15 px-2 py-0.5 font-medium text-[var(--accent)]">fedora · zsh</span>
+          <span className="rounded px-2 py-0.5">local · bash</span>
+        </div>
+        <div className="relative flex-1 bg-[var(--bg)] p-3 font-mono text-[11px] text-[var(--text-tertiary)]">
+          <p>$ building…</p>
+          <p>$ tests passed (142)</p>
+          <RemoteStatusView state="unreachable" hostLabel="fedora" />
+        </div>
+      </div>
+    </Phone>
+  ),
+};
+
 /** Android first-run: two equal ways in — local shell or pairing. */
 export const AppPickMode: Story = {
   args: { children: null },

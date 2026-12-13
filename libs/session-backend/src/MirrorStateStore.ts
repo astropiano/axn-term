@@ -51,7 +51,7 @@ const REMOTE_WS = 'remote';
  */
 export function createMirrorStateStore(
   connect: () => Promise<RamphastosSession>,
-  opts?: { attachOnly?: boolean },
+  opts?: { attachOnly?: boolean; remoteRef?: { hostId: string; name?: string } },
 ): MirrorStateStore {
   const layoutKey = (id: string | undefined) => `axn-mirror:${id ?? 'session'}`;
   // Last meta we pushed per pty — avoids re-invoking on our own echo.
@@ -70,7 +70,7 @@ export function createMirrorStateStore(
     attachOnly: opts?.attachOnly,
     async load(windowId) {
       const session = await connect();
-      return mirrorWindowState(session, windowId, readLayout(layoutKey(session.sessionId)));
+      return mirrorWindowState(session, windowId, readLayout(layoutKey(session.sessionId)), opts?.remoteRef);
     },
 
     async save(_windowId, state) {
@@ -217,6 +217,7 @@ function mirrorWindowState(
   session: RamphastosSession,
   windowId: string,
   layout: LocalLayout | null,
+  remoteRef?: { hostId: string; name?: string },
 ): Record<string, unknown> {
   const vm = session.vm();
   const ptys = ((vm.ptys as ReplicaPty[] | undefined) ?? []).filter((p) => p?.id);
@@ -312,6 +313,11 @@ function mirrorWindowState(
       process: p.process,
       pluginState: sessionPluginStates.get(sessionId) ?? {},
       agentAttention: remoteAttention.get(sessionId),
+      // Stamped only when the mirror rides a RoutingBackend alongside a
+      // local backend — the resolver sends this session's PTY traffic to
+      // the mirror's RemoteBackend; unstamped (browser mirror) stays
+      // primary-backend traffic.
+      remote: remoteRef,
       editors: subs
         .filter((t) => (t.sessionId ?? t.workspaceId) === sessionId)
         .map((t) => ({

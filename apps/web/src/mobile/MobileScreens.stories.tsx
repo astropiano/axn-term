@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { dump } from 'js-yaml';
+import type { RemoteConsoleSnapshot } from '@axn-term/session-backend';
 import {
   registerShellPlatform,
   remoteLinkPlugin,
@@ -135,6 +136,180 @@ export const RemotePaired: Story = {
             },
           ],
         }}
+      />
+    </Phone>
+  ),
+};
+
+// ---- Rail: the per-remote marks (attention count / ✕ down) ------------
+
+const AUTH_URL = 'https://192.168.1.41:17684/remote';
+
+function consoleFor(over: Partial<RemoteConsoleSnapshot>) {
+  const snap: RemoteConsoleSnapshot = {
+    role: 'viewer',
+    state: 'ready',
+    authorityUrl: AUTH_URL,
+    hostName: 'fedora',
+    ptys: [],
+    claims: {},
+    viewers: { v1: { name: 'phone' } },
+    ...over,
+  };
+  return { get: () => snap, subscribe: () => () => {} };
+}
+
+/** Rail platform: a viewer attached to fedora's mirror + the paired
+ *  roster so the remote box lists Local + the hosts. `channels` feeds
+ *  remoteChannels.get — session-channel health for non-mirror hosts. */
+function railPlatform(
+  snap: RemoteConsoleSnapshot,
+  channels?: Map<string, { open: string[]; connecting: string[]; lost: string[] }>,
+): ShellPlatform {
+  return {
+    localShell: true,
+    remoteConsole: consoleFor(snap),
+    remoteChannels: {
+      get: (hostId: string) => channels?.get(hostId),
+      subscribe: () => () => {},
+    },
+    remoteAuth: {
+      get: () => signedInSnap,
+      subscribe: () => () => {},
+      signIn: async () => {},
+      signOut: async () => {},
+      getAccessToken: async () => 'demo-jwt',
+    },
+  } as unknown as ShellPlatform;
+}
+
+const RAIL_SETTINGS: Partial<AppSettings> = {
+  remoteDevices: [
+    {
+      hostId: 'axn-fedora01',
+      deviceId: 'dev_phone01',
+      url: 'https://192.168.1.41:17684',
+      name: 'fedora',
+      spki: 'demo-pin',
+    },
+    {
+      hostId: 'axn-studio02',
+      deviceId: 'dev_phone02',
+      url: 'https://192.168.1.50:17684',
+      name: 'studio-mac',
+      spki: 'demo-pin',
+    },
+  ],
+};
+
+function Rail({ platform, settings }: { platform: ShellPlatform; settings: Partial<AppSettings> }) {
+  registerShellPlatform(platform);
+  const store = { load: async () => dump(settings), save: async () => {} };
+  return (
+    <ShellPlatformProvider platform={platform}>
+      <SettingsProvider configStore={store}>
+        <div className="flex h-full items-start justify-center pt-8">
+          <div className="flex flex-col items-center gap-1 rounded-lg bg-[var(--chrome)] p-1 shadow">
+            {remoteLinkPlugin.renderRail?.({
+              viewActive: false,
+              toggleView: noop,
+              openSession: () => 's-1',
+            } as never)}
+          </div>
+        </div>
+      </SettingsProvider>
+    </ShellPlatformProvider>
+  );
+}
+
+/** Attention synced from the remote: fedora's authority raised 3 flags,
+ *  none critical — the host entry carries a yellow count. */
+export const RailAttention: Story = {
+  args: { children: null },
+  render: () => (
+    <Phone>
+      <Rail
+        platform={railPlatform({
+          role: 'viewer',
+          state: 'ready',
+          authorityUrl: AUTH_URL,
+          hostName: 'fedora',
+          ptys: [],
+          claims: {},
+          viewers: { v1: { name: 'phone' } },
+          attention: { count: 3, hasCritical: false },
+        })}
+        settings={RAIL_SETTINGS}
+      />
+    </Phone>
+  ),
+};
+
+/** Same digest with a critical flag — the dot goes red. */
+export const RailAttentionCritical: Story = {
+  args: { children: null },
+  render: () => (
+    <Phone>
+      <Rail
+        platform={railPlatform({
+          role: 'viewer',
+          state: 'ready',
+          authorityUrl: AUTH_URL,
+          hostName: 'fedora',
+          ptys: [],
+          claims: {},
+          viewers: { v1: { name: 'phone' } },
+          attention: { count: 2, hasCritical: true },
+        })}
+        settings={RAIL_SETTINGS}
+      />
+    </Phone>
+  ),
+};
+
+/** The mirrored host's conn died — its entry shows ✕, not a count. */
+export const RailMirrorDown: Story = {
+  args: { children: null },
+  render: () => (
+    <Phone>
+      <Rail
+        platform={railPlatform({
+          role: 'viewer',
+          state: 'closed',
+          errorKind: 'unreachable',
+          authorityUrl: AUTH_URL,
+          hostName: 'fedora',
+          ptys: [],
+          claims: {},
+          viewers: {},
+        })}
+        settings={RAIL_SETTINGS}
+      />
+    </Phone>
+  ),
+};
+
+/** A non-mirror paired host whose every session channel is lost gets ✕
+ *  too — while the healthy mirror keeps its attention dot. */
+export const RailRemoteDown: Story = {
+  args: { children: null },
+  render: () => (
+    <Phone>
+      <Rail
+        platform={railPlatform(
+          {
+            role: 'viewer',
+            state: 'ready',
+            authorityUrl: AUTH_URL,
+            hostName: 'fedora',
+            ptys: [],
+            claims: {},
+            viewers: { v1: { name: 'phone' } },
+            attention: { count: 1, hasCritical: false },
+          },
+          new Map([['axn-studio02', { open: [], connecting: [], lost: ['s-9'] }]]),
+        )}
+        settings={RAIL_SETTINGS}
       />
     </Phone>
   ),

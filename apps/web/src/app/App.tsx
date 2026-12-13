@@ -99,19 +99,45 @@ function AppContent() {
   // Android has a real local shell — sessions default to on-device PTYs;
   // a paired host is a *remote* (--remote / the host card) on its /ws.
   const local = useMemo(() => (hasLocalShell ? localBackend() : null), []);
-  const backend = useMemo(
+  // The mirror's host identity: the roster entry owning remoteHubUrl —
+  // stamped onto mirrored sessions so RoutingBackend routes their PTY
+  // traffic here, and the rail/overlay can name the remote.
+  const mirrorHostRef = useMemo(() => {
+    if (!remoteHubUrl) return undefined;
+    try {
+      const host = new URL(remoteHubUrl).host;
+      const dev = pairedDevices(
+        JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as {
+          remoteDevice?: { hostId?: string; url?: string; name?: string };
+          remoteDevices?: { hostId?: string; url?: string; name?: string }[];
+        },
+      ).find((d) => {
+        try {
+          return !!d.url && new URL(d.url).host === host;
+        } catch {
+          return false;
+        }
+      });
+      if (dev?.hostId) return { hostId: dev.hostId, name: dev.name };
+      // No roster match (URL-pinned hub, unpaired browser): the hub host
+      // still identifies the remote — an unstamped session would route
+      // to local and spawn on the wrong machine.
+      return { hostId: host };
+    } catch {
+      return undefined;
+    }
+  }, []);
+  // With a local shell the mirror is just another remote: RoutingBackend
+  // keeps on-device PTYs primary and this RemoteBackend answers for
+  // sessions stamped session.remote=mirrorHostRef. Without local (a
+  // browser viewer) the same backend stays primary, unchanged.
+  const mirrorBackend = useMemo(
     () =>
-      hubUrl
+      mirrorMode && remoteHubUrl && local
         ? new RemoteBackend({
-            url: hubUrl,
-            // ?remote=<id> pins a desktop's authority session; `?remote`
-            // bare leaves it undefined → discovery resolves the account's
-            // session. Hosted mode joins a fixed session so every device of
-            // this user shares the host's model (per-user session host →
-            // no cross-user clash).
-            sessionId: mirrorMode ? remoteSessionId || undefined : 'axn-shared',
+            url: remoteHubUrl,
+            sessionId: remoteSessionId || undefined,
             getToken: () => updateToken(30),
-            // The gateway proxies raw WS only — no negotiate POST.
             webSocketOnly: true,
             ...(embeddedPinned
               ? {
@@ -125,14 +151,54 @@ function AppContent() {
                 }
               : {}),
           })
-        : local
-          ? new RoutingBackend(local)
-          : new WsBackend({
-              url: wsUrlBase ?? '',
-              getToken: () => updateToken(30),
-            }),
-    [hubUrl, updateToken, local],
+        : null,
+    [mirrorMode, updateToken, local],
   );
+  const backend = useMemo(
+    () => {
+      if (mirrorBackend) {
+        const routing = new RoutingBackend(local!);
+        // Its broadcast events (PTY exit, anyOutput) fan in like any
+        // remote's — resolver routing alone only covers session calls.
+        routing.addRemote(mirrorBackend);
+        return routing;
+      }
+      return hubUrl
+        ? new RemoteBackend({
+              url: hubUrl,
+              // ?remote=<id> pins a desktop's authority session; `?remote`
+              // bare leaves it undefined → discovery resolves the account's
+              // session. Hosted mode joins a fixed session so every device of
+              // this user shares the host's model (per-user session host →
+              // no cross-user clash).
+              sessionId: mirrorMode ? remoteSessionId || undefined : 'axn-shared',
+              getToken: () => updateToken(30),
+              // The gateway proxies raw WS only — no negotiate POST.
+              webSocketOnly: true,
+              ...(embeddedPinned
+                ? {
+                    fetchImpl: pinnedFetch,
+                    webSocketImpl: (u: string, p?: string[]) =>
+                      new PinnedSocket(
+                        u,
+                        p,
+                        ensurePinRegistered(embeddedPinned.url, embeddedPinned.spki),
+                      ) as unknown as WebSocket,
+                  }
+                : {}),
+            })
+          : local
+            ? new RoutingBackend(local)
+            : new WsBackend({
+                url: wsUrlBase ?? '',
+                getToken: () => updateToken(30),
+              });
+    },
+    [hubUrl, updateToken, local, mirrorBackend],
+  );
+  // The RemoteBackend carrying the shared model — primary on viewers,
+  // a routed remote beside local on Android mirror.
+  const authorityBackend = backend instanceof RemoteBackend ? backend : mirrorBackend;
   // Session PTYs bound to the paired host's /ws — same model as the
   // desktop: one cached WsBackend per host id, keyed by remoteDevice.
   const remoteBackendsRef = useRef(new Map<string, { backend: WsBackend; url: string }>());
@@ -154,6 +220,9 @@ function AppContent() {
   );
   const remoteBackendFor = useCallback(
     (hostId: string): SessionBackend | undefined => {
+      // The mirror backend answers for its own stamped sessions — it's a
+      // RemoteBackend (authority model), not one of the /ws remotes below.
+      if (mirrorBackend && hostId === mirrorHostRef?.hostId) return mirrorBackend;
       let dev: { hostId?: string; url?: string; spki?: string } | undefined;
       try {
         dev = pairedDevices(
@@ -207,7 +276,7 @@ function AppContent() {
       }
       return entry.backend;
     },
-    [updateToken, backend, notifyChannels],
+    [updateToken, backend, notifyChannels, mirrorBackend, mirrorHostRef],
   );
 
   // Stale-backend eviction happens lazily inside remoteBackendFor — the
@@ -218,21 +287,21 @@ function AppContent() {
   // StrictMode re-mount still works.
   useEffect(
     () => () => {
-      if (backend instanceof RemoteBackend) void backend.disconnect().catch(() => {});
+      if (authorityBackend) void authorityBackend.disconnect().catch(() => {});
     },
-    [backend],
+    [authorityBackend],
   );
 
   // Hidden/backgrounded (phone pocketed, tab switched): release every
   // viewport claim so the host's PTYs relax back to local geometry;
   // resumeViewport re-asserts them when the page comes back.
   useEffect(() => {
-    if (!(backend instanceof RemoteBackend)) return;
-    const onVis = () => backend.setViewportPaused(document.hidden);
+    if (!authorityBackend) return;
+    const onVis = () => authorityBackend.setViewportPaused(document.hidden);
     document.addEventListener('visibilitychange', onVis);
     onVis();
     return () => document.removeEventListener('visibilitychange', onVis);
-  }, [backend]);
+  }, [authorityBackend]);
 
   const platform = useMemo(() => {
     const p = browserPlatform(
@@ -244,30 +313,37 @@ function AppContent() {
     p.localShell = hasLocalShell;
     p.remoteChannels = remoteChannels;
     p.remoteMirroring = mirrorMode;
-    if (backend instanceof RemoteBackend) {
+    // Mirror sessions carry session.remote when a local backend routes
+    // them — the overlay then scopes to this host's sessions only.
+    p.remoteMirrorHostId = mirrorBackend ? mirrorHostRef?.hostId : undefined;
+    if (authorityBackend) {
       // The session list is the authority's model (desktop via /remote, or
       // the session host's AxnHostVm in hosted mode), not browser state —
       // every attached device renders the same sessions.
-      p.stateStore = createMirrorStateStore(() => backend.ramphastosSession(), {
+      p.stateStore = createMirrorStateStore(() => authorityBackend.ramphastosSession(), {
         // Remote mode is attach-only: never synthesize/spawn sessions — the
         // desktop authority owns the model. Cloud mode keeps host-created
         // sessions, so the flag stays off there.
         attachOnly: mirrorMode,
+        // Android mirror: stamp the remote ref so RoutingBackend routes
+        // these sessions' PTY traffic to the mirror backend (and the
+        // per-remote overlay/dots can name it).
+        remoteRef: mirrorBackend ? mirrorHostRef : undefined,
       });
       // The remote console's viewer-side state — /viewportClaims + host
       // identity straight from the replicated model.
-      p.remoteConsole = backend.remoteConsole;
+      p.remoteConsole = authorityBackend.remoteConsole;
       // Shared-state writes ride the same generic plane as pluginData —
       // the authority applies them into its own config.
       p.publishSharedState = (key, data) => {
-        void backend
+        void authorityBackend
           .ramphastosSession()
           .then((sess) => sess.invoke('/vm/setPluginState', [key, data]))
           .catch(() => {});
       };
     }
     return p;
-  }, [username, logout, login, backend, authenticated, remoteChannels, mirrorMode]);
+  }, [username, logout, login, authorityBackend, authenticated, remoteChannels, mirrorMode, mirrorBackend, mirrorHostRef]);
 
   // Web fileReader routes through the owning session's WS connection.
   const fileReader = useCallback(
@@ -307,7 +383,11 @@ function AppContent() {
     );
   }
 
-  if (!authenticated) {
+  // On native the sign-in wall is scoped per remote — an unauthenticated
+  // remote shows its state inside the shell (remote panel / the
+  // per-remote status view) while local sessions keep working. Browsers
+  // keep the fullscreen gate: there is no local shell to fall back to.
+  if (!authenticated && !isNative) {
     return (
       <LoginScreen
         onLogin={login}
@@ -321,17 +401,23 @@ function AppContent() {
     );
   }
 
-  return (
-    <ConnectionGate endpoints={[hubUrl ?? wsUrlBase]}>
-      <ShellApp
-        backend={backend}
-        remoteBackendFor={local ? remoteBackendFor : undefined}
-        services={browserServices}
-        platform={platform}
-        fileReader={fileReader}
-        tasksWsUrl={tasksWsUrl}
-      />
-    </ConnectionGate>
+  const shell = (
+    <ShellApp
+      backend={backend}
+      remoteBackendFor={local ? remoteBackendFor : undefined}
+      services={browserServices}
+      platform={platform}
+      fileReader={fileReader}
+      tasksWsUrl={tasksWsUrl}
+    />
+  );
+  // The reachability gate exists for the browser's self-signed-cert UX —
+  // on native the pinned transport makes it moot and conn states own
+  // "unreachable" per remote.
+  return isNative ? (
+    shell
+  ) : (
+    <ConnectionGate endpoints={[hubUrl ?? wsUrlBase]}>{shell}</ConnectionGate>
   );
 }
 

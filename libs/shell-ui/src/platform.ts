@@ -215,6 +215,14 @@ export interface ShellPlatform {
    */
   remoteMirroring?: boolean;
   /**
+   * Set when the mirror rides a RoutingBackend beside a local backend
+   * (Android): mirrored sessions are stamped `session.remote` with this
+   * hostId so the resolver routes their PTY traffic to the mirror's
+   * RemoteBackend — and the per-remote status overlay scopes to these
+   * sessions only, leaving local sessions unaffected by a dead remote.
+   */
+  remoteMirrorHostId?: string;
+  /**
    * Publish a shared app-level state entry to every connected device —
    * desktop authority: a `setPluginState`-equivalent local write + replica
    * patch; web viewer: a `/vm/setPluginState` invoke upstream. Absent when
