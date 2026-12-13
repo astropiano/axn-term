@@ -1108,7 +1108,13 @@ export function ShellTerminal({
       // A PTY flagged keep-alive survives this unmount — it reattaches in a
       // different view (sub-shell promoted to main, demoted main re-shown as
       // a sub-shell tab).
-      safely('PTY release', () => pty.release(takePtyKeepAlive(ptyId)));
+      const keepAlive = takePtyKeepAlive(ptyId);
+      safely('PTY release', () => pty.release(keepAlive));
+      // Session-switch unmounts this view without ever flipping isVisible —
+      // drop the viewer's viewport claim or the remote PTY stays pinned at
+      // this device's geometry. Keep-alive PTYs remount elsewhere and
+      // re-assert their size via resize(), so their claim survives.
+      if (!keepAlive) safely('viewport release', () => backend.releasePty?.(ptyId));
       unregisterTerminal(sessionId, term);
       unregisterElement();
       safely('OSC 52 handler', () => clipboardWrites.dispose());

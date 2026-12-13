@@ -773,10 +773,12 @@ export class RemoteBackend implements SessionBackend {
     );
     // resumeViewport is a no-op upstream — re-assert claims for the ptys
     // still mounted so the effective size doesn't wait for a fit/resize
-    // event to land.
+    // event to land. Only ptys with a live stream are claimed: discovery
+    // creates entries for every published pty, and claiming them all would
+    // pin every remote session at this device's geometry.
     if (!paused) {
       for (const [clientId, entry] of this.ptys) {
-        if (!entry.released) {
+        if (!entry.released && entry.stream) {
           void this.session?.invoke('/vm/resizePty', [
             clientId,
             this.lastCols || 80,
