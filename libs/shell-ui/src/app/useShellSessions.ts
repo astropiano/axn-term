@@ -133,9 +133,16 @@ const LOCAL_SESSION_FIELDS: (keyof ShellSession)[] = [
 export function mergeMirrorSessions(
   prev: ShellSession[],
   fresh: ShellSession[],
+  mirrorHostId?: string,
 ): ShellSession[] {
   const byId = new Map(prev.map((s) => [s.id, s]));
-  return fresh.map((s) => {
+  const freshIds = new Set(fresh.map((s) => s.id));
+  // Sessions this device owns — unstamped (on-device shells next to a
+  // routed mirror) or routed to a different host — never come back through
+  // the mirror model; without this the next replica patch would silently
+  // delete them (and snap the selection back to a remote session).
+  const owned = prev.filter((s) => s.remote?.hostId !== mirrorHostId && !freshIds.has(s.id));
+  const merged = fresh.map((s) => {
     const old = byId.get(s.id);
     if (!old) return s;
     const patch: Partial<ShellSession> = {};
@@ -158,6 +165,7 @@ export function mergeMirrorSessions(
     }
     return Object.keys(patch).length ? { ...s, ...patch } : s;
   });
+  return [...owned, ...merged];
 }
 
 export interface UseShellSessionsOptions {
@@ -481,16 +489,31 @@ export function useShellSessions(
     return stateStore.watch(windowId, () => {
       void loadWindowState(stateStoreRef.current, windowIdRef.current).then((fresh) => {
         if (!fresh) return;
-        setWorkspacesWithRef(() => fresh.workspaces);
-        setSessionsWithRef((prev) => mergeMirrorSessions(prev, fresh.sessions));
-        if (fresh.sessions.length > 0 && waitingNoticeRef.current) setWaitingNotice(false);
-        if (!fresh.sessions.some((s) => s.id === selectedSessionIdRef.current)) {
-          setSelectedSessionIdWithRef(fresh.sessions[0]?.id ?? '');
+        const mirrorHostId = stateStoreRef.current.mirrorHostId;
+        const merged = mergeMirrorSessions(sessionsRef.current, fresh.sessions, mirrorHostId);
+        // Workspaces that only group device-owned sessions aren't in the
+        // mirror model — keep them or their sessions orphan.
+        const workspaces = [
+          ...fresh.workspaces,
+          ...workspacesRef.current.filter(
+            (w) =>
+              !fresh.workspaces.some((f) => f.id === w.id) &&
+              merged.some((s) => s.workspaceId === w.id && s.remote?.hostId !== mirrorHostId),
+          ),
+        ];
+        setWorkspacesWithRef(() => workspaces);
+        setSessionsWithRef(() => merged);
+        // The shared `app:` plane (plugin activation, rail order, icons)
+        // lives in pluginData — mirror patches were dropping it entirely.
+        setPluginDataWithRef((prev) => ({ ...prev, ...fresh.pluginData }));
+        if (merged.length > 0 && waitingNoticeRef.current) setWaitingNotice(false);
+        if (!merged.some((s) => s.id === selectedSessionIdRef.current)) {
+          setSelectedSessionIdWithRef(merged[0]?.id ?? '');
         }
-        if (!fresh.workspaces.some((w) => w.id === selectedWorkspaceIdRef.current)) {
+        if (!workspaces.some((w) => w.id === selectedWorkspaceIdRef.current)) {
           setSelectedWorkspaceIdWithRef(
-            fresh.sessions.find((s) => s.id === selectedSessionIdRef.current)?.workspaceId ??
-              fresh.workspaces[0]?.id ??
+            merged.find((s) => s.id === selectedSessionIdRef.current)?.workspaceId ??
+              workspaces[0]?.id ??
               '',
           );
         }

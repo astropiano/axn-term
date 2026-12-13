@@ -7,6 +7,8 @@ import type { RamphastosSession } from 'ramphastos-client';
 export interface MirrorStateStore {
   /** See ShellStateStore.attachOnly — set for remote (attach-only) mirrors. */
   attachOnly?: boolean;
+  /** See ShellStateStore.mirrorHostId — set when a remoteRef stamps sessions. */
+  mirrorHostId?: string;
   load(windowId: string): Promise<unknown>;
   save(windowId: string, state: unknown): Promise<void>;
   delete?(windowId: string): Promise<void>;
@@ -68,6 +70,7 @@ export function createMirrorStateStore(
 
   return {
     attachOnly: opts?.attachOnly,
+    mirrorHostId: opts?.remoteRef?.hostId,
     async load(windowId) {
       const session = await connect();
       return mirrorWindowState(session, windowId, readLayout(layoutKey(session.sessionId)), opts?.remoteRef);
@@ -89,11 +92,22 @@ export function createMirrorStateStore(
         };
         localStorage.setItem(layoutKey(s.sessionId), JSON.stringify(layout));
 
-        // Publish workspace names upstream — shared across devices.
+        // Publish workspace names upstream — shared across devices. A
+        // workspace that only groups device-local sessions stays local —
+        // pushing it would plant an empty group in every peer's panel.
+        const remotePtyIds = new Set(
+          (((s.vm().ptys as ReplicaPty[] | undefined) ?? []).map((p) => p.id)),
+        );
         const remoteWsNow = new Map((((s.vm().workspaces as ReplicaWorkspace[] | undefined) ?? []).map((w) => [w.id, w.name])));
+        const remoteWsIds = new Set(
+          ((state as { sessions?: { workspaceId?: string; mainPtyId?: string; id: string }[] }).sessions ?? [])
+            .filter((sess) => remotePtyIds.has(sess.mainPtyId ?? sess.id))
+            .map((sess) => sess.workspaceId),
+        );
         for (const w of layout.workspaces ?? []) {
           // 'remote' is the synthetic bucket — never a real workspace.
           if (!w.id || w.id === REMOTE_WS || remoteWsNow.get(w.id) === (w.name ?? null)) continue;
+          if (!remoteWsNow.has(w.id) && !remoteWsIds.has(w.id)) continue;
           const key = `ws:${w.id}`;
           const meta = w.name ?? '';
           if (pushed.get(key) === meta) continue;
@@ -111,6 +125,11 @@ export function createMirrorStateStore(
         const sessions = (state as { sessions?: { id: string; name?: string; workspaceId?: string; mainPtyId?: string }[] }).sessions ?? [];
         for (const sess of sessions) {
           const ptyId = sess.mainPtyId ?? sess.id;
+          // Device-local sessions (e.g. an Android on-device shell living
+          // beside the routed mirror) have no upstream pty — pushing meta
+          // for them answers noSuchPty and their sess: plugin state would
+          // pollute the shared plane.
+          if (!remotePtyIds.has(ptyId)) continue;
           const wsId = sess.workspaceId && sess.workspaceId !== REMOTE_WS ? sess.workspaceId : null;
           const name = sess.name && sess.name !== ptyId && sess.name !== sess.id ? sess.name : null;
           const meta = JSON.stringify([sess.id, wsId, name]);
@@ -135,6 +154,7 @@ export function createMirrorStateStore(
         const pluginData = (state as { pluginData?: Record<string, unknown> }).pluginData ?? {};
         for (const [pid, value] of Object.entries(pluginData)) pushPluginState(`app:${pid}`, value);
         for (const sess of sessions) {
+          if (!remotePtyIds.has(sess.mainPtyId ?? sess.id)) continue;
           const ps = (sess as { pluginState?: Record<string, unknown> }).pluginState ?? {};
           for (const [pid, value] of Object.entries(ps)) pushPluginState(`sess:${sess.id}:${pid}`, value);
         }

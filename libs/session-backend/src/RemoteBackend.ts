@@ -783,6 +783,21 @@ export class RemoteBackend implements SessionBackend {
       console.error(`[remote] connect failed for ${clientId}`, e);
       throw e;
     });
+    // Attach, don't recreate: on a client-authoritative (mirrored) host the
+    // replica already lists every running PTY — clicking an existing mirror
+    // session only opens its stream. A createPty invoke for it races the
+    // authority's model sync and gets rejected as "sessions are created in
+    // the shared model". Unknown ids are the real spawn requests.
+    const known =
+      session.vmType === 'client' &&
+      ((session.vm().ptys as { id?: unknown }[] | undefined) ?? []).some(
+        (p) => p?.id === clientId,
+      );
+    if (known) {
+      this.ptys.set(clientId, this.ptys.get(clientId) ?? {});
+      await this.waitForStream(clientId);
+      return false;
+    }
     const result = await invoke(session, 'createPty', clientId, opts.cols, opts.rows,
       opts.shell ? `exec ${opts.shell}` : undefined, opts.cwd,
       clientId, undefined, undefined, 'session');

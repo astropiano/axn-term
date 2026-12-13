@@ -5,7 +5,7 @@ import { shellPlatform, type HostDevice, type HostHistoryEntry, type HostStatus,
 import { useShellPlatform } from '../../services';
 import { useSettings } from '../../SettingsProvider';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { ChevronRight, Circle, CircleCheck, CircleX, LoaderCircle, Monitor, QrCode, RefreshCw, Server } from 'lucide-react';
+import { ChevronRight, Circle, CircleCheck, CircleX, LoaderCircle, Monitor, MonitorSmartphone, QrCode, RefreshCw, Server } from 'lucide-react';
 import { RailItem } from '../RailItem';
 import { StatusChip } from '../StatusChip';
 import { PublishPanelStatus } from '../PanelStatusSection';
@@ -13,6 +13,7 @@ import { RemoteIcon } from './remoteIcon';
 import type { AnnouncedDesktop, RemoteConsoleSnapshot } from '@axn-term/session-backend';
 import type { SessionViewPlugin } from './plugin';
 import { pairedDevices, type AppSettings, type RemoteDeviceRef } from '../../themes';
+import { ptyIdOf, type ShellSession } from '../../types';
 
 /**
  * Remote console: rail entry + full view over the shared viewport claims.
@@ -26,6 +27,53 @@ import { pairedDevices, type AppSettings, type RemoteDeviceRef } from '../../the
 const IDLE_SNAPSHOT: RemoteConsoleSnapshot = {
   role: 'authority', state: 'idle', ptys: [], claims: {},
 };
+
+/** A session is constrained while a smaller claimant shrinks it by ≥4 cols —
+ *  never on the smallest device itself (its claim is the min), and 2–3 cols
+ *  of slack isn't worth the chrome. */
+export function constrainedByViewer(
+  snap: RemoteConsoleSnapshot,
+  ptyId: string,
+): { names: string[]; cols: number; rows: number } | null {
+  const self = snap.selfViewerId;
+  const claims = snap.claims?.[ptyId];
+  if (!self || !claims) return null;
+  const mine = claims[self];
+  if (!mine) return null;
+  const others = Object.entries(claims).filter(([id]) => id !== self);
+  if (!others.length) return null;
+  const minCols = Math.min(...others.map(([, g]) => g.cols));
+  if (mine.cols - minCols < 4) return null;
+  const drivers = others.filter(([, g]) => g.cols - minCols < 4);
+  return {
+    names: drivers.map(([id]) => snap.viewers?.[id]?.name ?? id.slice(0, 8)),
+    cols: minCols,
+    rows: Math.min(...drivers.map(([, g]) => g.rows)),
+  };
+}
+
+/** Session-card field: the effective size while a smaller screen shares the
+ *  session — icon + `cols×rows`, tooltip names the constraining viewers. */
+function RemoteConstraintChip({ session }: { session: ShellSession }) {
+  const { t } = useLingui();
+  const console_ = shellPlatform()?.remoteConsole;
+  const snap = useSyncExternalStore(
+    console_?.subscribe ?? (() => () => {}),
+    console_?.get ?? (() => undefined),
+  );
+  const info = snap ? constrainedByViewer(snap, ptyIdOf(session)) : null;
+  if (!info) return null;
+  const names = info.names.join(', ');
+  return (
+    <StatusChip
+      tone="warn"
+      icon={<MonitorSmartphone className="h-2.5 w-2.5" aria-hidden />}
+      tip={t`Shared with ${names} — the smallest screen sets the size`}
+    >
+      {info.cols}×{info.rows}
+    </StatusChip>
+  );
+}
 /** Stable fallbacks — useSyncExternalStore compares getSnapshot results, so
  *  a fresh-object fallback re-renders forever (crashed the app on web,
  *  where remoteAuth is absent). */
@@ -1352,6 +1400,7 @@ function MobilePairingInner({
   const [address, setAddress] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const busyName = desktops.find((d) => (d.desktopId ?? d.server) === busy)?.name;
 
   const scanWifi = useCallback(() => {
     if (!pairing.discover) return;
@@ -1382,12 +1431,20 @@ function MobilePairingInner({
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3">
-      <span className="text-[13px] text-[var(--text-secondary)]">
+    <div className="flex flex-col gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3" aria-busy={busy !== null}>
+      {busy !== null && (
+        <div className="flex items-center gap-2 rounded border border-[var(--hairline)] bg-[var(--fill-1)] px-2.5 py-2" role="status">
+          <LoaderCircle aria-hidden className="h-4 w-4 shrink-0 animate-spin text-[var(--accent)]" />
+          <span className="text-[13px] font-medium text-[var(--text-primary)]">
+            {busyName ? t`Connecting to ${busyName}…` : t`Connecting…`}
+          </span>
+        </div>
+      )}
+      <span className={`text-[13px] text-[var(--text-secondary)] ${busy ? 'opacity-50' : ''}`}>
         <Trans>Turn on Remote in axn-term on your computer, then pick it here.</Trans>
       </span>
       {pairing.discover && (
-        <div className="flex flex-col gap-1.5">
+        <div className={`flex flex-col gap-1.5 ${busy ? 'opacity-50' : ''}`}>
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-[var(--text-secondary)]">
               <Trans>On this Wi-Fi</Trans>
@@ -1455,7 +1512,7 @@ function MobilePairingInner({
         </button>
       )}
       <form
-        className="flex gap-2"
+        className={`flex gap-2 ${busy ? 'opacity-50' : ''}`}
         onSubmit={(e) => {
           e.preventDefault();
           if (address.trim() && !busy) pair(address, 'address');
@@ -1799,4 +1856,20 @@ export const remoteLinkPlugin: SessionViewPlugin = {
     <RemoteRailItem active={viewActive} onToggle={toggleView} openSession={openSession} />
   ),
   renderView: (ctx) => <RemoteConsoleView openSession={ctx.openSession} />,
+  sessionFields: [
+    {
+      id: 'viewers',
+      label: 'Remote viewers',
+      kind: 'inline',
+      zone: 'title',
+      value: (ctx) => <RemoteConstraintChip session={ctx.session} />,
+      tip: (ctx) => {
+        const snap = shellPlatform()?.remoteConsole?.get();
+        const info = snap ? constrainedByViewer(snap, ptyIdOf(ctx.session)) : null;
+        return info
+          ? `⇲ ${info.cols}×${info.rows} — shared with ${info.names.join(', ')}`
+          : null;
+      },
+    },
+  ],
 };

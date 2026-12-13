@@ -43,6 +43,14 @@ export interface ShellStateStore {
    * "create a fresh session". Cloud/hosted stores leave this unset.
    */
   attachOnly?: boolean;
+  /**
+   * Mirrored-model stores (Android local-shell + routed remote): sessions
+   * stamped `remote.hostId === mirrorHostId` belong to the mirror — the
+   * store's load/watch replaces them wholesale. Sessions stamped anything
+   * else (device-local, routed to another host) are device-owned and must
+   * survive mirror reloads.
+   */
+  mirrorHostId?: string;
 }
 
 /** YAML persistence for plugin settings (plugins.yaml content). */

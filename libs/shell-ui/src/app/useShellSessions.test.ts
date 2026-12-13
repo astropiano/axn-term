@@ -96,4 +96,35 @@ describe('mergeMirrorSessions', () => {
     expect(merged['dev-workflow'].banner).toEqual({ level: 'info' });
     expect(merged['local-only'].a).toBe(1);
   });
+
+  it('keeps device-owned sessions the mirror does not know (Android local shell)', () => {
+    // Regression: an on-device session beside the routed mirror vanished on
+    // the next replica patch — and the selection snapped back to a remote
+    // session ("Lokal" bounces to the mirror ~1s after tapping it).
+    const prev = [
+      session('local1'),
+      session('mirror1', { remote: { hostId: 'h1', name: 'desk' } }),
+    ];
+    const fresh = [session('mirror1', { remote: { hostId: 'h1', name: 'desk' } })];
+    const merged = mergeMirrorSessions(prev, fresh, 'h1');
+    expect(merged.map((s) => s.id)).toEqual(['local1', 'mirror1']);
+  });
+
+  it('still drops mirror-stamped sessions the replica removed', () => {
+    const prev = [
+      session('local1'),
+      session('gone1', { remote: { hostId: 'h1' } }),
+      session('mirror1', { remote: { hostId: 'h1' } }),
+    ];
+    const fresh = [session('mirror1', { remote: { hostId: 'h1' } })];
+    const merged = mergeMirrorSessions(prev, fresh, 'h1');
+    expect(merged.map((s) => s.id)).toEqual(['local1', 'mirror1']);
+  });
+
+  it('drops unstamped sessions on a pure viewer (no local backend)', () => {
+    // mirrorHostId unset: nothing here is device-owned — stale sessions go.
+    const prev = [session('s1'), session('s2')];
+    const fresh = [session('s1')];
+    expect(mergeMirrorSessions(prev, fresh).map((s) => s.id)).toEqual(['s1']);
+  });
 });

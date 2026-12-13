@@ -313,6 +313,42 @@ describe('RemoteBackend stream lifecycle', () => {
       return s;
     });
 
+  it('attaches to a replica-known pty without invoking createPty', async () => {
+    // Regression: clicking an existing mirrored session ran createPty, which
+    // the mirrored authority rejects ("sessions are created in the shared
+    // model") whenever its model sync races — attach is stream-open only.
+    connectMock.mockReset();
+    const streams: FakeStream[] = [];
+    const invoke = vi.fn(async (): Promise<unknown> => ({ ok: true }));
+    const session = fakeSession({
+      vm: () => ({ defaultShell: '/bin/zsh', ptys: [{ id: 'p1' }] }),
+      invoke,
+      openStream: recordStreams(streams),
+    });
+    connectMock.mockResolvedValue(session);
+    const b = new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1' });
+    b.onOutput('p1', () => {});
+    const spawned = await b.createSession('p1', { cols: 80, rows: 24 });
+    expect(spawned).toBe(false);
+    expect(invoke).not.toHaveBeenCalledWith('/vm/createPty', expect.anything());
+    await vi.waitFor(() => expect(streams).toHaveLength(1));
+    await b.disconnect();
+  });
+
+  it('still invokes createPty for ids the replica does not know', async () => {
+    connectMock.mockReset();
+    const streams: FakeStream[] = [];
+    const invoke = vi.fn(async (): Promise<unknown> => ({ ok: true, spawned: true }));
+    const session = fakeSession({ invoke, openStream: recordStreams(streams) });
+    connectMock.mockResolvedValue(session);
+    const b = new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1' });
+    b.onOutput('p1', () => {});
+    const spawned = await b.createSession('p1', { cols: 80, rows: 24 });
+    expect(spawned).toBe(true);
+    expect(invoke).toHaveBeenCalledWith('/vm/createPty', expect.anything());
+    await b.disconnect();
+  });
+
   it('re-acquires the stream and replays the tail when a hidden tab is shown again', async () => {
     // Regression: releasePty closed the stream on hide and nothing re-pulled
     // it on show — output froze until a keypress and the hidden-time output
