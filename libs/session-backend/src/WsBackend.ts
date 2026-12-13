@@ -10,7 +10,7 @@ import type {
   SubshellSpawnOptions,
   Unsubscribe,
 } from './types';
-import { wsTarget } from './wsAuth.ts';
+import { watchdogSocketFactory, wsTarget } from './wsAuth.ts';
 
 interface PendingRequest {
   resolve: (msg: Record<string, unknown>) => void;
@@ -193,11 +193,10 @@ export class WsBackend implements SessionBackend {
 
     // The token rides Sec-WebSocket-Protocol, never the URL (access logs).
     const target = wsTarget(url, token);
-    const ws = this.opts.socketFactory
-      ? this.opts.socketFactory(target.url, target.protocols)
-      : target.protocols
-        ? new WebSocket(target.url, target.protocols)
-        : new WebSocket(target.url);
+    const ws = watchdogSocketFactory(
+      this.opts.socketFactory ??
+        ((u, p) => (p ? new WebSocket(u, p) : new WebSocket(u))),
+    )(target.url, target.protocols);
     // PTY output arrives as binary — deliver bytes, never Blob objects.
     ws.binaryType = 'arraybuffer';
     const conn: WsConn = {
@@ -205,7 +204,9 @@ export class WsBackend implements SessionBackend {
       pending: new Map(),
       openPromise: Promise.resolve(),
     };
+    let rejectOpen: (e: Error) => void = () => {};
     conn.openPromise = new Promise<void>((resolve, reject) => {
+      rejectOpen = reject;
       ws.onopen = () => {
         this.lostSessions.delete(clientId);
         ws.send(JSON.stringify({ type: 'resize', cols: opts.cols, rows: opts.rows }));
@@ -216,6 +217,9 @@ export class WsBackend implements SessionBackend {
     });
     ws.onmessage = (event) => this.handleMessage(clientId, conn, event);
     ws.onclose = (event) => {
+      // A close before open (watchdog kill, refused upgrade) must settle the
+      // promise too — onerror isn't guaranteed on a manual CONNECTING close.
+      rejectOpen(new Error('WebSocket closed during handshake'));
       for (const p of conn.pending.values()) p.reject(new Error('session closed'));
       conn.pending.clear();
       // A remount may already have created a replacement conn — only treat

@@ -42,6 +42,29 @@ export function wsTarget(url: string, token: string | undefined | null): WsTarge
   return { url: `${url}${sep}access_token=${encodeURIComponent(token)}` };
 }
 
+/** Cap on a socket sitting in CONNECTING — a half-open TCP route neither
+ *  opens nor errors for minutes (OS TCP timeouts), leaving 'connecting'
+ *  conn states hung. The watchdog closes the socket so it lands in the
+ *  normal lost→retry flow instead. */
+export const CONNECT_WATCHDOG_MS = 20_000;
+
+/** Wrap a socket factory so every socket it produces gets closed while
+ *  still CONNECTING after the watchdog. The close fires error+close
+ *  events, which both WsBackend's openPromise and SignalR's transport
+ *  surface as a failed connect. */
+export function watchdogSocketFactory(
+  impl: (url: string, protocols?: string[]) => WebSocket,
+  timeoutMs = CONNECT_WATCHDOG_MS,
+): (url: string, protocols?: string[]) => WebSocket {
+  return (url, protocols) => {
+    const ws = impl(url, protocols);
+    setTimeout(() => {
+      if (ws.readyState === WebSocket.CONNECTING) ws.close();
+    }, timeoutMs);
+    return ws;
+  };
+}
+
 /**
  * Run `connect` with `globalThis.WebSocket` replaced by a subclass that
  * always offers `protocols`. For libraries that build their socket from the

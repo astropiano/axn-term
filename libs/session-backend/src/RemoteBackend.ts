@@ -1,6 +1,6 @@
 import { RamphastosSession, RamphastosStream } from 'ramphastos-client';
 import { answerControl } from './types.ts';
-import { withWebSocketProtocols, wsTarget } from './wsAuth.ts';
+import { watchdogSocketFactory, withWebSocketProtocols, wsTarget } from './wsAuth.ts';
 import { listRemoteSessions, scopeSessionId, type RemoteSessionInfo } from './remoteScope.ts';
 import type {
   ControlCommandHandler,
@@ -407,13 +407,22 @@ export class RemoteBackend implements SessionBackend {
         'no mirrored sessions for this account — is the desktop remote-enabled and signed in?',
       );
     }
+    // Watchdog wraps every socket the impl produces — including SignalR's
+    // reconnect sockets, since the impl is captured once per connection. A
+    // half-open CONNECTING socket would otherwise hang connectPromise
+    // forever, making retryNow a no-op. The fallback factory must bind the
+    // real constructor now — withWebSocketProtocols swaps the global.
+    const RealWebSocket = globalThis.WebSocket;
+    const impl = watchdogSocketFactory(
+      this.opts.webSocketImpl ?? ((u, p) => new RealWebSocket(u, p)),
+    );
     const session = await withWebSocketProtocols(target.protocols, () => RamphastosSession.connect(url, {
       auth: token,
       role: this.opts.role ?? 'controller',
       // Tenant-scoped: viewers attach to their own account's namespace.
       sessionId: scopeSessionId(sessionId, token),
       webSocketOnly: this.opts.webSocketOnly,
-    }), this.opts.webSocketImpl);
+    }), impl);
     if (gen !== this.connectGen) {
       // chooseSession/disconnect ran meanwhile — don't leak this one.
       void session.disconnect().catch(() => {});
