@@ -16,6 +16,7 @@ import {
   isMac,
   mergePluginEnabledYaml,
   applySharedState,
+  openSessionSink,
 } from '@axn-term/shell-ui';
 import { tauriBackend, tauriServices, tauriFileReader } from '@axn-term/session-backend/tauri';
 import { RoutingBackend, WsBackend } from '@axn-term/session-backend';
@@ -303,6 +304,9 @@ export default function App() {
           (await desktopPlatform.remoteAuth?.getAccessToken?.().catch(() => undefined)) ??
           settings.remoteAuthorityToken,
         webSocketOnly: true,
+        // A paired viewer asks this host to open a session — bound by
+        // ShellApp; lands in the shared model for every attached device.
+        onOpenSession: (o) => openSessionSink.current?.(o),
         onSharedState: (key, data) => {
           if (key === 'app:icons') {
             // A remote viewer edited shared icons — persist into config.yaml.

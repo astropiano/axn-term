@@ -127,7 +127,7 @@ import {
   railViewIds,
   storedRailOrder,
 } from './railOrder';
-import { applySharedState, RAIL_ORDER_SHARED_KEY } from './sharedStateApply';
+import { applySharedState, openSessionSink, RAIL_ORDER_SHARED_KEY } from './sharedStateApply';
 import { ptyIdOf } from '../types';
 import { CloseConfirmModal } from './CloseConfirmModal';
 import { PluginConfirmModal } from './PluginConfirmModal';
@@ -1090,8 +1090,23 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       // hostId) so the session renders the "not paired" hint — never a
       // silent local shell under a remote request.
       // In a mirrored model the authority already runs on the host —
-      // a remote marking for the MIRROR host would fork a separate host
-      // PTY per client; other hosts keep their marking (routed remotes).
+      // a remote marking for the MIRROR host can't attach (the model owns
+      // sessions): ask the authority to open it — it lands via the replica.
+      const mirrorDevice = opts?.remote && platform.remoteMirroring
+        ? pairedDevices(settings).find(
+            (d) =>
+              !d.self &&
+              d.hostId ===
+                (typeof opts.remote === 'string' ? opts.remote : platform.remoteMirrorHostId) &&
+              d.hostId === platform.remoteMirrorHostId,
+          )
+        : undefined;
+      if (mirrorDevice) {
+        void platform.remoteConsole
+          ?.openSession?.({ name: name ?? mirrorDevice.name, cwd, workspaceId: ws?.id })
+          .catch(() => {});
+        return undefined;
+      }
       const remote = opts?.remote &&
         (!platform.remoteMirroring || platform.remoteMirrorHostId)
         ? (() => {
@@ -1104,11 +1119,6 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                 ? roster.find((d) => d.hostId === opts.remote)
                 : roster[0];
             if (!device) return { hostId: '', name: undefined };
-            if (
-              platform.remoteMirroring &&
-              device.hostId === platform.remoteMirrorHostId
-            )
-              return undefined;
             return { hostId: device.hostId, name: device.name };
           })()
         : undefined;
@@ -3191,6 +3201,17 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       applySharedState.current = undefined;
     };
   }, [mergePluginData]);
+
+  // Sink for `/vm/openSession` on the authority: a remote viewer asks this
+  // host to open a session in the shared model. Background — the desktop's
+  // own selection must not be yanked by a request from another device.
+  useEffect(() => {
+    openSessionSink.current = (o) =>
+      openSession(o.workspaceId, o.cwd, o.name, true);
+    return () => {
+      openSessionSink.current = undefined;
+    };
+  }, [openSession]);
 
   // uiZoom scales the chrome; insets that must match the unscaled window
   // (the macOS traffic lights) are computed against it.

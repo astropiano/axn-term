@@ -374,11 +374,16 @@ describe('RemoteBackend stream lifecycle', () => {
       });
       connectMock.mockResolvedValue(session);
       const b = new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1' });
+      const exited: string[] = [];
+      b.onSessionExit((id) => exited.push(id));
       const p = b.createSession('ghost', { cols: 80, rows: 24 });
       p.catch(() => {});
       await vi.advanceTimersByTimeAsync(3_100);
       await expect(p).rejects.toThrow(/doesn't publish session 'ghost'/);
       expect(invoke).not.toHaveBeenCalledWith('/vm/createPty', expect.anything());
+      // The dead row self-heals — reported like a pty exit so the app
+      // drops the session instead of leaving a permanently-failing card.
+      expect(exited).toEqual(['ghost']);
       await b.disconnect();
     } finally {
       vi.useRealTimers();

@@ -1221,16 +1221,15 @@ function PairedHostCard({
   const platform = useShellPlatform();
   const forget = () => {
     if (platform.remoteAuth?.forgetDevice) {
-      // Multi-host: drop just this pairing — its keychain refresh token
-      // plus the roster entry; the other hosts (and the publish axis)
-      // stay.
-      void platform.remoteAuth.forgetDevice(device.hostId);
       const rest = pairedDevices(settings).filter((d) => d.hostId !== device.hostId);
       // The authority host is the roster's first entry when no OIDC
       // issuer is set — forgetting it must not leave the publish axis
       // pointing at a pairing that no longer exists.
       const wasAuthority =
         !settings.remoteAuthIssuer && pairedDevices(settings)[0]?.hostId === device.hostId;
+      // Settings first: the mobile forgetDevice wipes the stored pairing
+      // and reloads the page — a later updateSettings would never run and
+      // the forgotten host would resurrect from settings.
       updateSettings({
         remoteDevices: rest.length ? rest : undefined,
         remoteDevice: undefined,
@@ -1238,6 +1237,10 @@ function PairedHostCard({
           ? { remoteServer: undefined, remoteAuthorityUrl: undefined }
           : {}),
       });
+      // Multi-host: drop just this pairing — its keychain refresh token
+      // plus the roster entry; the other hosts (and the publish axis)
+      // stay.
+      void platform.remoteAuth.forgetDevice(device.hostId);
     } else if (platform.signOut) {
       // Web/mobile: the pairing lives outside the settings blob —
       // sign-out clears the session and lands on Change server.
@@ -1756,34 +1759,22 @@ function RemoteConsoleView({
       </div>
       {devices.length > 0 ? (
         <div className="flex flex-col gap-1.5">
-          {devices.map((device, i) => {
-            // Mirrored: a `remote`-marked spawn would fork a second PTY on
-            // every client — sessions spawn on the authority through the
-            // shared model, so the button only stays on the attached host.
-            const mirrored = snap.role === 'viewer';
-            const isAttached =
-              mirrored &&
-              !!device.url &&
-              !!snap.authorityUrl &&
-              urlHost(device.url) === urlHost(snap.authorityUrl);
-            return (
-              <PairedHostCard
-                key={device.hostId}
-                device={device}
-                auth={auth}
-                isAuthority={i === 0}
-                onOpenRemoteSession={
-                  openSession
-                    ? mirrored
-                      ? isAttached
-                        ? () => openSession({ name: device.name })
-                        : undefined
-                      : () => openSession({ remote: device.hostId, name: device.name })
-                    : undefined
-                }
-              />
-            );
-          })}
+          {devices.map((device, i) => (
+            <PairedHostCard
+              key={device.hostId}
+              device={device}
+              auth={auth}
+              isAuthority={i === 0}
+              onOpenRemoteSession={
+                // openSession routes by host: the attached mirror goes
+                // through the shared model (/vm/openSession), hosted
+                // servers get a routed remote-stamped session.
+                openSession
+                  ? () => openSession({ remote: device.hostId, name: device.name })
+                  : undefined
+              }
+            />
+          ))}
         </div>
       ) : snap.role === 'viewer' ? (
         // Client view: where this device is attached to + account sign-out.

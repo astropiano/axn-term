@@ -59,6 +59,18 @@ export interface RemoteAuthorityOptions {
    */
   onSharedState?: (key: string, data: string | undefined) => void;
   /**
+   * A viewer asks the authority to open a session in the shared model —
+   * the mirrored equivalent of spawning a remote shell. The host app
+   * creates the session (its reflect lands it in `ptys`/`sessions` for
+   * every attached device). Absent → `/vm/openSession` answers
+   * `{ok:false}` and callers fall back to whatever they can do locally.
+   */
+  onOpenSession?: (opts: {
+    name?: string;
+    cwd?: string;
+    workspaceId?: string;
+  }) => string | undefined | Promise<string | undefined>;
+  /**
    * Allow remote clients to spawn PTYs (`createPty`). Off by default: a
    * mirroring authority's model comes from the host's window state, and a
    * remote-spawned PTY could never become a model entry — it only leaked
@@ -814,6 +826,18 @@ export class RemoteAuthority {
         if (a[4] !== undefined) entry.kind = String(a[4]) as PtyEntry['kind'];
         this.patchPtys();
         return { ok: true };
+      }
+      case 'openSession': {
+        // Viewer-driven session creation — the only way to "spawn" on a
+        // client-authoritative host: the app opens a real session, its
+        // model reflect publishes it to every device.
+        if (!this.opts.onOpenSession) return { ok: false, error: 'openSession unsupported' };
+        const id = await this.opts.onOpenSession({
+          name: a[0] === undefined ? undefined : String(a[0]),
+          cwd: a[1] === undefined ? undefined : String(a[1]),
+          workspaceId: a[2] === undefined ? undefined : String(a[2]),
+        });
+        return id ? { ok: true, id } : { ok: false, error: 'session not opened' };
       }
       case 'upsertWorkspace': {
         // Shared workspace names — rename on one device lands everywhere.

@@ -391,4 +391,11 @@ export interface RemoteConsole {
   retryNow?(): void;
   /** Attach to a different mirrored session by id (viewer only). */
   chooseSession?(id: string): void;
+  /**
+   * Ask the authority to open a session in the shared model — the mirrored
+   * way to "open a remote session": the session spawns on the host and
+   * arrives here through the next replica patch. Resolves the new session
+   * id, undefined when the authority can't open sessions.
+   */
+  openSession?(opts: { name?: string; cwd?: string; workspaceId?: string }): Promise<string | undefined>;
 }

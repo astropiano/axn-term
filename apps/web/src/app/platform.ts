@@ -2,7 +2,8 @@ import type { LogLevel, ShellPlatform } from '@axn-term/shell-ui';
 import { PAIR_LINK_RE, parseConnectInput } from '@axn-term/session-backend';
 import { Capacitor } from '@capacitor/core';
 import { pairEmbedded, pairWith } from '../mobile/connect';
-import { discoverDesktops, isNative, saveServer, scanPairingCode } from '../mobile/native';
+import { discoverDesktops, forgetServer, isNative, loadServer, saveServer, scanPairingCode } from '../mobile/native';
+import { clearSession } from '../mobile/session';
 
 const STATE_PREFIX = 'axn-term:state:';
 const PLUGINS_KEY = 'axn-term:plugins.yaml';
@@ -77,6 +78,21 @@ export function browserPlatform(
               // have no flow here (re-pairing lives behind Change server).
               signIn: () => Promise.resolve(signIn?.()),
               signOut: () => Promise.resolve(signOut?.()),
+              // Embedded pairing lives in axn-mobile:* localStorage — the
+              // settings blob alone doesn't hold it, so forgetting must
+              // drop both stores and reload onto the connect screen. The
+              // host keeps its roster entry until it expires (30d →
+              // history); device self-revoke is admin-only on the host.
+              ...(loadServer()?.id
+                ? {
+                    forgetDevice: async (hostId: string) => {
+                      if (loadServer()?.id !== hostId) return;
+                      clearSession();
+                      forgetServer();
+                      window.location.reload();
+                    },
+                  }
+                : {}),
             };
           })(),
         }

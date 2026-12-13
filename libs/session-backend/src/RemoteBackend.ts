@@ -214,6 +214,7 @@ export class RemoteBackend implements SessionBackend {
     setViewportPaused: (paused) => this.setViewportPaused(paused),
     retryNow: () => this.retryNow(),
     chooseSession: (id) => this.chooseSession(id),
+    openSession: (opts) => this.requestSessionOpen(opts),
   };
 
   private ensureConsoleFeed(): void {
@@ -429,6 +430,27 @@ export class RemoteBackend implements SessionBackend {
       this.refreshConsole();
       this.scheduleReconnect();
     });
+  }
+
+  /**
+   * Ask the authority to open a session in the shared model — the mirrored
+   * equivalent of spawning a shell: the host creates it, every attached
+   * device sees it via the next replica patch.
+   */
+  private async requestSessionOpen(opts: {
+    name?: string;
+    cwd?: string;
+    workspaceId?: string;
+  }): Promise<string | undefined> {
+    const session = await this.connect();
+    const res = await invoke(
+      session,
+      'openSession',
+      opts.name,
+      opts.cwd,
+      opts.workspaceId,
+    );
+    return typeof res?.id === 'string' ? res.id : undefined;
   }
 
   private async connect(): Promise<RamphastosSession> {
@@ -852,6 +874,10 @@ export class RemoteBackend implements SessionBackend {
         // overlay/probe own the recovery path, not a spawn retry.
         if (this.findSessionRecord(this.attachedSessionId)?.online === false)
           this.markAuthorityOffline();
+        // Self-heal: a row pointing at a pty the host never had is dead
+        // weight — report it like a real pty exit so the app drops it
+        // instead of leaving a permanently-failing session behind.
+        this.sessionExitCbs.forEach((cb) => cb(clientId));
         throw new Error(
           `the host doesn't publish session '${clientId}' — it closed or the mirror is stale`,
         );
