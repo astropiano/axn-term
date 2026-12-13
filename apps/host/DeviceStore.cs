@@ -15,9 +15,28 @@ public sealed class DeviceStore
 {
     public sealed record DeviceEntry(
         string Id, string Name, string RefreshHash, DateTimeOffset CreatedAt, DateTimeOffset LastSeenAt,
-        string? PrevRefreshHash = null, DateTimeOffset PrevUntil = default);
+        string? PrevRefreshHash = null, DateTimeOffset PrevUntil = default,
+        /// <summary>Stable client-side install id — re-pairing with the
+        /// same key rotates THIS entry instead of appending a duplicate.</summary>
+        string? Key = null,
+        /// <summary>Refresh-token expiry — sliding, extended on rotate.
+        /// Past it the credential is dead; the entry moves to history.</summary>
+        DateTimeOffset ExpiresAt = default);
+
+    /// <summary>A removed/expired authorization kept for the connections
+    /// history — "what connected, and when" — for a bounded time.</summary>
+    public sealed record HistoryEntry(
+        string Id, string Name, DateTimeOffset CreatedAt, DateTimeOffset LastSeenAt,
+        DateTimeOffset RemovedAt, string Reason);
 
     public enum RotateResult { Ok, UnknownDevice, TokenReuse, Superseded }
+
+    /// <summary>How long an unused refresh token stays valid — sliding,
+    /// every successful rotate extends it. 30 days of silence = re-pair.</summary>
+    public static readonly TimeSpan RefreshTtl = TimeSpan.FromDays(30);
+
+    /// <summary>History records drop out after this long.</summary>
+    public static readonly TimeSpan HistoryRetention = TimeSpan.FromDays(30);
 
     /// <summary>
     /// How long the just-rotated-away hash stays "known". Two clients (or
@@ -29,38 +48,64 @@ public sealed class DeviceStore
     public static readonly TimeSpan RotationGrace = TimeSpan.FromMinutes(1);
 
     private readonly string _path;
+    private readonly string _historyPath;
     private readonly Dictionary<string, DeviceEntry> _devices = new();
+    private readonly List<HistoryEntry> _history = new();
     private readonly object _gate = new();
 
     public DeviceStore(string path)
     {
         _path = path;
+        _historyPath = path + ".history";
         try
         {
             if (File.Exists(path))
             {
                 foreach (var e in JsonSerializer.Deserialize<List<DeviceEntry>>(File.ReadAllText(path)) ?? [])
                 {
-                    _devices[e.Id] = e;
+                    // Pre-expiry rosters carry no ExpiresAt — slide from
+                    // lastSeen so an old roster doesn't flush to history.
+                    _devices[e.Id] = e.ExpiresAt == default
+                        ? e with { ExpiresAt = e.LastSeenAt + RefreshTtl }
+                        : e;
                 }
+            }
+            if (File.Exists(_historyPath))
+            {
+                _history.AddRange(JsonSerializer.Deserialize<List<HistoryEntry>>(
+                    File.ReadAllText(_historyPath)) ?? []);
             }
         }
         catch
         {
             // A corrupt roster must not serve stale trust — start empty.
             _devices.Clear();
+            _history.Clear();
         }
+        Prune();
     }
 
-    /// <summary>Mint a device + its first refresh token.</summary>
-    public (DeviceEntry Device, string RefreshToken) Issue(string? name)
+    /// <summary>Mint a device + its first refresh token. A client that
+    /// sends its stable install `key` dedupes onto the same entry —
+    /// re-pairing one physical device must not stack roster rows.</summary>
+    public (DeviceEntry Device, string RefreshToken) Issue(string? name, string? key = null)
     {
         lock (_gate)
         {
-            var id = $"dev_{Convert.ToHexString(RandomNumberGenerator.GetBytes(4)).ToLowerInvariant()}";
+            var now = DateTimeOffset.UtcNow;
+            var display = string.IsNullOrWhiteSpace(name) ? "device" : name.Trim();
+            string? id = null;
+            if (!string.IsNullOrWhiteSpace(key))
+            {
+                var existing = _devices.Values.FirstOrDefault(d => d.Key == key.Trim());
+                if (existing is not null) id = existing.Id;
+            }
+            id ??= $"dev_{Convert.ToHexString(RandomNumberGenerator.GetBytes(4)).ToLowerInvariant()}";
             var refresh = NewRefreshToken(id);
-            var entry = new DeviceEntry(id, string.IsNullOrWhiteSpace(name) ? "device" : name.Trim(),
-                Hash(refresh), DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
+            var entry = new DeviceEntry(id, display,
+                Hash(refresh), _devices.TryGetValue(id, out var old) ? old.CreatedAt : now,
+                now, Key: string.IsNullOrWhiteSpace(key) ? null : key.Trim(),
+                ExpiresAt: now + RefreshTtl);
             _devices[id] = entry;
             Save();
             return (entry, refresh);
@@ -94,13 +139,24 @@ public sealed class DeviceStore
                 Save();
                 return (RotateResult.TokenReuse, entry, null);
             }
+            var now = DateTimeOffset.UtcNow;
+            if (entry.ExpiresAt != default && entry.ExpiresAt < now)
+            {
+                // Refresh token dead — the credential is gone for good;
+                // the entry belongs in history, not the roster.
+                _devices.Remove(deviceId);
+                AddHistory(entry, "expired");
+                Save();
+                return (RotateResult.UnknownDevice, null, null);
+            }
             var next = NewRefreshToken(deviceId);
             var updated = entry with
             {
                 RefreshHash = Hash(next),
                 PrevRefreshHash = entry.RefreshHash,
-                PrevUntil = DateTimeOffset.UtcNow + RotationGrace,
-                LastSeenAt = DateTimeOffset.UtcNow,
+                PrevUntil = now + RotationGrace,
+                LastSeenAt = now,
+                ExpiresAt = now + RefreshTtl,
             };
             _devices[deviceId] = updated;
             Save();
@@ -112,7 +168,17 @@ public sealed class DeviceStore
     {
         lock (_gate)
         {
-            return _devices.Values.OrderBy(d => d.CreatedAt).ToList();
+            Prune();
+            return _devices.Values.OrderByDescending(d => d.LastSeenAt).ToList();
+        }
+    }
+
+    public IReadOnlyList<HistoryEntry> ListHistory()
+    {
+        lock (_gate)
+        {
+            Prune();
+            return _history.OrderByDescending(h => h.RemovedAt).ToList();
         }
     }
 
@@ -120,13 +186,37 @@ public sealed class DeviceStore
     {
         lock (_gate)
         {
-            if (!_devices.Remove(id))
+            if (!_devices.Remove(id, out var entry))
             {
                 return false;
             }
+            AddHistory(entry, "revoked");
             Save();
             return true;
         }
+    }
+
+    /// <summary>Expired credentials leave the roster for history; history
+    /// records age out past the retention window.</summary>
+    private void Prune()
+    {
+        var now = DateTimeOffset.UtcNow;
+        foreach (var (id, e) in _devices.ToList())
+        {
+            if (e.ExpiresAt != default && e.ExpiresAt < now)
+            {
+                _devices.Remove(id);
+                AddHistory(e, "expired");
+            }
+        }
+        _history.RemoveAll(h => now - h.RemovedAt > HistoryRetention);
+    }
+
+    private void AddHistory(DeviceEntry e, string reason)
+    {
+        _history.Add(new HistoryEntry(e.Id, e.Name, e.CreatedAt, e.LastSeenAt,
+            DateTimeOffset.UtcNow, reason));
+        SaveHistory();
     }
 
     private void Save()
@@ -134,6 +224,13 @@ public sealed class DeviceStore
         var tmp = _path + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(_devices.Values.ToList()));
         File.Move(tmp, _path, overwrite: true);
+    }
+
+    private void SaveHistory()
+    {
+        var tmp = _historyPath + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(_history));
+        File.Move(tmp, _historyPath, overwrite: true);
     }
 
     private static string NewRefreshToken(string deviceId) =>

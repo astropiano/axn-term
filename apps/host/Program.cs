@@ -262,7 +262,7 @@ app.MapPost("/pair", async (HttpRequest request) =>
         remoteLog?.LogInformation("[pair] rejected key redemption from {Remote}", request.HttpContext.Connection.RemoteIpAddress);
         return Results.Json(new { error = "invalid or expired pairing key" }, statusCode: StatusCodes.Status401Unauthorized);
     }
-    var (device, refresh) = devices.Issue(body.Name);
+    var (device, refresh) = devices.Issue(body.Name, body.Device);
     remoteLog?.LogInformation("[pair] device {Device} ({Name}) paired", device.Id, device.Name);
     return Results.Json(new
     {
@@ -371,6 +371,16 @@ app.MapGet("/devices", (HttpContext ctx) =>
         ? Results.Json(devices.List().Select(d => new
         {
             id = d.Id, name = d.Name, createdAt = d.CreatedAt, lastSeenAt = d.LastSeenAt,
+            expiresAt = d.ExpiresAt,
+        }))
+        : Results.Unauthorized());
+
+app.MapGet("/devices/history", (HttpContext ctx) =>
+    IsAdmin(ctx)
+        ? Results.Json(devices.ListHistory().Select(h => new
+        {
+            id = h.Id, name = h.Name, createdAt = h.CreatedAt, lastSeenAt = h.LastSeenAt,
+            removedAt = h.RemovedAt, reason = h.Reason,
         }))
         : Results.Unauthorized());
 
@@ -509,7 +519,7 @@ app.Lifetime.ApplicationStopping.Register(() => mdns.Unadvertise());
 
 app.Run();
 
-sealed record PairRequest(string? Key, string? Name);
+sealed record PairRequest(string? Key, string? Name, string? Device);
 sealed record TokenRequest(
     [property: System.Text.Json.Serialization.JsonPropertyName("grant_type")] string? GrantType,
     [property: System.Text.Json.Serialization.JsonPropertyName("refresh_token")] string? RefreshToken);

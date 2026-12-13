@@ -70,6 +70,7 @@ function platform(opts: { auth: Auth; publish: Publish; status?: RemoteStatus })
       listDevices: async () => [
         { id: 'dev_pixel01', name: 'Pixel', createdAt: '2026-01-10T10:00:00Z', lastSeenAt: '2026-01-12T09:00:00Z' },
       ],
+      listDeviceHistory: async () => [],
       revokeDevice: async () => {},
     },
   } as unknown as ShellPlatform;

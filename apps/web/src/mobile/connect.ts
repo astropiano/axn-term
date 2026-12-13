@@ -1,6 +1,7 @@
 import {
   fetchServerDiscovery,
   knownServerFrom,
+  loadInstallId,
   parsePairLink,
   redeemPairLink,
   resolveKnownServer,
@@ -50,7 +51,11 @@ export async function pairEmbedded(input: string, deviceName: string): Promise<K
   // Links from TLS-capable hosts carry the SPKI pin — register it for
   // every advertised https address before redeeming (no-op off native).
   await registerLinkPins(link);
-  const paired = await redeemPairLink(link, { fetchImpl: pinnedFetch, name: deviceName });
+  const paired = await redeemPairLink(link, {
+    fetchImpl: pinnedFetch,
+    name: deviceName,
+    device: loadInstallId(),
+  });
   const doc = await fetchServerDiscovery(paired.origin, { fetchImpl: pinnedFetch });
   if (doc.id !== paired.host.id) throw new Error('the answering server is not the host this link was issued for');
   const resolved = await resolveKnownServer(knownServerFrom(paired.origin, doc), { fetchImpl: pinnedFetch });

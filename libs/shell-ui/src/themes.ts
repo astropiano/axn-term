@@ -116,6 +116,10 @@ export function pairedDevices(
 }
 
 export interface AppSettings {
+  /** Stable install identity sent at pairing — the host dedupes
+   *  re-pairings of this device onto one roster entry. Minted once into
+   *  config.yaml (web/mobile use localStorage instead). */
+  installId?: string;
   theme: ThemeMode;
   lightTheme?: string;
   darkTheme?: string;

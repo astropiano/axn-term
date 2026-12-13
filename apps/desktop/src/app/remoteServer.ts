@@ -86,14 +86,21 @@ const secureSet = (key: string, value: string | null) =>
 
 const redeemPairLinkDesktop = async (
   input: string,
-  existing?: Pick<AppSettings, 'remoteServer' | 'remoteAuthorityUrl' | 'remoteDevice' | 'remoteDevices'>,
+  existing?: Pick<AppSettings, 'remoteServer' | 'remoteAuthorityUrl' | 'remoteDevice' | 'remoteDevices' | 'installId'>,
 ): Promise<Partial<AppSettings>> => {
   const link = parsePairLink(input);
   if (!link) throw new Error('The pairing link is malformed');
   const log = (m: string) =>
     void emit('log', { level: 'info', target: 'remote', message: `[pair] ${m}` }).catch(() => {});
   log(`redeeming against ${1 + (link.a?.length ?? 0)} addresses`);
-  const paired = await redeemPairLink(link, { fetchImpl: remoteFetch, name: 'axn-term desktop' });
+  // The install id is this machine's stable pairing identity — minted
+  // once into config.yaml so re-pairing dedupes onto one roster entry.
+  const installId = existing?.installId ?? `ins_${crypto.randomUUID()}`;
+  const paired = await redeemPairLink(link, {
+    fetchImpl: remoteFetch,
+    name: 'axn-term desktop',
+    device: installId,
+  });
   log(`paired via ${paired.origin} as ${paired.deviceId} — storing refresh`);
   // Locked/absent keychain (headless Linux) must not strand the pairing —
   // keep the refresh token in memory for this process' lifetime; each
@@ -136,6 +143,7 @@ const redeemPairLinkDesktop = async (
   return {
     ...patch,
     remoteEnabled: true,
+    installId,
     remoteDevice: undefined,
     remoteDevices: [
       ...(existing ? pairedDevices(existing).filter((d) => d.hostId !== device.hostId) : []),

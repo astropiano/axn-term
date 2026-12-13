@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { remoteFetch } from './remoteServer';
-import type { HostDevice, HostStatus, PairIssue } from '@axn-term/shell-ui';
+import type { HostDevice, HostHistoryEntry, HostStatus, PairIssue } from '@axn-term/shell-ui';
 
 /**
  * Desktop side of "Share this device": lifecycle of the local
@@ -81,6 +81,12 @@ export const hostServer = {
     const res = await adminFetch('/devices');
     if (!res.ok) throw new Error(`devices failed (${res.status})`);
     return (await res.json()) as HostDevice[];
+  },
+
+  async listDeviceHistory(): Promise<HostHistoryEntry[]> {
+    const res = await adminFetch('/devices/history');
+    if (!res.ok) throw new Error(`devices/history failed (${res.status})`);
+    return (await res.json()) as HostHistoryEntry[];
   },
 
   async revokeDevice(id: string): Promise<void> {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { renderSVG } from 'uqr';
 
-import { shellPlatform, type HostDevice, type HostStatus, type PairIssue, type ShellPlatform } from '../../platform';
+import { shellPlatform, type HostDevice, type HostHistoryEntry, type HostStatus, type PairIssue, type ShellPlatform } from '../../platform';
 import { useShellPlatform } from '../../services';
 import { useSettings } from '../../SettingsProvider';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -670,6 +670,28 @@ function SetupSteps({
 
 const IDLE_PUBLISH: { state: 'idle' | 'connecting' | 'connected' | 'failed'; error?: string } = { state: 'idle' };
 
+/** A paired device counts as connected while its token keeps rotating —
+ * access tokens live 15 min, so two TTLs of silence means it's gone. */
+const DEVICE_ACTIVE_MS = 35 * 60 * 1000;
+
+const isDeviceActive = (d: HostDevice, now: number) =>
+  now - Date.parse(d.lastSeenAt) < DEVICE_ACTIVE_MS;
+
+/** Compact relative stamp for the connections list — "3h ago" / "in 3h". */
+const relTime = (iso: string) => {
+  const diff = Date.now() - Date.parse(iso);
+  const s = Math.abs(diff) / 1000;
+  const v =
+    s < 60
+      ? `${Math.round(s)}s`
+      : s < 3600
+        ? `${Math.round(s / 60)}m`
+        : s < 86400
+          ? `${Math.round(s / 3600)}h`
+          : `${Math.round(s / 86400)}d`;
+  return diff >= 0 ? `${v} ago` : `in ${v}`;
+};
+
 /** Full-window QR zoom — click any pairing code to blow it up to a
  *  scan-friendly size on small displays. Escape/backdrop close. */
 function QrZoomModal({ svg, onClose }: { svg: string; onClose: () => void }) {
@@ -784,6 +806,8 @@ function ShareDeviceSection() {
   const [status, setStatus] = useState<HostStatus | null>(null);
   const [issue, setIssue] = useState<PairIssue | null>(null);
   const [devices, setDevices] = useState<HostDevice[]>([]);
+  const [history, setHistory] = useState<HostHistoryEntry[]>([]);
+  const [connTab, setConnTab] = useState<'active' | 'all' | 'history'>('active');
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -794,8 +818,15 @@ function ShareDeviceSection() {
     if (!host) return;
     host.status().then(setStatus).catch(() => setStatus(null));
     host.listDevices().then(setDevices).catch(() => setDevices([]));
+    host.listDeviceHistory().then(setHistory).catch(() => setHistory([]));
   }, [host]);
   useEffect(refresh, [refresh]);
+  // The active/stale split rides the clock — re-render on a slow tick so
+  // a device that went quiet visibly drops out of "Active".
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // Live countdown while an unspent link is on screen.
   useEffect(() => {
@@ -831,6 +862,9 @@ function ShareDeviceSection() {
   // hosting" writes it via the self-pairing. Calling the machine a
   // server reads like an external host got connected.
   const selfHostId = pairedDevices(settings).find((d) => d.self)?.hostId;
+  const selfDeviceId = pairedDevices(settings).find((d) => d.self)?.deviceId;
+  const activeDevices = devices.filter((d) => isDeviceActive(d, now));
+  const shownDevices = connTab === 'active' ? activeDevices : devices;
   const serverLabel =
     settings.remoteServer?.id === selfHostId
       ? t`this device`
@@ -935,26 +969,88 @@ function ShareDeviceSection() {
 
         {issueBlock}
 
-        {devices.length > 0 && (
+        {devices.length > 0 || history.length > 0 ? (
           <div className="mt-1 flex flex-col gap-1">
-            <span className="text-[11px] font-medium"><Trans>Paired devices</Trans></span>
-            {devices.map((d) => (
-              <div key={d.id} className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate">
-                  {d.name}
-                  <span className="opacity-60"> · {t`last seen ${new Date(d.lastSeenAt).toLocaleString()}`}</span>
-                </span>
+            <div className="flex items-center gap-1 text-[11px] font-medium">
+              {(
+                [
+                  ['active', t`Active`],
+                  ['all', t`All`],
+                  ['history', t`History`],
+                ] as const
+              ).map(([tab, label]) => (
                 <button
+                  key={tab}
                   type="button"
-                  className={authBtnCls}
-                  onClick={() => void revoke(d.id)}
+                  onClick={() => setConnTab(tab)}
+                  className={`rounded px-2 py-0.5 ${
+                    connTab === tab
+                      ? 'bg-[var(--fill-accent)] text-[var(--accent)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
                 >
-                  <Trans>Revoke</Trans>
+                  {label} {tab === 'active' ? `(${activeDevices.length})` : tab === 'all' ? `(${devices.length})` : `(${history.length})`}
                 </button>
-              </div>
-            ))}
+              ))}
+            </div>
+            {connTab !== 'history' ? (
+              shownDevices.length === 0 ? (
+                <span className="text-[11px] opacity-60">
+                  {connTab === 'active'
+                    ? t`No device connected right now — paired devices appear under "All"`
+                    : t`No paired devices`}
+                </span>
+              ) : (
+                shownDevices.map((d) => (
+                  <div key={d.id} className="flex items-center gap-2">
+                    <span
+                      aria-hidden
+                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                        isDeviceActive(d, now) ? 'bg-[var(--ok,#4ec98f)]' : 'bg-[var(--text-tertiary)] opacity-40'
+                      }`}
+                    />
+                    <span className="min-w-0 flex-1 truncate">
+                      {d.name}
+                      {d.id === selfDeviceId ? (
+                        <span className="text-[var(--accent)]"> · {t`this device`}</span>
+                      ) : null}
+                      <span className="opacity-60">
+                        {' '}
+                        · {t`last seen ${relTime(d.lastSeenAt)}`}
+                        {!isDeviceActive(d, now) && d.expiresAt
+                          ? ` · ${t`expires ${relTime(d.expiresAt)}`}`
+                          : ''}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      className={authBtnCls}
+                      onClick={() => void revoke(d.id)}
+                    >
+                      <Trans>Revoke</Trans>
+                    </button>
+                  </div>
+                ))
+              )
+            ) : history.length === 0 ? (
+              <span className="text-[11px] opacity-60"><Trans>No past connections</Trans></span>
+            ) : (
+              history.map((h) => (
+                <div key={`${h.id}-${h.removedAt}`} className="flex items-center gap-2 opacity-70">
+                  <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--text-tertiary)] opacity-40" />
+                  <span className="min-w-0 flex-1 truncate">
+                    {h.name}
+                    <span className="opacity-60">
+                      {' '}
+                      · {t`last seen ${relTime(h.lastSeenAt)}`} · {h.reason === 'revoked' ? t`revoked` : t`expired`}{' '}
+                      {relTime(h.removedAt)}
+                    </span>
+                  </span>
+                </div>
+              ))
+            )}
           </div>
-        )}
+        ) : null}
 
         {/* ── Through a server — publish to the connected hub ── */}
         <div className="mt-2 flex flex-col gap-1.5">

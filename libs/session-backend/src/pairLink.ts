@@ -79,6 +79,29 @@ export const verifyEs256 = async (jwt: string, publicKeyB64Url: string): Promise
   }
 };
 
+const INSTALL_ID_KEY = 'axn-term:install-id';
+
+/**
+ * This install's stable device identity — the industry-standard install
+ * id (UUID generated once, persisted per install). Pairing sends it as
+ * `device` so a host dedupes re-pairings of the same physical device
+ * onto one roster entry instead of stacking "axn-term android" rows.
+ * Web + Capacitor share localStorage; the desktop stores it in
+ * config.yaml instead (see remoteServer redeemPairLinkDesktop).
+ */
+export function loadInstallId(): string {
+  try {
+    const existing = localStorage.getItem(INSTALL_ID_KEY);
+    if (existing) return existing;
+    const id = `ins_${crypto.randomUUID()}`;
+    localStorage.setItem(INSTALL_ID_KEY, id);
+    return id;
+  } catch {
+    // Storage blocked — per-boot id still dedupes within this session.
+    return `ins_${crypto.randomUUID()}`;
+  }
+}
+
 /**
  * Redeem a pair link: POST `/pair` at every advertised address in
  * parallel — the key is single-use, so whichever host legitimately holds
@@ -87,7 +110,11 @@ export const verifyEs256 = async (jwt: string, publicKeyB64Url: string): Promise
  */
 export async function redeemPairLink(
   link: PairLink,
-  { fetchImpl = fetch, name = 'axn-term client' }: { fetchImpl?: typeof fetch; name?: string } = {},
+  {
+    fetchImpl = fetch,
+    name = 'axn-term client',
+    device,
+  }: { fetchImpl?: typeof fetch; name?: string; device?: string } = {},
 ): Promise<PairedDevice> {
   const candidates = [...new Set([link.u, ...(link.a ?? [])].map((x) => x.replace(/\/+$/, '')))];
   const attempts: { cand?: string; paired?: PairedDevice; error?: Error }[] = await Promise.all(
@@ -96,7 +123,7 @@ export async function redeemPairLink(
         const res = await fetchImpl(`${cand}/pair`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({ key: link.s, name }),
+          body: JSON.stringify({ key: link.s, name, device }),
           signal: AbortSignal.timeout(6_000),
         });
         if (!res.ok) {

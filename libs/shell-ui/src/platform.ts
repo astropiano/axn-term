@@ -306,6 +306,8 @@ export interface ShellPlatform {
     issuePairLink(): Promise<PairIssue>;
     /** Paired-device roster + revoke. */
     listDevices(): Promise<HostDevice[]>;
+    /** Past authorizations (revoked/expired) within the retention window. */
+    listDeviceHistory(): Promise<HostHistoryEntry[]>;
     revokeDevice(id: string): Promise<void>;
   };
   /**
@@ -379,6 +381,18 @@ export type HostDevice = {
   name: string;
   createdAt: string;
   lastSeenAt: string;
+  /** Sliding refresh-token expiry — past it the entry moves to history. */
+  expiresAt?: string;
+};
+
+/** A removed/expired authorization from `GET /devices/history`. */
+export type HostHistoryEntry = {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastSeenAt: string;
+  removedAt: string;
+  reason: string;
 };
 
 export interface PeerChannel {
