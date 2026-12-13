@@ -32,6 +32,7 @@ export function RemoteWaiting({
   const [user, setUser] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const wasOnline = useRef(false);
+  const failures = useRef(0);
 
   useEffect(() => {
     let alive = true;
@@ -39,6 +40,7 @@ export function RemoteWaiting({
       try {
         const status = await fetchRemoteStatus(hubUrl, await getToken(), fetchImpl);
         if (!alive) return;
+        failures.current = 0;
         const next = describeRemoteStatus(status);
         setSummary(next);
         setUser(status.account.user ?? null);
@@ -47,6 +49,13 @@ export function RemoteWaiting({
         wasOnline.current = next.kind === 'online';
       } catch (e) {
         if (!alive) return;
+        // Transient hub fetches flap on mobile radios while the session's
+        // own transport stays up — only surface a sustained outage (and
+        // an auth refusal immediately, it doesn't blip).
+        if (!(e instanceof RemoteStatusError) || e.status !== 401) {
+          if (++failures.current < 3) return;
+        }
+        failures.current = 0;
         setError(
           e instanceof RemoteStatusError && e.status === 401
             ? `This server did not accept your sign-in: ${e.message}`
