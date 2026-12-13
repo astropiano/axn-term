@@ -105,7 +105,28 @@ export const HostUnpaired: Story = {
   args: { children: null },
   render: () => (
     <Phone>
-      <RemoteStatusView state="unpaired" hostLabel="fedora.local" />
+      <RemoteStatusView
+        state="unpaired"
+        hostLabel="fedora.local"
+        onAction={() => {}}
+        actionLabel="Open Remote"
+      />
+    </Phone>
+  ),
+};
+
+/** The stored credential was refused — retry can't fix it, only
+ *  sign-in/re-pair via the Remote panel can. */
+export const HostAuthRefused: Story = {
+  args: { children: null },
+  render: () => (
+    <Phone>
+      <RemoteStatusView
+        state="auth"
+        hostLabel="fedora.local"
+        onAction={() => {}}
+        actionLabel="Open Remote"
+      />
     </Phone>
   ),
 };

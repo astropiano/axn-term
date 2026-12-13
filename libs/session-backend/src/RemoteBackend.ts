@@ -65,6 +65,18 @@ interface PtyEntry {
 /** RIS — clears screen and scrollback before a re-acquire replays the tail. */
 const RESET = '\x1bc';
 
+/**
+ * Auth-classified connect failures — a denied hello or a refused token
+ * mint. Backoff retries can't fix them (the credential itself is dead),
+ * so the status UI shows sign-in/re-pair instead of a futile retry.
+ */
+function classifyRemoteConnError(e: unknown): 'auth' | undefined {
+  const msg = e instanceof Error ? e.message : String(e);
+  return /forbidden|unauthorized|unauthenticated|\b40[13]\b|denied|rejected/i.test(msg)
+    ? 'auth'
+    : undefined;
+}
+
 /** A connect attempt overtaken by chooseSession/disconnect. */
 class SupersededError extends Error {
   constructor() {
@@ -162,7 +174,7 @@ export class RemoteBackend implements SessionBackend {
   /** Reconnect bookkeeping — a dropped transport retries with backoff. */
   private reconnectTimer?: ReturnType<typeof setTimeout>;
   private reconnectAttempt = 0;
-  private connErrorKind?: 'unreachable' | 'ws-broken';
+  private connErrorKind?: 'unreachable' | 'ws-broken' | 'auth';
   /** Mirrored sessions this account owns (filled by discovery). */
   private availableSessions: RemoteSessionInfo[] = [];
 
@@ -266,8 +278,8 @@ export class RemoteBackend implements SessionBackend {
       this.reconnectTimer = undefined;
       void this.connect()
         .then(() => this.refreshConsole())
-        .catch(async () => {
-          this.connErrorKind = await this.probe();
+        .catch(async (e) => {
+          this.connErrorKind = classifyRemoteConnError(e) ?? (await this.probe());
           this.refreshConsole();
           this.scheduleReconnect();
         });
@@ -279,7 +291,15 @@ export class RemoteBackend implements SessionBackend {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = undefined;
     }
-    this.scheduleReconnect();
+    // Really now — an in-flight connect is reused, a waiting backoff is
+    // skipped (rescheduling the timer would just wait it out again).
+    void this.connect()
+      .then(() => this.refreshConsole())
+      .catch(async (e) => {
+        this.connErrorKind = classifyRemoteConnError(e) ?? (await this.probe());
+        this.refreshConsole();
+        this.scheduleReconnect();
+      });
   }
 
   /** HTTP reachability of the hub — a response (even 4xx) means the server

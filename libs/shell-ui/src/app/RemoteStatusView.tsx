@@ -1,4 +1,4 @@
-import { MonitorOff, MonitorSmartphone, Unplug, WifiOff } from 'lucide-react';
+import { KeyRound, MonitorOff, MonitorSmartphone, Unplug, WifiOff } from 'lucide-react';
 import { Trans, useLingui } from '@lingui/react/macro';
 
 /**
@@ -11,19 +11,25 @@ export type RemoteViewState =
   | 'waiting' // no authority has published yet
   | 'connecting' // transport is (re)connecting
   | 'unreachable' // transport died; probe can't reach the hub
-  | 'unpaired'; // the host was forgotten — the session can't attach
+  | 'unpaired' // the host was forgotten — the session can't attach
+  | 'auth'; // the host refused this device's credential — sign in/re-pair
 
 export function RemoteStatusView({
   state,
   hostLabel,
   detail,
   onRetry,
+  onAction,
+  actionLabel,
 }: {
   state: RemoteViewState;
   hostLabel?: string;
   detail?: string;
   /** Offered on 'unreachable' — skips the reconnect backoff wait. */
   onRetry?: () => void;
+  /** Escape route for 'auth'/'unpaired' — typically opens the Remote panel. */
+  onAction?: () => void;
+  actionLabel?: string;
 }) {
   const { t } = useLingui();
   const host = hostLabel?.trim() || t`the remote host`;
@@ -32,26 +38,32 @@ export function RemoteStatusView({
       ? Unplug
       : state === 'unreachable'
         ? WifiOff
-        : state === 'waiting'
-          ? MonitorSmartphone
-          : MonitorOff;
+        : state === 'auth'
+          ? KeyRound
+          : state === 'waiting'
+            ? MonitorSmartphone
+            : MonitorOff;
   const title =
     state === 'unpaired'
       ? t`${host} is not paired`
       : state === 'unreachable'
         ? t`Cannot reach ${host}`
-        : state === 'waiting'
-          ? t`Looking for ${host}`
-          : t`Connecting to ${host}…`;
+        : state === 'auth'
+          ? t`${host} refused the sign-in`
+          : state === 'waiting'
+            ? t`Looking for ${host}`
+            : t`Connecting to ${host}…`;
   const body =
     detail ??
     (state === 'unpaired'
       ? t`This session's remote was forgotten — pair it again or close the session.`
       : state === 'unreachable'
         ? t`Check that axn-term is running on that device and has network. Retrying automatically.`
-        : state === 'waiting'
-          ? t`Nothing is published yet — this fills in when the host comes online.`
-          : t`The session picks up where it left off — no need to restart it.`);
+        : state === 'auth'
+          ? t`The stored credential was rejected — sign in again or pair the host once more.`
+          : state === 'waiting'
+            ? t`Nothing is published yet — this fills in when the host comes online.`
+            : t`The session picks up where it left off — no need to restart it.`);
 
   return (
     <div
@@ -61,7 +73,7 @@ export function RemoteStatusView({
       <div className="flex w-full max-w-xs flex-col items-start gap-4">
         <span
           className={`flex h-10 w-10 items-center justify-center rounded-[11px] [&>*]:h-5 [&>*]:w-5 ${
-            state === 'unreachable' || state === 'unpaired'
+            state === 'unreachable' || state === 'unpaired' || state === 'auth'
               ? 'bg-[color-mix(in_srgb,var(--error,#e5534b)_14%,transparent)] text-[var(--error,#e5534b)]'
               : 'bg-[var(--fill-accent)] text-[var(--accent)]'
           }`}
@@ -88,6 +100,15 @@ export function RemoteStatusView({
             className="rounded-[var(--radius-1,6px)] border border-[var(--hairline)] bg-[var(--fill-accent)] px-3 py-1.5 text-[13px] text-[var(--accent)] hover:bg-[var(--fill-accent-hover,var(--fill-accent))]"
           >
             <Trans>Retry now</Trans>
+          </button>
+        ) : null}
+        {(state === 'auth' || state === 'unpaired') && onAction ? (
+          <button
+            type="button"
+            onClick={onAction}
+            className="rounded-[var(--radius-1,6px)] border border-[var(--hairline)] bg-[var(--fill-accent)] px-3 py-1.5 text-[13px] text-[var(--accent)] hover:bg-[var(--fill-accent-hover,var(--fill-accent))]"
+          >
+            {actionLabel ?? <Trans>Open Remote</Trans>}
           </button>
         ) : null}
       </div>

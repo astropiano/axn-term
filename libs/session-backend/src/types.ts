@@ -346,8 +346,9 @@ export interface RemoteConsoleSnapshot {
   /** This device is not contributing a claim right now (viewer only). */
   paused?: boolean;
   /** Classified by an HTTP probe after a failed reconnect (viewer only):
-   *  'unreachable' = hub down, 'ws-broken' = server up, WS path broken. */
-  errorKind?: 'unreachable' | 'ws-broken';
+   *  'unreachable' = hub down, 'ws-broken' = server up, WS path broken,
+   *  'auth' = the host refused this device's credential. */
+  errorKind?: 'unreachable' | 'ws-broken' | 'auth';
   /** A backoff reconnect is scheduled (viewer only). */
   retrying?: boolean;
   /** Mirrored sessions this account owns (viewer discovery, >1 = pick). */

@@ -794,8 +794,12 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         : undefined,
   );
   const remoteStatus = useMemo(():
-    | { state: RemoteViewState; hostLabel?: string; detail?: string; onRetry?: () => void }
+    | { state: RemoteViewState; hostLabel?: string; detail?: string; onRetry?: () => void; onAction?: () => void; actionLabel?: string }
     | null => {
+    // A dead remote is never a dead end — auth/unpaired states point at the
+    // Remote panel, where sign-in and pairing live.
+    const openRemote = () => setActivePluginView('remote-link');
+    const openRemoteLabel = t`Open Remote`;
     if (
       platform.remoteMirroring &&
       (!platform.remoteMirrorHostId ||
@@ -809,6 +813,14 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       if (st === 'idle') return { state: 'waiting', hostLabel };
       if (st === 'connecting' || st === 'reconnecting')
         return { state: 'connecting', hostLabel };
+      if (consoleSnap?.errorKind === 'auth')
+        return {
+          state: 'auth',
+          hostLabel,
+          detail: consoleSnap?.error,
+          onAction: openRemote,
+          actionLabel: openRemoteLabel,
+        };
       return {
         state: 'unreachable',
         hostLabel,
@@ -825,7 +837,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     const hostLabel = remote.name ?? remote.hostId;
     const remoteBackend = remote.hostId ? remoteBackendFor?.(remote.hostId) : undefined;
     if (!remote.hostId || !remoteBackend)
-      return { state: 'unpaired', hostLabel };
+      return { state: 'unpaired', hostLabel, onAction: openRemote, actionLabel: openRemoteLabel };
     if (!channelSnap || channelSnap.open.length > 0) return null;
     if (channelSnap.connecting.length > 0)
       return { state: 'connecting', hostLabel };
@@ -3212,6 +3224,8 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
             hostLabel={remoteStatus?.hostLabel}
             detail={remoteStatus?.detail}
             onRetry={remoteStatus?.onRetry}
+            onAction={remoteStatus?.onAction}
+            actionLabel={remoteStatus?.actionLabel}
           />
         </div>
       );
@@ -3645,6 +3659,8 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                   hostLabel={remoteStatus.hostLabel}
                   detail={remoteStatus.detail}
                   onRetry={remoteStatus.onRetry}
+                  onAction={remoteStatus.onAction}
+                  actionLabel={remoteStatus.actionLabel}
                 />
               )}
               {/* A broadcast-selected session's real view is mounted in its
