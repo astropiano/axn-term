@@ -37,6 +37,13 @@ class FakeStream {
 vi.mock('ramphastos-client', () => ({
   RamphastosSession: { connect: connectMock },
   RamphastosStream: FakeStream,
+  RamphastosError: class extends Error {
+    body: { code: string; message: string; fatal?: boolean };
+    constructor(body: { code: string; message: string; fatal?: boolean }) {
+      super(body.message);
+      this.body = body;
+    }
+  },
 }));
 
 const listSessionsMock = vi.fn(async () => [] as { id: string; online: boolean }[]);

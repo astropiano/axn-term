@@ -1,4 +1,4 @@
-import { RamphastosSession, RamphastosStream } from 'ramphastos-client';
+import { RamphastosError, RamphastosSession, RamphastosStream } from 'ramphastos-client';
 import { answerControl } from './types.ts';
 import { watchdogSocketFactory, withWebSocketProtocols, wsTarget } from './wsAuth.ts';
 import { listRemoteSessions, scopeSessionId, type RemoteSessionInfo } from './remoteScope.ts';
@@ -70,6 +70,21 @@ const RESET = '\x1bc';
  * mint. Backoff retries can't fix them (the credential itself is dead),
  * so the status UI shows sign-in/re-pair instead of a futile retry.
  */
+/** The authority died mid-session: invokes/stream-opens reject with an
+ *  `authority_offline` code (RamphastosError body, result body, or its
+ *  message). Distinct from transport loss — the hub conn is still up. */
+function isAuthorityOfflineError(e: unknown): boolean {
+  if (e instanceof RamphastosError && e.body.code === 'authority_offline') return true;
+  const code =
+    typeof e === 'object' && e !== null
+      ? ((e as { code?: unknown; error?: unknown }).code ??
+        (e as { error?: unknown }).error)
+      : undefined;
+  if (typeof code === 'string' && code === 'authority_offline') return true;
+  const msg = e instanceof Error ? e.message : typeof e === 'string' ? e : '';
+  return /authority_offline|authority[ -]?offline/i.test(msg);
+}
+
 function classifyRemoteConnError(e: unknown): 'auth' | undefined {
   const msg = e instanceof Error ? e.message : String(e);
   return /forbidden|unauthorized|unauthenticated|\b40[13]\b|denied|rejected/i.test(msg)
@@ -174,9 +189,15 @@ export class RemoteBackend implements SessionBackend {
   /** Reconnect bookkeeping — a dropped transport retries with backoff. */
   private reconnectTimer?: ReturnType<typeof setTimeout>;
   private reconnectAttempt = 0;
-  private connErrorKind?: 'unreachable' | 'ws-broken' | 'auth';
+  private connErrorKind?: 'unreachable' | 'ws-broken' | 'auth' | 'authority-offline';
   /** Mirrored sessions this account owns (filled by discovery). */
   private availableSessions: RemoteSessionInfo[] = [];
+  /** Polls discovery while the authority is offline — the transport is
+   *  fine, only the desktop went away, so reconnect machinery doesn't
+   *  apply. Fires when the mirrored session reports online again. */
+  private authorityProbe?: ReturnType<typeof setInterval>;
+  /** The unscoped session id we're attached to (for probe matching). */
+  private attachedSessionId?: string;
 
   /**
    * Viewer-side read of the shared `/viewportClaims` + published ptys —
@@ -258,7 +279,7 @@ export class RemoteBackend implements SessionBackend {
       errorKind: this.connErrorKind,
       retrying: this.reconnectTimer !== undefined,
       sessions: this.availableSessions.length
-        ? this.availableSessions.map((s) => s.id)
+        ? this.availableSessions.map((s) => ({ id: s.id, online: s.online }))
         : undefined,
       sessionId: session?.sessionId ?? this.opts.sessionId,
       authorityUrl: this.opts.url,
@@ -314,11 +335,66 @@ export class RemoteBackend implements SessionBackend {
     }
   }
 
+  /** The desktop left while the hub transport stayed up: every stream pull
+   *  and invoke fails `authority_offline` and terminals freeze silently.
+   *  Surface it as a conn state and poll discovery until the session's
+   *  authority reports online again — reconnect() is the wrong tool (the
+   *  transport is fine and re-attach hits the same dead authority). */
+  private markAuthorityOffline(): void {
+    if (this.connErrorKind === 'authority-offline') return;
+    this.connErrorKind = 'authority-offline';
+    this.refreshConsole();
+    if (this.authorityProbe) return;
+    this.authorityProbe = setInterval(() => void this.probeAuthority(), 5_000);
+    void this.probeAuthority();
+  }
+
+  private async probeAuthority(): Promise<void> {
+    const id = this.attachedSessionId;
+    if (!id) return;
+    try {
+      const token = await this.opts.getToken?.();
+      const sessions = await listRemoteSessions(
+        this.opts.url,
+        token,
+        this.opts.fetchImpl ?? fetch,
+      );
+      this.availableSessions = sessions;
+      if (sessions.find((s) => s.id === id)?.online) this.authorityRecovered();
+    } catch {
+      // Hub unreachable too — keep polling; the transport watchdog owns
+      // that state and the probe can't distinguish authority vs hub down.
+    }
+  }
+
+  private authorityRecovered(): void {
+    if (this.authorityProbe) {
+      clearInterval(this.authorityProbe);
+      this.authorityProbe = undefined;
+    }
+    if (this.connErrorKind === 'authority-offline') this.connErrorKind = undefined;
+    const session = this.session;
+    if (session) {
+      // Streams died with the authority — mark for re-pull.
+      this.dropStreams(true);
+      this.resumeStreams(session);
+    }
+    this.refreshConsole();
+  }
+
+  private stopAuthorityProbe(): void {
+    if (this.authorityProbe) clearInterval(this.authorityProbe);
+    this.authorityProbe = undefined;
+    if (this.connErrorKind === 'authority-offline') this.connErrorKind = undefined;
+  }
+
   /** Attach to a different mirrored session (console picker). */
   private chooseSession(id: string): void {
     const old = this.session;
     this.opts.sessionId = id;
     this.session = undefined;
+    this.attachedSessionId = undefined;
+    this.stopAuthorityProbe();
     this.connectPromise = undefined;
     this.connectGen++;
     // The old desktop's streams, waiters and queued input don't carry over.
@@ -416,6 +492,7 @@ export class RemoteBackend implements SessionBackend {
     const impl = watchdogSocketFactory(
       this.opts.webSocketImpl ?? ((u, p) => new RealWebSocket(u, p)),
     );
+    this.attachedSessionId = sessionId;
     const session = await withWebSocketProtocols(target.protocols, () => RamphastosSession.connect(url, {
       auth: token,
       role: this.opts.role ?? 'controller',
@@ -579,6 +656,9 @@ export class RemoteBackend implements SessionBackend {
     delete entry.released;
     delete entry.lost;
     this.ptys.set(id, entry);
+    // A stream grant means the authority is back — drop the probe/flag and
+    // re-pull the rest without waiting for the next poll tick.
+    if (this.connErrorKind === 'authority-offline') this.authorityRecovered();
 
     const waiters = this.streamWaiters.get(id);
     if (waiters) {
@@ -681,6 +761,12 @@ export class RemoteBackend implements SessionBackend {
       })
       .catch((e) => {
         if (this.session !== session) return done();
+        if (isAuthorityOfflineError(e)) {
+          // Retrying can't help — the desktop is gone. The probe re-pulls.
+          done();
+          this.markAuthorityOffline();
+          return;
+        }
         if (attempt < 5 && this.streamWaiters.has(id) && !this.ptys.get(id)?.stream) {
           setTimeout(() => this.pullStream(id, attempt + 1), 250);
         } else {
@@ -701,6 +787,7 @@ export class RemoteBackend implements SessionBackend {
       opts.shell ? `exec ${opts.shell}` : undefined, opts.cwd,
       clientId, undefined, undefined, 'session');
     if (result.ok !== true) {
+      if (isAuthorityOfflineError(result.error)) this.markAuthorityOffline();
       const err = new Error(String(result.error ?? 'createPty failed'));
       console.error(`[remote] createPty ${clientId} rejected`, result);
       throw err;
@@ -1093,7 +1180,10 @@ export class RemoteBackend implements SessionBackend {
   private invoke(command: string, ...args: unknown[]): Promise<Record<string, unknown>> {
     const session = this.session;
     if (!session) return Promise.reject(new Error('not connected'));
-    return invoke(session, command, ...args);
+    return invoke(session, command, ...args).catch((e: unknown) => {
+      if (isAuthorityOfflineError(e)) this.markAuthorityOffline();
+      throw e;
+    });
   }
 
   /** Drop the connection (all PTYs detach — the remote side keeps running). */
@@ -1102,6 +1192,7 @@ export class RemoteBackend implements SessionBackend {
     this.heartbeatTimer = undefined;
     clearTimeout(this.reconnectTimer);
     this.reconnectTimer = undefined;
+    this.stopAuthorityProbe();
     // Detach first: the session's own 'closed' event must not reconnect.
     const session = this.session;
     this.session = undefined;

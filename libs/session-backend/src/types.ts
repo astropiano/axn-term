@@ -347,12 +347,14 @@ export interface RemoteConsoleSnapshot {
   paused?: boolean;
   /** Classified by an HTTP probe after a failed reconnect (viewer only):
    *  'unreachable' = hub down, 'ws-broken' = server up, WS path broken,
-   *  'auth' = the host refused this device's credential. */
-  errorKind?: 'unreachable' | 'ws-broken' | 'auth';
+   *  'auth' = the host refused this device's credential,
+   *  'authority-offline' = transport up but the desktop went away. */
+  errorKind?: 'unreachable' | 'ws-broken' | 'auth' | 'authority-offline';
   /** A backoff reconnect is scheduled (viewer only). */
   retrying?: boolean;
-  /** Mirrored sessions this account owns (viewer discovery, >1 = pick). */
-  sessions?: string[];
+  /** Mirrored sessions this account owns (viewer discovery, >1 = pick).
+   *  `online: false` = the authority went away — attach would fail. */
+  sessions?: { id: string; online: boolean }[];
   /** The session id this client is attached/pinned to. */
   sessionId?: string;
   /** The hub URL this viewer/authority is bound to (viewer only). */

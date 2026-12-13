@@ -292,12 +292,21 @@ export class RemoteAuthority {
 
   private refreshConsole(): void {
     const claims: Record<string, Record<string, { cols: number; rows: number }>> = {};
-    for (const [id, m] of this.claims) claims[id] = Object.fromEntries(m);
+    for (const [id, m] of this.claims) {
+      const row: Record<string, { cols: number; rows: number }> = Object.fromEntries(m);
+      // The owner's live size is a claimant too — merge it under a stable
+      // key so UI comparing claims (the constrained-by chip) sees it. The
+      // shared plane keeps remote claims only (patchClaims).
+      const own = this.ownerSizes.get(id);
+      if (own) row['owner'] = own;
+      claims[id] = row;
+    }
     this.consoleSnapshot = {
       role: 'authority',
       state: this.lastConnState,
       hostName: hostname(),
       hostDevice: 'desktop',
+      selfViewerId: 'owner',
       ptys: [...this.ptys.values()].map(publicEntry).map((p) => ({
         id: String(p.id),
         name: p.name === undefined ? undefined : String(p.name),
@@ -306,9 +315,12 @@ export class RemoteAuthority {
         rows: typeof p.rows === 'number' ? p.rows : undefined,
       })),
       claims,
-      viewers: Object.fromEntries(
-        [...this.viewers].map(([id, v]) => [id, { name: v.name, platform: v.platform }]),
-      ),
+      viewers: Object.fromEntries([
+        ['owner', { name: hostname(), platform: 'desktop' }],
+        ...[...this.viewers].map(
+          ([id, v]) => [id, { name: v.name, platform: v.platform }] as const,
+        ),
+      ]),
     };
     for (const cb of this.consoleCbs) cb();
   }

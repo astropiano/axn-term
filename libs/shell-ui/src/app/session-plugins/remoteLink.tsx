@@ -1495,18 +1495,21 @@ function RemoteConsoleView({
             <Trans>Sessions ({snap.sessions.length})</Trans>
           </div>
           <div className="mb-5 flex flex-wrap gap-1.5">
-            {snap.sessions.map((id) => (
+            {snap.sessions.map(({ id, online }) => (
               <button
                 key={id}
                 type="button"
+                disabled={!online}
+                data-tip={online ? undefined : t`Offline — the desktop went away`}
                 onClick={() => console_?.chooseSession?.(id)}
                 className={`rounded border px-2 py-0.5 text-[13px] ${
                   id === snap.sessionId
                     ? 'border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)]'
                     : 'border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
+                } ${online ? '' : 'cursor-not-allowed opacity-40'}`}
               >
                 {id.includes('/') ? id.slice(id.indexOf('/') + 1) : id}
+                {!online ? ` · ${t`offline`}` : ''}
               </button>
             ))}
           </div>

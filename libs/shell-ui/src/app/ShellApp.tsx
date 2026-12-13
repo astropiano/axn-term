@@ -3,7 +3,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ErrorBoundary } from './ErrorBoundary';
 import { dump } from 'js-yaml';
-import { PanelLeft, X, Settings, FileText, Folder, Eye } from 'lucide-react';
+import { PanelLeft, X, Settings, FileText, Folder, Eye, MonitorSmartphone } from 'lucide-react';
 import { ShellTerminal, splitAnsiTail, stripAnsi } from '../ShellTerminal';
 import {
   SessionBackendProvider,
@@ -807,6 +807,13 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     ) {
       // Locally-routed mirrors stamp their sessions — a session that isn't
       // the mirror's own falls through to the per-remote check below.
+      // Authority-offline keeps the transport 'ready' — check it first:
+      // a live conn to a dead desktop is still a dead remote.
+      if (consoleSnap?.errorKind === 'authority-offline')
+        return {
+          state: 'authority-offline',
+          hostLabel: consoleSnap?.hostName ?? consoleSnap?.hostDevice,
+        };
       const st = consoleSnap?.state ?? 'idle';
       if (st === 'ready') return null;
       const hostLabel = consoleSnap?.hostName ?? consoleSnap?.hostDevice;
@@ -850,6 +857,34 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       };
     return null;
   }, [platform.remoteMirroring, platform.remoteMirrorHostId, consoleSnap, channelSnap, selectedSession, remoteBackendFor, remoteConsole, t]);
+
+  // "Viewed by a smaller screen" chip: this device is a bigger claimant on
+  // the selected session — a smaller viewer's claim wins the effective PTY
+  // size, so explain the shrink. Never fires on the smallest device (its
+  // own claim is the min — nothing constrains it) and a 2–3 col slack
+  // isn't worth the chrome.
+  const constrainedBy = useMemo(() => {
+    const self = consoleSnap?.selfViewerId;
+    const claims = selectedSession
+      ? consoleSnap?.claims?.[ptyIdOf(selectedSession)]
+      : undefined;
+    if (!self || !claims) return null;
+    const mine = claims[self];
+    if (!mine) return null;
+    const others = Object.entries(claims).filter(([id]) => id !== self);
+    if (!others.length) return null;
+    const minCols = Math.min(...others.map(([, g]) => g.cols));
+    if (mine.cols - minCols < 4) return null;
+    const drivers = others.filter(([, g]) => g.cols - minCols < 4);
+    const names = drivers.map(
+      ([id]) => consoleSnap?.viewers?.[id]?.name ?? id.slice(0, 8),
+    );
+    return {
+      names,
+      cols: minCols,
+      rows: Math.min(...drivers.map(([, g]) => g.rows)),
+    };
+  }, [consoleSnap, selectedSession]);
 
   const activePluginViewRef = useRef(activePluginView);
   // handleSelectSession is declared further down; sandboxRuntime delegates
@@ -2364,6 +2399,17 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       flushSessionOutputRef.current();
       const session = sessionsRef.current.find((s) => s.id === sessionId);
       if (!session) return;
+      // Closing a remote session kills the PTY on the host — not just the
+      // local view. Warn once per close; the host's owner may be using it.
+      if (session.remote) {
+        const host = session.remote.name ?? session.remote.hostId;
+        const ok = await confirmForPlugin({
+          title: t`Close the session on ${host}?`,
+          message: t`This ends the terminal on that device, not only the view here. Anything still running there is stopped.`,
+          confirmLabel: t`Close on ${host}`,
+        });
+        if (!ok) return;
+      }
       await Promise.all(
         enabledPluginsRef.current.map(async (plugin) => {
           if (!plugin.onClose) return;
@@ -2383,7 +2429,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       }
       closeSession(sessionId, 'user close');
     },
-    [buildPluginApi, closeSession, backend],
+    [buildPluginApi, closeSession, backend, confirmForPlugin, t],
   );
 
   useEffect(() => {
@@ -3662,6 +3708,15 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                   onAction={remoteStatus.onAction}
                   actionLabel={remoteStatus.actionLabel}
                 />
+              )}
+              {constrainedBy && (
+                <span
+                  data-tip={t`A viewer with a smaller screen shares this session — the smallest claimed size wins`}
+                  className="absolute bottom-2 right-3 z-10 flex items-center gap-1.5 rounded-full border border-[var(--hairline)] bg-[var(--elevated)]/85 px-2.5 py-1 text-xs text-[var(--text-tertiary)] backdrop-blur-sm"
+                >
+                  <MonitorSmartphone className="h-3 w-3" aria-hidden />
+                  {constrainedBy.names.join(', ')} · {constrainedBy.cols}×{constrainedBy.rows}
+                </span>
               )}
               {/* A broadcast-selected session's real view is mounted in its
                   deck tile — mounting a second copy here would put two
