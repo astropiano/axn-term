@@ -670,6 +670,34 @@ function SetupSteps({
 
 const IDLE_PUBLISH: { state: 'idle' | 'connecting' | 'connected' | 'failed'; error?: string } = { state: 'idle' };
 
+/** Full-window QR zoom — click any pairing code to blow it up to a
+ *  scan-friendly size on small displays. Escape/backdrop close. */
+function QrZoomModal({ svg, onClose }: { svg: string; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6"
+      onClick={onClose}
+    >
+      <div className="flex flex-col items-center gap-3 rounded-[var(--radius-xl)] bg-white p-6 shadow-[var(--shadow-pop)]">
+        <div
+          className="[&_svg]:block [&_svg]:h-[min(75vmin,560px)] [&_svg]:w-[min(75vmin,560px)]"
+          dangerouslySetInnerHTML={{ __html: svg }}
+        />
+        <span className="text-xs text-black/60">
+          <Trans>Point the phone camera at this code — click anywhere to close</Trans>
+        </span>
+      </div>
+    </div>
+  );
+}
+
 /**
  * QR + wording for the phone. The code carries only the server address
  * and id — never a token — so it is safe to show on screen.
@@ -677,6 +705,7 @@ const IDLE_PUBLISH: { state: 'idle' | 'connecting' | 'connected' | 'failed'; err
 function PhonePairing({ link }: { link: string | null }) {
   const { t } = useLingui();
   const [copied, setCopied] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
   const svg = useMemo(() => {
     if (!link) return null;
     try {
@@ -703,14 +732,17 @@ function PhonePairing({ link }: { link: string | null }) {
       </div>
       <div className="flex flex-wrap items-start gap-4">
         {svg ? (
-          <div
-            role="img"
-            aria-label={t`Pairing code for the axn-term app`}
-            className="h-32 w-32 shrink-0 overflow-hidden rounded bg-white p-1"
+          <button
+            type="button"
+            aria-label={t`Pairing code for the axn-term app — click to enlarge`}
+            data-tip={t`Click to enlarge for scanning`}
+            onClick={() => setZoomed(true)}
+            className="h-32 w-32 shrink-0 cursor-zoom-in overflow-hidden rounded bg-white p-1 [&_svg]:block [&_svg]:h-full [&_svg]:w-full"
             // uqr returns a self-contained <svg>; the link is the only input.
             dangerouslySetInnerHTML={{ __html: svg }}
           />
         ) : null}
+        {zoomed && svg ? <QrZoomModal svg={svg} onClose={() => setZoomed(false)} /> : null}
         <div className="flex min-w-[12rem] flex-1 flex-col gap-2 text-xs leading-relaxed text-[var(--text-secondary)]">
           <p>
             <Trans>
@@ -756,6 +788,7 @@ function ShareDeviceSection() {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
+  const [qrZoomed, setQrZoomed] = useState(false);
 
   const refresh = useCallback(() => {
     if (!host) return;
@@ -847,11 +880,16 @@ function ShareDeviceSection() {
       {qr && (
         // uqr returns a self-contained <svg>; the link is the only input.
         // Big enough to scan — the panel is the place people point phones at.
-        <span
-          className="inline-block overflow-hidden rounded bg-white p-2 [&_svg]:block [&_svg]:h-48 [&_svg]:w-48"
+        <button
+          type="button"
+          aria-label={t`Pairing code — click to enlarge`}
+          data-tip={t`Click to enlarge for scanning`}
+          onClick={() => setQrZoomed(true)}
+          className="inline-block cursor-zoom-in overflow-hidden rounded bg-white p-2 [&_svg]:block [&_svg]:h-48 [&_svg]:w-48"
           dangerouslySetInnerHTML={{ __html: qr }}
         />
       )}
+      {qrZoomed && qr ? <QrZoomModal svg={qr} onClose={() => setQrZoomed(false)} /> : null}
       <div className="flex min-w-0 flex-col gap-1">
         <span className="select-all break-all text-[11px]">{issue.link}</span>
         <span className="text-[11px]">
