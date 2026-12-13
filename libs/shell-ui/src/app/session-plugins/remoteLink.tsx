@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { renderSVG } from 'uqr';
 import { createPortal } from 'react-dom';
 import { shellPlatform, type HostDevice, type HostStatus, type PairIssue } from '../../platform';
@@ -283,6 +283,11 @@ function RemoteRailItem({
     console_?.subscribe ?? (() => () => {}),
     console_?.get ?? (() => IDLE_SNAPSHOT),
   );
+  // Session-channel health per paired host — only a re-render tick; the
+  // per-host states are read inside the host-entry map.
+  const remoteChannels = shellPlatform()?.remoteChannels;
+  const [, bumpChannels] = useReducer((c: number) => c + 1, 0);
+  useEffect(() => remoteChannels?.subscribe(bumpChannels), [remoteChannels]);
   if (!show) return null;
   const count = viewerIds(snap).length;
   const live = snap.state === 'ready' || snap.state === 'connected';
@@ -325,14 +330,37 @@ function RemoteRailItem({
             label={t`Local`}
             onOpen={openSession ? () => openSession() : undefined}
           />
-          {devices.map((d) => (
-            <RailHostEntry
-              key={d.hostId}
-              icon={<Server className="h-[18px] w-[18px]" aria-hidden />}
-              label={d.name || d.hostId}
-              onOpen={openSession ? () => openSession({ remote: d.hostId, name: d.name }) : undefined}
-            />
-          ))}
+          {devices.map((d) => {
+            // The attached mirror remote: its conn state + attention digest
+            // live in the console snapshot. Other paired hosts: only the
+            // session-channel health is known — ✕ when every conn is lost.
+            const isMirror =
+              snap.role === 'viewer' &&
+              urlHost(snap.authorityUrl ?? '') === urlHost(d.url ?? '');
+            const channels = remoteChannels?.get(d.hostId);
+            const down = isMirror
+              ? snap.state === 'closed' || snap.errorKind === 'unreachable'
+              : !!channels &&
+                channels.lost.length > 0 &&
+                channels.open.length === 0 &&
+                channels.connecting.length === 0;
+            const att = isMirror ? snap.attention : undefined;
+            return (
+              <RailHostEntry
+                key={d.hostId}
+                icon={<Server className="h-[18px] w-[18px]" aria-hidden />}
+                label={d.name || d.hostId}
+                onOpen={openSession ? () => openSession({ remote: d.hostId, name: d.name }) : undefined}
+                dot={
+                  down
+                    ? 'down'
+                    : att && att.count > 0
+                      ? { count: att.count, critical: att.hasCritical }
+                      : undefined
+                }
+              />
+            );
+          })}
         </div>
       ) : (
         globe
@@ -405,10 +433,14 @@ function RailHostEntry({
   icon,
   label,
   onOpen,
+  dot,
 }: {
   icon: ReactNode;
   label: string;
   onOpen?: () => void;
+  /** Per-remote health: attention items (red when any is critical, else
+   *  yellow) or 'down' — a broken channel to this host marks it with ✕. */
+  dot?: { count: number; critical: boolean } | 'down';
 }) {
   const { t } = useLingui();
   return (
@@ -419,7 +451,26 @@ function RailHostEntry({
       data-tip={onOpen ? t`New session on ${label}` : label}
       className="flex w-11 flex-col items-center gap-px rounded py-1 text-[var(--text-secondary)] hover:bg-[var(--fill-hover,var(--surface-hover))] hover:text-[var(--text-primary)] disabled:opacity-60"
     >
-      {icon}
+      <span className="relative flex">
+        {icon}
+        {dot === 'down' ? (
+          <CircleX
+            aria-label={t`Connection to this host is broken`}
+            className="absolute -right-1.5 -top-1.5 h-3.5 w-3.5 rounded-full bg-[var(--chrome)] text-[var(--error,#e5534b)]"
+          />
+        ) : dot ? (
+          <span
+            aria-hidden
+            className={`absolute -right-2 -top-1.5 flex min-w-3.5 items-center justify-center rounded-full px-0.5 text-center text-[9px] font-semibold leading-[14px] tabular-nums ${
+              dot.critical
+                ? 'bg-[var(--attention)] text-white'
+                : 'bg-[var(--orange)] text-[var(--text-inverted)]'
+            }`}
+          >
+            {dot.count}
+          </span>
+        ) : null}
+      </span>
       <span className="max-w-full truncate px-0.5 text-[11px] leading-tight">{label}</span>
     </button>
   );

@@ -213,6 +213,19 @@ export class RemoteBackend implements SessionBackend {
     const ptys = Array.isArray(vm?.ptys) ? (vm!.ptys as Record<string, unknown>[]) : [];
     const claims =
       (vm?.viewportClaims as RemoteConsoleSnapshot['claims'] | undefined) ?? {};
+    // The authority's attention digest rides the shared plugin-state plane
+    // (`app:attention`) — surfaced here for the per-remote rail dot.
+    let attention: RemoteConsoleSnapshot['attention'];
+    for (const ps of (vm?.pluginStates as { key?: string; data?: string }[] | undefined) ?? []) {
+      if (ps?.key !== 'app:attention' || typeof ps.data !== 'string' || !ps.data) continue;
+      try {
+        const items = (JSON.parse(ps.data) as { items?: { level?: string }[] }).items ?? [];
+        attention = {
+          count: items.length,
+          hasCritical: items.some((i) => i.level === 'critical' || !i.level),
+        };
+      } catch { /* opaque */ }
+    }
     this.consoleSnapshot = {
       role: 'viewer',
       state: session?.state ?? 'idle',
@@ -237,6 +250,7 @@ export class RemoteBackend implements SessionBackend {
         : undefined,
       sessionId: session?.sessionId ?? this.opts.sessionId,
       authorityUrl: this.opts.url,
+      attention,
     };
     for (const cb of this.consoleCbs) cb();
   }

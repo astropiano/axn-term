@@ -860,6 +860,27 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       summarizeAttention(Object.fromEntries(railFlags.map((f) => [f.source, f.attention]))),
     [railFlags],
   );
+  // The authority publishes its attention digest on the shared plane —
+  // mirrored devices fold it into session.agentAttention + the remote's
+  // rail dot. Viewers never write it back (it is authority-owned state).
+  const publishSharedState = platform.publishSharedState;
+  const remoteMirroring = platform.remoteMirroring;
+  useEffect(() => {
+    if (remoteMirroring || !publishSharedState) return;
+    publishSharedState(
+      'app:attention',
+      railFlags.length
+        ? JSON.stringify({
+            items: railFlags.map((f) => ({
+              sessionId: f.sessionId,
+              source: f.source,
+              message: f.attention.message,
+              level: f.attention.level,
+            })),
+          })
+        : '',
+    );
+  }, [railFlags, remoteMirroring, publishSharedState]);
   const [attentionOpen, setAttentionOpen] = useState(false);
   useEffect(() => {
     if (!railAttention) setAttentionOpen(false);

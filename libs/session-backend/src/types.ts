@@ -356,6 +356,9 @@ export interface RemoteConsoleSnapshot {
   sessionId?: string;
   /** The hub URL this viewer/authority is bound to (viewer only). */
   authorityUrl?: string;
+  /** Attention digest published by the authority (`app:attention` on the
+   *  shared plane): the remote's raised flags, for a per-remote rail dot. */
+  attention?: { count: number; hasCritical: boolean };
 }
 
 /** Per-session socket states of a remote (`/ws`) backend — the session

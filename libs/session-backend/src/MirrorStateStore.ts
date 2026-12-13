@@ -246,10 +246,31 @@ function mirrorWindowState(
   // `sess:<sessionId>:<plugin>` → per-session pluginState.
   const pluginData: Record<string, unknown> = {};
   const sessionPluginStates = new Map<string, Record<string, unknown>>();
+  // `app:attention` carries the authority's attention digest — folded into
+  // each mirrored session's `agentAttention` so the existing indicators
+  // (row dot, rail badge, attention modal) show remote flags unchanged.
+  const remoteAttention = new Map<string, { message: string; level: 'critical' | 'warning' }>();
   for (const ps of ((vm.pluginStates as { key?: string; data?: string }[] | undefined) ?? [])) {
     if (!ps?.key || typeof ps.data !== 'string') continue;
     let value: unknown = null;
     try { value = JSON.parse(ps.data); } catch { /* opaque */ }
+    if (ps.key === 'app:attention') {
+      const items =
+        (value as { items?: { sessionId?: string; source?: string; message?: string; level?: string }[] } | null)
+          ?.items ?? [];
+      for (const item of items) {
+        if (!item?.sessionId) continue;
+        const level: 'critical' | 'warning' =
+          item.level === 'warning' ? 'warning' : 'critical';
+        const line = item.message ? `${item.source ?? 'remote'}: ${item.message}` : (item.source ?? 'remote');
+        const prev = remoteAttention.get(item.sessionId);
+        remoteAttention.set(item.sessionId, {
+          message: prev ? `${prev.message}\n${line}` : line,
+          level: prev?.level === 'critical' || level === 'critical' ? 'critical' : 'warning',
+        });
+      }
+      continue;
+    }
     if (ps.key.startsWith('app:')) {
       pluginData[ps.key.slice(4)] = value;
     } else if (ps.key.startsWith('sess:')) {
@@ -290,6 +311,7 @@ function mirrorWindowState(
             : ('idle' as const),
       process: p.process,
       pluginState: sessionPluginStates.get(sessionId) ?? {},
+      agentAttention: remoteAttention.get(sessionId),
       editors: subs
         .filter((t) => (t.sessionId ?? t.workspaceId) === sessionId)
         .map((t) => ({
