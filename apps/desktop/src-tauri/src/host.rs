@@ -184,9 +184,10 @@ pub(crate) fn host_start(state: State<'_, AppState>, port: Option<u16>) -> Resul
     // covers the dev paths where a GUI PATH wouldn't find the toolchain.
     let mut cmd = Command::new(&program);
     cmd.args(&args);
-    if let Some(d) = dir {
-        cmd.current_dir(d);
-    }
+    // Never inherit the app's arbitrary cwd — anything walking the tree
+    // below it (ASP.NET file providers, future watchers) would roam a
+    // random directory. The state dir is the only cwd the host needs.
+    cmd.current_dir(dir.as_deref().unwrap_or(&axn_state));
     cmd.env("AXN_STATE_DIR", &axn_state)
         .env("AXN_HOST_PORT", port.to_string())
         // dev machines may run a newer SDK than the target TFM.
