@@ -86,6 +86,7 @@ function fakeBackend() {
     onOutput: vi.fn(() => () => {}),
     onSessionExit: vi.fn(() => () => {}),
     createSession: vi.fn(async () => true),
+    createSubshell: vi.fn(async () => true),
     getCwd: vi.fn(async () => '/home/dev'),
     getDefaultShell: vi.fn(async () => '/bin/zsh'),
     exec: vi.fn(async () => 'out'),
@@ -396,5 +397,58 @@ describe('RemoteAuthority', () => {
         ok: boolean;
       }).ok,
     ).toBe(false);
+  });
+
+  it('/vm/openSession asks the app to create a session and returns its id', async () => {
+    // Viewer-driven session creation: the only legitimate "spawn" on a
+    // client-authoritative host — the app opens a real session and the
+    // next replica patch lands it on every device.
+    const onOpenSession = vi.fn(async () => 'pty-9');
+    const a = new RemoteAuthority({
+      url: 'ws://h', sessionId: 's1', backend: fakeBackend(), onOpenSession,
+    });
+    await a.start();
+    const invoke = inner(a).invokeCb!;
+    const res = (await invoke({
+      path: '/vm/openSession',
+      args: ['dev session', '/repo', 'w1'],
+    })) as { ok: boolean; id?: string };
+    expect(res).toEqual({ ok: true, id: 'pty-9' });
+    expect(onOpenSession).toHaveBeenCalledWith({
+      name: 'dev session',
+      cwd: '/repo',
+      workspaceId: 'w1',
+    });
+  });
+
+  it('/vm/openSession answers ok:false when the app is not wired or declines', async () => {
+    const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend: fakeBackend() });
+    await a.start();
+    const invoke = inner(a).invokeCb!;
+    const res = (await invoke({ path: '/vm/openSession', args: [null, null, null] })) as {
+      ok: boolean;
+      error?: string;
+    };
+    expect(res.ok).toBe(false);
+    expect(res.error).toBe('openSession unsupported');
+  });
+
+  it('rejects an interactive createPty on a mirrored host — no ghost spawns', async () => {
+    // A viewer clicking a stale session row must never materialize a
+    // detached PTY: interactive createPty (cmd absent — wire-encoded as
+    // null) is refused; sessions are created in the shared model via
+    // /vm/openSession.
+    const backend = fakeBackend();
+    const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend });
+    await a.start();
+    const invoke = inner(a).invokeCb!;
+    const res = (await invoke({
+      path: '/vm/createPty',
+      args: ['ghost', 80, 24, null, null],
+    })) as { ok: boolean; error?: string };
+    expect(res.ok).toBe(false);
+    expect(res.error).toMatch(/shared model/);
+    expect(backend.createSession).not.toHaveBeenCalled();
+    expect(backend.createSubshell).not.toHaveBeenCalled();
   });
 });

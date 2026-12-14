@@ -127,4 +127,15 @@ describe('mergeMirrorSessions', () => {
     const fresh = [session('s1')];
     expect(mergeMirrorSessions(prev, fresh).map((s) => s.id)).toEqual(['s1']);
   });
+
+  it('keeps sessions routed to a different remote host — only the mirror may prune its own', () => {
+    // A session bound to a second (hosted) remote is none of this mirror's
+    // business: its patch cycle must not delete the row.
+    const prev = [
+      session('r1', { remote: { hostId: 'other-host' } }),
+      session('m1', { remote: { hostId: 'h1' } }),
+    ];
+    const fresh = [session('m1', { remote: { hostId: 'h1' } })];
+    expect(mergeMirrorSessions(prev, fresh, 'h1').map((s) => s.id)).toEqual(['r1', 'm1']);
+  });
 });

@@ -39,7 +39,10 @@ function viewerPlatform(overrides: Partial<ShellPlatform> = {}): ShellPlatform {
 
 function renderView(
   platform: ShellPlatform,
-  configYaml?: string,
+  config?: string | {
+    load: () => Promise<string>;
+    save: (yaml: string) => Promise<void>;
+  },
   ctx?: Parameters<NonNullable<typeof remoteLinkPlugin.renderView>>[0],
 ) {
   registerShellPlatform(platform);
@@ -47,9 +50,9 @@ function renderView(
   document.body.appendChild(host);
   root = createRoot(host);
   const view = remoteLinkPlugin.renderView?.((ctx ?? {}) as never);
-  const configStore = configYaml
-    ? { load: () => Promise.resolve(configYaml), save: () => Promise.resolve() }
-    : undefined;
+  const configStore = typeof config === 'string'
+    ? { load: () => Promise.resolve(config), save: () => Promise.resolve() }
+    : config;
   act(() => {
     root!.render(
       <ShellPlatformProvider platform={platform}>
@@ -259,4 +262,136 @@ it('paired host: Open remote session asks the app for a remote-bound session', a
     remote: 'axn-AbCdEf0123456789',
     name: 'workstation',
   });
+});
+
+function pairedPlatform(overrides: Partial<ShellPlatform> = {}): ShellPlatform {
+  const hostSnapshot: RemoteConsoleSnapshot = { ...VIEWER_SNAPSHOT, role: 'authority', state: 'idle', viewers: {} };
+  return {
+    remoteConsole: { get: () => hostSnapshot, subscribe: () => () => {} },
+    remoteAuthorityStatus: { get: () => CONNECTED_STATUS, subscribe: () => () => {} },
+    remoteAuth: {
+      get: () => SIGNED_IN,
+      subscribe: () => () => {},
+      signIn: vi.fn(),
+      signOut: vi.fn(),
+    },
+    ...overrides,
+  } as unknown as ShellPlatform;
+}
+
+const forgetBtn = (el: HTMLElement) =>
+  [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Forget');
+
+it('paired host: Forget updates settings AND calls the platform forgetDevice', async () => {
+  // Regression: the forget ran only one of the two clears — either the
+  // platform pairing (axn-mobile:* keys on mobile) survived while settings
+  // dropped the row, or vice versa, resurrecting the card on next load.
+  // updateSettings must be invoked before forgetDevice — the platform one
+  // reloads the page and a later settings write would never land.
+  const saved: string[] = [];
+  const forgetDevice = vi.fn(async () => {});
+  const el = renderView(
+    pairedPlatform({
+      remoteAuth: {
+        get: () => SIGNED_IN,
+        subscribe: () => () => {},
+        signIn: vi.fn(),
+        signOut: vi.fn(),
+        forgetDevice,
+      } as ShellPlatform['remoteAuth'],
+    }),
+    {
+      load: () => Promise.resolve(PAIRED_CONFIG),
+      save: (yaml: string) => {
+        saved.push(yaml);
+        return Promise.resolve();
+      },
+    },
+  );
+  await act(async () => {});
+  const btn = forgetBtn(el);
+  expect(btn).toBeTruthy();
+  act(() => btn!.click());
+  await act(async () => {});
+  expect(forgetDevice).toHaveBeenCalledWith('axn-AbCdEf0123456789');
+  // The settings write landed with the forgotten host gone.
+  expect(saved.at(-1)).not.toContain('axn-AbCdEf0123456789');
+});
+
+it('paired host: Forget on a platform without forgetDevice signs out', async () => {
+  // Web/mobile: the pairing lives outside the settings blob (axn-mobile:*
+  // keys) — sign-out is the only way to actually clear it.
+  const signOut = vi.fn();
+  const el = renderView(pairedPlatform({ signOut }), PAIRED_CONFIG);
+  await act(async () => {});
+  act(() => forgetBtn(el)!.click());
+  await act(async () => {});
+  expect(signOut).toHaveBeenCalledOnce();
+});
+
+it('paired host: Forget with neither seam falls back to clearing settings', async () => {
+  const saved: string[] = [];
+  const el = renderView(
+    pairedPlatform({
+      remoteAuth: {
+        get: () => SIGNED_IN,
+        subscribe: () => () => {},
+        signIn: vi.fn(),
+        signOut: vi.fn(),
+        // no forgetDevice
+      } as ShellPlatform['remoteAuth'],
+    }),
+    {
+      load: () => Promise.resolve(PAIRED_CONFIG),
+      save: (yaml: string) => {
+        saved.push(yaml);
+        return Promise.resolve();
+      },
+    },
+  );
+  await act(async () => {});
+  act(() => forgetBtn(el)!.click());
+  await act(async () => {});
+  expect(saved.at(-1)).not.toContain('axn-AbCdEf0123456789');
+  expect(saved.at(-1)).not.toContain('remoteDevice');
+});
+
+it('mobile pairing: an already-paired host is not offered again', async () => {
+  // The desktop app AND its sidecar announce the same server; pairing is
+  // already established, so neither entry belongs in the Wi-Fi list.
+  const discover = vi.fn(async () => [
+    { server: 'http://172.18.0.1:7683', desktopId: 'axn-AbCdEf0123456789', name: 'workstation' },
+    { server: 'http://172.18.0.9:7683', desktopId: 'other-host', name: 'other' },
+  ]);
+  const el = renderView(
+    pairedPlatform({
+      mobilePairing: { discover, pair: vi.fn(async () => {}), scanCode: vi.fn(async () => null) },
+    }),
+    PAIRED_CONFIG,
+  );
+  await act(async () => {});
+  await act(async () => {});
+  expect(el.textContent).toContain('other');
+  // The paired desktop matches by identity — never listed as a pairing offer.
+  expect(el.querySelector('ul')).not.toBeNull();
+  expect(el.querySelector('ul')!.textContent).not.toContain('workstation');
+});
+
+it('mobile pairing: a paired host recognized by address shows the all-paired empty state', async () => {
+  // The announcement's desktopId doesn't have to match — the same pairing
+  // target via a differently-spelled URL still counts as already paired
+  // (host:port is the address identity; a different port IS another host).
+  const discover = vi.fn(async () => [
+    { server: 'http://192.168.1.10:7683/', desktopId: 'unknown-id', name: 'workstation' },
+  ]);
+  const el = renderView(
+    pairedPlatform({
+      mobilePairing: { discover, pair: vi.fn(async () => {}), scanCode: vi.fn(async () => null) },
+    }),
+    PAIRED_CONFIG,
+  );
+  await act(async () => {});
+  await act(async () => {});
+  expect(el.querySelector('ul')).toBeNull();
+  expect(el.textContent).toContain('Every desktop found here is already paired');
 });
