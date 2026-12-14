@@ -234,13 +234,11 @@ function stateLabel(snap: RemoteConsoleSnapshot): string {
 function RemoteRailItem({
   active,
   onToggle,
-  openSession,
   sessions = [],
   selectedSessionId,
 }: {
   active: boolean;
   onToggle: () => void;
-  openSession?: (opts?: { remote?: boolean | string; name?: string }) => string | undefined;
   sessions?: readonly ShellSession[];
   selectedSessionId?: string;
 }) {
@@ -300,15 +298,19 @@ function RemoteRailItem({
   return (
     <>
       {devices.length > 0 ? (
-        // Paired hosts exist → the rail remote element is a boxed list of
-        // shell targets: the globe opens this view, each entry spawns a
-        // session on that machine.
+        // Paired hosts exist → the rail remote element is a boxed context
+        // switcher: each entry selects which remote you're working on —
+        // Local returns to local sessions, a host opens the Remote view
+        // (its mirrored state). Spawning is the explicit "Open remote
+        // session" button on the host card inside — never a rail tap.
         <div className="flex flex-col items-center gap-0.5 rounded-[var(--radius-lg,10px)] border border-[var(--hairline)] bg-[var(--chrome)] py-1">
           {globe}
           <RailHostEntry
             icon={<Monitor className="h-[18px] w-[18px]" aria-hidden />}
             label={t`Local`}
-            onOpen={openSession ? () => openSession() : undefined}
+            onOpen={() => {
+              if (active) onToggle();
+            }}
             selected={localSelected}
           />
           {devices.map((d) => {
@@ -331,7 +333,9 @@ function RemoteRailItem({
                 key={d.hostId}
                 icon={<Server className="h-[18px] w-[18px]" aria-hidden />}
                 label={d.name || d.hostId}
-                onOpen={openSession ? () => openSession({ remote: d.hostId, name: d.name }) : undefined}
+                onOpen={() => {
+                  if (!active) onToggle();
+                }}
                 selected={selectedHostId === d.hostId}
                 dot={
                   down
@@ -409,8 +413,8 @@ function RemoteModal({
   );
 }
 
-/** One shell target inside the rail's remote box — icon over a truncated
- *  name; opens a session on that machine. */
+/** One remote context inside the rail's remote box — icon over a
+ *  truncated name; selects that host (or Local) as the working remote. */
 function RailHostEntry({
   icon,
   label,
@@ -434,7 +438,7 @@ function RailHostEntry({
       type="button"
       disabled={!onOpen}
       onClick={onOpen}
-      data-tip={onOpen ? t`New session on ${label}` : label}
+      data-tip={label}
       aria-pressed={selected || undefined}
       className={`flex w-11 flex-col items-center gap-px rounded py-1 disabled:opacity-60 ${
         selected
@@ -1394,6 +1398,7 @@ function PairedHostCard({
         <div>
           <button
             type="button"
+            data-remote-open={device.hostId}
             className="rounded border border-[var(--border)] px-2 py-1 text-xs text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
             onClick={onOpenRemoteSession}
           >
@@ -1885,11 +1890,10 @@ export const remoteLinkPlugin: SessionViewPlugin = {
   version: '0.2.0',
   defaultEnabled: true,
   pinned: true,
-  renderRail: ({ viewActive, toggleView, openSession, sessions, selectedSessionId }) => (
+  renderRail: ({ viewActive, toggleView, sessions, selectedSessionId }) => (
     <RemoteRailItem
       active={viewActive}
       onToggle={toggleView}
-      openSession={openSession}
       sessions={sessions}
       selectedSessionId={selectedSessionId}
     />

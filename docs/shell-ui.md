@@ -178,6 +178,10 @@ in `ShellTerminal.tsx`/`SubShellView.tsx`):
   window is open.
 - `Ctrl/⌘+Alt+←/→` cycles the selected session's sub-view tabs (or a
   `hostsTabs` view's hosted tabs), `↓/↑` sessions, `Shift+↓/↑` workspaces.
+- The Remote plugin's rail box (globe + `Local`/host entries) is a
+  remote-context switcher: an entry selects which remote you're working
+  on — it never spawns a session. Contract and architecture:
+  [remote.md](remote.md).
 
 ## Session panel
 

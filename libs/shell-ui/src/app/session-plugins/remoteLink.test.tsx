@@ -395,3 +395,69 @@ it('mobile pairing: a paired host recognized by address shows the all-paired emp
   expect(el.querySelector('ul')).toBeNull();
   expect(el.textContent).toContain('Every desktop found here is already paired');
 });
+
+function renderRail(
+  platform: ShellPlatform,
+  config: string,
+  ctx: Parameters<NonNullable<typeof remoteLinkPlugin.renderRail>>[0],
+) {
+  registerShellPlatform(platform);
+  host = document.createElement('div');
+  document.body.appendChild(host);
+  root = createRoot(host);
+  const configStore = { load: () => Promise.resolve(config), save: () => Promise.resolve() };
+  const rail = remoteLinkPlugin.renderRail?.(ctx);
+  act(() => {
+    root!.render(
+      <ShellPlatformProvider platform={platform}>
+        <SettingsProvider configStore={configStore}>{rail}</SettingsProvider>
+      </ShellPlatformProvider>,
+    );
+  });
+  return host;
+}
+
+const railBtn = (el: HTMLElement, label: string) =>
+  [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
+
+it('rail: tapping a host entry selects the remote — it never spawns a session', async () => {
+  // UX contract (docs/remote.md): the rail's remote box is a context
+  // switcher — a tap chooses which remote you're working on. Spawning is
+  // the host card's explicit "Open remote session" button only. The
+  // spawn-on-tap regression this guards shipped undetected because only
+  // the view was unit-tested.
+  const toggleView = vi.fn();
+  const openSession = vi.fn();
+  const el = renderRail(viewerPlatform(), PAIRED_CONFIG, {
+    viewActive: false,
+    toggleView,
+    openSession,
+    sessions: [],
+    selectedSessionId: undefined,
+  } as never);
+  await act(async () => {});
+  const entry = railBtn(el, 'workstation');
+  expect(entry).toBeTruthy();
+  act(() => entry!.click());
+  expect(toggleView).toHaveBeenCalledOnce();
+  expect(openSession).not.toHaveBeenCalled();
+});
+
+it('rail: Local returns to local sessions; re-tapping the active remote stays', async () => {
+  const toggleView = vi.fn();
+  const openSession = vi.fn();
+  const el = renderRail(viewerPlatform(), PAIRED_CONFIG, {
+    viewActive: true,
+    toggleView,
+    openSession,
+    sessions: [],
+    selectedSessionId: undefined,
+  } as never);
+  await act(async () => {});
+  act(() => railBtn(el, 'Local')!.click());
+  expect(toggleView).toHaveBeenCalledOnce();
+  // Already on this remote — a re-tap is a no-op, not a toggle-off.
+  act(() => railBtn(el, 'workstation')!.click());
+  expect(toggleView).toHaveBeenCalledOnce();
+  expect(openSession).not.toHaveBeenCalled();
+});

@@ -351,23 +351,30 @@ export async function run(step, env) {
       return `mirrored session visible: 'mirror-shell' + ${remoteRows} ⇄-stamped row(s)`;
     }
 
-    // UI regression: tap the rail host entry → the shared model must gain
-    // the session (⇄-stamped row appears), NOT a local shell named after
-    // the host — the bug this whole flow guards.
+    // The rail host entry is a context switcher: tapping it selects the
+    // remote — the Remote view opens showing its mirrored state — and
+    // never spawns. The explicit "Open remote session" button on the host
+    // card is the spawn action: it must reach /vm/openSession on the
+    // authority and land a ⇄-stamped row, not a local shell.
     case "railOpen": {
       const page = await appPage(env);
-      // The drawer's backdrop swallows rail taps on the phone layout —
-      // count ⇄ rows with it open, close, tap the rail entry, reopen.
       const remoteRowCount = () => page.locator("text=/^⇄ /").count();
+      // Baseline ⇄ count — needs the drawer open; its backdrop swallows
+      // rail taps on the phone layout, so close it again after counting.
       await openSessionPanel(page);
       // Rows render a beat after the drawer opens — count once the seeded
       // mirror row is actually in the DOM or `before` reads a false zero.
       await page.locator("text=/^⇄ /").first().waitFor({ timeout: 15_000 });
       const before = await remoteRowCount();
       await closeSessionPanel(page);
+      // Tap the host entry → Remote view opens, exposing the host card's
+      // explicit spawn button (proves the switch, no session spawned yet).
       const btn = page.locator('button[data-tip]:has(svg.lucide-server)').first();
       await btn.waitFor({ timeout: 30_000 });
       await btn.click();
+      const spawn = page.locator("button[data-remote-open]").first();
+      await spawn.waitFor({ timeout: 30_000 });
+      await spawn.click();
       await openSessionPanel(page);
       const deadline = Date.now() + 30_000;
       while (Date.now() < deadline) {
@@ -375,19 +382,19 @@ export async function run(step, env) {
         await sleep(500);
       }
       if ((await remoteRowCount()) <= before) {
-        throw new Error(`rail click grew no ⇄ row in 30s — stuck at ${before}`);
+        throw new Error(`'Open remote session' grew no ⇄ row in 30s — stuck at ${before}`);
       }
-      // Decisive proof the click went through the shared model: the
+      // Decisive proof the spawn went through the shared model: the
       // authority logged the /vm/openSession invoke. A local spawn under
       // the host's name (the bug this flow guards) never reaches it.
       const log = readFileSync(join(env.AXN_TERM_STATE_DIR, "authority.log"), "utf8");
       if (!log.includes("[authority] openSession")) {
         throw new Error(
-          "rail click grew a ⇄ row but /vm/openSession never reached the authority — " +
+          "spawn grew a ⇄ row but /vm/openSession never reached the authority — " +
           "the phone spawned locally",
         );
       }
-      return `rail click opened a remote session via /vm/openSession — ${await remoteRowCount()} ⇄-stamped rows`;
+      return `rail tap selected the remote, host card spawned via /vm/openSession — ${await remoteRowCount()} ⇄-stamped rows`;
     }
 
     // Drive the mirrored session's PTY end to end: tap its row, focus the
