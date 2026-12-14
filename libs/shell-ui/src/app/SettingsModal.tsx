@@ -559,6 +559,27 @@ function GeneralTab() {
         </p>
       </div>
 
+      <div className="mb-4" hidden={!matchSetting(query, 'editor auto save autosave')}>
+        <label htmlFor="editor-autosave" className="mb-1 block text-[13px] text-[var(--text-secondary)]">
+          <Trans>Editor autosave</Trans>
+        </label>
+        <select
+          id="editor-autosave"
+          value={settings.editorAutoSave ?? 'off'}
+          onChange={(e) =>
+            updateSettings({ editorAutoSave: e.currentTarget.value as AppSettings['editorAutoSave'] })
+          }
+          className="w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-[13px] text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+        >
+          <option value="off">{t`Off`}</option>
+          <option value="afterDelay">{t`After a short delay`}</option>
+          <option value="onFocusChange">{t`When focus leaves the editor`}</option>
+        </select>
+        <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+          <Trans>Save edited files automatically. Unsaved text is always kept while you switch views.</Trans>
+        </p>
+      </div>
+
       <div className="mb-4 flex items-center gap-2" hidden={!matchSetting(query, 'devin task parser enable')}>
         <input
           id="devin-task-parser"

@@ -15,7 +15,7 @@ function Harness() { guard = useEditorClose(); return guard.dialog; }
 async function mount(handle?: Pick<EditorHandle, 'isDirty' | 'save'>) {
   root = createRoot(container);
   await act(async () => root.render(<Harness />));
-  if (handle) guard.registerEditor(tab.id, { focus: () => {}, find: () => {}, ...handle });
+  if (handle) guard.registerEditor(tab.id, { focus: () => {}, find: () => {}, discard: () => {}, ...handle });
 }
 async function click(label: string) {
   await act(async () => Array.from(container.querySelectorAll('button')).find((b) => b.textContent === label)!.click());

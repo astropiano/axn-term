@@ -77,7 +77,7 @@ export function useEditorClose() {
         {error && <p role="alert" className="my-3 text-sm text-[var(--red)]">{error}</p>}
         <div className="flex justify-end gap-3 text-sm">
           <button autoFocus disabled={saving} onClick={() => setPending(null)}>Cancel</button>
-          <button disabled={saving} onClick={() => { pending.close(); setPending(null); }}>Discard</button>
+          <button disabled={saving} onClick={() => { editors.current.get(pending.tab.id)?.discard(); pending.close(); setPending(null); }}>Discard</button>
           <button disabled={saving} onClick={() => void saveAndClose()}>{saving ? 'Saving…' : 'Save'}</button>
         </div>
       </div>

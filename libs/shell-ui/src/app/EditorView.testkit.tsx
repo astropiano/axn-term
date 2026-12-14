@@ -41,7 +41,7 @@ vi.mock('./monacoSetup', () => ({
   },
   applyAxnMonacoTheme: vi.fn(), languageForPath: () => 'text', AXN_MONACO_THEME: 'test',
 }));
-vi.mock('../SettingsProvider', () => ({ useSettings: () => ({ activeTheme: {} }) }));
+vi.mock('../SettingsProvider', () => ({ useSettings: () => ({ activeTheme: {}, settings: { editorAutoSave: (globalThis as { __autoSave?: string }).__autoSave } }) }));
 import { EditorView } from './EditorView';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

@@ -132,6 +132,12 @@ export interface AppSettings {
   pluginIcons?: Record<string, string>;
   /** Flat custom-icon bag (process names + plugin ids) — synced across remote viewers. */
   customIcons?: Record<string, string>;
+  /**
+   * Editor autosave, as in VS Code: `off` (default), `afterDelay` (about a
+   * second after the last keystroke) or `onFocusChange` (when focus leaves
+   * the editor). Closing or hiding a dirty editor also saves unless `off`.
+   */
+  editorAutoSave?: 'off' | 'afterDelay' | 'onFocusChange';
   /** Shell terminal font family. Empty/unset = built-in monospace stack. */
   shellFontFamily?: string;
   /** Shell terminal font size in px (default 14). */
