@@ -181,8 +181,8 @@ msgstr "Pad of URL toevoegen — of '> een commando' (> label = commando)"
 #~ msgid "Add a related folder"
 #~ msgstr "Gerelateerde map toevoegen"
 
-#: libs/shell-ui/src/app/BrowserView.tsx:821
-#: libs/shell-ui/src/app/BrowserView.tsx:866
+#: libs/shell-ui/src/app/BrowserView.tsx:848
+#: libs/shell-ui/src/app/BrowserView.tsx:895
 msgid "Add as related folder"
 msgstr "Toevoegen als gerelateerde map"
 
@@ -1485,6 +1485,14 @@ msgstr "Nieuwe agent-sessie…"
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:55
 msgid "New comment"
 msgstr "Nieuwe reactie"
+
+#: libs/shell-ui/src/app/BrowserView.tsx:832
+msgid "New file"
+msgstr "Nieuw bestand"
+
+#: libs/shell-ui/src/app/BrowserView.tsx:836
+msgid "New folder"
+msgstr "Nieuwe map"
 
 #: libs/shell-ui/src/app/TagModal.tsx:136
 msgid "New name for {name}"

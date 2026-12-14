@@ -256,8 +256,10 @@ plugin-view hosting.
 autocomplete), back/forward/up (in-memory per-tab history, 20 entries),
 "show hidden files", expandable tree (`app/browserTree.ts`; chevron or
 →/← expands in place, listings load on demand), arrow-key/Backspace
-navigation, per-entry `PathActionMenu`, empty-space menu (New file/folder,
-Copy path, Reveal, Refresh).
+navigation, per-entry `PathActionMenu` (on a folder it also has New file /
+New folder — the name input appears under that folder, which opens to show
+it — and Add as related folder), empty-space menu (New file/folder in the
+current directory, Copy path, Reveal, Refresh).
 
 ## CLI subcommands and the control socket
 
