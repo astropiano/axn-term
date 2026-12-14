@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ShellApp, pairedDevices } from '@axn-term/shell-ui';
 import type { FileReader, SessionBackend } from '@axn-term/session-backend';
 import { browserServices, RoutingBackend, WsBackend, wsTarget } from '@axn-term/session-backend';
-import { RemoteBackend, createMirrorStateStore, listRemoteSessions } from '@axn-term/session-backend/remote';
+import { RemoteBackend, createMirrorStateStore } from '@axn-term/session-backend/remote';
 import { KeycloakProvider, useKeycloak } from './KeycloakContext';
 import { ConnectionGate } from './ConnectionGate';
 import { LoginScreen } from './LoginScreen';
@@ -69,119 +69,125 @@ function AppContent() {
     }
   }, []);
 
-  const [mirrorDiscovered, setMirrorDiscovered] = useState(false);
-  useEffect(() => {
-    // Embedded pairing mirrors too: a paired host that publishes an
-    // authority session turns this device into a synced viewer — same
-    // workspaces, same sessions. A bare sidecar with no publisher just
-    // yields an empty list and the embedded /ws model stays. Retried on a
-    // slow tick — a desktop starting to publish later, a dead-end endpoint
-    // or a pin not yet registered must not leave the mirror undiscovered
-    // for the app's whole lifetime.
-    if (!authenticated || mirrorModeParam || mirrorDiscovered || !remoteHubUrl)
-      return;
-    let alive = true;
-    const probe = () => {
-      void updateToken(30)
-        .then((t) => listRemoteSessions(remoteHubUrl, t, embeddedPinned ? pinnedFetch : undefined))
-        .then((s) => {
-          if (alive && s.length) setMirrorDiscovered(true);
-        })
-        .catch(() => {});
-    };
-    probe();
-    const timer = setInterval(probe, 15_000);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [authenticated, mirrorDiscovered, updateToken, embeddedPinned]);
-  const mirrorMode = remoteOnly || mirrorModeParam || mirrorDiscovered;
-
-  // Mirror mode wins when a remote session id is present: attach to the
-  // desktop-authoritative session on the /remote hub and render the
-  // mirrored model instead of local browser sessions. Never fall back to
-  // the cloud hub — that endpoint creates container PTYs, which is
-  // exactly the wrong thing for a viewer.
-  const hubUrl = mirrorMode ? remoteHubUrl : cloudUrl;
-  // Android has a real local shell — sessions default to on-device PTYs;
-  // a paired host is a *remote* (--remote / the host card) on its /ws.
-  const local = useMemo(() => (hasLocalShell ? localBackend() : null), []);
-  // The mirror's host identity: the roster entry owning remoteHubUrl —
-  // stamped onto mirrored sessions so RoutingBackend routes their PTY
-  // traffic here, and the rail/overlay can name the remote.
-  const mirrorHostRef = useMemo(() => {
-    if (!remoteHubUrl) return undefined;
+  // --- Remote context: attach-on-select ---
+  // The rail picks which remote's mirrored UI is showing (docs/remote.md);
+  // null = local. Persisted per device so the app restores the last
+  // context. Selecting a host builds its RemoteBackend on the spot —
+  // ramphastos attach is cheap, no "keep hot" needed.
+  const [selectedRemote, setSelectedRemoteState] = useState<string | null>(() => {
     try {
-      const host = new URL(remoteHubUrl).host;
-      const dev = pairedDevices(
-        JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as {
-          remoteDevice?: { hostId?: string; url?: string; name?: string };
-          remoteDevices?: { hostId?: string; url?: string; name?: string }[];
-        },
-      ).find((d) => {
+      return localStorage.getItem('axn-term:selected-remote');
+    } catch {
+      return null;
+    }
+  });
+  const remoteCtxCbsRef = useRef(new Set<() => void>());
+  const remoteContext = useMemo(
+    () => ({
+      get: () => selectedRemote,
+      subscribe: (cb: () => void) => {
+        remoteCtxCbsRef.current.add(cb);
+        return () => remoteCtxCbsRef.current.delete(cb);
+      },
+      select: (hostId: string | null) => {
         try {
-          return !!d.url && new URL(d.url).host === host;
+          if (hostId) localStorage.setItem('axn-term:selected-remote', hostId);
+          else localStorage.removeItem('axn-term:selected-remote');
         } catch {
-          return false;
+          /* quota — selection still applies for the session */
         }
-      });
-      if (dev?.hostId) return { hostId: dev.hostId, name: dev.name };
-      // No roster match (URL-pinned hub, unpaired browser): the hub host
-      // still identifies the remote — an unstamped session would route
-      // to local and spawn on the wrong machine.
-      return { hostId: host };
+        setSelectedRemoteState(hostId);
+        for (const cb of remoteCtxCbsRef.current) cb();
+      },
+    }),
+    [selectedRemote],
+  );
+  // The selected host's roster entry — url → its /remote hub, spki → the
+  // pinned transport. A forgotten id resolves to nothing: the context
+  // reads as local rather than stranding on a ghost host.
+  const selectedHost = useMemo(() => {
+    if (!selectedRemote) return undefined;
+    try {
+      return pairedDevices(
+        JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as {
+          remoteDevice?: { hostId?: string; url?: string; name?: string; spki?: string; self?: boolean };
+          remoteDevices?: { hostId?: string; url?: string; name?: string; spki?: string; self?: boolean }[];
+        },
+      ).find((d) => !d.self && d.hostId === selectedRemote);
     } catch {
       return undefined;
     }
-  }, []);
-  // With a local shell the mirror is just another remote: RoutingBackend
-  // keeps on-device PTYs primary and this RemoteBackend answers for
-  // sessions stamped session.remote=mirrorHostRef. Without local (a
-  // browser viewer) the same backend stays primary, unchanged.
-  const mirrorBackend = useMemo(
+  }, [selectedRemote]);
+  const selectedHubUrl = selectedHost?.url
+    ? `${selectedHost.url.replace(/\/+$/, '').replace(/^http/, 'ws')}/remote`
+    : undefined;
+  const selectedPinned =
+    selectedHost?.url && selectedHost.spki
+      ? { url: selectedHost.url, spki: selectedHost.spki }
+      : undefined;
+  const mirrorMode = remoteOnly || mirrorModeParam || selectedRemote != null;
+
+  // The mirror's hub: the selected host's /remote, or the URL-pinned hub
+  // in hosted modes. A mirror attach never falls back to the cloud hub —
+  // that endpoint creates container PTYs, exactly wrong for a viewer.
+  const mirrorHubUrl =
+    selectedHubUrl ?? ((remoteOnly || mirrorModeParam) ? remoteHubUrl : undefined);
+  // Android has a real local shell — sessions default to on-device PTYs;
+  // a paired host is a *remote* (--remote / the host card) on its /ws.
+  const local = useMemo(() => (hasLocalShell ? localBackend() : null), []);
+  // The RemoteBackend carrying the selected (or URL-pinned) mirror — the
+  // authority's shared model. On Android it joins RoutingBackend as a
+  // remote; without a local shell it IS the backend.
+  const authorityBackend = useMemo(
     () =>
-      mirrorMode && remoteHubUrl && local
+      mirrorHubUrl
         ? new RemoteBackend({
-            url: remoteHubUrl,
-            sessionId: remoteSessionId || undefined,
+            url: mirrorHubUrl,
+            // ?remote=<id> pins a desktop's authority session; `?remote`
+            // bare leaves it undefined → discovery resolves the account's
+            // session. A rail-selected host discovers the same way.
+            sessionId: selectedHubUrl ? undefined : remoteSessionId || undefined,
             getToken: () => updateToken(30),
+            // The gateway proxies raw WS only — no negotiate POST.
             webSocketOnly: true,
-            ...(embeddedPinned
+            ...((selectedPinned ?? embeddedPinned)
               ? {
                   fetchImpl: pinnedFetch,
                   webSocketImpl: (u: string, p?: string[]) =>
                     new PinnedSocket(
                       u,
                       p,
-                      ensurePinRegistered(embeddedPinned.url, embeddedPinned.spki),
+                      ensurePinRegistered(
+                        (selectedPinned ?? embeddedPinned)!.url,
+                        (selectedPinned ?? embeddedPinned)!.spki,
+                      ),
                     ) as unknown as WebSocket,
                 }
               : {}),
           })
         : null,
-    [mirrorMode, updateToken, local],
+    [mirrorHubUrl, updateToken, embeddedPinned, selectedPinned],
   );
   const backend = useMemo(
     () => {
-      if (mirrorBackend) {
-        const routing = new RoutingBackend(local!);
-        // Its broadcast events (PTY exit, anyOutput) fan in like any
-        // remote's — resolver routing alone only covers session calls.
-        routing.addRemote(mirrorBackend);
-        return routing;
+      if (authorityBackend) {
+        if (local) {
+          const routing = new RoutingBackend(local);
+          // Its broadcast events (PTY exit, anyOutput) fan in like any
+          // remote's — resolver routing alone only covers session calls.
+          routing.addRemote(authorityBackend);
+          return routing;
+        }
+        return authorityBackend;
       }
-      return hubUrl
+      return cloudUrl
         ? new RemoteBackend({
-              url: hubUrl,
-              // ?remote=<id> pins a desktop's authority session; `?remote`
-              // bare leaves it undefined → discovery resolves the account's
-              // session. Hosted mode joins a fixed session so every device of
-              // this user shares the host's model (per-user session host →
-              // no cross-user clash).
-              sessionId: mirrorMode ? remoteSessionId || undefined : 'axn-shared',
+              url: cloudUrl,
+              // Hosted mode joins a fixed session so every device of this
+              // user shares the host's model (per-user session host → no
+              // cross-user clash).
+              sessionId: 'axn-shared',
               getToken: () => updateToken(30),
-              // The gateway proxies raw WS only — no negotiate POST.
               webSocketOnly: true,
               ...(embeddedPinned
                 ? {
@@ -202,11 +208,22 @@ function AppContent() {
                 getToken: () => updateToken(30),
               });
     },
-    [hubUrl, updateToken, local, mirrorBackend],
+    [updateToken, local, authorityBackend, embeddedPinned],
   );
-  // The RemoteBackend carrying the shared model — primary on viewers,
-  // a routed remote beside local on Android mirror.
-  const authorityBackend = backend instanceof RemoteBackend ? backend : mirrorBackend;
+  // The mirror's host identity — stamped onto mirrored sessions so
+  // RoutingBackend routes their PTY traffic to the authority backend and
+  // the rail/overlay can name the remote. URL-pinned hubs without a
+  // roster entry fall back to the hub host so unstamped sessions never
+  // route to local and spawn on the wrong machine.
+  const mirrorHostRef = useMemo(() => {
+    if (selectedHost?.hostId) return { hostId: selectedHost.hostId, name: selectedHost.name };
+    if (!mirrorHubUrl) return undefined;
+    try {
+      return { hostId: new URL(mirrorHubUrl).host };
+    } catch {
+      return undefined;
+    }
+  }, [selectedHost, mirrorHubUrl]);
   // Session PTYs bound to the paired host's /ws — same model as the
   // desktop: one cached WsBackend per host id, keyed by remoteDevice.
   const remoteBackendsRef = useRef(new Map<string, { backend: WsBackend; url: string }>());
@@ -230,7 +247,7 @@ function AppContent() {
     (hostId: string): SessionBackend | undefined => {
       // The mirror backend answers for its own stamped sessions — it's a
       // RemoteBackend (authority model), not one of the /ws remotes below.
-      if (mirrorBackend && hostId === mirrorHostRef?.hostId) return mirrorBackend;
+      if (authorityBackend && hostId === mirrorHostRef?.hostId) return authorityBackend;
       let dev: { hostId?: string; url?: string; spki?: string } | undefined;
       try {
         dev = pairedDevices(
@@ -284,7 +301,7 @@ function AppContent() {
       }
       return entry.backend;
     },
-    [updateToken, backend, notifyChannels, mirrorBackend, mirrorHostRef],
+    [updateToken, backend, notifyChannels, authorityBackend, mirrorHostRef],
   );
 
   // Stale-backend eviction happens lazily inside remoteBackendFor — the
@@ -320,15 +337,22 @@ function AppContent() {
     );
     p.localShell = hasLocalShell;
     p.remoteChannels = remoteChannels;
-    p.remoteMirroring = mirrorMode;
+    // Only true while a mirror is actually attached — an unresolvable
+    // selection (forgotten host) must behave as local, not dead-end opens.
+    p.remoteMirroring = authorityBackend != null;
+    p.selectedRemote = remoteContext;
     // Mirror sessions carry session.remote when a local backend routes
     // them — the overlay then scopes to this host's sessions only.
-    p.remoteMirrorHostId = mirrorBackend ? mirrorHostRef?.hostId : undefined;
-    if (authorityBackend) {
+    p.remoteMirrorHostId = authorityBackend && local ? mirrorHostRef?.hostId : undefined;
+    // The RemoteBackend serving the shared model — the attached mirror, or
+    // the hosted/cloud backend which is a RemoteBackend too.
+    const modelBackend =
+      authorityBackend ?? (backend instanceof RemoteBackend ? backend : null);
+    if (modelBackend) {
       // The session list is the authority's model (desktop via /remote, or
       // the session host's AxnHostVm in hosted mode), not browser state —
       // every attached device renders the same sessions.
-      p.stateStore = createMirrorStateStore(() => authorityBackend.ramphastosSession(), {
+      p.stateStore = createMirrorStateStore(() => modelBackend.ramphastosSession(), {
         // Remote mode is attach-only: never synthesize/spawn sessions — the
         // desktop authority owns the model. Cloud mode keeps host-created
         // sessions, so the flag stays off there.
@@ -336,22 +360,22 @@ function AppContent() {
         // Android mirror: stamp the remote ref so RoutingBackend routes
         // these sessions' PTY traffic to the mirror backend (and the
         // per-remote overlay/dots can name it).
-        remoteRef: mirrorBackend ? mirrorHostRef : undefined,
+        remoteRef: authorityBackend && local ? mirrorHostRef : undefined,
       });
       // The remote console's viewer-side state — /viewportClaims + host
       // identity straight from the replicated model.
-      p.remoteConsole = authorityBackend.remoteConsole;
+      p.remoteConsole = modelBackend.remoteConsole;
       // Shared-state writes ride the same generic plane as pluginData —
       // the authority applies them into its own config.
       p.publishSharedState = (key, data) => {
-        void authorityBackend
+        void modelBackend
           .ramphastosSession()
           .then((sess) => sess.invoke('/vm/setPluginState', [key, data]))
           .catch(() => {});
       };
     }
     return p;
-  }, [username, logout, login, authorityBackend, authenticated, remoteChannels, mirrorMode, mirrorBackend, mirrorHostRef]);
+  }, [username, logout, login, authorityBackend, backend, authenticated, remoteChannels, mirrorMode, remoteContext, local, mirrorHostRef]);
 
   // Web fileReader routes through the owning session's WS connection.
   const fileReader = useCallback(
@@ -425,7 +449,7 @@ function AppContent() {
   return isNative ? (
     shell
   ) : (
-    <ConnectionGate endpoints={[hubUrl ?? wsUrlBase]}>{shell}</ConnectionGate>
+    <ConnectionGate endpoints={[mirrorHubUrl ?? cloudUrl ?? wsUrlBase]}>{shell}</ConnectionGate>
   );
 }
 

@@ -231,6 +231,19 @@ export interface ShellPlatform {
    */
   remoteMirrorHostId?: string;
   /**
+   * The remote-context switcher: which paired host's mirrored UI is
+   * showing — `null` = local. The rail writes through `select()`; the
+   * app listens and swaps backend + state store (attach-on-select —
+   * ramphastos attach is cheap). Absent where no remote contexts exist
+   * (the desktop publishes, it doesn't mirror).
+   */
+  selectedRemote?: {
+    get(): string | null;
+    subscribe(cb: () => void): () => void;
+    /** `null` selects the local context. */
+    select(hostId: string | null): void;
+  };
+  /**
    * Mobile-only pairing: this device can pair to a host from inside the
    * Remote panel — Wi-Fi discovery, QR scan, pair-link/address redeem.
    * Present only on the native app; `pair` persists the pairing and the

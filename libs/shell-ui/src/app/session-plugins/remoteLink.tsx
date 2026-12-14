@@ -234,17 +234,20 @@ function stateLabel(snap: RemoteConsoleSnapshot): string {
 function RemoteRailItem({
   active,
   onToggle,
-  sessions = [],
-  selectedSessionId,
 }: {
   active: boolean;
   onToggle: () => void;
-  sessions?: readonly ShellSession[];
-  selectedSessionId?: string;
 }) {
   const { t } = useLingui();
   const { settings } = useSettings();
-  const console_ = shellPlatform()?.remoteConsole;
+  const platform = shellPlatform();
+  const console_ = platform?.remoteConsole;
+  // The remote-context switcher — null = local (docs/remote.md).
+  const selRemote = useSyncExternalStore(
+    platform?.selectedRemote?.subscribe ?? (() => () => {}),
+    platform?.selectedRemote?.get ?? (() => null),
+  );
+  const selectRemote = (hostId: string | null) => platform?.selectedRemote?.select(hostId);
   // Icon shows when remote is enabled (explicit toggle, or a configured
   // URL), whenever a remote console already exists (web viewer), or the
   // platform offers mobile pairing — on the phone the Remote view IS the
@@ -278,11 +281,6 @@ function RemoteRailItem({
         ? 'connecting'
         : 'idle';
   const devices = pairedDevices(settings).filter((d) => !d.self);
-  // The selected session's owner gets the accent mark — a remote-stamped
-  // session colors its host entry, a local one colors 'Local'.
-  const selectedSession = sessions.find((s) => s.id === selectedSessionId);
-  const selectedHostId = selectedSession?.remote?.hostId;
-  const localSelected = !!selectedSession && !selectedSession.remote;
   const globe = (
     <RailItem
       title={remoteLinkPlugin.title}
@@ -299,19 +297,17 @@ function RemoteRailItem({
     <>
       {devices.length > 0 ? (
         // Paired hosts exist → the rail remote element is a boxed context
-        // switcher: each entry selects which remote you're working on —
-        // Local returns to local sessions, a host opens the Remote view
-        // (its mirrored state). Spawning is the explicit "Open remote
-        // session" button on the host card inside — never a rail tap.
+        // switcher: each entry selects which remote's UI you're mirroring
+        // — Local = this machine's model, a host = that host's shared
+        // model (attach-on-select, docs/remote.md). Spawning is the
+        // explicit "Open remote session" button on the host card inside.
         <div className="flex flex-col items-center gap-0.5 rounded-[var(--radius-lg,10px)] border border-[var(--hairline)] bg-[var(--chrome)] py-1">
           {globe}
           <RailHostEntry
             icon={<Monitor className="h-[18px] w-[18px]" aria-hidden />}
             label={t`Local`}
-            onOpen={() => {
-              if (active) onToggle();
-            }}
-            selected={localSelected}
+            onOpen={() => selectRemote(null)}
+            selected={selRemote == null}
           />
           {devices.map((d) => {
             // The attached mirror remote: its conn state + attention digest
@@ -333,10 +329,8 @@ function RemoteRailItem({
                 key={d.hostId}
                 icon={<Server className="h-[18px] w-[18px]" aria-hidden />}
                 label={d.name || d.hostId}
-                onOpen={() => {
-                  if (!active) onToggle();
-                }}
-                selected={selectedHostId === d.hostId}
+                onOpen={() => selectRemote(d.hostId)}
+                selected={selRemote === d.hostId}
                 dot={
                   down
                     ? 'down'
@@ -1890,13 +1884,8 @@ export const remoteLinkPlugin: SessionViewPlugin = {
   version: '0.2.0',
   defaultEnabled: true,
   pinned: true,
-  renderRail: ({ viewActive, toggleView, sessions, selectedSessionId }) => (
-    <RemoteRailItem
-      active={viewActive}
-      onToggle={toggleView}
-      sessions={sessions}
-      selectedSessionId={selectedSessionId}
-    />
+  renderRail: ({ viewActive, toggleView }) => (
+    <RemoteRailItem active={viewActive} onToggle={toggleView} />
   ),
   renderView: (ctx) => <RemoteConsoleView openSession={ctx.openSession} />,
   sessionFields: [

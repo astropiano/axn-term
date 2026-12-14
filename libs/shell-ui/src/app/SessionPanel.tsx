@@ -180,10 +180,16 @@ export function cwdLabel(cwd: string | undefined): string | null {
 export function sessionMetaLine(
   session: Pick<ShellSession, 'name' | 'cwd' | 'remote'>,
   attentionTitle?: string,
+  /** The mirrored context's own host — its sessions render unstamped:
+   *  while mirroring kado you ARE looking at kado's model, no badge. */
+  mirrorHostId?: string,
 ): string | null {
   if (attentionTitle) return attentionTitle.split('\n')[0];
   // Remote sessions run on the paired host — the host name is the "where".
-  const remote = session.remote ? `⇄ ${session.remote.name ?? session.remote.hostId}` : null;
+  const remote =
+    session.remote && session.remote.hostId !== mirrorHostId
+      ? `⇄ ${session.remote.name ?? session.remote.hostId}`
+      : null;
   const label = cwdLabel(session.cwd);
   if (!label) return remote;
   const folder = label.split('/').filter(Boolean).pop();
@@ -1310,7 +1316,7 @@ export function SessionItem({
   const tagPalette = themeTagPalette(activeTheme);
   const attention = summarizeAttention(sessionAttention(session, plugins));
   const attentionColor = attention?.level === 'warning' ? 'var(--orange)' : 'var(--attention)';
-  const metaLine = sessionMetaLine(session, attention?.title);
+  const metaLine = sessionMetaLine(session, attention?.title, platform?.remoteMirrorHostId);
   const { t } = useLingui();
   const { onContextMenu, onMouseDown, onMouseUp, onMouseLeave, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, wrapClick } =
     useContextMenuTrigger((pos) => {

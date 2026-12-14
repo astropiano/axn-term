@@ -368,7 +368,9 @@ export function useShellSessions(
     return () => clearInterval(interval);
   }, [loaded, saveNow]);
 
-  // Initial load.
+  // Initial load — re-runs when the store itself swaps (remote-context
+  // switch: the mirror store replaces the local one, so the whole model
+  // reloads from the new context's own saved selection).
   useEffect(() => {
     let cancelled = false;
 
@@ -479,7 +481,7 @@ export function useShellSessions(
     return () => {
       cancelled = true;
     };
-  }, [windowId, saveNow, setSessionsWithRef, setWorkspacesWithRef, setPluginTabsWithRef, setPluginDataWithRef, setSelectedSessionIdWithRef, setSelectedWorkspaceIdWithRef]);
+  }, [windowId, stateStore, saveNow, setSessionsWithRef, setWorkspacesWithRef, setPluginTabsWithRef, setPluginDataWithRef, setSelectedSessionIdWithRef, setSelectedWorkspaceIdWithRef]);
 
   // Stores that mirror a remote model push changes through watch — reload
   // and merge upstream sessions/workspaces, keeping local selection when

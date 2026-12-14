@@ -393,6 +393,13 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   // session is selected in the panel (activated from the plugin's rail view).
   const [activePluginView, setActivePluginView] = useState<string | null>(null);
 
+  // Switching the remote context swaps the session model — a covering
+  // plugin view would hide the remote's sessions, so land on them.
+  useEffect(
+    () => platform.selectedRemote?.subscribe(() => setActivePluginView(null)),
+    [platform],
+  );
+
   useEffect(() => {
     if (!pluginSettingsLoaded) return;
     let cancelled = false;
@@ -804,7 +811,10 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     if (
       platform.remoteMirroring &&
       (!platform.remoteMirrorHostId ||
-        selectedSession?.remote?.hostId === platform.remoteMirrorHostId)
+        // No rows yet (attach just selected this remote) — the mirror's
+        // own console state still drives the scoped overlay.
+        !selectedSession ||
+        selectedSession.remote?.hostId === platform.remoteMirrorHostId)
     ) {
       // Locally-routed mirrors stamp their sessions — a session that isn't
       // the mirror's own falls through to the per-remote check below.
@@ -1093,16 +1103,22 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       // In a mirrored model the authority already runs on the host —
       // a remote marking for the MIRROR host can't attach (the model owns
       // sessions): ask the authority to open it — it lands via the replica.
-      const mirrorDevice = opts?.remote && platform.remoteMirroring
+      const mirrorDevice = platform.remoteMirroring
         ? pairedDevices(settings).find(
-            (d) =>
-              !d.self &&
-              d.hostId ===
-                (typeof opts.remote === 'string' ? opts.remote : platform.remoteMirrorHostId) &&
-              d.hostId === platform.remoteMirrorHostId,
+            (d) => !d.self && d.hostId === platform.remoteMirrorHostId,
           )
         : undefined;
-      if (mirrorDevice) {
+      // In the mirrored context a plain open belongs to the shared model —
+      // as does an explicit remote request naming the mirror host. Only a
+      // DIFFERENT host spawns a routed /ws session row.
+      const remoteTarget =
+        opts?.remote === true
+          ? pairedDevices(settings).find((d) => !d.self)?.hostId
+          : typeof opts?.remote === 'string'
+            ? opts.remote
+            : platform.remoteMirrorHostId;
+      const wantsMirror = mirrorDevice && remoteTarget === mirrorDevice.hostId;
+      if (wantsMirror) {
         void platform.remoteConsole
           ?.openSession?.({ name: name ?? mirrorDevice.name, cwd, workspaceId: ws?.id })
           .catch(() => {});

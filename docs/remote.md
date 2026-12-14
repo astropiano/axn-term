@@ -5,27 +5,61 @@ contract comes first — code that deviates from it is a bug, not a choice.
 
 ## The UX contract
 
-- **The rail's remote box is a context switcher.** It lists `Local` plus
-  one entry per paired remote host we can connect to. Tapping an entry
-  selects *which remote you are currently working on* — it never spawns
-  a session. Tapping `Local` returns to working on this machine.
-- **Selection, not spawning.** "Working on a remote" means the UI shows
-  that remote's state: its sessions (⇄-stamped rows in the session
-  drawer), its connection health, its viewers — surfaced through the
-  Remote view. A remote can be connected in the background while you work
-  elsewhere; switching back is one tap, no reconnect.
-- **Multiple remotes can be connected at once.** Selection picks the one
-  you're looking at; it does not tear down the others.
-- **Spawning is explicit.** Creating a session *on* a remote host is a
-  deliberate action: the "Open remote session" button on the host's card
-  in the Remote view, or `axn-session --remote <host>`. Never a side
-  effect of navigation.
-- **Reachability is a marked state, not a wall.** A remote that is
-  connecting shows "Connecting…" on *its* sessions/rail entry only; an
-  unreachable remote is marked down. The rest of the UI — local tabs,
-  other remotes, rail, settings — stays usable. No fullscreen connecting
-  or loading gates. Deleting every session leaves an empty state, not a
-  blocker.
+Mental model: **ramphastos as X11-over-SSH**. Selecting a remote puts
+that remote's UI on this screen — its workspaces, sessions, selection,
+and plugin data render here; input travels back and drives the real
+session on the host. It is a mirror of a UI that runs on the host, not
+a second local model.
+
+- **The rail's remote box is a context switcher.** It lists `Local`
+  plus one entry per paired remote host. Tapping an entry selects
+  *which context you are working on* — `Local` is this machine's own
+  session model, a host entry is that host's mirrored UI. It never
+  spawns a session.
+- **A selected remote's UI is the whole app.** Its workspaces and
+  sessions fill the session panel *as theirs* — no ⇄ badges, no
+  special stamps: you are looking at kado's model, exactly like a
+  user sitting at kado sees it. Selecting a session, typing, opening
+  tabs — all of it acts on the remote's shared model and PTYs.
+- **Attach on select.** The full mirror attaches when the remote is
+  selected (one full mirror at a time is fine). Independently of
+  selection, every paired host keeps a lightweight **attention
+  channel** — attention items only — so a remote you are not viewing
+  can still badge its rail entry.
+- **Spawning follows the context.** With a remote selected, creating
+  a session creates it *on that remote* through the shared model and
+  it appears as a normal session — the `+` action is context-targeted,
+  not a special remote mode. (`axn-session --remote <host>` remains
+  the explicit out-of-context spawn.)
+- **Pause viewport is an explicit control.** While mirroring, the
+  local viewport follows the host's geometry so both screens agree.
+  Pausing releases that constraint so the mirrored UI can render at
+  full local width — no ghost session needed to relax it.
+- **Selection is the one exception — it stays per-device.** The model
+  syncs workspaces, sessions, plugin data, and PTY streams, but *not*
+  which session each device is looking at: the desktop can be in
+  session A while the phone works in session B of the same mirrored
+  model. `MirrorStateStore` persists `selectedSessionId`/
+  `selectedWorkspaceId` device-local (`axn-mirror:<id>` layout) — same
+  as `main`; they never go upstream.
+- **Local work is unaffected.** `Local` keeps its own store; a mirror
+  attach swaps the state store, it does not merge local rows into the
+  remote model. Switching back restores the local model untouched.
+- **Reachability is a marked state, not a wall.** A connecting remote
+  shows its state on *its* rail entry; an unreachable remote is marked
+  down. The rest of the UI stays usable — no fullscreen gates.
+  Deleting every session leaves an empty state, not a blocker.
+
+### How this relates to `main`
+
+`main` had no context switching: one direction — a device *shared*
+(published as authority), other devices attached and *worked through
+the mirror* (typed input did travel; the "Sessions (n)" picker chose
+between several published authority sessions). What the branch adds:
+bidirectionality (any device can publish and/or mirror), the Local ↔
+remote context switch, pairing via sidecar on the LAN, and the
+attention channel independent of selection. What it removes: the
+ghost-session width hack — explicit pause replaces it.
 
 ## What a "remote" is
 
@@ -91,17 +125,25 @@ Two hub deployments, same protocol:
 - **Rail** (`RemoteRailItem` in `session-plugins/remoteLink.tsx`): the
   globe toggles the Remote view; below it the host-entry box — `Local`
   plus paired hosts — each a context switch as described above. The
-  entry owning the *selected session's* host carries the accent state;
-  entries show health dots (attention items / broken channel).
-- **Remote view** (`RemoteConsoleView`): the remote console snapshot —
-  host name/state, authority sessions (when several desktops publish),
-  "This device" (publish state on the host / viewer role on clients),
-  paired host cards (per-host auth, forget, **Open remote session**),
-  connected viewers, mobile pairing. Long-press a session row shows the
-  remote host chip.
+  selected context's entry carries the accent state; entries show
+  health/attention dots fed by the per-host attention channel.
+- **Session panel**: while a remote is selected it shows *that
+  remote's* workspaces and sessions — the mirrored model, plain rows
+  (no ⇄ stamp inside a mirrored context; the stamp only distinguishes
+  sessions routed to a non-selected host). Selecting a row attaches
+  the terminal over the pty stream; the choice stays device-local (the
+  desktop keeps whatever session it had).
+- **Remote view** (`RemoteConsoleView`): the remote console /
+  management surface — host name/state, authority sessions (when
+  several desktops publish), "This device" (publish state on the host
+  / viewer role on clients), paired host cards (per-host auth, forget,
+  **Open remote session**), connected viewers, mobile pairing,
+  pause-viewport control. Long-press a session row shows the remote
+  host chip.
 - **Session rows**: `remote`-stamped sessions render `⇄ <host>` in the
-  meta line and route to that host's backend; mirror-stamped rows belong
-  to the shared model.
+  meta line and route to that host's backend — visible only where the
+  shared model doesn't already *be* the UI (e.g. rows attached to a
+  non-selected host).
 
 ## Invariants to not regress
 

@@ -11,15 +11,17 @@
              │   (the desktop app's role, headless)
              ▼
         axn-term Android app (emulator, real WebView):
-             pair → mirror attach → seeded session 'mirror-shell' appears
-             UNCLICKED → rail tap selects the remote (Remote view opens)
-             → host card "Open remote session" → /vm/openSession → new
-             ⇄-stamped row → tap it → keystrokes → marker file on host
+             pair → rail tap selects the remote (attach-on-select) →
+             seeded session 'mirror-shell' appears as a plain row →
+             globe → host card "Open remote session" → /vm/openSession →
+             new row → tap it → keystrokes → marker file on host
 
       Every step operates on the UI (Playwright CDP over the WebView), not
       on APIs. The rail tap is a context switch (docs/remote.md) and must
       NOT spawn — spawning is the host card's explicit button, and it must
-      reach the authority's /vm/openSession or the step fails.
+      reach the authority's /vm/openSession or the step fails. The mirror
+      session must render UNSTAMPED — inside the mirrored context there
+      is no ⇄ badge.
 
       Prerequisites: ANDROID_HOME (or ~/android-sdk), a booted emulator
       (or AXN_TERM_AVD), a debug APK, `dotnet build apps/host`,
@@ -50,12 +52,12 @@
       <step adapter="axn-term-mobile" action="pairViaLink" description="Paste the pair link — pinned /pair redemption">
         <assert that="contains" value="pin stored" />
       </step>
-      <step adapter="axn-term-mobile" action="mirrorSee"
-            description="UI: 'mirror-shell' appears in the session list with a ⇄ badge — no click">
-        <assert that="contains" value="mirrored session visible" description="Replica merge landed the seeded row" />
+      <step adapter="axn-term-mobile" action="railSelect"
+            description="UI: tap rail host entry → mirror attaches → 'mirror-shell' lands as a plain row">
+        <assert that="contains" value="remote selected" description="The remote's model fills the drawer — unstamped" />
       </step>
-      <step adapter="axn-term-mobile" action="railOpen"
-            description="UI: tap rail host → Remote view → 'Open remote session' → /vm/openSession">
+      <step adapter="axn-term-mobile" action="hostSpawn"
+            description="UI: globe → Remote view → host card 'Open remote session' → /vm/openSession">
         <assert that="contains" value="/vm/openSession" description="Spawn went through the model — not a local shell" />
       </step>
       <step adapter="axn-term-mobile" action="remoteType"

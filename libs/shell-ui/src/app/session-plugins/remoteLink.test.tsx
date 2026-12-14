@@ -420,15 +420,32 @@ function renderRail(
 const railBtn = (el: HTMLElement, label: string) =>
   [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
 
-it('rail: tapping a host entry selects the remote — it never spawns a session', async () => {
+function remoteContextStore(initial: string | null = null) {
+  let current = initial;
+  const cbs = new Set<() => void>();
+  return {
+    get: () => current,
+    subscribe: (cb: () => void) => {
+      cbs.add(cb);
+      return () => cbs.delete(cb);
+    },
+    select: vi.fn((hostId: string | null) => {
+      current = hostId;
+      for (const cb of cbs) cb();
+    }),
+  };
+}
+
+it('rail: tapping a host entry selects the remote context — it never spawns a session', async () => {
   // UX contract (docs/remote.md): the rail's remote box is a context
-  // switcher — a tap chooses which remote you're working on. Spawning is
-  // the host card's explicit "Open remote session" button only. The
+  // switcher — a tap chooses which remote's UI you're mirroring. Spawning
+  // is the host card's explicit "Open remote session" button only. The
   // spawn-on-tap regression this guards shipped undetected because only
   // the view was unit-tested.
+  const selectedRemote = remoteContextStore();
   const toggleView = vi.fn();
   const openSession = vi.fn();
-  const el = renderRail(viewerPlatform(), PAIRED_CONFIG, {
+  const el = renderRail(viewerPlatform({ selectedRemote }), PAIRED_CONFIG, {
     viewActive: false,
     toggleView,
     openSession,
@@ -439,25 +456,26 @@ it('rail: tapping a host entry selects the remote — it never spawns a session'
   const entry = railBtn(el, 'workstation');
   expect(entry).toBeTruthy();
   act(() => entry!.click());
-  expect(toggleView).toHaveBeenCalledOnce();
+  expect(selectedRemote.select).toHaveBeenCalledWith('axn-AbCdEf0123456789');
+  expect(toggleView).not.toHaveBeenCalled();
   expect(openSession).not.toHaveBeenCalled();
 });
 
-it('rail: Local returns to local sessions; re-tapping the active remote stays', async () => {
-  const toggleView = vi.fn();
+it('rail: Local selects the local context; the selected remote carries the accent', async () => {
+  const selectedRemote = remoteContextStore('axn-AbCdEf0123456789');
   const openSession = vi.fn();
-  const el = renderRail(viewerPlatform(), PAIRED_CONFIG, {
-    viewActive: true,
-    toggleView,
+  const el = renderRail(viewerPlatform({ selectedRemote }), PAIRED_CONFIG, {
+    viewActive: false,
+    toggleView: vi.fn(),
     openSession,
     sessions: [],
     selectedSessionId: undefined,
   } as never);
   await act(async () => {});
+  // The selected remote's entry is accented — the rail says where you are.
+  expect(railBtn(el, 'workstation')?.getAttribute('aria-pressed')).toBe('true');
+  expect(railBtn(el, 'Local')?.getAttribute('aria-pressed')).toBeNull();
   act(() => railBtn(el, 'Local')!.click());
-  expect(toggleView).toHaveBeenCalledOnce();
-  // Already on this remote — a re-tap is a no-op, not a toggle-off.
-  act(() => railBtn(el, 'workstation')!.click());
-  expect(toggleView).toHaveBeenCalledOnce();
+  expect(selectedRemote.select).toHaveBeenCalledWith(null);
   expect(openSession).not.toHaveBeenCalled();
 });
