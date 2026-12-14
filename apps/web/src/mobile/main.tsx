@@ -135,29 +135,29 @@ function watchNetwork(currentGateway: string) {
 }
 
 function Boot() {
-  // No boot walls: the app always renders. A paired server starts the
-  // viewer on its last-known endpoint even when nothing answers right
-  // now — the remote just shows down (rail mark + per-remote overlay)
-  // and watchNetwork re-resolves onto a live route later. Unpaired
-  // means local-only until the Remote plugin pairs a host.
+  // Optimistic start: a paired server renders immediately on its
+  // last-known route — endpoint resolution runs in the background and a
+  // dead seed shows as 'unreachable' via the remote conn states, never a
+  // boot splash (endpoint probing can legitimately take 3-7 s off-LAN).
+  // When the resolve names a different endpoint, reload onto it — the
+  // same move watchNetwork makes on every network change.
   useEffect(() => {
     const server = loadServer();
     if (!server) {
       void startLocal();
       return;
     }
+    const seed =
+      server.endpoints.find((e) => e.gateway === server.lastGateway) ?? server.endpoints[0];
+    if (seed) void startViewer(server, seed);
+    else void startLocal();
     void registerStoredPins()
       .then(() => resolveKnownServer(server, { fetchImpl: pinnedFetch }))
       .then((r) => {
         saveServer(r.server);
-        const endpoint =
-          r.endpoint ??
-          r.server.endpoints.find((e) => e.gateway === r.server.lastGateway) ??
-          r.server.endpoints[0];
-        if (endpoint) void startViewer(r.server, endpoint);
-        else void startLocal();
+        if (r.endpoint && r.endpoint.gateway !== seed?.gateway) window.location.reload();
       })
-      .catch(() => void startLocal());
+      .catch(() => {});
   }, []);
   return (
     <div className="flex h-screen w-full items-center justify-center bg-[var(--bg)] text-sm text-[var(--text-secondary)]">
