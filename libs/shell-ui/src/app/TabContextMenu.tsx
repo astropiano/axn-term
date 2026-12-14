@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BrushCleaning, Copy, MoveRight, Pencil, SquareTerminal, X } from 'lucide-react';
+import { BrushCleaning, Copy, FolderSearch, MoveRight, Pencil, SquareTerminal, X } from 'lucide-react';
 import { ContextMenu } from '../ContextMenu';
 import type { EditorTab } from '../types';
 import { defaultTabLabel } from './subshellPromote';
@@ -15,6 +15,8 @@ export function TabContextMenu({
   onRename,
   onMakeMain,
   onCopyPath,
+  onReveal,
+  revealLabel = 'Reveal',
   onCloseTab,
   moveTargets,
   onMoveTo,
@@ -26,8 +28,12 @@ export function TabContextMenu({
   onRename?: (label: string) => void;
   /** Only provided for sub-shell tabs — promotes the tab to the main shell. */
   onMakeMain?: () => void;
-  /** Only provided for sub-shell tabs — copies the tab shell's live cwd. */
+  /** Copies the path the tab shows (a sub-shell tab: its live cwd). */
   onCopyPath?: () => void;
+  /** Reveals the path the tab shows in the OS file manager; absent where the host has none (or the path is remote). */
+  onReveal?: () => void;
+  /** The file manager's name on this OS ("Reveal in Finder"). */
+  revealLabel?: string;
   onCloseTab: () => void;
   /** "Move to" targets — plugin views for session tabs, sessions for hosted tabs. */
   moveTargets?: { id: string; label: string }[];
@@ -143,6 +149,19 @@ export function TabContextMenu({
         >
           <Copy className="h-3.5 w-3.5 shrink-0" />
           Copy path
+        </button>
+      )}
+      {onReveal && (
+        <button
+          type="button"
+          onClick={() => {
+            onReveal();
+            onClose();
+          }}
+          className={itemClass}
+        >
+          <FolderSearch className="h-3.5 w-3.5 shrink-0" />
+          {revealLabel}
         </button>
       )}
       {moveTargets && moveTargets.length > 0 && (
