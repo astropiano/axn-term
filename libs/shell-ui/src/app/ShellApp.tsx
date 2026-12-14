@@ -3,7 +3,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ErrorBoundary } from './ErrorBoundary';
 import { dump } from 'js-yaml';
-import { PanelLeft, X, Settings, FileText, Folder, Eye } from 'lucide-react';
+import { PanelLeft, X, Settings, FileText, Folder, Eye, TerminalSquare } from 'lucide-react';
 import { ShellTerminal, splitAnsiTail, stripAnsi } from '../ShellTerminal';
 import {
   SessionBackendProvider,
@@ -38,6 +38,7 @@ import {
 import { useEditorClose } from './useEditorClose';
 import { SubShellView } from './SubShellView';
 import { RemoteStatusView, type RemoteViewState } from './RemoteStatusView';
+import { EmptyState } from './EmptyState';
 import { perfMark } from '../perf';
 import { AcpSessionTab } from './acp/AcpSessionTab';
 import { backendFileService, resolvePath } from './fileService';
@@ -1134,7 +1135,11 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       if (id && !background) broadcastSet.replaceAll([id]);
       return id;
     },
-    [addSession, settings],
+    // `platform` MUST be a dep: the object is rebuilt when mirror
+    // discovery lands (remoteMirroring/remoteMirrorHostId flip), and a
+    // stale closure silently falls back to a doomed local spawn — the
+    // "tap remote host → session vanishes" phone bug.
+    [addSession, settings, platform],
   );
 
   // Activate one of a session's tabs ('shell' = the main terminal) and bring
@@ -1228,6 +1233,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         appState: pluginData[settingsKey],
         updateAppState: (patch) => mergePluginData(settingsKey, patch),
         sessions,
+        selectedSessionId,
         openSession: (opts) =>
           openSession(opts?.workspaceId, opts?.cwd, opts?.name, undefined, {
             remote: opts?.remote,
@@ -1243,6 +1249,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       pluginSettings,
       pluginData,
       sessions,
+      selectedSessionId,
       activePluginView,
       railDetailIds,
       mergePluginData,
@@ -3250,24 +3257,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     </button>
   );
 
-  if (!loaded || !selectedSession) {
-    // Mirroring with an empty model: the authority is the only session
-    // source — show its state instead of an endless loader. With a local
-    // backend routing the mirror (remoteMirrorHostId) the normal empty
-    // state wins — local sessions can always be opened.
-    if (loaded && platform.remoteMirroring && !platform.remoteMirrorHostId)
-      return (
-        <div className="relative h-screen w-full bg-[var(--bg)]">
-          <RemoteStatusView
-            state={remoteStatus?.state ?? 'waiting'}
-            hostLabel={remoteStatus?.hostLabel}
-            detail={remoteStatus?.detail}
-            onRetry={remoteStatus?.onRetry}
-            onAction={remoteStatus?.onAction}
-            actionLabel={remoteStatus?.actionLabel}
-          />
-        </div>
-      );
+  if (!loaded) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-[var(--chrome)] text-[var(--text-secondary)]">
         <span className="text-[13px]">Loading sessions…</span>
@@ -3840,6 +3830,30 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
             </div>
           );
         })}
+        {/* No selected session: a waiting mirror covers the content pane
+            with its conn state (the rail stays usable — Settings → Remote
+            is how out), otherwise an empty state with the way forward.
+            Neither is ever a fullscreen block. */}
+        {!viewPlugin && !selectedSession && (
+          remoteStatus ? (
+            <RemoteStatusView
+              state={remoteStatus.state}
+              hostLabel={remoteStatus.hostLabel}
+              detail={remoteStatus.detail}
+              onRetry={remoteStatus.onRetry}
+              onAction={remoteStatus.onAction}
+              actionLabel={remoteStatus.actionLabel}
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center">
+              <EmptyState
+                icon={<TerminalSquare />}
+                title={sessions.length === 0 ? t`No sessions` : t`No session selected`}
+                description={t`Open a new session with + in the session list, or pick one.`}
+              />
+            </div>
+          )
+        )}
         {keptViews.map((key) => {
           const found = resolveView(key);
           if (!found?.plugin.renderView) return null;

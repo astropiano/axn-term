@@ -755,6 +755,8 @@ export interface PluginRailContext {
   updateAppState: (patch: Record<string, unknown>) => void;
   /** Live sessions — e.g. to keep app-level session mirrors consistent. */
   sessions: ShellSession[];
+  /** The window's selected session — e.g. to mark which rail entry owns it. */
+  selectedSessionId?: string;
   /**
    * This plugin's session-bound api for another session — lets a session-
    * less rail component drive per-session state (attention, pluginState).

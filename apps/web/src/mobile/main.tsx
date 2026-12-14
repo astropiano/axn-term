@@ -1,3 +1,4 @@
+import './consoleBridge';
 import { StrictMode, useEffect, type ReactNode } from 'react';
 import * as ReactDOM from 'react-dom/client';
 import { SettingsProvider } from '@axn-term/shell-ui';
@@ -49,6 +50,10 @@ function changeServer() {
 let currentIssuer: string | undefined;
 
 async function startViewer(server: KnownServer, endpoint: DiscoveryEndpoint) {
+  // Pins must be in place before the app mounts — its mirror discovery
+  // and session sockets go through pinnedFetch/PinnedSocket, which fall
+  // back to the untrusted WebView stack when no pin is registered yet.
+  await registerStoredPins();
   // Keep the roster's reachable address in step with the resolved
   // endpoint — remote session backends build their socket URL from
   // remoteDevice.url, and a network switch changes which endpoint wins.
@@ -149,7 +154,9 @@ function Boot() {
     }
     const seed =
       server.endpoints.find((e) => e.gateway === server.lastGateway) ?? server.endpoints[0];
-    if (seed) void startViewer(server, seed);
+    // A failure inside startViewer must not strand the user on the
+    // "Connecting…" splash forever — the local shell is always usable.
+    if (seed) void startViewer(server, seed).catch(() => void startLocal());
     else void startLocal();
     void registerStoredPins()
       .then(() => resolveKnownServer(server, { fetchImpl: pinnedFetch }))

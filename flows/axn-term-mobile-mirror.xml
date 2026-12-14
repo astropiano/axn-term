@@ -1,0 +1,68 @@
+<?xml version="1.0"?>
+<flows>
+  <flow name="axn-term mobile - mirror: rail click opens a session in the shared model">
+    <description>
+      The mirrored-host path on the REAL Android app — the flow that was
+      missing when "tap the rail host → lands on a local shell" shipped:
+
+        AxnTerm.Host.dll (adapter-spawned, temp state dir)
+             │ pair link → mirror-authority.mjs: a REAL RemoteAuthority
+             │   publishing axn/flow-authority + script-spawned host PTYs
+             │   (the desktop app's role, headless)
+             ▼
+        axn-term Android app (emulator, real WebView):
+             pair → mirror attach → seeded session 'mirror-shell' appears
+             UNCLICKED → rail "New session on host" → /vm/openSession →
+             new ⇄-stamped row → tap it → keystrokes → marker file on host
+
+      Every step operates on the UI (Playwright CDP over the WebView), not
+      on APIs. Regression guard: the rail click must reach the authority's
+      /vm/openSession — a local spawn under the host's name fails the step.
+
+      Prerequisites: ANDROID_HOME (or ~/android-sdk), a booted emulator
+      (or AXN_TERM_AVD), a debug APK, `dotnet build apps/host`,
+      `pnpm install` (ramphastos-client).
+    </description>
+    <setup>
+      <env>
+        <var name="AXN_HOST_DLL" value="apps/host/bin/Debug/net10.0/AxnTerm.Host.dll" />
+      </env>
+    </setup>
+    <steps>
+      <step adapter="axn-term-mobile" action="prepare" description="Emulator up, APK installed, app data wiped">
+        <assert that="contains" value="emulator ready" />
+      </step>
+      <step adapter="axn-term-mobile" action="hostStart" description="Bare AxnTerm.Host with a temp state dir">
+        <assert that="contains" value="host up" />
+      </step>
+      <step adapter="axn-term-mobile" action="authorityStart"
+            description="Node RemoteAuthority pairs like a device and publishes axn/flow-authority">
+        <assert that="contains" value="authority publishing" description="Mirrored session advertised on the hub" />
+      </step>
+      <step adapter="axn-term-mobile" action="hostPairIssue" description="Mint the phone's pair link">
+        <assert that="contains" value="pair link issued" />
+      </step>
+      <step adapter="axn-term-mobile" action="appLaunch" description="Launch the app, attach the WebView">
+        <assert that="contains" value="pairing view showing" />
+      </step>
+      <step adapter="axn-term-mobile" action="pairViaLink" description="Paste the pair link — pinned /pair redemption">
+        <assert that="contains" value="pin stored" />
+      </step>
+      <step adapter="axn-term-mobile" action="mirrorSee"
+            description="UI: 'mirror-shell' appears in the session list with a ⇄ badge — no click">
+        <assert that="contains" value="mirrored session visible" description="Replica merge landed the seeded row" />
+      </step>
+      <step adapter="axn-term-mobile" action="railOpen"
+            description="UI: tap rail 'New session on host' → /vm/openSession reaches the authority">
+        <assert that="contains" value="/vm/openSession" description="The click opened IN the model — not a local shell" />
+      </step>
+      <step adapter="axn-term-mobile" action="remoteType"
+            description="UI: tap the remote row, type — marker file lands on the host">
+        <assert that="contains" value="mirror roundtrip" description="pty stream carried keystrokes to the host PTY" />
+      </step>
+      <step adapter="axn-term-mobile" action="close" description="Stop app + authority + host">
+        <assert that="contains" value="stopped" />
+      </step>
+    </steps>
+  </flow>
+</flows>

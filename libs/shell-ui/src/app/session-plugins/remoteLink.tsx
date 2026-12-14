@@ -235,19 +235,26 @@ function RemoteRailItem({
   active,
   onToggle,
   openSession,
+  sessions = [],
+  selectedSessionId,
 }: {
   active: boolean;
   onToggle: () => void;
   openSession?: (opts?: { remote?: boolean | string; name?: string }) => string | undefined;
+  sessions?: readonly ShellSession[];
+  selectedSessionId?: string;
 }) {
   const { t } = useLingui();
   const { settings } = useSettings();
   const console_ = shellPlatform()?.remoteConsole;
   // Icon shows when remote is enabled (explicit toggle, or a configured
-  // URL), or whenever a remote console already exists (web viewer).
+  // URL), whenever a remote console already exists (web viewer), or the
+  // platform offers mobile pairing — on the phone the Remote view IS the
+  // pairing screen, so hiding the icon strands an unpaired device.
   const enabled =
     settings.remoteEnabled ?? Boolean(settings.remoteAuthorityUrl);
-  const show = console_ != null || enabled === true;
+  const show =
+    console_ != null || enabled === true || shellPlatform()?.mobilePairing != null;
   const snap = useSyncExternalStore(
     console_?.subscribe ?? (() => () => {}),
     console_?.get ?? (() => IDLE_SNAPSHOT),
@@ -273,6 +280,11 @@ function RemoteRailItem({
         ? 'connecting'
         : 'idle';
   const devices = pairedDevices(settings).filter((d) => !d.self);
+  // The selected session's owner gets the accent mark — a remote-stamped
+  // session colors its host entry, a local one colors 'Local'.
+  const selectedSession = sessions.find((s) => s.id === selectedSessionId);
+  const selectedHostId = selectedSession?.remote?.hostId;
+  const localSelected = !!selectedSession && !selectedSession.remote;
   const globe = (
     <RailItem
       title={remoteLinkPlugin.title}
@@ -297,6 +309,7 @@ function RemoteRailItem({
             icon={<Monitor className="h-[18px] w-[18px]" aria-hidden />}
             label={t`Local`}
             onOpen={openSession ? () => openSession() : undefined}
+            selected={localSelected}
           />
           {devices.map((d) => {
             // The attached mirror remote: its conn state + attention digest
@@ -319,6 +332,7 @@ function RemoteRailItem({
                 icon={<Server className="h-[18px] w-[18px]" aria-hidden />}
                 label={d.name || d.hostId}
                 onOpen={openSession ? () => openSession({ remote: d.hostId, name: d.name }) : undefined}
+                selected={selectedHostId === d.hostId}
                 dot={
                   down
                     ? 'down'
@@ -401,11 +415,15 @@ function RailHostEntry({
   icon,
   label,
   onOpen,
+  selected,
   dot,
 }: {
   icon: ReactNode;
   label: string;
   onOpen?: () => void;
+  /** The selected session runs on this host — accent it like a RailItem's
+   *  active state so the rail always says where you are. */
+  selected?: boolean;
   /** Per-remote health: attention items (red when any is critical, else
    *  yellow) or 'down' — a broken channel to this host marks it with ✕. */
   dot?: { count: number; critical: boolean } | 'down';
@@ -417,7 +435,12 @@ function RailHostEntry({
       disabled={!onOpen}
       onClick={onOpen}
       data-tip={onOpen ? t`New session on ${label}` : label}
-      className="flex w-11 flex-col items-center gap-px rounded py-1 text-[var(--text-secondary)] hover:bg-[var(--fill-hover,var(--surface-hover))] hover:text-[var(--text-primary)] disabled:opacity-60"
+      aria-pressed={selected || undefined}
+      className={`flex w-11 flex-col items-center gap-px rounded py-1 disabled:opacity-60 ${
+        selected
+          ? 'bg-[var(--fill-accent)] text-[var(--accent)]'
+          : 'text-[var(--text-secondary)] hover:bg-[var(--fill-hover,var(--surface-hover))] hover:text-[var(--text-primary)]'
+      }`}
     >
       <span className="relative flex">
         {icon}
@@ -1862,8 +1885,14 @@ export const remoteLinkPlugin: SessionViewPlugin = {
   version: '0.2.0',
   defaultEnabled: true,
   pinned: true,
-  renderRail: ({ viewActive, toggleView, openSession }) => (
-    <RemoteRailItem active={viewActive} onToggle={toggleView} openSession={openSession} />
+  renderRail: ({ viewActive, toggleView, openSession, sessions, selectedSessionId }) => (
+    <RemoteRailItem
+      active={viewActive}
+      onToggle={toggleView}
+      openSession={openSession}
+      sessions={sessions}
+      selectedSessionId={selectedSessionId}
+    />
   ),
   renderView: (ctx) => <RemoteConsoleView openSession={ctx.openSession} />,
   sessionFields: [

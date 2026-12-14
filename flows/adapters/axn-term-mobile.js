@@ -90,12 +90,17 @@ async function waitBooted(serial, timeoutMs = 240_000) {
 }
 
 /** Attach Playwright to the app's WebView; returns a Page. */
-async function appPage(env, timeoutMs = 30_000) {
+async function appPage(env, timeoutMs = 90_000) {
   process.env.ANDROID_HOME ??= androidHome();
   process.env.ANDROID_SDK_ROOT ??= androidHome();
   const { _android } = await import("playwright-core");
-  const [device] = await _android.devices();
-  if (!device) throw new Error("Playwright sees no adb device");
+  const serial = deviceSerial(env);
+  const devices = await _android.devices();
+  const serials = await Promise.all(devices.map(async (d) => await d.serial()));
+  const device = devices[serials.indexOf(serial)];
+  if (!device) {
+    throw new Error(`Playwright sees no adb device '${serial}' (saw: ${serials.join(", ") || "none"})`);
+  }
   const deadline = Date.now() + timeoutMs;
   let last;
   while (Date.now() < deadline) {
@@ -110,6 +115,30 @@ async function appPage(env, timeoutMs = 30_000) {
   throw new Error(`no WebView for ${PKG}: ${last?.message ?? "timeout"}`);
 }
 
+/** On the phone layout the session panel is a closed drawer — open it. */
+async function openSessionPanel(page) {
+  const closed = await page.locator('[data-sidebar="closed"]').count();
+  if (!closed) return;
+  // Two toggles exist (rail + titlebar overlay) — the overlay is hidden
+  // on mobile, so click whichever is visible.
+  const toggle = page.locator("button[aria-expanded]:visible").first();
+  await toggle.click();
+  await page.waitForSelector('[data-sidebar="open"]', { timeout: 10_000 });
+}
+
+/** Close the session panel drawer — on mobile the open drawer's backdrop
+ *  covers even the rail, so the real gesture is tapping the backdrop. */
+async function closeSessionPanel(page) {
+  if (!(await page.locator('[data-sidebar="open"]').count())) return;
+  const backdrop = page.locator("div.fixed.inset-0.z-30");
+  if (await backdrop.count()) {
+    await backdrop.click({ position: { x: 10, y: 10 } });
+  } else {
+    await page.locator("button[aria-expanded]:visible").first().click();
+  }
+  await page.waitForSelector('[data-sidebar="closed"]', { timeout: 10_000 });
+}
+
 function hostLog(env) {
   const f = join(env.AXN_TERM_STATE_DIR, "host.log");
   try {
@@ -118,6 +147,28 @@ function hostLog(env) {
   } catch {
     return `no host log at ${f}`;
   }
+}
+
+/** Mint a one-time pair link against the running host (admin token file). */
+async function issuePairLink(env) {
+  if (!env.AXN_TERM_HOST_URL) throw new Error("AXN_TERM_HOST_URL not set — run hostStart first");
+  const tokenPath = join(env.AXN_TERM_STATE_DIR, "host", "admin-token");
+  let admin;
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    try { admin = readFileSync(tokenPath, "utf8").trim(); break; } catch { await sleep(300); }
+  }
+  if (!admin) throw new Error(`admin token never appeared at ${tokenPath}`);
+  const res = await fetch(`${env.AXN_TERM_HOST_URL}/pair-issue`, {
+    method: "POST",
+    headers: { "X-Axn-Host-Admin": admin },
+  });
+  if (!res.ok) throw new Error(`pair-issue failed (${res.status}): ${await res.text()}`);
+  const issued = await res.json();
+  if (!issued.link?.startsWith("axn-term://pair#")) {
+    throw new Error(`unexpected pair-issue payload: ${JSON.stringify(issued)}`);
+  }
+  return issued.link;
 }
 
 export async function run(step, env) {
@@ -143,7 +194,15 @@ export async function run(step, env) {
       // pairing screen.
       const apk = env.AXN_TERM_MOBILE_APK ?? DEFAULT_APK;
       if (existsSync(apk)) {
-        adb("-s", serial, "install", "-r", apk);
+        try {
+          adb("-s", serial, "install", "-r", apk);
+        } catch (e) {
+          // A previous install signed by another dev machine's debug key
+          // can't be updated in place — replace it.
+          if (!String(e).includes("INSTALL_FAILED_UPDATE_INCOMPATIBLE")) throw e;
+          adb("-s", serial, "uninstall", PKG);
+          adb("-s", serial, "install", apk);
+        }
       }
       adb("-s", serial, "shell", "pm", "clear", PKG);
       return `emulator ready (${serial}) — app data cleared`;
@@ -187,25 +246,43 @@ export async function run(step, env) {
     }
 
     case "hostPairIssue": {
+      env.AXN_TERM_PAIR_LINK = await issuePairLink(env);
+      return "pair link issued";
+    }
+
+    // The mirrored-host half of the story: a real RemoteAuthority on this
+    // machine publishes `axn/flow-authority` upstream with live `script`-
+    // spawned PTYs — the phone sees what it sees with the desktop app.
+    case "authorityStart": {
       if (!env.AXN_TERM_HOST_URL) throw new Error("AXN_TERM_HOST_URL not set — run hostStart first");
-      const tokenPath = join(env.AXN_TERM_STATE_DIR, "host", "admin-token");
-      let admin;
-      const deadline = Date.now() + 10_000;
+      const link = await issuePairLink(env);
+      const harness = resolve(__dirname, "mirror-authority.mjs");
+      const logPath = join(env.AXN_TERM_STATE_DIR, "authority.log");
+      const child = spawn(
+        "node",
+        ["--experimental-strip-types", harness, env.AXN_TERM_HOST_URL, link],
+        {
+          env: { ...process.env },
+          detached: true,
+          stdio: ["ignore", openSync(logPath, "w"), openSync(logPath, "a")],
+        },
+      );
+      child.unref();
+      writeFileSync(join(env.AXN_TERM_STATE_DIR, "authority.pid"), String(child.pid), { mode: 0o600 });
+      const deadline = Date.now() + 30_000;
       while (Date.now() < deadline) {
-        try { admin = readFileSync(tokenPath, "utf8").trim(); break; } catch { await sleep(300); }
+        try {
+          const log = readFileSync(logPath, "utf8");
+          if (log.includes("authority ready")) {
+            return `authority publishing axn/flow-authority — ${log.trim().split("\n").pop()}`;
+          }
+        } catch { /* log not flushed yet */ }
+        if (child.exitCode !== null) {
+          throw new Error(`authority harness died: ${hostLog(env)}`);
+        }
+        await sleep(500);
       }
-      if (!admin) throw new Error(`admin token never appeared at ${tokenPath}`);
-      const res = await fetch(`${env.AXN_TERM_HOST_URL}/pair-issue`, {
-        method: "POST",
-        headers: { "X-Axn-Host-Admin": admin },
-      });
-      if (!res.ok) throw new Error(`pair-issue failed (${res.status}): ${await res.text()}`);
-      const issued = await res.json();
-      if (!issued.link?.startsWith("axn-term://pair#")) {
-        throw new Error(`unexpected pair-issue payload: ${JSON.stringify(issued)}`);
-      }
-      env.AXN_TERM_PAIR_LINK = issued.link;
-      return `pair link issued (fingerprint ${issued.fingerprint})`;
+      throw new Error(`authority never published — ${hostLog(env)}`);
     }
 
     case "appLaunch": {
@@ -213,28 +290,145 @@ export async function run(step, env) {
       adb("-s", serial, "shell", "am", "force-stop", PKG);
       adb("-s", serial, "shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1");
       const page = await appPage(env);
-      await page.waitForSelector("input[type=url]", { timeout: 30_000 });
-      return `app launched — ConnectScreen showing`;
+      // Unpaired boots into the local shell — the pairing UI lives in the
+      // Remote view behind the globe rail item (aria-label is the plugin
+      // title, not localized).
+      const remoteRail = page.locator('button[aria-label="Remote"]').first();
+      await remoteRail.waitFor({ timeout: 30_000 });
+      await remoteRail.click();
+      await page.waitForSelector('input[inputmode="url"]', { timeout: 30_000 });
+      return `app launched — Remote pairing view showing`;
     }
 
     case "pairViaLink": {
       const link = env.AXN_TERM_PAIR_LINK;
       if (!link) throw new Error("AXN_TERM_PAIR_LINK not set — run hostPairIssue first");
       const page = await appPage(env);
-      await page.fill("input[type=url]", link);
+      await page.fill('input[inputmode="url"]', link);
       await page.click("button[type=submit]");
-      // onPaired → resolve() → startViewer: the connect form unmounts.
-      await page.waitForSelector("input[type=url]", { state: "detached", timeout: 30_000 });
-      // The roster seed must carry the TLS pin — proof the pinned plugin
-      // path redeemed (not a WebView fetch fallback).
-      const dev = await page.evaluate(() => {
-        const s = JSON.parse(localStorage.getItem("axn-term:settings") ?? "{}");
-        return s.remoteDevice ?? null;
-      });
+      // pair → saveServer → location.reload(): wait for the roster seed
+      // to land — proof the pinned plugin path redeemed (not a WebView
+      // fetch fallback). Survives the reload because waitForFunction
+      // re-evaluates on the new document.
+      await page.waitForFunction(
+        () => !!JSON.parse(localStorage.getItem("axn-term:settings") ?? "{}").remoteDevice?.hostId,
+        undefined,
+        { timeout: 30_000 },
+      );
+      // The roster seed lands before location.reload() — read it on the
+      // reloaded page, retrying across the navigation boundary.
+      let dev = null;
+      const devDeadline = Date.now() + 30_000;
+      while (Date.now() < devDeadline) {
+        try {
+          dev = await page.evaluate(() => {
+            const s = JSON.parse(localStorage.getItem("axn-term:settings") ?? "{}");
+            return s.remoteDevice ?? null;
+          });
+          if (dev?.hostId) break;
+        } catch { /* navigation in flight */ }
+        await sleep(400);
+      }
       if (!dev?.hostId) throw new Error("paired but remoteDevice missing from settings");
       if (!dev.spki) throw new Error(`paired but no SPKI pin stored: ${JSON.stringify(dev)}`);
       env.AXN_TERM_MOBILE_HOST_ID = dev.hostId;
       return `paired to ${dev.url} as ${dev.deviceId} (pin stored)`;
+    }
+
+    // Mirror attach: the seeded session must appear in the phone's session
+    // list WITHOUT any click — the replica merge lands it, stamped remote.
+    // On the phone layout the session panel is a closed drawer — open it
+    // first via the rail's panel toggle.
+    case "mirrorSee": {
+      const page = await appPage(env);
+      await openSessionPanel(page);
+      await page.waitForSelector("text=mirror-shell", { timeout: 60_000 });
+      // The remote stamp renders as the row's '⇄ <host>' meta line.
+      const remoteRows = await page.locator("text=/^⇄ /").count();
+      if (remoteRows < 1) {
+        throw new Error("mirror-shell visible but no ⇄ remote badge — the session isn't stamped remote");
+      }
+      return `mirrored session visible: 'mirror-shell' + ${remoteRows} ⇄-stamped row(s)`;
+    }
+
+    // UI regression: tap the rail host entry → the shared model must gain
+    // the session (⇄-stamped row appears), NOT a local shell named after
+    // the host — the bug this whole flow guards.
+    case "railOpen": {
+      const page = await appPage(env);
+      // The drawer's backdrop swallows rail taps on the phone layout —
+      // count ⇄ rows with it open, close, tap the rail entry, reopen.
+      const remoteRowCount = () => page.locator("text=/^⇄ /").count();
+      await openSessionPanel(page);
+      // Rows render a beat after the drawer opens — count once the seeded
+      // mirror row is actually in the DOM or `before` reads a false zero.
+      await page.locator("text=/^⇄ /").first().waitFor({ timeout: 15_000 });
+      const before = await remoteRowCount();
+      await closeSessionPanel(page);
+      const btn = page.locator('button[data-tip]:has(svg.lucide-server)').first();
+      await btn.waitFor({ timeout: 30_000 });
+      await btn.click();
+      await openSessionPanel(page);
+      const deadline = Date.now() + 30_000;
+      while (Date.now() < deadline) {
+        if ((await remoteRowCount()) > before) break;
+        await sleep(500);
+      }
+      if ((await remoteRowCount()) <= before) {
+        throw new Error(`rail click grew no ⇄ row in 30s — stuck at ${before}`);
+      }
+      // Decisive proof the click went through the shared model: the
+      // authority logged the /vm/openSession invoke. A local spawn under
+      // the host's name (the bug this flow guards) never reaches it.
+      const log = readFileSync(join(env.AXN_TERM_STATE_DIR, "authority.log"), "utf8");
+      if (!log.includes("[authority] openSession")) {
+        throw new Error(
+          "rail click grew a ⇄ row but /vm/openSession never reached the authority — " +
+          "the phone spawned locally",
+        );
+      }
+      return `rail click opened a remote session via /vm/openSession — ${await remoteRowCount()} ⇄-stamped rows`;
+    }
+
+    // Drive the mirrored session's PTY end to end: tap its row, focus the
+    // xterm, type — the marker lands in a file on THIS host machine.
+    case "remoteType": {
+      const page = await appPage(env);
+      await openSessionPanel(page);
+      const row = page.locator('div[data-tip="mirror-shell"]').first();
+      await row.waitFor({ timeout: 15_000 });
+      await row.click();
+      // Selecting on the phone layout closes the drawer — wait for that,
+      // then the session's terminal has to mount and attach before its
+      // xterm (and helper textarea) become visible.
+      await page.waitForSelector('[data-sidebar="closed"]', { timeout: 10_000 });
+      // The helper textarea is 0×0 in this build — like a real user, tap
+      // the terminal to focus, then type.
+      const xterm = page.locator(".xterm:visible").first();
+      try {
+        await xterm.waitFor({ timeout: 30_000 });
+      } catch {
+        const dbg = await page.evaluate(`JSON.stringify({
+          sidebar: document.querySelector('[data-sidebar]')?.getAttribute('data-sidebar'),
+          xterms: document.querySelectorAll('.xterm').length,
+          overlays: [...document.querySelectorAll('.absolute.inset-0')].map((x) => x.textContent.trim().slice(0, 80)),
+          overlayText: document.body.textContent.match(/Cannot reach[^\\n]*|Connecting to[^\\n]*|attaching[^\\n]*/)?.[0],
+        })`);
+        throw new Error(`no visible xterm after selecting mirror-shell — ${dbg}`);
+      }
+      const marker = `axn-mirror-ok-${Math.random().toString(36).slice(2, 8)}`;
+      const markerPath = join(tmpdir(), `${marker}.txt`);
+      await xterm.click();
+      await page.keyboard.type(`echo ${marker} > ${markerPath}`, { delay: 15 });
+      await page.keyboard.press("Enter");
+      const deadline = Date.now() + 30_000;
+      while (Date.now() < deadline) {
+        if (existsSync(markerPath) && readFileSync(markerPath, "utf8").includes(marker)) {
+          return `mirror roundtrip — keystrokes drove a host shell via the mirrored PTY (${markerPath})`;
+        }
+        await sleep(500);
+      }
+      throw new Error(`marker never appeared at ${markerPath} — mirrored PTY write did not land`);
     }
 
     case "remoteSession": {
@@ -267,11 +461,13 @@ export async function run(step, env) {
     case "close": {
       const serial = deviceSerial(env);
       try { adb("-s", serial, "shell", "am", "force-stop", PKG); } catch { /* fine */ }
-      try {
-        const pid = readFileSync(join(env.AXN_TERM_STATE_DIR, "host.pid"), "utf8").trim();
-        process.kill(Number(pid), "SIGTERM");
-      } catch { /* already gone */ }
-      return "app stopped, host stopped";
+      for (const name of ["authority", "host"]) {
+        try {
+          const pid = readFileSync(join(env.AXN_TERM_STATE_DIR, `${name}.pid`), "utf8").trim();
+          process.kill(Number(pid), "SIGTERM");
+        } catch { /* already gone */ }
+      }
+      return "app stopped, authority stopped, host stopped";
     }
 
     default:

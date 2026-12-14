@@ -74,18 +74,26 @@ function AppContent() {
     // Embedded pairing mirrors too: a paired host that publishes an
     // authority session turns this device into a synced viewer — same
     // workspaces, same sessions. A bare sidecar with no publisher just
-    // yields an empty list and the embedded /ws model stays.
+    // yields an empty list and the embedded /ws model stays. Retried on a
+    // slow tick — a desktop starting to publish later, a dead-end endpoint
+    // or a pin not yet registered must not leave the mirror undiscovered
+    // for the app's whole lifetime.
     if (!authenticated || mirrorModeParam || mirrorDiscovered || !remoteHubUrl)
       return;
     let alive = true;
-    void updateToken(30)
-      .then((t) => listRemoteSessions(remoteHubUrl, t, embeddedPinned ? pinnedFetch : undefined))
-      .then((s) => {
-        if (alive && s.length) setMirrorDiscovered(true);
-      })
-      .catch(() => {});
+    const probe = () => {
+      void updateToken(30)
+        .then((t) => listRemoteSessions(remoteHubUrl, t, embeddedPinned ? pinnedFetch : undefined))
+        .then((s) => {
+          if (alive && s.length) setMirrorDiscovered(true);
+        })
+        .catch(() => {});
+    };
+    probe();
+    const timer = setInterval(probe, 15_000);
     return () => {
       alive = false;
+      clearInterval(timer);
     };
   }, [authenticated, mirrorDiscovered, updateToken, embeddedPinned]);
   const mirrorMode = remoteOnly || mirrorModeParam || mirrorDiscovered;
