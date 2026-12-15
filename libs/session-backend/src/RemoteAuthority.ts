@@ -110,6 +110,14 @@ export class RemoteAuthority {
    *  effective PTY size is the smallest claim in the collection, and a
    *  client's claim is removed when it leaves the session. */
   private claims = new Map<string, Map<string, { cols: number; rows: number }>>();
+
+  /** The PTY's natural size — geometry as last seen with NO claims
+   *  clamping it. Captured when the first claim lands (published size is
+   *  still pre-shrink then) and refreshed by reflectPtys while unclaimed.
+   *  Without it, relaxing falls back to the published size — which the
+   *  authority itself already shrank — and the PTY can never grow back
+   *  when no local terminal reports a live size. */
+  private baseSizes = new Map<string, { cols: number; rows: number }>();
   private streams = new Map<string, Set<RamphastosStream>>();
   /** Stream -> {ptyId, viewerId} so a stream close drops the right claim.
    *  A plain Map — entries are removed on close, and we iterate it to count
@@ -384,13 +392,23 @@ export class RemoteAuthority {
       seen.add(p.id);
       const existing = this.ptys.get(p.id);
       if (existing) {
-        Object.assign(existing, { name: p.name, command: p.command, cwd: p.cwd ?? existing.cwd, workspaceId: p.workspaceId, sessionId: p.sessionId, kind: p.kind ?? existing.kind, appStatus: p.appStatus, process: p.process, cols: p.cols ?? this.opts.getPtySize?.(existing.id) ?? existing.cols, rows: p.rows ?? this.opts.getPtySize?.(existing.id) ?? existing.rows });
+        const live = this.opts.getPtySize?.(existing.id);
+        const cols = p.cols ?? live?.cols ?? existing.cols;
+        const rows = p.rows ?? live?.rows ?? existing.rows;
+        Object.assign(existing, { name: p.name, command: p.command, cwd: p.cwd ?? existing.cwd, workspaceId: p.workspaceId, sessionId: p.sessionId, kind: p.kind ?? existing.kind, appStatus: p.appStatus, process: p.process, cols, rows });
+        // Unclaimed reflects carry the PTY's real (unclamped) geometry;
+        // claimed ones carry the effective size — the live owner terminal
+        // (never itself clamped) is the only trustworthy natural size then.
+        if (!this.claims.has(p.id) && cols !== undefined && rows !== undefined)
+          this.baseSizes.set(p.id, { cols, rows });
+        else if (live) this.baseSizes.set(p.id, live);
       } else {
         this.ptys.set(p.id, {
           ...p,
           status: 'running',
           spawnedAt: new Date().toISOString(),
         });
+        if (p.cols && p.rows) this.baseSizes.set(p.id, { cols: p.cols, rows: p.rows });
       }
     }
     for (const id of [...this.ptys.keys()]) {
@@ -502,6 +520,7 @@ export class RemoteAuthority {
     this.streams.delete(id);
     this.claims.delete(id);
     this.ownerSizes.delete(id);
+    this.baseSizes.delete(id);
   }
 
   /** Smallest geometry among all claims plus the owner's live size. */
@@ -509,6 +528,7 @@ export class RemoteAuthority {
     const e = this.ptys.get(id);
     const own = this.ownerSizes.get(id)
       ?? this.opts.getPtySize?.(id)
+      ?? this.baseSizes.get(id)
       ?? (e?.cols && e.rows ? { cols: e.cols, rows: e.rows } : undefined);
     const m = this.claims.get(id);
     if ((!m || m.size === 0) && !own) return undefined;
@@ -538,6 +558,7 @@ export class RemoteAuthority {
     const cur = this.ownerSizes.get(id);
     if (cur?.cols === cols && cur?.rows === rows) return;
     this.ownerSizes.set(id, { cols, rows });
+    this.baseSizes.set(id, { cols, rows });
     this.applyEffectiveSize(id);
   }
 
@@ -780,7 +801,13 @@ export class RemoteAuthority {
         const viewer = a[3] === undefined ? 'anon' : String(a[3]);
         this.touchViewer(viewer);
         let m = this.claims.get(id);
-        if (!m) { m = new Map(); this.claims.set(id, m); }
+        if (!m) {
+          m = new Map();
+          this.claims.set(id, m);
+          // First claim — snapshot the pre-shrink size as the relax target.
+          const natural = this.opts.getPtySize?.(id) ?? (r.cols && r.rows ? { cols: r.cols, rows: r.rows } : undefined);
+          if (natural) this.baseSizes.set(id, natural);
+        }
         m.set(viewer, { cols, rows });
         this.applyEffectiveSize(id);
         this.patchClaims();

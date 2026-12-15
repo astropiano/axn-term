@@ -296,6 +296,36 @@ describe('RemoteAuthority', () => {
     expect(resizes()).toEqual([[40, 10], [40, 10], [120, 40], [200, 50]]);
   });
 
+  it('relaxes to the pre-claim size when no local terminal is mounted', async () => {
+    // Regression: with nobody watching on the host, getPtySize is
+    // undefined and the effective-size fallback read the published
+    // cols/rows — which the authority itself had already shrunk via
+    // reflectPtys feedback. Unclaiming then "relaxed" to the shrunk size:
+    // the PTY stayed pinned at the phone's width forever.
+    const backend = fakeBackend();
+    const a = new RemoteAuthority({
+      url: 'ws://h', sessionId: 's1', backend,
+      getPtySize: () => undefined,
+    });
+    await a.start();
+    const auth = inner(a);
+    a.reflectPtys([{ id: 'p1', kind: 'session' as const, cols: 200, rows: 50 }]);
+    const invoke = auth.invokeCb!;
+    const resizes = () => backend.resize.mock.calls.map((c) => c.slice(1));
+
+    // Phone claims 40 → PTY shrinks.
+    await invoke({ path: '/vm/resizePty', args: ['p1', 40, 10, 'v-phone'] });
+    expect(resizes()).toEqual([[40, 10]]);
+
+    // The shrunk size feeds back through the window-state reflect — this
+    // must NOT become the relax target.
+    a.reflectPtys([{ id: 'p1', kind: 'session' as const, cols: 40, rows: 10 }]);
+
+    // Phone leaves → PTY grows back to the captured natural size.
+    await invoke({ path: '/vm/unclaimViewport', args: ['p1', 'v-phone'] });
+    expect(resizes()).toEqual([[40, 10], [200, 50]]);
+  });
+
   it('owner resizes are claims too — a local relayout cannot fight a viewer', async () => {
     // Regression (the width flicker): the desktop xterm re-asserted its
     // size via a direct backend.resize on every fit/layout event while
