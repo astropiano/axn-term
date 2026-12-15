@@ -521,6 +521,7 @@ export class RemoteAuthority {
     this.claims.delete(id);
     this.ownerSizes.delete(id);
     this.baseSizes.delete(id);
+    this.poking.delete(id);
   }
 
   /** Smallest geometry among all claims plus the owner's live size. */
@@ -568,6 +569,25 @@ export class RemoteAuthority {
     if (!m.size) this.claims.delete(id);
     this.applyEffectiveSize(id);
     this.patchClaims();
+  }
+
+  private readonly poking = new Set<string>();
+  /** Force the foreground program to repaint: shrink the REAL pty one row
+   * below the effective size and restore. A claim-clamped resize never
+   * moves a shared PTY (same value → no SIGWINCH), so owner and viewer
+   * nudges both route through here instead of fighting the claims map.
+   * Back-to-back pokes coalesce — the restore resizes to whatever the
+   * effective size is THEN (a claim landing mid-poke still wins). */
+  pokePty(id: string): void {
+    const size = this.effectiveSize(id) ?? this.baseSizes.get(id);
+    if (!size || size.rows < 2 || this.poking.has(id)) return;
+    this.poking.add(id);
+    this.opts.backend.resize(id, size.cols, size.rows - 1);
+    setTimeout(() => {
+      this.poking.delete(id);
+      const cur = this.effectiveSize(id) ?? size;
+      this.opts.backend.resize(id, cur.cols, cur.rows);
+    }, 80);
   }
 
   private patchClaims(): void {
@@ -824,6 +844,15 @@ export class RemoteAuthority {
         // Drop every claim held by this client.
         const viewer = a[0] === undefined ? 'anon' : String(a[0]);
         for (const id of [...this.claims.keys()]) this.dropClaim(id, viewer);
+        return { ok: true };
+      }
+      case 'pokePty': {
+        // A viewer wants the foreground program to repaint — poke the
+        // REAL pty at the effective size (resizePty would only update the
+        // claim and, clamped to the same geometry, fire no SIGWINCH).
+        const r = this.requirePty(String(a[0]));
+        if ('error' in r) return r;
+        this.pokePty(String(a[0]));
         return { ok: true };
       }
       case 'resumeViewport':

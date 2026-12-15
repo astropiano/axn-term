@@ -56,6 +56,10 @@ export class RoutingBackend implements SessionBackend {
     // Optional methods exist iff the local backend offers them.
     if (local.releasePty)
       this.releasePty = (id) => this.for(id).releasePty?.(id);
+    // Always defined — the boolean IS the capability signal: remotes can
+    // poke even when local can't (the false return restores the caller's
+    // raw-resize fallback, so presence alone changes nothing).
+    this.nudgePty = (id) => this.for(id).nudgePty?.(id) ?? false;
     if (local.writeWhenRaw)
       this.writeWhenRaw = (id, data, timeoutMs) =>
         this.for(id).writeWhenRaw?.(id, data, timeoutMs) ?? Promise.resolve(false);
@@ -197,6 +201,7 @@ export class RoutingBackend implements SessionBackend {
   }
 
   releasePty?: (sessionId: string) => void;
+  nudgePty?: (sessionId: string) => boolean;
   writeWhenRaw?: (sessionId: string, data: string, timeoutMs?: number) => Promise<boolean>;
   pause?: (sessionId: string) => void;
   resume?: (sessionId: string) => void;

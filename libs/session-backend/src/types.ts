@@ -127,6 +127,15 @@ export interface SessionBackend {
    */
   releasePty?(sessionId: string): void;
   /**
+   * Make the foreground program repaint: shrink the PTY by one row and
+   * restore (resize-to-same-size sends no SIGWINCH). Returns true when the
+   * backend handled the poke itself — shared-geometry backends must poke
+   * the REAL pty at the claim-clamped effective size, since a plain resize
+   * can never move a claimed PTY and no repaint would ever fire. Absent →
+   * the caller falls back to a raw shrink/restore via `resize`.
+   */
+  nudgePty?(sessionId: string): boolean;
+  /**
    * Write once the slave tty is in raw mode (ECHO/ICANON cleared) — for
    * emulator query replies (OSC 10/11/12 color reports) that a cooked+echo
    * tty would echo back as visible text and canonical-buffer into the

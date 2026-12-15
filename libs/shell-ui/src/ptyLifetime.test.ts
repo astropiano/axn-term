@@ -252,4 +252,28 @@ describe('nudgePtyRedraw', () => {
       vi.useRealTimers();
     }
   });
+
+  it('prefers the backend poke — a claims-clamped resize never reaches SIGWINCH', () => {
+    const nudgePty = vi.fn(() => true);
+    const resize = vi.fn();
+    const backend = { resize, nudgePty } as unknown as SessionBackend;
+    nudgePtyRedraw(backend, 'p4', () => ({ cols: 230, rows: 50 }));
+    expect(nudgePty).toHaveBeenCalledWith('p4');
+    expect(resize).not.toHaveBeenCalled();
+  });
+
+  it('falls back to raw resizes when the backend cannot poke', () => {
+    vi.useFakeTimers();
+    try {
+      const nudgePty = vi.fn(() => false);
+      const resize = vi.fn();
+      const backend = { resize, nudgePty } as unknown as SessionBackend;
+      nudgePtyRedraw(backend, 'p5', () => ({ cols: 230, rows: 50 }));
+      expect(resize.mock.calls).toEqual([['p5', 230, 49]]);
+      vi.advanceTimersByTime(REDRAW_NUDGE_MS);
+      expect(resize.mock.calls).toEqual([['p5', 230, 49], ['p5', 230, 50]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

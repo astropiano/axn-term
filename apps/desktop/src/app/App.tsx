@@ -414,6 +414,14 @@ export default function App() {
             tauriBackend.resize(clientId, cols, rows);
           }
         },
+        nudgePty: (clientId: string) => {
+          const a = authorityRef.current;
+          if (!a) return false;
+          // Poke the REAL pty at the shared-viewport size — a claims-clamped
+          // resize is a no-op value-wise and no SIGWINCH would ever fire.
+          a.pokePty(clientId);
+          return true;
+        },
       }),
     [],
   );

@@ -974,6 +974,19 @@ export class RemoteBackend implements SessionBackend {
       });
   }
 
+  /**
+   * Repaint nudge on a shared PTY: a plain resize only edits this device's
+   * claim, and clamped to the same effective size the real PTY never moves
+   * — the authority's /vm/pokePty does the actual shrink/restore instead.
+   * Fire-and-forget: authorities predating the command answer 'unknown
+   * path' and the nudge is simply skipped (same as before it existed).
+   */
+  nudgePty(clientId: string): boolean {
+    if (!this.session) return false;
+    void this.session.invoke('/vm/pokePty', [clientId]).catch(() => {});
+    return true;
+  }
+
   resize(clientId: string, cols: number, rows: number): void {
     // Shown again after releasePty — get the live stream back.
     if (this.ptys.get(clientId)?.released) this.reacquire(clientId);

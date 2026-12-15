@@ -362,6 +362,45 @@ describe('RemoteAuthority', () => {
     expect(resizes()).toEqual([[200, 50], [40, 10], [40, 10], [250, 60]]);
   });
 
+  it('pokePty repaints a claimed PTY — shrinks/restores the real size, never the claim', async () => {
+    // The repaint nudge (shrink one row + restore = SIGWINCH) routed through
+    // resize/claimOwnerSize is a no-op under claims: both writes clamp to
+    // the SAME effective geometry, so the PTY never moves and the program
+    // never repaints — post-remount screens on the host stay stale. The
+    // poke resizes the REAL pty at the effective size directly.
+    const backend = fakeBackend();
+    const a = new RemoteAuthority({
+      url: 'ws://h', sessionId: 's1', backend,
+      getPtySize: () => ({ cols: 200, rows: 50 }),
+    });
+    await a.start();
+    const auth = inner(a);
+    a.reflectPtys([{ id: 'p1', kind: 'session' as const }]);
+    const invoke = auth.invokeCb!;
+    const resizes = () => backend.resize.mock.calls.map((c) => c.slice(1));
+
+    await invoke({ path: '/vm/resizePty', args: ['p1', 40, 10, 'v-phone'] });
+    a.claimOwnerSize('p1', 200, 50);
+    expect(resizes()).toEqual([[40, 10], [40, 10]]);
+
+    // Owner-side poke: real PTY goes 40x10 → 40x9 → 40x10 — SIGWINCH fires
+    // and the restore still lands at the claimed size.
+    a.pokePty('p1');
+    // A poke already in flight eats the second one (coalescing).
+    a.pokePty('p1');
+    await new Promise((r) => setTimeout(r, 120));
+    expect(resizes()).toEqual([[40, 10], [40, 10], [40, 9], [40, 10]]);
+
+    // A viewer's nudge lands via /vm/pokePty — same effective-size poke.
+    await invoke({ path: '/vm/pokePty', args: ['p1'] });
+    await new Promise((r) => setTimeout(r, 120));
+    expect(resizes()).toEqual([[40, 10], [40, 10], [40, 9], [40, 10], [40, 9], [40, 10]]);
+
+    // Unknown pty answers an error, not a poke.
+    const res = (await invoke({ path: '/vm/pokePty', args: ['nope'] })) as { error?: string };
+    expect(res.error).toBeTruthy();
+  });
+
   it('sweeps stale viewers + their claims once the heartbeat TTL expires', async () => {
     // Regression: a dead conn never unclaims/reports again — without a
     // heartbeat TTL the roster (rail client count) and stale viewport

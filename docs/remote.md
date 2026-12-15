@@ -184,6 +184,14 @@ never fight a remote claim — the "sometimes the smallest wins" flicker).
   still-mounted claims.
 - Remote-spawned PTYs (created via `/vm/openSession`) take the caller's
   geometry directly — claims don't apply to them.
+- The repaint nudge (`nudgePtyRedraw`, shrink one row + restore so the
+  program repaints on SIGWINCH) **cannot ride `resize` under claims** —
+  clamped to the effective size, neither write moves the real PTY and no
+  SIGWINCH fires. Both sides route through `backend.nudgePty` instead:
+  locally `arbitratedBackend` → `authority.pokePty` pokes the real PTY at
+  the effective size; remotely `RemoteBackend.nudgePty` → `/vm/pokePty`.
+  Absent the capability the caller falls back to raw resizes (correct on
+  unshared PTYs).
 
 ## Invariants to not regress
 
