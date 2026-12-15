@@ -159,6 +159,13 @@ Two hub deployments, same protocol:
   meta line and route to that host's backend — visible only where the
   shared model doesn't already *be* the UI (e.g. rows attached to a
   non-selected host).
+- **Multiple viewers** (phone + browser on one host): each attaches with
+  its own device-stable `viewerId` — own stream, own claim, own roster
+  row. Attach replay comes from `ptyTail`: the host's mounted-xterm
+  scrollback when available, else the authority's rolling 64 KB output
+  tail (PtyHost.TailSnapshot semantics — filled from birth so a second
+  viewer never opens black). A dead stream's close drops only its own
+  claims; other conns keep watching.
 
 ## Viewport claims — only the visible view pins geometry
 

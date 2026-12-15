@@ -102,9 +102,16 @@ public sealed class DeviceStore
             }
             id ??= $"dev_{Convert.ToHexString(RandomNumberGenerator.GetBytes(4)).ToLowerInvariant()}";
             var refresh = NewRefreshToken(id);
+            _devices.TryGetValue(id, out var old);
+            // Re-pairing a keyed device supersedes its current refresh token —
+            // keep the rotation grace or any holder of the previous token
+            // (a refresh in flight on the phone, a second window) reads as
+            // REUSE and gets the whole device revoked.
             var entry = new DeviceEntry(id, display,
-                Hash(refresh), _devices.TryGetValue(id, out var old) ? old.CreatedAt : now,
-                now, Key: string.IsNullOrWhiteSpace(key) ? null : key.Trim(),
+                Hash(refresh), old?.CreatedAt ?? now,
+                now, PrevRefreshHash: old?.RefreshHash,
+                PrevUntil: old is null ? default : now + RotationGrace,
+                Key: string.IsNullOrWhiteSpace(key) ? null : key.Trim(),
                 ExpiresAt: now + RefreshTtl);
             _devices[id] = entry;
             Save();

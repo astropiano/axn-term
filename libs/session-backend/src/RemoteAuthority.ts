@@ -133,9 +133,12 @@ export class RemoteAuthority {
   /** Shared plugin-state plane — opaque JSON strings keyed `app:`/`sess:`. */
   private pluginStates = new Map<string, string>();
   private outputUnsubs = new Map<string, () => void>();
-  /** Output captured before any viewer attaches — replayed on stream open
-   *  (remote-spawned PTYs have no xterm buffer for ptyTail to serialize). */
-  private outputBuffers = new Map<string, (string | Uint8Array)[]>();
+  /** Rolling output tail per PTY — always filled, served via `ptyTail`
+   *  when no mounted xterm can serialize a scrollback (unmounted session,
+   *  remote-spawned PTY). PtyHost.TailSnapshot's 64 KB equivalent — the
+   *  late-attacher repaint for every viewer, not just the first. */
+  private outputBuffers = new Map<string, { chunks: Uint8Array[]; bytes: number }>();
+  private static readonly OUTPUT_TAIL_MAX = 64 * 1024;
   /** Last payload published per replace-path — identical patches are
    *  skipped instead of waking every viewer on each upstream save. */
   private lastPublished = new Map<string, string>();
@@ -409,6 +412,9 @@ export class RemoteAuthority {
           spawnedAt: new Date().toISOString(),
         });
         if (p.cols && p.rows) this.baseSizes.set(p.id, { cols: p.cols, rows: p.rows });
+        // Capture the output tail from birth (PtyHost semantics) — output
+        // before the first viewer attaches still repaints a later one.
+        this.subscribeOutput(p.id);
       }
     }
     for (const id of [...this.ptys.keys()]) {
@@ -690,18 +696,9 @@ export class RemoteAuthority {
     let set = this.streams.get(id);
     if (!set) { set = new Set(); this.streams.set(id, set); }
     set.add(s);
-    const buffered = this.outputBuffers.get(id);
-    // Replay the capture buffer only when ptyTail can't serialize a
-    // scrollback (remote-spawned or unmounted PTYs). A PTY with a live
-    // xterm gets its history from the tail dump — replaying the buffer
-    // too would paint those lines twice.
-    const scrollback = this.opts.getScrollback?.(id);
-    const hasTail =
-      scrollback !== undefined && scrollback.length > 0;
-    if (buffered?.length && !hasTail) {
-      for (const d of buffered) s.write(d);
-    }
-    this.outputBuffers.delete(id);
+    // No server-side replay here — the client fetches `ptyTail` (scrollback
+    // or the rolling output tail) and paints it BEFORE live frames;
+    // writing the buffer into the stream as well would double-paint.
     s.onData((data) => this.opts.backend.write(id, decodeUtf8(data)));
     s.onClose((reason) => this.onStreamClosed(s, reason));
     this.subscribeOutput(id);
@@ -712,12 +709,22 @@ export class RemoteAuthority {
     this.outputUnsubs.set(
       id,
       this.opts.backend.onOutput(id, (data) => {
+        // Rolling tail regardless of who's watching — ptyTail only serves
+        // scrollback while the host's xterm is mounted, so this buffer is
+        // the ONLY replay a second viewer (browser + phone) or an
+        // unmounted-session attach can paint; without it they open black.
+        let buf = this.outputBuffers.get(id);
+        if (!buf) this.outputBuffers.set(id, (buf = { chunks: [], bytes: 0 }));
+        buf.chunks.push(data);
+        buf.bytes += data.length;
+        while (buf.bytes > RemoteAuthority.OUTPUT_TAIL_MAX) buf.bytes -= buf.chunks.shift()!.length;
         const set = this.streams.get(id);
-        if (set?.size) { for (const s of set) s.write(data); return; }
-        const buf = this.outputBuffers.get(id) ?? [];
-        buf.push(data);
-        if (buf.length > 256) buf.splice(0, buf.length - 256);
-        this.outputBuffers.set(id, buf);
+        if (set?.size)
+          for (const s of set) {
+            // A zombie stream (socket dead, close not yet reaped) must not
+            // starve the other viewers' fanout — drop it and keep going.
+            try { s.write(data); } catch { s.close('lost'); }
+          }
       }),
     );
   }
@@ -729,12 +736,10 @@ export class RemoteAuthority {
     const { id, viewer } = ref;
     const set = this.streams.get(id);
     set?.delete(s);
-    if (!set?.size) {
-      this.streams.delete(id);
-      // Release the output pipe so a re-attaching viewer resubscribes.
-      this.outputUnsubs.get(id)?.();
-      this.outputUnsubs.delete(id);
-    }
+    if (!set?.size) this.streams.delete(id);
+    // The output pipe stays: with zero viewers the rolling tail keeps
+    // filling, so the next attach replays the session's recent output —
+    // releasing it here would leave every detached-until-now window black.
     const entry = this.ptys.get(id);
     // Only PTYs this authority spawned may die with their stream — a
     // mirrored PTY belongs to the local session; a viewer detach, page
@@ -916,8 +921,19 @@ export class RemoteAuthority {
         const r = this.requirePty(String(a[0]));
         if ('error' in r) return r;
         const data = this.opts.getScrollback?.(String(a[0]));
-        const bytes =
+        let bytes =
           typeof data === 'string' ? new TextEncoder().encode(data) : data;
+        if (!bytes?.length) {
+          // No mounted-xterm scrollback (unmounted session, remote-spawned
+          // PTY) — the rolling output tail is the attach repaint, exactly
+          // AxnHostVm's PtyTail → PtyHost.TailSnapshot.
+          const buf = this.outputBuffers.get(String(a[0]));
+          if (buf?.bytes) {
+            bytes = new Uint8Array(buf.bytes);
+            let off = 0;
+            for (const c of buf.chunks) { bytes.set(c, off); off += c.length; }
+          }
+        }
         return { ok: true, data: bytes?.length ? toB64(bytes) : undefined };
       }
       case 'ptyCwd': {

@@ -401,6 +401,43 @@ describe('RemoteAuthority', () => {
     expect(res.error).toBeTruthy();
   });
 
+  it('ptyTail serves the rolling output tail to EVERY attacher — second viewer is not black', async () => {
+    // Regression (multi-viewer black pty): the capture buffer only filled
+    // while ZERO streams were attached and the output pipe was released
+    // when the last one closed — a phone attaching while a browser watched
+    // (or any attach to a session whose host xterm isn't mounted, so
+    // getScrollback has nothing) got no replay → black until new output.
+    // PtyHost.TailSnapshot semantics: the tail fills from birth and
+    // ptyTail answers it for every attacher.
+    const backend = fakeBackend();
+    const outputs = new Map<string, (d: Uint8Array) => void>();
+    backend.onOutput = vi.fn((id: string, cb: (d: Uint8Array) => void) => {
+      outputs.set(id, cb);
+      return () => {};
+    });
+    const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend });
+    await a.start();
+    const auth = inner(a);
+    const invoke = auth.invokeCb!;
+    const tail = async () =>
+      ((await invoke({ path: '/vm/ptyTail', args: ['p1'] })) as { data?: string }).data;
+    const decode = (d?: string) => (d ? Buffer.from(d, 'base64').toString() : undefined);
+
+    // Output BEFORE any viewer attaches is captured too (tail from birth).
+    a.reflectPtys([{ id: 'p1', kind: 'session' as const }]);
+    outputs.get('p1')!(enc('pre-attach output\r\n'));
+    expect(decode(await tail())).toBe('pre-attach output\r\n');
+
+    // A second (third…) attach gets the same tail — not once per pty.
+    expect(decode(await tail())).toBe('pre-attach output\r\n');
+
+    // Live output keeps accumulating while a stream is attached.
+    const stream = new FakeStream('pty:p1@v-1');
+    auth.streamCb!(stream);
+    outputs.get('p1')!(enc('live chunk\r\n'));
+    expect(decode(await tail())).toBe('pre-attach output\r\nlive chunk\r\n');
+  });
+
   it('sweeps stale viewers + their claims once the heartbeat TTL expires', async () => {
     // Regression: a dead conn never unclaims/reports again — without a
     // heartbeat TTL the roster (rail client count) and stale viewport
