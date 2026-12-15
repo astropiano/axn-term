@@ -8,7 +8,7 @@ import { placeHoverCard } from './hoverCardPlacement';
 import type { ShellSession } from './types';
 import { useSettings } from './SettingsProvider';
 import { getXtermColors, resolveShellFont } from './themes';
-import { registerTerminal, resizeSessionBuffer, serializeTerminal, setPendingReplay, takePendingReplay, takeReloadReplay, takePtyKeepAlive, unregisterTerminal, registerTerminalElement, terminalSelection, handleClipboardWrites, terminalHasFocus, registerTerminalInput, unregisterTerminalInput, registerSelectionResolver, unregisterSelectionResolver, type SelectionResolver, type TerminalInput } from './terminalRegistry';
+import { registerTerminal, resizeSessionBuffer, serializeTerminal, setPendingReplay, takePendingReplay, takeReloadReplay, takePtyKeepAlive, unregisterTerminal, registerTerminalElement, terminalSelection, handleClipboardWrites, terminalHasFocus, registerTerminalInput, unregisterTerminalInput, registerSelectionResolver, unregisterSelectionResolver, claimSessionBuffer, releaseSessionBuffer, hasSessionBuffer, type SelectionResolver, type TerminalInput } from './terminalRegistry';
 import { applyTerminalRenderer, createTerminalInput, isUserInput, OSC_REPORT_RAW_WAIT_MS, oscReportTarget, repaintTerminal, safely } from './terminalRenderer';
 import { acquirePty, nudgePtyRedraw } from './ptyLifetime';
 import {
@@ -93,6 +93,13 @@ const FILE_URL_TOKEN = /^file:\/\/\S+$/i;
 
 const HOVER_DELAY_MS = 500;
 const HOVER_HIDE_MS = 250;
+
+/**
+ * Terminals whose renderService addRefreshCallback is already wrapped — an
+ * adopted session buffer is opened/mounted repeatedly and must not stack a
+ * new wrapper per mount.
+ */
+const patchedRefreshTerms = new WeakSet<Terminal>();
 
 export function stripAnsi(str: string): string {
   // Multi-char branches must come first — `[@-Z\\-_]` would otherwise eat
@@ -315,23 +322,49 @@ export function ShellTerminal({
   useEffect(() => {
     if (!terminalRef.current) return;
 
+    const sessionId = session.id;
     const shellFont = resolveShellFont(settings);
-    const term = new Terminal({
-      cursorBlink: true,
-      fontSize: shellFont.size,
-      fontFamily: shellFont.family,
-      lineHeight: shellFont.lineHeight,
-      allowProposedApi: true,
-      // macOS defaults this on: a right-click would replace the selection
-      // with the word under the pointer before the context menu's Copy.
-      rightClickSelectsWord: false,
-      theme: getXtermColors(activeTheme),
-    });
+    // A reload replay carries pre-reload scrollback — it must go into a
+    // fresh terminal; the headless buffer's live tail would sit underneath.
+    const reloadReplay = takeReloadReplay(sessionId);
+    // Otherwise adopt the session's headless buffer as this view's
+    // terminal: the session-level scheduler feed keeps it current, so a
+    // session switch re-attaches a live terminal instead of serializing
+    // its scrollback into a string and re-parsing it — the expensive part
+    // of switching to a session with a long history. One claim per buffer:
+    // a second concurrent view (broadcast tile) replays as before.
+    const adoptedTerm = reloadReplay === undefined ? claimSessionBuffer(sessionId) : undefined;
+    const term =
+      adoptedTerm ??
+      new Terminal({
+        cursorBlink: true,
+        fontSize: shellFont.size,
+        fontFamily: shellFont.family,
+        lineHeight: shellFont.lineHeight,
+        allowProposedApi: true,
+        // macOS defaults this on: a right-click would replace the selection
+        // with the word under the pointer before the context menu's Copy.
+        rightClickSelectsWord: false,
+        theme: getXtermColors(activeTheme),
+      });
+    if (adoptedTerm) {
+      // The buffer was created headless — apply the view's options.
+      term.options.cursorBlink = true;
+      term.options.rightClickSelectsWord = false;
+      term.options.theme = getXtermColors(activeTheme);
+      term.options.fontFamily = shellFont.family;
+      term.options.fontSize = shellFont.size;
+      term.options.lineHeight = shellFont.lineHeight;
+      perfMark('adopted_session_buffer', sessionId);
+    }
 
     const fit = new FitAddon();
     term.loadAddon(fit);
     perfMark('term_open_start', session.id);
-    term.open(terminalRef.current);
+    // open() is a no-op on an already-opened terminal — a re-adopted buffer
+    // just needs its element back in the DOM.
+    if (term.element) terminalRef.current.appendChild(term.element);
+    else term.open(terminalRef.current);
     perfMark('term_open_done', session.id);
     // xterm@6 teardown race: refresh callbacks registered via
     // addRefreshCallback (Viewport._sync et al.) run inside xterm's own
@@ -342,10 +375,12 @@ export function ShellTerminal({
     // The patch itself must never throw — a readonly/renamed internals
     // shape must not kill the rest of the mount.
     safely('patch refresh callbacks', () => {
+      if (patchedRefreshTerms.has(term)) return;
       const core = (term as unknown as { _core?: { _renderService?: { addRefreshCallback?: (cb: FrameRequestCallback) => number } } })._core;
       const rs = core?._renderService;
       const orig = rs?.addRefreshCallback?.bind(rs);
       if (rs && orig) {
+        patchedRefreshTerms.add(term);
         rs.addRefreshCallback = (cb: FrameRequestCallback) =>
           orig((time) => {
             try {
@@ -376,16 +411,16 @@ export function ShellTerminal({
     // A remount after the view was dropped (selection moved, broadcast
     // deck), a session moved in from another window, or a page reload with
     // live PTYs: show the restored screen first — the output listener
-    // attaches later, so live output follows in order. The headless
-    // session buffer is the freshest source while it lives; the unmount
-    // stash covers the rest. session.output is NOT a replay source — it
-    // is a plain-text transcript for plugins/restore, and dumping it into
-    // the terminal replays stale content (and any escape-sequence tails
-    // that survived stripping) as literal text.
-    const replay =
-      takeReloadReplay(session.id) ??
-      serializeTerminal(session.id) ??
-      takePendingReplay(session.id);
+    // attaches later, so live output follows in order. An adopted buffer
+    // IS the freshest source and needs no replay; for a fresh terminal the
+    // headless session buffer is serialized, then the unmount stash covers
+    // the rest. session.output is NOT a replay source — it is a plain-text
+    // transcript for plugins/restore, and dumping it into the terminal
+    // replays stale content (and any escape-sequence tails that survived
+    // stripping) as literal text.
+    const replay = adoptedTerm
+      ? undefined
+      : (reloadReplay ?? serializeTerminal(sessionId) ?? takePendingReplay(sessionId));
     if (replay) term.write(replay);
     // GPU renderers are demand-driven: hidden terminals keep xterm's DOM
     // renderer so a wall of mounted sessions doesn't exhaust the WebGL
@@ -503,7 +538,6 @@ export function ShellTerminal({
     const decoder = new TextDecoder();
     let firstOutput = true;
 
-    const sessionId = session.id;
     // Backend PTY this view is bound to — normally the session itself, but a
     // promoted sub-shell takes over the pinned shell view while keeping its
     // own PTY id.
@@ -549,15 +583,20 @@ export function ShellTerminal({
         // enough to be certain it wasn't a merely long legitimate link.
         const osc8Guard = createOsc8LeakGuard(() => term.write(OSC8_CLOSE));
         unlisten = backend.onOutput(ptyId, (bytes) => timeOutput('visible', bytes.length, () => {
-          if (firstOutput) {
-            firstOutput = false;
-            const done = flow.track(bytes.length);
-            term.write(bytes, () => {
-              done();
-              requestAnimationFrame(() => perfMark('first_output_painted', sessionId));
-            });
-          } else {
-            term.write(bytes, flow.track(bytes.length));
+          // An adopted buffer is written once by the session-level
+          // scheduler feed (paced, backpressured); here only the decoded
+          // text is needed for the OSC 8 leak guard.
+          if (!adoptedTerm) {
+            if (firstOutput) {
+              firstOutput = false;
+              const done = flow.track(bytes.length);
+              term.write(bytes, () => {
+                done();
+                requestAnimationFrame(() => perfMark('first_output_painted', sessionId));
+              });
+            } else {
+              term.write(bytes, flow.track(bytes.length));
+            }
           }
 
           const raw = decoder.decode(bytes, { stream: true });
@@ -997,12 +1036,15 @@ export function ShellTerminal({
       safely('output listener', () => unlisten?.());
       safely('flow control', () => flow.dispose());
       // The session outlives this view: stash the serialized screen so the
-      // next mount repaints it (only the selected session mounts — plugin
-      // style — so switching sessions unmounts and repaints this way).
-      safely('screen stash', () => {
-        const data = serializeTerminal(sessionId);
-        if (data) setPendingReplay(sessionId, data);
-      });
+      // next mount repaints it. Skipped while the session's headless buffer
+      // lives — it is always the fresher replay source, and serializing the
+      // whole scrollback here is the other slow half of switching.
+      if (!hasSessionBuffer(sessionId)) {
+        safely('screen stash', () => {
+          const data = serializeTerminal(sessionId);
+          if (data) setPendingReplay(sessionId, data);
+        });
+      }
       // A PTY flagged keep-alive survives this unmount — it reattaches in a
       // different view (sub-shell promoted to main, demoted main re-shown as
       // a sub-shell tab).
@@ -1015,7 +1057,19 @@ export function ShellTerminal({
       safely('renderer', () => rendererCleanupRef.current?.());
       rendererCleanupRef.current = null;
       if (inputHandle) unregisterTerminalInput(sessionId, inputHandle);
-      safely('terminal', () => term.dispose());
+      // The per-mount FitAddon must go explicitly now that the terminal can
+      // outlive the view.
+      safely('fit addon', () => fit.dispose());
+      if (adoptedTerm) {
+        // The buffer lives on as the session's headless screen — the view
+        // only hands back the DOM (the element re-attaches on next mount).
+        // Detached, xterm's IntersectionObserver pauses its renderer, so it
+        // costs the same parse-only work as before the adoption.
+        releaseSessionBuffer(sessionId);
+        safely('detach terminal', () => term.element?.remove());
+      } else {
+        safely('terminal', () => term.dispose());
+      }
       terminal.current = null;
       fitAddon.current = null;
     };
