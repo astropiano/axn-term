@@ -12,7 +12,9 @@
              ▼
         axn-term Android app (emulator, real WebView):
              pair → rail tap selects the remote (attach-on-select) →
-             seeded session 'mirror-shell' appears as a plain row →
+             seeded session 'mirror-shell' appears as a plain row under
+             the authority's 'desktop' workspace (the phone's own ws is
+             renamed 'phone' first — each context renders its own model) →
              globe → host card "Open remote session" → /vm/openSession →
              new row → tap it → keystrokes → marker file on host
 
@@ -21,7 +23,10 @@
       NOT spawn — spawning is the host card's explicit button, and it must
       reach the authority's /vm/openSession or the step fails. The mirror
       session must render UNSTAMPED — inside the mirrored context there
-      is no ⇄ badge.
+      is no ⇄ badge. Viewport claims: only the session the viewer has
+      VISIBLE pins the host's geometry — while mirror-shell is on screen
+      the host PTY takes the phone's size; selecting Local detaches the
+      mirror, the claim dies, and the PTY relaxes to the owner's 200x50.
 
       Prerequisites: ANDROID_HOME (or ~/android-sdk), a booted emulator
       (or AXN_TERM_AVD), a debug APK, `dotnet build apps/host`,
@@ -52,6 +57,10 @@
       <step adapter="axn-term-mobile" action="pairViaLink" description="Paste the pair link — pinned /pair redemption">
         <assert that="contains" value="pin stored" />
       </step>
+      <step adapter="axn-term-mobile" action="renameLocalWs"
+            description="UI: on Local — long-press the workspace → Rename → 'phone'">
+        <assert that="contains" value="local workspace renamed" description="The phone's own model gets a distinct workspace name" />
+      </step>
       <step adapter="axn-term-mobile" action="railSelect"
             description="UI: tap rail host entry → mirror attaches → 'mirror-shell' lands as a plain row">
         <assert that="contains" value="remote selected" description="The remote's model fills the drawer — unstamped" />
@@ -63,6 +72,10 @@
       <step adapter="axn-term-mobile" action="remoteType"
             description="UI: tap the remote row, type — marker file lands on the host">
         <assert that="contains" value="mirror roundtrip" description="pty stream carried keystrokes to the host PTY" />
+      </step>
+      <step adapter="axn-term-mobile" action="viewportRelax"
+            description="UI: while watching, the phone's claim shrank the host PTY; tapping Local detaches → PTY relaxes to owner size">
+        <assert that="contains" value="200x50" description="Claims follow the visible view only — nothing watched, nothing pinned" />
       </step>
       <step adapter="axn-term-mobile" action="close" description="Stop app + authority + host">
         <assert that="contains" value="stopped" />

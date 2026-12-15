@@ -351,6 +351,46 @@ export async function run(step, env) {
       return `mirrored session visible: 'mirror-shell' + ${remoteRows} ⇄-stamped row(s)`;
     }
 
+    // Local work on the PHONE: rename this device's workspace to "phone"
+    // through the real UI (long-press menu → Rename → inline input). The
+    // later context assertions lean on the distinct name — the mirrored
+    // context must show the authority's "desktop" instead.
+    case "renameLocalWs": {
+      const page = await appPage(env);
+      await openSessionPanel(page);
+      const wsHeader = page
+        .locator('div[data-tip*="right-click for options"]')
+        .first();
+      await wsHeader.waitFor({ timeout: 15_000 });
+      // The real mobile gesture: press-and-hold (600ms) opens the menu —
+      // a synthetic 'contextmenu' event doesn't reach React's handler here.
+      const wsBox = await wsHeader.boundingBox();
+      await page.mouse.move(wsBox.x + wsBox.width / 2, wsBox.y + wsBox.height / 2);
+      await page.mouse.down();
+      await sleep(750);
+      await page.mouse.up();
+      const rename = page.locator("button[data-ws-rename]").first();
+      await rename.waitFor({ timeout: 10_000 });
+      await rename.click();
+      const input = wsHeader.locator("input");
+      await input.waitFor({ timeout: 10_000 });
+      await input.fill("phone");
+      await input.press("Enter");
+      await page
+        .locator('div[data-tip^="phone (drag to reorder"]')
+        .waitFor({ timeout: 10_000 });
+      // belt: the header now names the phone's own workspace
+      const renamed = await page
+        .locator('div[data-tip*="right-click for options"]')
+        .filter({ hasText: "phone" })
+        .count();
+      if (!renamed) {
+        throw new Error("workspace header never showed 'phone' after rename");
+      }
+      await closeSessionPanel(page);
+      return "local workspace renamed to 'phone'";
+    }
+
     // The rail host entry is a context switcher (docs/remote.md): tapping
     // it selects that remote — the mirror attaches and the remote's OWN
     // session model fills the drawer as plain rows (the selected remote's
@@ -362,7 +402,9 @@ export async function run(step, env) {
       await btn.waitFor({ timeout: 30_000 });
       await btn.click();
       // The remote's model lands in the drawer — the seeded session row
-      // appears as a PLAIN row (no ⇄ badge inside the mirrored context).
+      // appears as a PLAIN row (no ⇄ badge inside the mirrored context)
+      // under the AUTHORITY's workspace ("desktop") — the phone's own
+      // "phone" workspace must be gone: this is kado's model, not a merge.
       await openSessionPanel(page);
       await page.locator('div[data-tip="mirror-shell"]').first().waitFor({ timeout: 60_000 });
       const stamp = await page
@@ -370,6 +412,11 @@ export async function run(step, env) {
         .count();
       if (stamp > 0) {
         throw new Error("mirror-shell carries a ⇄ badge — the selected remote should render unstamped");
+      }
+      const wsHeaders = page.locator('div[data-tip*="right-click for options"]');
+      await wsHeaders.filter({ hasText: "desktop" }).first().waitFor({ timeout: 15_000 });
+      if (await wsHeaders.filter({ hasText: "phone" }).count()) {
+        throw new Error("the local 'phone' workspace bleeds into the mirrored context — not a strict mirror");
       }
       await closeSessionPanel(page);
       return "remote selected — mirrored session rendered as a plain row";
@@ -414,6 +461,61 @@ export async function run(step, env) {
         );
       }
       return `host card spawned via /vm/openSession — ${await drawerRowCount()} session rows`;
+    }
+
+    // Viewport claims (docs/remote.md): only the session the viewer has
+    // VISIBLE pins the host's geometry — effective size = min over all
+    // claimants; a device watching nothing leaves no claim. Assert the
+    // whole chain: while remoteType had mirror-shell on screen the host
+    // PTY took the phone's (smaller) size; selecting Local detaches the
+    // mirror — the claim dies with the streams and the host relaxes to
+    // the owner's 200x50.
+    case "viewportRelax": {
+      const page = await appPage(env);
+      const log = () =>
+        readFileSync(join(env.AXN_TERM_STATE_DIR, "authority.log"), "utf8");
+      const shrank = () =>
+        (log().match(/\[authority\] resize \S+ (\d+)x\d+/g) ?? []).some(
+          (l) => Number(l.match(/ (\d+)x/)?.[1]) < 200,
+        );
+      const relaxed = (id) =>
+        log().includes(`[authority] resize ${id} 200x50`);
+      if (!shrank()) {
+        throw new Error(
+          "no sub-200 resize logged — the viewer never claimed the watched session's viewport",
+        );
+      }
+      // Selecting Local detaches the mirror backend; the seeded pty's
+      // claim dies and applyEffectiveSize relaxes it to the owner size.
+      const local = page.locator('button[data-tip="Local"]').first();
+      await local.waitFor({ timeout: 15_000 });
+      await local.click();
+      try {
+        await page
+          .locator('button[data-tip="Local"][aria-pressed="true"]')
+          .waitFor({ timeout: 10_000 });
+      } catch {
+        throw new Error("tapping Local never selected the local context");
+      }
+      // Local is a real context — the drawer must show THIS device's own
+      // model again ("phone"), not the remote's ("desktop").
+      await openSessionPanel(page);
+      const wsHeaders = page.locator('div[data-tip*="right-click for options"]');
+      await wsHeaders.filter({ hasText: "phone" }).first().waitFor({ timeout: 15_000 });
+      if (await wsHeaders.filter({ hasText: "desktop" }).count()) {
+        throw new Error("the remote 'desktop' workspace bleeds into the Local context");
+      }
+      await closeSessionPanel(page);
+      const deadline = Date.now() + 15_000;
+      while (!relaxed("flow-seeded-shell") && Date.now() < deadline) {
+        await sleep(500);
+      }
+      if (!relaxed("flow-seeded-shell")) {
+        throw new Error(
+          "leaving the remote never relaxed the host PTY — a stale viewport claim is pinning it",
+        );
+      }
+      return "watching shrank the host PTY; detaching relaxed it to the owner's 200x50";
     }
 
     // Drive the mirrored session's PTY end to end: tap its row, focus the

@@ -1317,6 +1317,18 @@ export class RemoteBackend implements SessionBackend {
     this.ptys.clear();
     this.pulls.clear();
     this.tailsFetched.clear();
+    // Leave gracefully: drop this device's viewport claims BEFORE the conn
+    // dies — the transport keeps streams alive for reconnect, so without an
+    // explicit unclaim the remote PTYs stay pinned at our geometry until
+    // the liveness TTL sweeps them (~30s of a wrongly-shrunk host).
+    if (session) {
+      // Bounded: a dying transport must not delay teardown — worst case
+      // the liveness TTL sweeps the claims as before.
+      await Promise.race([
+        session.invoke('/vm/pauseViewport', [this.viewerId]).catch(() => {}),
+        new Promise((r) => setTimeout(r, 1000)),
+      ]);
+    }
     await session?.disconnect();
   }
 }

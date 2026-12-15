@@ -97,17 +97,17 @@ describe('mergeMirrorSessions', () => {
     expect(merged['local-only'].a).toBe(1);
   });
 
-  it('keeps device-owned sessions the mirror does not know (Android local shell)', () => {
-    // Regression: an on-device session beside the routed mirror vanished on
-    // the next replica patch — and the selection snapped back to a remote
-    // session ("Lokal" bounces to the mirror ~1s after tapping it).
+  it('drops device-local sessions — they live in the Local context, not the mirror', () => {
+    // A selected remote is a context, not a merge: while mirroring kado
+    // the panel shows exactly kado's model. The phone's own sessions live
+    // in the local state store and reappear when Local is selected.
     const prev = [
       session('local1'),
       session('mirror1', { remote: { hostId: 'h1', name: 'desk' } }),
     ];
     const fresh = [session('mirror1', { remote: { hostId: 'h1', name: 'desk' } })];
-    const merged = mergeMirrorSessions(prev, fresh, 'h1');
-    expect(merged.map((s) => s.id)).toEqual(['local1', 'mirror1']);
+    const merged = mergeMirrorSessions(prev, fresh);
+    expect(merged.map((s) => s.id)).toEqual(['mirror1']);
   });
 
   it('still drops mirror-stamped sessions the replica removed', () => {
@@ -117,8 +117,8 @@ describe('mergeMirrorSessions', () => {
       session('mirror1', { remote: { hostId: 'h1' } }),
     ];
     const fresh = [session('mirror1', { remote: { hostId: 'h1' } })];
-    const merged = mergeMirrorSessions(prev, fresh, 'h1');
-    expect(merged.map((s) => s.id)).toEqual(['local1', 'mirror1']);
+    const merged = mergeMirrorSessions(prev, fresh);
+    expect(merged.map((s) => s.id)).toEqual(['mirror1']);
   });
 
   it('drops unstamped sessions on a pure viewer (no local backend)', () => {
@@ -128,14 +128,15 @@ describe('mergeMirrorSessions', () => {
     expect(mergeMirrorSessions(prev, fresh).map((s) => s.id)).toEqual(['s1']);
   });
 
-  it('keeps sessions routed to a different remote host — only the mirror may prune its own', () => {
-    // A session bound to a second (hosted) remote is none of this mirror's
-    // business: its patch cycle must not delete the row.
+  it('drops sessions stamped to a different remote — the context shows only the selected model', () => {
+    // While mirroring kado you see what a user at kado sees; a session
+    // routed to another host is a local-model row and reappears under
+    // Local, not inside this remote's mirror.
     const prev = [
       session('r1', { remote: { hostId: 'other-host' } }),
       session('m1', { remote: { hostId: 'h1' } }),
     ];
     const fresh = [session('m1', { remote: { hostId: 'h1' } })];
-    expect(mergeMirrorSessions(prev, fresh, 'h1').map((s) => s.id)).toEqual(['r1', 'm1']);
+    expect(mergeMirrorSessions(prev, fresh).map((s) => s.id)).toEqual(['m1']);
   });
 });

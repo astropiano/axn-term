@@ -72,7 +72,18 @@ export function createMirrorStateStore(
     attachOnly: opts?.attachOnly,
     mirrorHostId: opts?.remoteRef?.hostId,
     async load(windowId) {
-      const session = await connect();
+      // Never block the shell on the attach: during a context switch (or
+      // boot with a persisted remote) the app must render immediately —
+      // rail included — while the mirror is still connecting. The empty
+      // window state below lets the UI come up; watch() pushes the real
+      // model the moment the replica lands.
+      const session = await Promise.race([
+        connect(),
+        new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 750)),
+      ]).catch(() => undefined);
+      if (!session) {
+        return { id: windowId, workspaces: [], sessions: [], pluginData: {} };
+      }
       return mirrorWindowState(session, windowId, readLayout(layoutKey(session.sessionId)), opts?.remoteRef);
     },
 
@@ -214,8 +225,10 @@ export function createMirrorStateStore(
               unsub();
               unsub = undefined;
               later(true);
-            } else if (rebind) {
-              // New session, possibly a changed model — reload once.
+            } else {
+              // Reload once on every bind: a raced-out load() (mirror still
+              // connecting) got an empty model — the replica may already be
+              // caught up when we subscribe, so no patch would ever bump us.
               bump();
             }
           },

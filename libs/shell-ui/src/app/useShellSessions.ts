@@ -133,15 +133,12 @@ const LOCAL_SESSION_FIELDS: (keyof ShellSession)[] = [
 export function mergeMirrorSessions(
   prev: ShellSession[],
   fresh: ShellSession[],
-  mirrorHostId?: string,
 ): ShellSession[] {
   const byId = new Map(prev.map((s) => [s.id, s]));
-  const freshIds = new Set(fresh.map((s) => s.id));
-  // Sessions this device owns — unstamped (on-device shells next to a
-  // routed mirror) or routed to a different host — never come back through
-  // the mirror model; without this the next replica patch would silently
-  // delete them (and snap the selection back to a remote session).
-  const owned = prev.filter((s) => s.remote?.hostId !== mirrorHostId && !freshIds.has(s.id));
+  // A selected remote is a CONTEXT, not a merge: the list is exactly the
+  // remote's model — local sessions live in the Local store and reappear
+  // when that context is selected. Rows stamped to *other* hosts drop the
+  // same way: while mirroring kado you see what a user at kado sees.
   const merged = fresh.map((s) => {
     const old = byId.get(s.id);
     if (!old) return s;
@@ -165,7 +162,7 @@ export function mergeMirrorSessions(
     }
     return Object.keys(patch).length ? { ...s, ...patch } : s;
   });
-  return [...owned, ...merged];
+  return merged;
 }
 
 export interface UseShellSessionsOptions {
@@ -491,19 +488,10 @@ export function useShellSessions(
     return stateStore.watch(windowId, () => {
       void loadWindowState(stateStoreRef.current, windowIdRef.current).then((fresh) => {
         if (!fresh) return;
-        const mirrorHostId = stateStoreRef.current.mirrorHostId;
-        const merged = mergeMirrorSessions(sessionsRef.current, fresh.sessions, mirrorHostId);
-        // Workspaces that only group device-owned sessions aren't in the
-        // mirror model — keep them or their sessions orphan.
-        const workspaces = [
-          ...fresh.workspaces,
-          ...workspacesRef.current.filter(
-            (w) =>
-              !fresh.workspaces.some((f) => f.id === w.id) &&
-              merged.some((s) => s.workspaceId === w.id && s.remote?.hostId !== mirrorHostId),
-          ),
-        ];
-        setWorkspacesWithRef(() => workspaces);
+        const merged = mergeMirrorSessions(sessionsRef.current, fresh.sessions);
+        // The mirrored context renders the remote's workspace set exactly —
+        // device-local workspaces belong to the Local store's model.
+        setWorkspacesWithRef(() => fresh.workspaces);
         setSessionsWithRef(() => merged);
         // The shared `app:` plane (plugin activation, rail order, icons)
         // lives in pluginData — mirror patches were dropping it entirely.
@@ -512,10 +500,10 @@ export function useShellSessions(
         if (!merged.some((s) => s.id === selectedSessionIdRef.current)) {
           setSelectedSessionIdWithRef(merged[0]?.id ?? '');
         }
-        if (!workspaces.some((w) => w.id === selectedWorkspaceIdRef.current)) {
+        if (!fresh.workspaces.some((w) => w.id === selectedWorkspaceIdRef.current)) {
           setSelectedWorkspaceIdWithRef(
             merged.find((s) => s.id === selectedSessionIdRef.current)?.workspaceId ??
-              workspaces[0]?.id ??
+              fresh.workspaces[0]?.id ??
               '',
           );
         }

@@ -10,9 +10,9 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Local on-device PTYs — the "work on this machine" half of the phone's
@@ -33,18 +34,35 @@ public class PtyPlugin extends Plugin {
 
     private static final String SHELL = "/system/bin/sh";
 
-    /** A live PTY: the master fd (dup'd into a PFD for the streams) + pid. */
+    /**
+     * A live PTY: the native master fd + pid. Each Java stream gets its
+     * own dup'd {@link ParcelFileDescriptor} so a stream close (or GC
+     * finalizer) can never close an fd another owner still uses — mixing
+     * streams over a shared FileDescriptor is what fdsan flags as a
+     * double-close once the fd number is recycled.
+     */
     private static class Pty {
         final int fd;
         final int pid;
-        final ParcelFileDescriptor pfd;
-        final FileOutputStream out;
+        final ParcelFileDescriptor readPfd;
+        final OutputStream out;
+        private final AtomicBoolean closed = new AtomicBoolean();
 
         Pty(int fd, int pid) throws IOException {
             this.fd = fd;
             this.pid = pid;
-            this.pfd = ParcelFileDescriptor.fromFd(fd);
-            this.out = new FileOutputStream(pfd.getFileDescriptor());
+            this.readPfd = ParcelFileDescriptor.fromFd(fd);
+            this.out = new ParcelFileDescriptor.AutoCloseOutputStream(
+                ParcelFileDescriptor.fromFd(fd));
+        }
+
+        /** Kill + close exactly once — kill(), reap(), destroy all race. */
+        void closeOnce(boolean killFirst) {
+            if (!closed.compareAndSet(false, true)) return;
+            if (killFirst) PtyNative.nativeKill(pid);
+            try { out.close(); } catch (IOException ignored) {}
+            try { readPfd.close(); } catch (IOException ignored) {}
+            PtyNative.nativeClose(fd);
         }
     }
 
@@ -110,7 +128,7 @@ public class PtyPlugin extends Plugin {
     private void pump(String id, Pty pty) {
         io.execute(() -> {
             byte[] buf = new byte[16384];
-            try (FileInputStream in = new FileInputStream(pty.pfd.getFileDescriptor())) {
+            try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(pty.readPfd)) {
                 int n;
                 while ((n = in.read(buf)) >= 0) {
                     if (n == 0) continue;
@@ -129,8 +147,8 @@ public class PtyPlugin extends Plugin {
     private void reap(String id, Pty pty) {
         io.execute(() -> {
             int code = PtyNative.nativeWait(pty.pid);
-            PtyNative.nativeClose(pty.fd);
             ptys.remove(id);
+            pty.closeOnce(false);
             notifyListeners("exit", new JSObject()
                 .put("id", id)
                 .put("code", code), false);
@@ -168,10 +186,7 @@ public class PtyPlugin extends Plugin {
     public void kill(PluginCall call) {
         String id = call.getString("id");
         Pty pty = id == null ? null : ptys.remove(id);
-        if (pty != null) {
-            PtyNative.nativeKill(pty.pid);
-            PtyNative.nativeClose(pty.fd);
-        }
+        if (pty != null) pty.closeOnce(true);
         call.resolve();
     }
 
@@ -209,10 +224,7 @@ public class PtyPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
-        for (Pty p : ptys.values()) {
-            PtyNative.nativeKill(p.pid);
-            PtyNative.nativeClose(p.fd);
-        }
+        for (Pty p : ptys.values()) p.closeOnce(true);
         ptys.clear();
         io.shutdownNow();
     }

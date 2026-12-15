@@ -11,11 +11,19 @@ and plugin data render here; input travels back and drives the real
 session on the host. It is a mirror of a UI that runs on the host, not
 a second local model.
 
-- **The rail's remote box is a context switcher.** It lists `Local`
-  plus one entry per paired remote host. Tapping an entry selects
-  *which context you are working on* — `Local` is this machine's own
-  session model, a host entry is that host's mirrored UI. It never
-  spawns a session.
+- **The rail's remote box is a context switcher.** Top is always the
+  globe → the Remote view (pairing, host cards, settings — the
+  *management* surface). As soon as one remote is paired, a `Local`
+  entry plus one entry per paired remote host appear below it.
+  Tapping an entry selects *which context you are working on*. It
+  never spawns a session.
+- **`Local` means THIS device's own model — not a remote view.** On
+  the desktop it is the desktop's sessions; on the phone it is the
+  phone's on-device PTYs (like a termux). Selecting `Local` detaches
+  the mirror — its backend disconnects (dropping the viewer's
+  viewport claims gracefully) and the state store swaps back to the
+  local one. "Still kinda connected while on Local" is a bug, not a
+  mode.
 - **A selected remote's UI is the whole app.** Its workspaces and
   sessions fill the session panel *as theirs* — no ⇄ badges, no
   special stamps: you are looking at kado's model, exactly like a
@@ -25,7 +33,10 @@ a second local model.
   selected (one full mirror at a time is fine). Independently of
   selection, every paired host keeps a lightweight **attention
   channel** — attention items only — so a remote you are not viewing
-  can still badge its rail entry.
+  can still badge its rail entry. *(Designed, not yet wired: today an
+  unselected host's entry only marks channel health — attention comes
+  from the attached mirror's console snapshot, i.e. the selected
+  remote only.)*
 - **Spawning follows the context.** With a remote selected, creating
   a session creates it *on that remote* through the shared model and
   it appears as a normal session — the `+` action is context-targeted,
@@ -58,7 +69,8 @@ the mirror* (typed input did travel; the "Sessions (n)" picker chose
 between several published authority sessions). What the branch adds:
 bidirectionality (any device can publish and/or mirror), the Local ↔
 remote context switch, pairing via sidecar on the LAN, and the
-attention channel independent of selection. What it removes: the
+attention channel independent of selection (spec above — pending).
+What it removes: the
 ghost-session width hack — explicit pause replaces it.
 
 ## What a "remote" is
@@ -126,7 +138,10 @@ Two hub deployments, same protocol:
   globe toggles the Remote view; below it the host-entry box — `Local`
   plus paired hosts — each a context switch as described above. The
   selected context's entry carries the accent state; entries show
-  health/attention dots fed by the per-host attention channel.
+  health dots (channel state for unselected hosts) and — once the
+  attention channel lands — attention dots for hosts you aren't
+  viewing. Platforms without the selection seam (desktop today)
+  render the entries disabled.
 - **Session panel**: while a remote is selected it shows *that
   remote's* workspaces and sessions — the mirrored model, plain rows
   (no ⇄ stamp inside a mirrored context; the stamp only distinguishes
@@ -144,6 +159,31 @@ Two hub deployments, same protocol:
   meta line and route to that host's backend — visible only where the
   shared model doesn't already *be* the UI (e.g. rows attached to a
   non-selected host).
+
+## Viewport claims — only the visible view pins geometry
+
+A mirrored terminal shares the host's real PTY. Whoever is *watching*
+that session reports their geometry as a **claim**; the PTY's effective
+size is the **minimum over all claimants** — the host's own terminal is
+one claimant like any viewer (`claimOwnerSize`, so a local relayout can
+never fight a remote claim — the "sometimes the smallest wins" flicker).
+
+- `/vm/resizePty` from a client is a **claim tagged with its viewerId**,
+  not a size command (`RemoteBackend.resize`). It only fires while the
+  terminal is visible — xterm's `onResize` is guarded by `isVisible`.
+- Hiding or unmounting the view **drops the claim**
+  (`releasePty` → `/vm/unclaimViewport`) and the host PTY relaxes back
+  to the remaining claimants' size. A device watching *nothing* leaves
+  no claim — nothing pinned.
+- A dead client never unclaims — claims expire with the viewer
+  liveness sweep (~30s), and a closing conn's streams drop their claims
+  immediately (`streamViewers`).
+- **Pause viewport** drops *every* claim this device holds in one call
+  (`/vm/pauseViewport`), so the mirrored UI renders at full local width
+  — the explicit relax, no ghost session needed. Resume re-asserts the
+  still-mounted claims.
+- Remote-spawned PTYs (created via `/vm/openSession`) take the caller's
+  geometry directly — claims don't apply to them.
 
 ## Invariants to not regress
 

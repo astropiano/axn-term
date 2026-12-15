@@ -73,7 +73,11 @@ class HostPtyBackend {
   createSession(id) { return Promise.resolve(this.spawn(id)); }
   createSubshell(id, opts) { return Promise.resolve(this.spawn(id, opts?.command)); }
   write(id, data) { this.procs.get(id)?.stdin.write(typeof data === "string" ? data : Buffer.from(data)); }
-  resize() {}
+  // The authority's applyEffectiveSize lands here — logged so the flow can
+  // assert "a watching viewer shrinks the host PTY, leaving relaxes it".
+  resize(id, cols, rows) {
+    console.log(`[authority] resize ${id} ${cols}x${rows}`);
+  }
   close(id) { const p = this.procs.get(id); if (p) { this.procs.delete(id); p.kill("SIGHUP"); } }
   onOutput(id, cb) {
     let s = this.outputCbs.get(id);
@@ -89,7 +93,7 @@ class HostPtyBackend {
 }
 
 const backend = new HostPtyBackend();
-const WORKSPACE = { id: "ws-flow", name: "mirror flow" };
+const WORKSPACE = { id: "ws-flow", name: "desktop" };
 const published = [];
 const authority = new RemoteAuthority({
   url: `${paired.origin}/remote`,
@@ -99,6 +103,9 @@ const authority = new RemoteAuthority({
   // The sidecar's /remote is a raw-WS ramphastos endpoint — no negotiate.
   webSocketOnly: true,
   meta: { kind: "desktop", window: "flow" },
+  // The host's own geometry — the "owner claim". Without it an unclaimed
+  // PTY has no effective size and 'relax' would never produce a resize.
+  getPtySize: () => ({ cols: 200, rows: 50 }),
   onOpenSession: async ({ name, cwd, workspaceId }) => {
     const id = `flow-open-${Math.random().toString(36).slice(2, 8)}`;
     backend.createSession(id, { cols: 80, rows: 24 });
@@ -133,6 +140,19 @@ published.push({
 authority.reflectPtys(published, [WORKSPACE]);
 
 console.log(`authority ready: ${sessionId} on ${paired.origin} (device ${paired.deviceId})`);
+
+// Claims lifecycle visibility for the flow: every console refresh dumps
+// the claim set so adapter steps can assert "watching claims, leaving
+// drops" with millisecond accuracy instead of TTL guesses.
+let lastClaims = "";
+authority.remoteConsole.subscribe(() => {
+  const snap = authority.remoteConsole.get();
+  const claims = JSON.stringify(snap.claims ?? {});
+  if (claims !== lastClaims) {
+    lastClaims = claims;
+    console.log(`[authority] claims ${claims}`);
+  }
+});
 
 const stop = async () => {
   try { await authority.disconnect(); } catch { /* fine */ }

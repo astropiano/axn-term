@@ -499,6 +499,77 @@ describe('RemoteBackend stream lifecycle', () => {
     await b.disconnect();
   });
 
+  it('resize asserts a viewport claim; releasePty unclaims it — only the visible view pins geometry', async () => {
+    // The contract (docs/remote.md): a viewer's /vm/resizePty is a CLAIM
+    // tagged with its viewerId — the authority takes min over claimants;
+    // hiding the session must drop the claim or the remote PTY stays
+    // pinned at this device's width forever.
+    connectMock.mockReset();
+    const invokes: { path: string; args: unknown[] }[] = [];
+    const session = fakeSession({
+      invoke: vi.fn(async (path: string, args: unknown[]) => {
+        invokes.push({ path, args });
+        return { ok: true };
+      }),
+    });
+    connectMock.mockResolvedValue(session);
+    const b = new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1' });
+    b.onOutput('p1', () => {});
+    await b.createSession('p1', { cols: 80, rows: 24 });
+
+    b.resize('p1', 80, 24);
+    await vi.waitFor(() =>
+      expect(invokes.some((i) => i.path === '/vm/resizePty')).toBe(true),
+    );
+    const claim = invokes.find((i) => i.path === '/vm/resizePty')!;
+    expect(claim.args[0]).toBe('p1');
+    expect(claim.args[1]).toBe(80);
+    expect(claim.args[2]).toBe(24);
+    expect(typeof claim.args[3]).toBe('string'); // viewerId
+
+    b.releasePty('p1'); // tab hidden
+    await vi.waitFor(() =>
+      expect(invokes.some((i) => i.path === '/vm/unclaimViewport')).toBe(true),
+    );
+    const drop = invokes.find((i) => i.path === '/vm/unclaimViewport')!;
+    expect(drop.args[0]).toBe('p1');
+    expect(drop.args[1]).toBe(claim.args[3]); // same viewer
+    await b.disconnect();
+  });
+
+  it('pauseViewport drops every claim of this device in one call', async () => {
+    connectMock.mockReset();
+    const invokes: { path: string; args: unknown[] }[] = [];
+    const session = fakeSession({
+      invoke: vi.fn(async (path: string, args: unknown[]) => {
+        invokes.push({ path, args });
+        return { ok: true };
+      }),
+    });
+    connectMock.mockResolvedValue(session);
+    const b = new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1' });
+    b.onOutput('p1', () => {});
+    await b.createSession('p1', { cols: 80, rows: 24 });
+    b.resize('p1', 80, 24);
+    await vi.waitFor(() =>
+      expect(invokes.some((i) => i.path === '/vm/resizePty')).toBe(true),
+    );
+    const viewer = invokes.find((i) => i.path === '/vm/resizePty')!.args[3];
+
+    b.setViewportPaused?.(true);
+    await vi.waitFor(() =>
+      expect(invokes.some((i) => i.path === '/vm/pauseViewport')).toBe(true),
+    );
+    expect(invokes.find((i) => i.path === '/vm/pauseViewport')!.args).toEqual([viewer]);
+    // While paused, resizes never claim — nothing this device does pins
+    // the remote's geometry.
+    invokes.length = 0;
+    b.resize('p1', 60, 20);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(invokes.some((i) => i.path === '/vm/resizePty')).toBe(false);
+    await b.disconnect();
+  });
+
   it('re-pulls a stream that is idle after the drop as soon as the new session lands', async () => {
     connectMock.mockReset();
     const s2Streams: FakeStream[] = [];

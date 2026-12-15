@@ -243,7 +243,7 @@ function RemoteRailItem({
   const platform = shellPlatform();
   const console_ = platform?.remoteConsole;
   // The remote-context switcher — null = local (docs/remote.md).
-  const selRemote = useSyncExternalStore(
+  const selRemoteRaw = useSyncExternalStore(
     platform?.selectedRemote?.subscribe ?? (() => () => {}),
     platform?.selectedRemote?.get ?? (() => null),
   );
@@ -281,6 +281,12 @@ function RemoteRailItem({
         ? 'connecting'
         : 'idle';
   const devices = pairedDevices(settings).filter((d) => !d.self);
+  // A persisted selection naming a forgotten host resolves to Local —
+  // without this the rail would show no accent at all.
+  const selRemote =
+    selRemoteRaw && devices.some((d) => d.hostId === selRemoteRaw)
+      ? selRemoteRaw
+      : null;
   const globe = (
     <RailItem
       title={remoteLinkPlugin.title}
@@ -306,7 +312,11 @@ function RemoteRailItem({
           <RailHostEntry
             icon={<Monitor className="h-[18px] w-[18px]" aria-hidden />}
             label={t`Local`}
-            onOpen={() => selectRemote(null)}
+            // Platforms without the context seam (desktop today) render
+            // the entries disabled — a tap that does nothing is worse.
+            onOpen={
+              platform?.selectedRemote ? () => selectRemote(null) : undefined
+            }
             selected={selRemote == null}
           />
           {devices.map((d) => {
@@ -329,7 +339,11 @@ function RemoteRailItem({
                 key={d.hostId}
                 icon={<Server className="h-[18px] w-[18px]" aria-hidden />}
                 label={d.name || d.hostId}
-                onOpen={() => selectRemote(d.hostId)}
+                onOpen={
+                  platform?.selectedRemote
+                    ? () => selectRemote(d.hostId)
+                    : undefined
+                }
                 selected={selRemote === d.hostId}
                 dot={
                   down

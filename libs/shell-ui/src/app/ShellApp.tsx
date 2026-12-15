@@ -868,6 +868,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       };
     return null;
   }, [platform.remoteMirroring, platform.remoteMirrorHostId, consoleSnap, channelSnap, selectedSession, remoteBackendFor, remoteConsole, t]);
+  const remoteStatusHost = remoteStatus?.hostLabel ?? t`the remote`;
 
   const activePluginViewRef = useRef(activePluginView);
   // handleSelectSession is declared further down; sandboxRuntime delegates
@@ -1110,10 +1111,13 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         : undefined;
       // In the mirrored context a plain open belongs to the shared model —
       // as does an explicit remote request naming the mirror host. Only a
-      // DIFFERENT host spawns a routed /ws session row.
+      // DIFFERENT host spawns a routed /ws session row. A bare `--remote`
+      // inside a mirror means "the remote" — the selected one, not
+      // roster[0] (that could spawn an invisible session on another host).
       const remoteTarget =
         opts?.remote === true
-          ? pairedDevices(settings).find((d) => !d.self)?.hostId
+          ? (platform.remoteMirrorHostId ??
+            pairedDevices(settings).find((d) => !d.self)?.hostId)
           : typeof opts?.remote === 'string'
             ? opts.remote
             : platform.remoteMirrorHostId;
@@ -3846,29 +3850,49 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
             </div>
           );
         })}
-        {/* No selected session: a waiting mirror covers the content pane
-            with its conn state (the rail stays usable — Settings → Remote
-            is how out), otherwise an empty state with the way forward.
-            Neither is ever a fullscreen block. */}
+        {/* No selected session: an empty state with the way forward. A
+            connecting/unreachable remote is a slim status line under it —
+            the overlay slot is per-remote-session (above), never a wall:
+            the rail stays free so the user can switch to Local. */}
         {!viewPlugin && !selectedSession && (
-          remoteStatus ? (
-            <RemoteStatusView
-              state={remoteStatus.state}
-              hostLabel={remoteStatus.hostLabel}
-              detail={remoteStatus.detail}
-              onRetry={remoteStatus.onRetry}
-              onAction={remoteStatus.onAction}
-              actionLabel={remoteStatus.actionLabel}
+          <div className="flex h-full w-full flex-col items-center justify-center gap-3">
+            <EmptyState
+              icon={<TerminalSquare />}
+              title={sessions.length === 0 ? t`No sessions` : t`No session selected`}
+              description={t`Open a new session with + in the session list, or pick one.`}
             />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center">
-              <EmptyState
-                icon={<TerminalSquare />}
-                title={sessions.length === 0 ? t`No sessions` : t`No session selected`}
-                description={t`Open a new session with + in the session list, or pick one.`}
-              />
-            </div>
-          )
+            {remoteStatus && (
+              <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                <span aria-hidden className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full rounded-full bg-[var(--accent)] opacity-60 motion-safe:animate-ping" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--accent)]" />
+                </span>
+                {remoteStatus.state === 'connecting' || remoteStatus.state === 'waiting'
+                  ? t`Connecting to ${remoteStatusHost}…`
+                  : remoteStatus.state === 'auth' || remoteStatus.state === 'unpaired'
+                    ? t`${remoteStatusHost} needs sign-in`
+                    : t`Cannot reach ${remoteStatusHost} — retrying`}
+                {remoteStatus.onRetry && (
+                  <button
+                    type="button"
+                    onClick={remoteStatus.onRetry}
+                    className="rounded border border-[var(--hairline)] px-2 py-0.5 text-[var(--accent)] hover:bg-[var(--fill-2)]"
+                  >
+                    <Trans>Retry now</Trans>
+                  </button>
+                )}
+                {remoteStatus.onAction && (
+                  <button
+                    type="button"
+                    onClick={remoteStatus.onAction}
+                    className="rounded border border-[var(--hairline)] px-2 py-0.5 text-[var(--accent)] hover:bg-[var(--fill-2)]"
+                  >
+                    {remoteStatus.actionLabel ?? <Trans>Open Remote</Trans>}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         )}
         {keptViews.map((key) => {
           const found = resolveView(key);
