@@ -2,8 +2,10 @@ import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref
 import { Save, Search } from 'lucide-react';
 import { useSettings } from '../SettingsProvider';
 import { monaco, applyAxnMonacoTheme, languageForPath, AXN_MONACO_THEME } from './monacoSetup';
+import { bindEditorClipboard } from './monacoClipboard';
 import { resolvePath, type FileService } from './fileService';
 import { registerViewFocus } from './viewFocus';
+import { shellServices } from '../services';
 import { isMac } from '../platform';
 
 const saveTip = isMac ? 'Save (⌘S / Ctrl+S)' : 'Save (Ctrl+S)';
@@ -153,6 +155,9 @@ export function EditorView({ ref, path, cwd, isVisible, fileService, onDirtyChan
       monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyF,
       () => onGlobalSearchRef.current?.(),
     );
+
+    const services = shellServices();
+    if (services) bindEditorClipboard(editor, services);
 
     fileServiceRef.current
       .readFile(resolvedPath)
