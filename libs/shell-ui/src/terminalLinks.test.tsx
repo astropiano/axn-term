@@ -1,4 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+// @vitest-environment happy-dom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Terminal, type ILink, type ILinkProvider } from '@xterm/xterm';
+import { ShellTerminal } from './ShellTerminal';
+import { SettingsProvider } from './SettingsProvider';
+import { ShellServicesProvider } from './services';
+import { storyBackend, storySessions } from './app/storyMocks';
+import type { ShellSession } from './types';
 import {
   createLookupCache,
   createOsc8LeakGuard,
@@ -8,6 +17,9 @@ import {
   findWrappedUrlThrough,
   type GetLinkLine,
   type LinkLine,
+  lookupLinkPath,
+  pathVariants,
+  wrappedPathCandidates,
   wrappedSelectionCandidates,
 } from './terminalLinks';
 
@@ -646,5 +658,337 @@ describe('createOsc8LinkHandler', () => {
     createOsc8LinkHandler({ open, openFile }).activate(click(), 'file://%zz', range);
     expect(open).not.toHaveBeenCalled();
     expect(openFile).not.toHaveBeenCalled();
+  });
+});
+
+describe('wrappedPathCandidates', () => {
+  const PATH = '/Volumes/M/Git/worktrees/AIACC-891-input-to-config/.plans/AIACC-891-provider-settings-complexity/complexity.md';
+
+  it('joins a path the TUI cut mid-word at the row width (hovering the first row)', () => {
+    const cut = PATH.indexOf('complexity/complexity.md') - 3; // …-provider-settings-comple | xity/complexity.md
+    const rows = [PATH.slice(0, cut), PATH.slice(cut)];
+    const got = wrappedPathCandidates(lines(rows), 0, 0, rows[0].length);
+    expect(got[0].url).toBe(PATH);
+    expect(got[0].segments).toEqual([
+      { line: 0, start: 0, end: rows[0].length },
+      { line: 1, start: 0, end: rows[1].length },
+    ]);
+  });
+
+  it('joins from the continuation row too, and across an indented continuation', () => {
+    const rows = [`  ⎿ Wrote 267 lines to ${PATH.slice(0, 60)}`, `     ${PATH.slice(60)}`];
+    const head = wrappedPathCandidates(lines(rows), 0, rows[0].indexOf('/Volumes'), rows[0].length);
+    expect(head[0].url).toBe(PATH);
+    const tail = wrappedPathCandidates(lines(rows), 1, 5, rows[1].length);
+    expect(tail[0].url).toBe(PATH);
+    expect(tail[0].segments[0].line).toBe(0);
+  });
+
+  it('chains three rows, longest join first', () => {
+    const a = PATH.slice(0, 30);
+    const b = PATH.slice(30, 70);
+    const c = PATH.slice(70);
+    const got = wrappedPathCandidates(lines([a, b, c]), 1, 0, b.length);
+    expect(got[0].url).toBe(PATH);
+    expect(got.map((g) => g.url.length)).toEqual([...got.map((g) => g.url.length)].sort((x, y) => y - x));
+  });
+
+  it('offers nothing for a token that does not touch a row edge or a path with no slash', () => {
+    expect(wrappedPathCandidates(lines(['see /a/b.md for details', 'next row']), 0, 4, 12)).toEqual([]);
+    expect(wrappedPathCandidates(lines(['plainword', 'continued']), 0, 0, 9)).toEqual([]);
+  });
+
+  it('does not run across a row that starts a new sentence once the token ended before the edge', () => {
+    // token ends before the right edge of its row (trailing prose follows) → no forward join
+    expect(wrappedPathCandidates(lines(['open /a/b.md now', 'x/y.md']), 0, 5, 11)).toEqual([]);
+  });
+});
+
+describe('path tokens', () => {
+  it('strips backticks and bold markers around a path', () => {
+    expect(extractLinkTokens('see `libs/x.ts` and **docs/y.md** now').map((t) => t.token)).toEqual([
+      'see', 'libs/x.ts', 'and', 'docs/y.md', 'now',
+    ]);
+  });
+
+  it('keeps the dot that starts a path, and drops an ellipsis or a stray dot', () => {
+    const toks = (line: string) => extractLinkTokens(line).map((t) => t.token);
+    expect(toks('see ./libs/x.ts and ../y/z.md')).toEqual(['see', './libs/x.ts', 'and', '../y/z.md']);
+    expect(toks('in .plans/a.md and .github/x.yml')).toEqual(['in', '.plans/a.md', 'and', '.github/x.yml']);
+    expect(toks('edit (.gitignore) now')).toEqual(['edit', '.gitignore', 'now']);
+    expect(toks('wait... then')).toEqual(['wait', 'then']);
+    expect(toks('...text')).toEqual(['text']);
+    expect(toks('. and ..')).toEqual(['and']);
+    // the column is that of the kept dot
+    expect(extractLinkTokens('x ./a/b')[1].start).toBe(2);
+  });
+
+  it('offers the name without an editor position or a git diff side, as written first', () => {
+    expect(pathVariants('src/a.ts')).toEqual(['src/a.ts']);
+    expect(pathVariants('src/a.ts:42')).toEqual(['src/a.ts:42', 'src/a.ts']);
+    expect(pathVariants('src/a.ts:42:7')).toEqual(['src/a.ts:42:7', 'src/a.ts']);
+    expect(pathVariants('src/a.ts:42-50')).toEqual(['src/a.ts:42-50', 'src/a.ts']);
+    expect(pathVariants('src/a.ts#L10-L20')).toEqual(['src/a.ts#L10-L20', 'src/a.ts']);
+    expect(pathVariants('src/a.ts(42)')).toEqual(['src/a.ts(42)', 'src/a.ts']);
+    expect(pathVariants('a/libs/x.ts')).toEqual(['a/libs/x.ts', 'libs/x.ts']);
+    expect(pathVariants('b/libs/x.ts:3')).toEqual(['b/libs/x.ts:3', 'b/libs/x.ts', 'libs/x.ts:3', 'libs/x.ts']);
+    // an absolute path is never a diff side; a plain `a/b` dir name is left alone
+    expect(pathVariants('/a/libs/x.ts')).toEqual(['/a/libs/x.ts']);
+    expect(pathVariants('a/b')).toEqual(['a/b']);
+  });
+});
+
+describe('lookupLinkPath', () => {
+  const R1 = { path: '/r1', name: 'r1' };
+  const R2 = { path: '/r2', name: 'r2' };
+  const lookup = (token: string, own: string[], inFolders: Record<string, string[]>, folders = [R1, R2]) =>
+    lookupLinkPath(
+      token,
+      async (p) => (own.includes(p) ? p : null),
+      folders,
+      async (f, p) => (inFolders[f.path]?.includes(p) ? `${f.path}/${p}` : null),
+    );
+
+  it('prefers the session over any related folder', async () => {
+    expect(await lookup('a.md', ['a.md'], { '/r1': ['a.md'] })).toEqual({ kind: 'found', stat: 'a.md' });
+  });
+
+  it('finds a file only a related folder holds, and says which', async () => {
+    expect(await lookup('a.md', [], { '/r2': ['a.md'] })).toEqual({ kind: 'found', stat: '/r2/a.md', via: R2 });
+  });
+
+  it('is ambiguous when several related folders hold it', async () => {
+    expect(await lookup('a.md', [], { '/r1': ['a.md'], '/r2': ['a.md'] })).toEqual({
+      kind: 'ambiguous',
+      hits: [
+        { folder: R1, stat: '/r1/a.md' },
+        { folder: R2, stat: '/r2/a.md' },
+      ],
+    });
+  });
+
+  it('never searches related folders for an absolute or home path', async () => {
+    expect(await lookup('/a.md', [], { '/r1': ['/a.md'] })).toBeNull();
+    expect(await lookup('~/a.md', [], { '/r1': ['~/a.md'] })).toBeNull();
+  });
+
+  it('tries the variants: an editor position is dropped, session first for each', async () => {
+    expect(await lookup('a.ts:42', ['a.ts'], {})).toEqual({ kind: 'found', stat: 'a.ts' });
+    expect(await lookup('a.ts:42', [], { '/r1': ['a.ts'] })).toEqual({ kind: 'found', stat: '/r1/a.ts', via: R1 });
+  });
+
+  it('finds nothing when no folder has it, or there are no related folders', async () => {
+    expect(await lookup('nope.md', [], { '/r1': ['a.md'] })).toBeNull();
+    expect(await lookup('a.md', [], {}, [])).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The link provider itself (real xterm + ShellTerminal). Every helper above has
+// unit tests; this is where a missing call shows up — e.g. the provider joined
+// wrapped URLs but never wrapped file paths, so none of that was ever linked.
+// ---------------------------------------------------------------------------
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+describe('terminal link provider: file paths', () => {
+  const CWD = '/proj';
+  const openDirectory = vi.fn();
+  const revealPath = vi.fn();
+  const services = { copyText: () => Promise.resolve(), openExternal: vi.fn(), openDirectory, revealPath };
+  const fileReader = () => undefined;
+  const providers: Array<{ term: Terminal; provider: ILinkProvider }> = [];
+  let root: Root | undefined;
+  let container: HTMLDivElement | undefined;
+
+  beforeEach(() => {
+    vi.spyOn(Terminal.prototype, 'registerLinkProvider').mockImplementation(function (this: Terminal, provider: ILinkProvider) {
+      providers.push({ term: this, provider });
+      return { dispose: () => {} };
+    });
+  });
+  afterEach(async () => {
+    await act(async () => root?.unmount());
+    root = undefined;
+    container?.remove();
+    providers.length = 0;
+    vi.restoreAllMocks();
+    openDirectory.mockReset();
+    revealPath.mockReset();
+  });
+
+  /** `existing`: absolute paths that exist as files; `dirs`: as directories. Relative paths resolve against the cwd the terminal asks with. */
+  async function render(opts: {
+    rows: string[];
+    existing?: string[];
+    dirs?: string[];
+    session?: Partial<ShellSession>;
+    onBrowserRequest?: (sessionId: string, path: string) => void;
+  }) {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    const files = new Set(opts.existing ?? []);
+    const dirs = new Set(opts.dirs ?? []);
+    const backend = {
+      ...storyBackend,
+      statPath: async (_s: string, cwd: string, path: string) => {
+        const abs = path.startsWith('/') ? path : `${cwd.replace(/\/$/, '')}/${path}`.replace(/\/\.\//g, '/');
+        if (files.has(abs)) return { path: abs, isFile: true, isDir: false };
+        if (dirs.has(abs)) return { path: abs, isFile: false, isDir: true };
+        return null;
+      },
+    };
+    await act(async () =>
+      root!.render(
+        <SettingsProvider>
+          <ShellServicesProvider services={services} fileReader={fileReader}>
+            <ShellTerminal
+              session={{ ...storySessions[0], cwd: CWD, ...opts.session }}
+              backend={backend}
+              isVisible
+              onBrowserRequest={opts.onBrowserRequest}
+            />
+          </ShellServicesProvider>
+        </SettingsProvider>,
+      ),
+    );
+    const { term, provider } = providers[providers.length - 1];
+    await new Promise<void>((resolve) => term.write(`${opts.rows.join('\r\n')}\r\n`, resolve));
+    const first = term.buffer.active.cursorY - opts.rows.length + 1;
+    const linksOf = (rowNo = 1) =>
+      new Promise<ILink[]>((resolve) => provider.provideLinks(first + rowNo - 1, (links) => resolve(links ?? [])));
+    return { linksOf };
+  }
+
+  async function hover(link: ILink) {
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        link.hover?.(new MouseEvent('mousemove', { clientX: 10, clientY: 10 }), link.text);
+        vi.advanceTimersByTime(600);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+  const buttons = () => [...document.querySelectorAll('button')].map((b) => b.textContent?.trim());
+
+  describe('wrapped across rows', () => {
+    const LONG = '/Volumes/M/Git/worktrees/AIACC-891-input-to-config/.plans/AIACC-891-provider-settings-complexity/complexity.md';
+    const CUT = LONG.indexOf('complexity/complexity.md') - 3;
+    const rows = ['❯ ' + LONG.slice(0, CUT), LONG.slice(CUT)];
+
+    it.each([1, 2])('links a hard-wrapped absolute path from row %i across both rows', async (rowNo) => {
+      const { linksOf } = await render({ rows, existing: [LONG] });
+      const link = (await linksOf(rowNo)).find((l) => l.text === LONG);
+      expect(link).toBeDefined();
+      expect(link!.range.start.y).toBeLessThan(link!.range.end.y);
+      expect(link!.hover).toBeTypeOf('function');
+    });
+
+    it('does not link a join that does not exist', async () => {
+      const { linksOf } = await render({ rows, existing: [] });
+      expect((await linksOf(1)).find((l) => l.text === LONG)).toBeUndefined();
+    });
+  });
+
+  describe('written the way agents write them', () => {
+    it.each([
+      ['an editor position', 'see libs/x.ts:42:7 for it', 'libs/x.ts:42:7'],
+      ['backticks', 'see `libs/x.ts` for it', 'libs/x.ts'],
+      ['a git diff side', 'diff a/libs/x.ts b/libs/y.ts', 'a/libs/x.ts'],
+      ['a closing paren and a question mark', 'is it (libs/x.ts)? ok', 'libs/x.ts'],
+    ])('links a path with %s', async (_name, line, text) => {
+      const { linksOf } = await render({ rows: [line], existing: [`${CWD}/libs/x.ts`] });
+      expect((await linksOf()).map((l) => l.text)).toContain(text);
+    });
+  });
+
+  describe('related folders', () => {
+    const related = (...paths: string[]): Partial<ShellSession> => ({
+      relatedFolders: paths,
+      relatedFolderInfo: Object.fromEntries(paths.map((p) => [p, { exists: true }])),
+    });
+
+    it('looks a relative path up in the related folders when the session does not have it', async () => {
+      const { linksOf } = await render({
+        rows: ['wrote .plans/c.md now'],
+        existing: ['/other/wt/.plans/c.md'],
+        session: related('/other/wt', '/third'),
+      });
+      const link = (await linksOf()).find((l) => l.text === '.plans/c.md');
+      expect(link).toBeDefined();
+      await hover(link!);
+      expect(document.body.textContent).toContain('In related folder');
+      expect(document.body.textContent).toContain('/other/wt');
+      expect(buttons()).toContain('Copy Path');
+    });
+
+    it('prefers the session itself, with no related-folder note', async () => {
+      const { linksOf } = await render({
+        rows: ['wrote .plans/c.md now'],
+        existing: [`${CWD}/.plans/c.md`, '/other/wt/.plans/c.md'],
+        session: related('/other/wt'),
+      });
+      await hover((await linksOf()).find((l) => l.text === '.plans/c.md')!);
+      expect(document.body.textContent).not.toContain('In related folder');
+    });
+
+    it('says it bluntly when several related folders hold the file, and offers no actions', async () => {
+      const { linksOf } = await render({
+        rows: ['wrote .plans/c.md now'],
+        existing: ['/a/.plans/c.md', '/b/.plans/c.md'],
+        session: related('/a', '/b'),
+      });
+      const link = (await linksOf()).find((l) => l.text === '.plans/c.md');
+      expect(link).toBeDefined();
+      await hover(link!);
+      const alert = document.querySelector('[role="alert"]');
+      expect(alert?.textContent).toContain('2 related folders');
+      expect(alert?.textContent).toContain('/a/.plans/c.md');
+      expect(alert?.textContent).toContain('/b/.plans/c.md');
+      expect(buttons()).not.toContain('Copy Path');
+      expect(buttons()).not.toContain('Edit');
+    });
+
+    it('notes the remote host on a remote session', async () => {
+      const { linksOf } = await render({
+        rows: ['wrote .plans/c.md now'],
+        existing: ['/other/wt/.plans/c.md'],
+        session: { ...related('/other/wt'), remote: { hostId: 'h1', name: 'build-box' } } as Partial<ShellSession>,
+      });
+      await hover((await linksOf()).find((l) => l.text === '.plans/c.md')!);
+      expect(document.body.textContent).toContain('remote host');
+      expect(document.body.textContent).toContain('build-box');
+    });
+
+    it('does not look an absolute path up in the related folders', async () => {
+      const { linksOf } = await render({
+        rows: ['see /x/y.md now'],
+        existing: ['/other/wt/x/y.md'],
+        session: related('/other/wt'),
+      });
+      expect((await linksOf()).find((l) => l.text === '/x/y.md')).toBeUndefined();
+    });
+  });
+
+  describe('Open and Reveal on a folder', () => {
+    it('"Open" opens the app browser tab, "Reveal" is what reaches the file manager', async () => {
+      const onBrowserRequest = vi.fn();
+      const { linksOf } = await render({
+        rows: ['look in /w/docs now'],
+        dirs: ['/w/docs'],
+        onBrowserRequest,
+      });
+      await hover((await linksOf()).find((l) => l.text === '/w/docs')!);
+      // two separate rows: the file manager is "Reveal", never "Open"
+      expect(buttons().some((t) => /^Reveal in /.test(t ?? ''))).toBe(true);
+      const open = [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Open')!;
+      await act(async () => open.click());
+      expect(onBrowserRequest).toHaveBeenCalledWith(storySessions[0].id, '/w/docs');
+      expect(openDirectory).not.toHaveBeenCalled();
+      expect(revealPath).not.toHaveBeenCalled();
+    });
   });
 });
