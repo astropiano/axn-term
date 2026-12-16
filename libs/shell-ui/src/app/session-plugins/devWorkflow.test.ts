@@ -2921,3 +2921,149 @@ describe('evals + autopilot', () => {
     expect(binding(h).autopilot).toBeUndefined();
   });
 });
+
+describe('autonomy hardening — loop guard, ambiguity, watchdog, restart', () => {
+  const gitExec = async (c: string) => (c.includes('rev-parse') ? '/repo\n' : '');
+  const stateOf = (h: Harness) => (h.stateStore['dev-workflow'] as BindingState).state;
+  const checksOf = (h: Harness) => (h.stateStore['dev-workflow'] as BindingState).checks ?? {};
+
+  it('stops a var-gated ping-pong as a cycle, with a warning', async () => {
+    const h = makeCtx({
+      session: makeSession({ id: 's-l1' }),
+      execImpl: gitExec,
+      settings: {
+        workflows: {
+          loop: {
+            states: ['a', 'b'],
+            start: 'a',
+            transitions: {
+              a: [{ to: 'b', when: { var: 'x' } }],
+              b: [{ to: 'a', when: { var: 'y' } }],
+            },
+          },
+        },
+      },
+    });
+    await wf('start').run?.(h.ctx, 'loop', 'x');
+    await wf('set').run?.(h.ctx, 'x 1', 'x');
+    await vi.waitFor(() => expect(stateOf(h)).toBe('b'));
+    // setting y flips to a, whose x-gate flips back — the trail catches it
+    await wf('set').run?.(h.ctx, 'y 1', 'x');
+    await vi.waitFor(() =>
+      expect(
+        h.attention.some((a) =>
+          String((a as { message?: string })?.message).includes('stopped auto-advancing'),
+        ),
+      ).toBe(true),
+    );
+    expect(['a', 'b']).toContain(stateOf(h));
+  });
+
+  it('runs a >12-move linear pipeline without tripping the guard', async () => {
+    const states = Array.from({ length: 15 }, (_, i) => `s${i + 1}`);
+    const transitions: Record<string, unknown[]> = {};
+    for (let i = 0; i < 14; i++) {
+      transitions[`s${i + 1}`] = [{ to: `s${i + 2}`, when: { check: `c${i + 1}` } }];
+    }
+    const h = makeCtx({
+      session: makeSession({ id: 's-l2' }),
+      execImpl: gitExec,
+      settings: { workflows: { long: { states, transitions } } },
+    });
+    await wf('start').run?.(h.ctx, 'long', 'x');
+    for (let i = 1; i <= 14; i++) {
+      devWorkflowPlugin.onOutput?.(h.ctx, `axn-workflow-check[${TOKEN}]: c${i} 0\n`);
+      await vi.waitFor(() => expect(stateOf(h)).toBe(`s${i + 1}`));
+    }
+    expect(stateOf(h)).toBe('s15');
+    expect(h.attention.filter((a) => (a as { level?: string })?.level === 'warning')).toHaveLength(0);
+  });
+
+  it('holds on two satisfied when: edges instead of picking one', async () => {
+    const h = makeCtx({
+      session: makeSession({ id: 's-l3' }),
+      execImpl: gitExec,
+      settings: {
+        workflows: {
+          amb: {
+            states: ['qa', 'done', 'fix'],
+            start: 'qa',
+            transitions: {
+              qa: [
+                { to: 'done', when: { check: 'lint' } },
+                { to: 'fix', when: { check: 'lint' } },
+              ],
+            },
+          },
+        },
+      },
+    });
+    await wf('start').run?.(h.ctx, 'amb', 'x');
+    devWorkflowPlugin.onOutput?.(h.ctx, `axn-workflow-check[${TOKEN}]: lint 0\n`);
+    await vi.waitFor(() =>
+      expect(
+        h.attention.some((a) =>
+          String((a as { message?: string })?.message).includes('are satisfied'),
+        ),
+      ).toBe(true),
+    );
+    expect(stateOf(h)).toBe('qa');
+  });
+
+  it('watchdogs an agent action: timeout -> failed -> on-fail', async () => {
+    const h = makeCtx({
+      session: makeSession({ id: 's-l4' }),
+      execImpl: gitExec,
+      settings: {
+        workflows: {
+          watch: {
+            states: ['work', 'done'],
+            start: 'work',
+            steps: {
+              work: {
+                build: {
+                  agent: { cli: 'devin' },
+                  prompt: 'do the thing',
+                  'run-in': 'sub-shell',
+                  timeout: 1,
+                  'on-fail': 'done',
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    await wf('start').run?.(h.ctx, 'watch', 'x');
+    await wf('run').run?.(h.ctx, 'build', 'x');
+    // launch records a running check for the agent; the timeout fails it
+    await vi.waitFor(() => expect(checksOf(h)['work:build']?.status).toBe('running'));
+    await vi.waitFor(() => expect(stateOf(h)).toBe('done'), { timeout: 4000 });
+    expect(checksOf(h)['work:build']).toMatchObject({ status: 'failed' });
+  });
+
+  it('re-arms a persisted running check after restart and fails it on expiry', async () => {
+    const h = makeCtx({
+      session: makeSession({ id: 's-l5' }),
+      execImpl: gitExec,
+      settings: {
+        workflows: {
+          pipe: {
+            states: ['qa', 'done'],
+            start: 'qa',
+            steps: { qa: { lint: { command: 'make lint', 'run-in': 'headless', timeout: 60 } } },
+          },
+        },
+      },
+    });
+    await wf('start').run?.(h.ctx, 'pipe', 'x');
+    // simulate the app restarted while the check was running 2 min ago
+    h.ctx.updatePluginState({
+      checks: { 'qa:lint': { status: 'running', at: Date.now() - 120_000 } },
+    });
+    devWorkflowPlugin.onSessionOpen?.(h.ctx);
+    await vi.waitFor(() =>
+      expect(checksOf(h)['qa:lint']).toMatchObject({ status: 'failed' }),
+    );
+  });
+});

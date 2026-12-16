@@ -157,22 +157,25 @@ export interface WorkflowAction {
    */
   command?: string;
   /**
-   * Command actions only: re-run automatically when the check lands
-   * `failed` — `retry: 2` = up to 3 launches total. The relaunch goes
-   * through the same eligibility rules as the Run button, so a `shell`
-   * retry waits for a free prompt (or does not fire).
+   * Re-run automatically when the action lands `failed` — `retry: 2` =
+   * up to 3 launches total (command checks and the agent watchdog
+   * alike). The relaunch goes through the same eligibility rules as the
+   * Run button, so a `shell` retry waits for a free prompt (or does not
+   * fire).
    */
   retry?: number;
   /**
-   * Command actions only: seconds the check may stay `running` before it
-   * is recorded `failed` (the process itself is not killed). Retried and
-   * `on-fail`-routed like any other failure.
+   * Seconds the action may stay unsettled before it is recorded `failed`
+   * (the process itself is not killed): a command check's `running`
+   * window, or — for agent/prompt actions — the launch-to-settle window
+   * the watchdog arms. Retried and `on-fail`-routed like any other
+   * failure.
    */
   timeout?: number;
   /**
-   * Command actions only: state to move to when the check ends `failed`
-   * after retries — the declarative way to route failures. The move is an
-   * auto-advance: not gated by `transitions`, counted by the loop cap.
+   * State to move to when the action ends `failed` after retries — the
+   * declarative way to route failures. The move is an auto-advance: not
+   * gated by `transitions`, counted by the loop guard.
    */
   onFail?: string;
   /**
@@ -320,6 +323,13 @@ export interface WorkflowDef {
    * plugin; the button is hidden while it is off.
    */
   worktree?: boolean;
+  /**
+   * Backstop for consecutive auto-advances (default 40) — bounds even a
+   * non-repeating wander through `when:`/`on-fail` moves. Repeating
+   * cycles are caught earlier by the trail guard; this is for genuinely
+   * long pipelines. Cleared by any manual move.
+   */
+  maxAutoMoves?: number;
   /** Optional workflow-card content. Unlisted sections use the default card. */
   card?: WorkflowCardField[];
   /** Runnable actions per state — several named actions may share one state. */
@@ -744,6 +754,10 @@ export function parseWorkflows(settings: unknown): WorkflowDef[] {
       transitions: Object.keys(transitions).length > 0 ? transitions : undefined,
       clone: w.clone === 'session' ? 'session' : undefined,
       worktree: w.worktree === true ? true : undefined,
+      maxAutoMoves:
+        typeof w.maxAutoMoves === 'number' && w.maxAutoMoves > 0
+          ? Math.floor(w.maxAutoMoves)
+          : undefined,
       card: card && card.length > 0 ? card : undefined,
       tickets: parseWorkflowTickets(w.tickets, states),
       steps,
@@ -1267,7 +1281,7 @@ function clearBinding(ctx: Ctx): void {
   unmirrorInstance(ctx);
   lastRunKey.delete(ctx.session.id);
   autoMoving.delete(ctx.session.id);
-  autoMoveCount.delete(ctx.session.id);
+  autoMoveTrail.delete(ctx.session.id);
   clearCheckTimers(ctx.session.id);
 }
 
@@ -1980,6 +1994,26 @@ async function runAction(
   }
 }
 
+/**
+ * Launch an action and give it a check channel: a non-command action
+ * (agent/prompt — nothing reports its exit) gets a `running` record on a
+ * successful launch, so `timeout` watches it like a command check —
+ * settling is the session moving on, expiry routes through
+ * retry/`on-fail`/`when: {status: failed}` like any other failure.
+ */
+async function launchAction(
+  ctx: Ctx,
+  def: WorkflowDef,
+  state: string,
+  action: WorkflowAction,
+): Promise<boolean> {
+  const ok = await runAction(ctx, def, state, action);
+  if (ok && !action.command) {
+    recordCheck(ctx, def, state, action.name, { status: 'running', at: Date.now() });
+  }
+  return ok;
+}
+
 /** Resolve an action of `state` by name; `undefined` arg picks the sole action. */
 function findAction(
   def: WorkflowDef,
@@ -2112,30 +2146,52 @@ function gateBlock(
 /** Sessions with an auto-advance move in flight — re-entrancy guard. */
 const autoMoving = new Set<string>();
 /**
- * Consecutive auto-advances per session — the loop guard. A misconfigured
- * pair of var-gated edges (`a → b when x`, `b → a when y`) would otherwise
- * ping-pong forever. Reset by any non-auto transition.
+ * Auto-advance trail per session — the loop guard. Every auto move
+ * appends its target; any non-auto move clears it. Two guards:
+ *  - cycle: the trail's tail repeating one segment 3+ times back-to-back
+ *    (`a → b → a → b → a → b` is a ping-pong, not progress) — catches
+ *    loops of any length without bounding linear pipelines;
+ *  - backstop: the trail exceeding the workflow's `maxAutoMoves`
+ *    (default 40) — bounds even a non-repeating wander.
  */
-const autoMoveCount = new Map<string, number>();
-const AUTO_MOVE_CAP = 12;
+const autoMoveTrail = new Map<string, string[]>();
+const AUTO_MOVE_CAP_DEFAULT = 40;
+const CYCLE_REPEAT_MIN = 3;
+
+/** Whether the trail's tail is `CYCLE_REPEAT_MIN` consecutive repeats of one segment. */
+function trailCycles(trail: string[]): boolean {
+  for (let len = 1; len * CYCLE_REPEAT_MIN <= trail.length; len++) {
+    const seg = trail.slice(trail.length - len).join(' ');
+    let repeats = 1;
+    for (let i = trail.length - 2 * len; i >= 0 && repeats < CYCLE_REPEAT_MIN; i -= len) {
+      if (trail.slice(i, i + len).join(' ') !== seg) break;
+      repeats++;
+    }
+    if (repeats >= CYCLE_REPEAT_MIN) return true;
+  }
+  return false;
+}
 
 /**
  * A self-driving move (`when:` edge or `on-fail` route) to `to` — not
- * gated by `transitions`, counted by the loop cap. `reason` goes to the
- * log so auto-advances stay explainable.
+ * gated by `transitions`, watched by the trail guards. `reason` goes to
+ * the log so auto-advances stay explainable.
  */
 function autoMoveTo(ctx: Ctx, def: WorkflowDef, to: string, reason: string): void {
-  const count = (autoMoveCount.get(ctx.session.id) ?? 0) + 1;
-  if (count > AUTO_MOVE_CAP) {
-    autoMoveCount.delete(ctx.session.id);
+  const trail = [...(autoMoveTrail.get(ctx.session.id) ?? []), to];
+  const cap = def.maxAutoMoves ?? AUTO_MOVE_CAP_DEFAULT;
+  const cyclic = trailCycles(trail);
+  if (cyclic || trail.length > cap) {
+    autoMoveTrail.delete(ctx.session.id);
+    const why = cyclic ? 'a repeating cycle' : `over ${cap} consecutive auto-moves`;
     ctx.setAttention({
       level: 'warning',
-      message: `'${def.id}' auto-advanced ${AUTO_MOVE_CAP} times without a manual move — check its transitions for a loop`,
+      message: `'${def.id}' stopped auto-advancing — ${why} suggests a transitions loop`,
     });
     axnLog('warn', 'dev-workflow', `${ctx.session.id}: auto-advance loop suspected in '${def.id}'`);
     return;
   }
-  autoMoveCount.set(ctx.session.id, count);
+  autoMoveTrail.set(ctx.session.id, trail);
   autoMoving.add(ctx.session.id);
   axnLog('info', 'dev-workflow', `${ctx.session.id}: ${def.id} → ${to} (auto: ${reason})`);
   void transitionTo(ctx, def, to, { auto: true }).then((res) => {
@@ -2149,23 +2205,38 @@ function autoMoveTo(ctx: Ctx, def: WorkflowDef, to: string, reason: string): voi
 }
 
 /**
- * Evaluate the current state's `when:` edges; move to the first satisfied
- * one. Called after a check lands, after a var changes, and on every state
- * entry — the self-driving part of the pipeline: edges without `when`
- * never fire on their own.
+ * Evaluate the current state's `when:` edges; move to the satisfied one.
+ * Called after a check lands, after a var or eval changes, and on every
+ * state entry — the self-driving part of the pipeline: edges without
+ * `when` never fire on their own. More than one satisfied edge is
+ * ambiguous — the pipeline holds and flags the session rather than
+ * picking by declaration order (same rule as autopilot).
  */
 function evaluateGates(ctx: Ctx, def: WorkflowDef): void {
   const bound = bindingOf(ctx);
   if (bound.workflow !== def.id || !bound.state) return;
   if (autoMoving.has(ctx.session.id)) return;
   const evalCtx = { checks: bound.checks, vars: bound.vars, evals: bound.evals };
-  const edge = (def.transitions?.[bound.state] ?? []).find(
+  const open = (def.transitions?.[bound.state] ?? []).filter(
     (e) =>
       e.when &&
       e.to !== bound.state &&
       def.states.includes(e.to) &&
       conditionMet(e.when, bound.state!, evalCtx),
   );
+  if (open.length > 1) {
+    ctx.setAttention({
+      level: 'warning',
+      message: `'${def.id}': ${open.length} transitions out of '${bound.state}' are satisfied — pick one`,
+    });
+    axnLog(
+      'warn',
+      'dev-workflow',
+      `${ctx.session.id}: ambiguous auto-advance in '${def.id}' at '${bound.state}' → ${open.map((e) => e.to).join(', ')}`,
+    );
+    return;
+  }
+  const edge = open[0];
   if (edge) autoMoveTo(ctx, def, edge.to, conditionText(edge.when!));
 }
 
@@ -2198,12 +2269,21 @@ function clearCheckTimers(sessionId: string, statePrefix = ''): void {
  * Arm the action's `timeout` on a `running` check. On expiry the check is
  * recorded `failed` — the process is not killed, only the bookkeeping
  * stops waiting (retry/on-fail/`when: {status: failed}` then apply).
+ * `remaining` shortens the window — a check re-armed after an app restart
+ * counts the time it already spent `running` (from `check.at`).
  */
-function armCheckTimeout(ctx: Ctx, def: WorkflowDef, state: string, name: string): void {
+function armCheckTimeout(
+  ctx: Ctx,
+  def: WorkflowDef,
+  state: string,
+  name: string,
+  remaining?: number,
+): void {
   const action = findAction(def, state, name);
-  const secs = action?.timeout;
-  if (!secs) return;
+  const secs = remaining ?? action?.timeout;
+  if (!secs || secs <= 0) return;
   const key = checkTimerKey(ctx.session.id, state, name);
+  dropCheckTimer(key);
   checkTimers.set(
     key,
     setTimeout(() => {
@@ -2214,7 +2294,7 @@ function armCheckTimeout(ctx: Ctx, def: WorkflowDef, state: string, name: string
         status: 'failed',
         at: Date.now(),
         attempts: cur.attempts,
-        message: `timed out after ${secs}s`,
+        message: `timed out after ${action?.timeout ?? secs}s`,
       });
     }, secs * 1000),
   );
@@ -2240,13 +2320,13 @@ async function afterCheck(
   if (check.status === 'failed' && bindingOf(ctx).state === state) {
     const action = findAction(def, state, name);
     const attempts = check.attempts ?? 1;
-    if (action?.command && attempts <= (action.retry ?? 0)) {
+    if (action && (action.command || action.agent) && attempts <= (action.retry ?? 0)) {
       recordCheck(ctx, def, state, name, {
         status: 'running',
         at: Date.now(),
         attempts: attempts + 1,
       });
-      if (!(await runAction(ctx, def, state, action))) {
+      if (!(await launchAction(ctx, def, state, action))) {
         recordCheck(ctx, def, state, name, {
           status: 'failed',
           at: Date.now(),
@@ -2336,7 +2416,7 @@ async function transitionTo(
     if (blocked) {
       return { error: `transition '${from}' → '${target}' ${blocked}` };
     }
-    autoMoveCount.delete(ctx.session.id);
+    autoMoveTrail.delete(ctx.session.id);
   }
   const now = Date.now();
   const existing = (await readRecord(ctx, def)).record;
@@ -2404,6 +2484,7 @@ async function reconcile(ctx: Ctx): Promise<void> {
         ctx.setAttention({ level: 'warning', message: `'${def.id}' file holds unknown state '${record.state}'` });
       }
     }
+    rearmRuntime(ctx, def);
     return;
   }
   // Unbound: adopt a state file that names a defined workflow.
@@ -2415,6 +2496,57 @@ async function reconcile(ctx: Ctx): Promise<void> {
       return;
     }
   }
+}
+
+/**
+ * Re-arm in-memory runtime state a (re)bound session had before an app
+ * restart — timers and in-flight flags don't survive it, the binding
+ * does. A `running` check's `timeout` re-arms for its remaining window
+ * (elapsed counted from `check.at`; expired checks fail now); an agent
+ * action the autopilot marked `launched` without a check record gets a
+ * `running` record so its watchdog supervises it again (expiry →
+ * retry relaunches it). Then gates and a resumed autopilot get their say.
+ */
+function rearmRuntime(ctx: Ctx, def: WorkflowDef): void {
+  const bound = bindingOf(ctx);
+  if (bound.workflow !== def.id || !bound.state) return;
+  const now = Date.now();
+  for (const [key, check] of Object.entries(bound.checks ?? {})) {
+    if (check.status !== 'running') continue;
+    const colon = key.indexOf(':');
+    const action = findAction(def, key.slice(0, colon), key.slice(colon + 1));
+    const timeout = action?.timeout;
+    if (!timeout) continue;
+    const elapsed = (now - check.at) / 1000;
+    if (elapsed >= timeout) {
+      recordCheck(ctx, def, key.slice(0, colon), key.slice(colon + 1), {
+        status: 'failed',
+        at: now,
+        attempts: check.attempts,
+        message: `timed out after ${timeout}s`,
+      });
+    } else {
+      armCheckTimeout(ctx, def, key.slice(0, colon), key.slice(colon + 1), timeout - elapsed);
+    }
+  }
+  if (bound.autopilot) {
+    for (const name of bound.autopilot.launched ?? []) {
+      const action = findAction(def, bound.state, name);
+      if (
+        action &&
+        !action.command &&
+        bound.checks?.[checkKey(bound.state, name)] === undefined
+      ) {
+        recordCheck(ctx, def, bound.state, name, {
+          status: 'running',
+          at: now,
+          message: 'resumed after restart',
+        });
+      }
+    }
+    maybeAutopilot(ctx, def);
+  }
+  evaluateGates(ctx, def);
 }
 
 const reconcileTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -2518,7 +2650,7 @@ async function markerRun(ctx: Ctx, def: WorkflowDef, name: string): Promise<void
     axnLog('warn', 'dev-workflow', `run marker '${name}' refused: ${info.tip}`);
     return;
   }
-  await runAction(ctx, def, bound.state, action);
+  await launchAction(ctx, def, bound.state, action);
 }
 
 /**
@@ -2781,9 +2913,21 @@ function maybeAutopilot(ctx: Ctx, def: WorkflowDef): void {
       autopilot: { ...ap, launched: [...launched, ...unlaunched.map((a) => a.name)] },
     });
     for (const a of unlaunched) {
-      void runAction(ctx, def, state, a).catch((e) =>
-        axnLog('warn', 'dev-workflow', `autopilot run '${a.name}' failed: ${String(e)}`),
-      );
+      // A refused/failed launch is a failure, not a pending wait — record
+      // it so the failed-check branch (retry/on-fail/stop) sees it.
+      void launchAction(ctx, def, state, a)
+        .then((ok) => {
+          if (!ok) {
+            recordCheck(ctx, def, state, a.name, {
+              status: 'failed',
+              at: Date.now(),
+              message: 'could not launch',
+            });
+          }
+        })
+        .catch((e) =>
+          axnLog('warn', 'dev-workflow', `autopilot run '${a.name}' failed: ${String(e)}`),
+        );
     }
     return;
   }
@@ -2839,7 +2983,7 @@ function runAutoActions(ctx: Ctx, def: WorkflowDef, state: string, waitForPrompt
   if (auto.length === 0) return;
   const run = () => {
     for (const a of auto) {
-      void runAction(ctx, def, state, a).catch((e) =>
+      void launchAction(ctx, def, state, a).catch((e) =>
         axnLog('warn', 'dev-workflow', `auto action '${a.name}' failed: ${String(e)}`),
       );
     }
@@ -3692,7 +3836,7 @@ function WorkflowPipelineView({ ctx }: { ctx: Ctx }) {
                             aria-label={`run ${action.name}`}
                             disabled={info.kind === 'blocked'}
                             onClick={() =>
-                              void runAction(ctx, def, lane, action).catch((e) =>
+                              void launchAction(ctx, def, lane, action).catch((e) =>
                                 axnLog(
                                   'warn',
                                   'dev-workflow',
@@ -4181,7 +4325,7 @@ function DevWorkflowView({
                       const runActionOnCard = (action: WorkflowAction) => {
                         const api = sessionApi(sessionId);
                         if (!api) return;
-                        void runAction(api, def, inst.state, action);
+                        void launchAction(api, def, inst.state, action);
                         // surface the launch — the board hides the terminal
                         selectSession(sessionId);
                       };
@@ -4666,7 +4810,7 @@ const WORKFLOW_SUBCOMMANDS: Record<string, WorkflowSubcommand> = {
         }
         return `${actionEnv(ctx, def, action, bound.state)}${shellLine(action, bound.state, cmd, bound.token ?? '')}`;
       }
-      await runAction(ctx, def, bound.state, action);
+      await launchAction(ctx, def, bound.state, action);
       return echo(`workflow '${def.id}' running '${action.name}'`);
     },
   },
@@ -4852,7 +4996,7 @@ export const devWorkflowPlugin: SessionViewPlugin = {
         label: `Run ${actionLabel(a)}`,
         onClick: () => {
           if (!bound.state) return;
-          void runAction(ctx, def, bound.state, a).catch((e) =>
+          void launchAction(ctx, def, bound.state, a).catch((e) =>
             axnLog('warn', 'dev-workflow', `run '${a.name}' failed: ${String(e)}`),
           );
         },
@@ -4933,7 +5077,7 @@ export const devWorkflowPlugin: SessionViewPlugin = {
     if (actionId.startsWith('run:')) {
       const action = findAction(def, bound.state, actionId.slice(4));
       if (!action) return;
-      void runAction(ctx, def, bound.state, action).catch((e) =>
+      void launchAction(ctx, def, bound.state, action).catch((e) =>
         axnLog('warn', 'dev-workflow', `run '${action.name}' failed: ${String(e)}`),
       );
       return;
@@ -5026,7 +5170,7 @@ export const devWorkflowPlugin: SessionViewPlugin = {
     uncommitted.delete(ctx.session.id);
     lastRunKey.delete(ctx.session.id);
     autoMoving.delete(ctx.session.id);
-    autoMoveCount.delete(ctx.session.id);
+    autoMoveTrail.delete(ctx.session.id);
     clearCheckTimers(ctx.session.id);
     for (const [tabId, p] of pendingChecks) {
       if (p.sessionId === ctx.session.id) pendingChecks.delete(tabId);

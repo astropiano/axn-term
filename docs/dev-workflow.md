@@ -40,9 +40,11 @@ them:
   moves until it does. This is what turns a declared flow into a
   self-driving pipeline: a check result or a var marker lands, the
   satisfied edge moves the session on, the entered state's `auto` actions
-  fire, and the loop repeats. A loop guard caps consecutive auto-moves.
-- `retry`/`timeout`/`on-fail` on command actions — failure becomes routing
-  (retry the step, or route to a state), not a dead badge.
+  fire, and the loop repeats. A trail guard stops repeating cycles and a
+  `max-auto-moves` backstop (default 40) bounds long runs.
+- `retry`/`timeout`/`on-fail` on actions — failure becomes routing
+  (retry the step, or route to a state), not a dead badge; on agent
+  actions `timeout` is a launch-to-settle watchdog.
 
 ## Configuration (plugins.yaml)
 
@@ -138,6 +140,9 @@ when:
   status: failed      # expected check status (default: ok)
   var: verdict        # a workflow var — camelized like declared keys
   equals: approve     # …expected value (default: merely set/non-empty)
+  eval: score         # an eval record — `state:name` works too; requires
+                      # verdict 'pass'
+  min: 0.8            # …and optionally a minimum eval score
 ```
 
 A `when:` edge does two jobs at once:
@@ -152,30 +157,45 @@ A `when:` edge does two jobs at once:
   condition unmet is refused with a warning attention flag. That makes the
   gate unbypassable by the agent itself.
 - **Trigger** — the plugin re-evaluates the current state's `when:` edges
-  after every check result, every var change, and on every state entry;
-  the first satisfied edge moves the session on by itself and the entered
+  after every check result, every var or eval change, and on every state
+  entry; a satisfied edge moves the session on by itself and the entered
   state's `auto` actions fire — a sequential pipeline that runs itself.
-  Auto-moves log their reason; a guard caps them at 12 consecutive hops
-  before flagging a likely loop. Edges without `when:` never fire on
-  their own.
+  When *several* edges are satisfied at once the pipeline holds and flags
+  the session as ambiguous rather than picking by declaration order
+  (autopilot does the same). Auto-moves log their reason and are guarded
+  two ways: a trail detects a repeating cycle of any length (three
+  back-to-back repeats of the same segment — `a → b → a → b → a → b`),
+  and a backstop stops a non-repeating wander past `max-auto-moves`
+  consecutive hops (default 40; per workflow). Either trips a warning
+  attention flag; any manual move re-arms the guard. Edges without
+  `when:` never fire on their own.
 
 A state entered through a `when:` edge treats the move as final — if the
 edge moved the session on, the *skipped* state's auto actions don't run.
 
 ## Failure handling on actions
 
-Three optional fields shape what a failed command check does next — they
-apply to `command` actions (agent actions record no implicit check):
+Three optional fields shape what a failed action does next — on command
+actions they watch the exit-code check; on agent/prompt actions a
+successful launch records a `running` check, so `timeout` becomes a
+launch-to-settle watchdog (settling = the session moving on):
 
 - `retry: <n>` — on `failed`, relaunch the action up to `n` more times;
   the check keeps an `attempts` count. A retry's re-run records `running`
   again, so `when:` edges waiting on `failed` can't fire mid-retry.
 - `timeout: <seconds>` — a check that sits `running` past the limit is
   recorded `failed` (with `timed out after <n>s`); the process itself is
-  not killed — the badge and the gates just stop waiting for it.
+  not killed — the badge and the gates just stop waiting for it. On an
+  agent action this is how you bound a stuck or looping agent.
 - `on-fail: <state>` — once `retry` is exhausted, the session moves to
   this state (an auto-move, same as a `when:` edge — the tracking file is
   updated and the entered state's `auto` actions fire).
+
+Across an app restart the persisted binding survives but timers do not —
+on session (re)bind, `running` checks re-arm their `timeout` for the
+remaining window (already-expired checks fail immediately), and an
+autopilot-launched agent action without a check gets a `running` record
+so its watchdog supervises it again (expiry → `retry` relaunches it).
 
 Both are then followed by `when:`-edge evaluation, so `on-fail` and a
 `when: {status: failed}` edge are two ways to write the same route —
