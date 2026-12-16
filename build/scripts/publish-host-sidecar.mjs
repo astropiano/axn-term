@@ -17,6 +17,7 @@
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, chmodSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const required = process.argv.includes("--required");
 const platform = process.platform;
@@ -83,7 +84,9 @@ export function publishHostSidecar() {
 }
 
 // Standalone entry — `import` only when another script pulls the function.
-if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {
+// Compare native paths: on win32 argv[1] uses backslashes and a
+// `file://${argv[1]}` template can never match import.meta.url.
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const ok = publishHostSidecar();
   if (!ok && required) {
     console.error("publish-host-sidecar: --required given — failing the build");
