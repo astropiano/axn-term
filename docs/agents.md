@@ -161,7 +161,12 @@ program use `axn-term session …` above:
   `axn-workflow-state[<token>]: <state>` to stdout (the plugin adopts
   declared states), or — when the workflow has `tracking.file` — updating `state:` in
   that file. That's how a speckit-style agent hands a finished `plan` to
-  human `plan-review`. `<token>` is the binding's secret — `$AXN_WORKFLOW_TOKEN`
+  human `plan-review`. A `transitions` edge carrying `when:` gates even
+  these channels — a move onto a gated target whose condition is unmet is
+  refused and flagged; conversely, a *satisfied* `when:` edge advances the
+  session on its own, so emitting `axn-workflow-check`/`-var` markers is
+  often all a pipeline step needs to do — no explicit move.
+  `<token>` is the binding's secret — `$AXN_WORKFLOW_TOKEN`
   in the env of everything the workflow launches, `{{workflow_token}}` in its
   prompt templates; markers without it are ignored, so a file you `cat` can't
   drive the workflow. Print the marker with the token expanded, e.g.
