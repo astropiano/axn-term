@@ -118,12 +118,12 @@ msgid "{min}m ago"
 msgstr "{min} 分钟前"
 
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2077
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:333
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:334
 msgid "{n, plural, one {# MR} other {# MRs}}"
 msgstr "{n, plural, one {# MR} other {# MRs}}"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1614
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:345
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:346
 msgid "{n, plural, one {# PR} other {# PRs}}"
 msgstr "{n, plural, one {# PR} other {# PRs}}"
 
@@ -132,12 +132,12 @@ msgid "{n} files"
 msgstr "{n} 个文件"
 
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2076
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:332
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:333
 msgid "{n} merge requests"
 msgstr "{n} 个合并请求"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1613
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:344
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:345
 msgid "{n} pull requests"
 msgstr "{n} 个拉取请求"
 
@@ -182,12 +182,12 @@ msgid "1 file"
 msgstr "1 个文件"
 
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2076
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:332
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:333
 msgid "1 merge request"
 msgstr "1 个合并请求"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1613
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:344
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:345
 msgid "1 pull request"
 msgstr "1 个拉取请求"
 
@@ -2166,7 +2166,7 @@ msgid "Pull requests"
 msgstr "拉取请求"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1615
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:346
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:347
 msgid "Pull requests by repository"
 msgstr "按仓库分列的拉取请求"
 
@@ -3150,7 +3150,7 @@ msgid "Which merge requests to map"
 msgstr "要映射的合并请求"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1616
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:347
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:348
 msgid "Which pull requests to map"
 msgstr "要映射的拉取请求"
 

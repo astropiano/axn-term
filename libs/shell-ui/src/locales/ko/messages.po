@@ -118,12 +118,12 @@ msgid "{min}m ago"
 msgstr "{min}분 전"
 
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2077
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:333
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:334
 msgid "{n, plural, one {# MR} other {# MRs}}"
 msgstr "{n, plural, one {# MR} other {# MRs}}"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1614
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:345
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:346
 msgid "{n, plural, one {# PR} other {# PRs}}"
 msgstr "{n, plural, one {# PR} other {# PRs}}"
 
@@ -132,12 +132,12 @@ msgid "{n} files"
 msgstr "파일 {n}개"
 
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2076
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:332
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:333
 msgid "{n} merge requests"
 msgstr "머지 요청 {n}개"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1613
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:344
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:345
 msgid "{n} pull requests"
 msgstr "풀 리퀘스트 {n}개"
 
@@ -182,12 +182,12 @@ msgid "1 file"
 msgstr "파일 1개"
 
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2076
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:332
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:333
 msgid "1 merge request"
 msgstr "머지 요청 1개"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1613
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:344
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:345
 msgid "1 pull request"
 msgstr "풀 리퀘스트 1개"
 
@@ -2168,7 +2168,7 @@ msgid "Pull requests"
 msgstr "풀 리퀘스트"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1615
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:346
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:347
 msgid "Pull requests by repository"
 msgstr "리포지토리별 풀 리퀘스트"
 
@@ -3152,7 +3152,7 @@ msgid "Which merge requests to map"
 msgstr "맵에 표시할 머지 요청"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1616
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:347
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:348
 msgid "Which pull requests to map"
 msgstr "맵에 표시할 풀 리퀘스트"
 

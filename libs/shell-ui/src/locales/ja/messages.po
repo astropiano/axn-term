@@ -118,12 +118,12 @@ msgid "{min}m ago"
 msgstr "{min}分前"
 
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2077
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:333
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:334
 msgid "{n, plural, one {# MR} other {# MRs}}"
 msgstr "{n, plural, one {# MR} other {# MRs}}"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1614
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:345
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:346
 msgid "{n, plural, one {# PR} other {# PRs}}"
 msgstr "{n, plural, one {# PR} other {# PRs}}"
 
@@ -132,12 +132,12 @@ msgid "{n} files"
 msgstr "{n} ファイル"
 
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2076
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:332
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:333
 msgid "{n} merge requests"
 msgstr "{n} 件のマージリクエスト"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1613
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:344
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:345
 msgid "{n} pull requests"
 msgstr "{n} 件のプルリクエスト"
 
@@ -182,12 +182,12 @@ msgid "1 file"
 msgstr "1 ファイル"
 
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2076
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:332
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:333
 msgid "1 merge request"
 msgstr "1 件のマージリクエスト"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1613
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:344
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:345
 msgid "1 pull request"
 msgstr "1 件のプルリクエスト"
 
@@ -2166,7 +2166,7 @@ msgid "Pull requests"
 msgstr "プルリクエスト"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1615
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:346
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:347
 msgid "Pull requests by repository"
 msgstr "リポジトリ別プルリクエスト"
 
@@ -3150,7 +3150,7 @@ msgid "Which merge requests to map"
 msgstr "マップするマージリクエスト"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1616
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:347
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:348
 msgid "Which pull requests to map"
 msgstr "マップするプルリクエスト"
 

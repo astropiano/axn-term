@@ -118,12 +118,12 @@ msgid "{min}m ago"
 msgstr "{min} min fa"
 
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2077
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:333
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:334
 msgid "{n, plural, one {# MR} other {# MRs}}"
 msgstr "{n, plural, one {# MR} other {# MRs}}"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1614
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:345
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:346
 msgid "{n, plural, one {# PR} other {# PRs}}"
 msgstr "{n, plural, one {# PR} other {# PRs}}"
 
@@ -132,12 +132,12 @@ msgid "{n} files"
 msgstr "{n} file"
 
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2076
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:332
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:333
 msgid "{n} merge requests"
 msgstr "{n} merge request"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1613
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:344
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:345
 msgid "{n} pull requests"
 msgstr "{n} pull request"
 
@@ -182,12 +182,12 @@ msgid "1 file"
 msgstr "1 file"
 
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2076
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:332
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:333
 msgid "1 merge request"
 msgstr "1 merge request"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1613
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:344
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:345
 msgid "1 pull request"
 msgstr "1 pull request"
 
@@ -2166,7 +2166,7 @@ msgid "Pull requests"
 msgstr "Pull request"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1615
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:346
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:347
 msgid "Pull requests by repository"
 msgstr "Pull request per repository"
 
@@ -3150,7 +3150,7 @@ msgid "Which merge requests to map"
 msgstr "Quali merge request mostrare"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1616
-#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:347
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:348
 msgid "Which pull requests to map"
 msgstr "Quali pull request mostrare"
 
