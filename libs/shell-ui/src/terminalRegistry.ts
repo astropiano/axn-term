@@ -92,6 +92,9 @@ export function resizeSessionBuffer(id: string, cols: number, rows: number): voi
 export function dropSessionBuffer(id: string): void {
   bufferScheduler.unregister(id);
   bufferBackpressure.delete(id);
+  // A dropped buffer object is never adoptable again; a claim on its id
+  // must not block the next buffer tracked under it.
+  claimedBuffers.delete(id);
   screenBuffers.get(id)?.dispose();
   screenBuffers.delete(id);
 }
@@ -99,6 +102,31 @@ export function dropSessionBuffer(id: string): void {
 /** Ids currently holding a headless buffer — for reconciliation. */
 export function sessionBufferIds(): string[] {
   return [...screenBuffers.keys()];
+}
+
+export function hasSessionBuffer(id: string): boolean {
+  return screenBuffers.has(id);
+}
+
+/**
+ * Buffers claimed by a mounted view — the view opens the buffer's xterm into
+ * its DOM (first mount) or re-appends it (later mounts), so a session switch
+ * is a DOM move instead of a serialize → re-parse of the whole scrollback.
+ * One claim per buffer: a second concurrent view for the same session (a
+ * broadcast tile) serializes and replays like before.
+ */
+const claimedBuffers = new Set<string>();
+
+export function claimSessionBuffer(id: string): Terminal | undefined {
+  if (claimedBuffers.has(id)) return undefined;
+  const term = screenBuffers.get(id);
+  if (!term) return undefined;
+  claimedBuffers.add(id);
+  return term;
+}
+
+export function releaseSessionBuffer(id: string): void {
+  claimedBuffers.delete(id);
 }
 
 /**
