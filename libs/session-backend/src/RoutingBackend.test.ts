@@ -86,6 +86,21 @@ describe('RoutingBackend', () => {
     expect(local.calls).toEqual([]);
   });
 
+  it('releasePty exists and routes even when local lacks it', () => {
+    const local = stubBackend('local'); // no releasePty — like tauri/Android local
+    const released: string[] = [];
+    const remote = stubBackend('remote');
+    remote.releasePty = (id) => released.push(id);
+    const mux = new RoutingBackend(local);
+    mux.resolve = (id) => (id === 'remote-pty' ? remote : undefined);
+    // The viewport-claim release must reach the remote or its claim pins
+    // the host's geometry after the viewer switches sessions.
+    expect(mux.releasePty).toBeDefined();
+    mux.releasePty!('remote-pty');
+    mux.releasePty!('local-pty'); // resolves to local — no-op, no throw
+    expect(released).toEqual(['remote-pty']);
+  });
+
   it('close clears the explicit route and hits the bound backend', async () => {
     const local = stubBackend('local');
     const remote = stubBackend('remote');

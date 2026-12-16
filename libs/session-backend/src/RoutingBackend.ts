@@ -53,9 +53,11 @@ export class RoutingBackend implements SessionBackend {
 
   constructor(private readonly local: SessionBackend) {
     this.attach(local);
-    // Optional methods exist iff the local backend offers them.
-    if (local.releasePty)
-      this.releasePty = (id) => this.for(id).releasePty?.(id);
+    // Always defined — remote viewers release viewport claims even when
+    // the local backend can't (mirrored ptys must unclaim on unmount or
+    // they pin the host's geometry forever). Local ptys resolve to a
+    // backend without the method — a harmless no-op.
+    this.releasePty = (id) => this.for(id).releasePty?.(id);
     // Always defined — the boolean IS the capability signal: remotes can
     // poke even when local can't (the false return restores the caller's
     // raw-resize fallback, so presence alone changes nothing).
