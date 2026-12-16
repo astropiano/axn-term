@@ -13,6 +13,7 @@ import {
   ownPrs,
   prListCommand,
   prNeedsAction,
+  prTodoCount,
   refreshPrOverview,
   resetPrOverview,
   rollupStatus,
@@ -237,6 +238,16 @@ describe('prNeedsAction', () => {
     expect(prNeedsAction(pr({ approved: true }))).toBe(true);
     expect(prNeedsAction(pr({ pipeline: 'failed' }))).toBe(true);
     expect(prNeedsAction(pr({ discussions: [thread(['bob'])] }))).toBe(true);
+  });
+});
+
+describe('prTodoCount', () => {
+  it('counts threads, failing checks and conflicts like GitLab, plus changes requested', () => {
+    expect(prTodoCount(pr())).toBe(0);
+    expect(prTodoCount(pr({ discussions: [thread(['bob'])] }))).toBe(1);
+    expect(prTodoCount(pr({ pipeline: 'failed', conflicts: true }))).toBe(2);
+    expect(prTodoCount(pr({ reviewDecision: 'changes_requested' }))).toBe(1);
+    expect(prTodoCount(pr({ reviewDecision: 'changes_requested', openThreadCount: 2 }))).toBe(3);
   });
 });
 

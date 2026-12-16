@@ -85,11 +85,11 @@ msgstr "{days}일 전"
 msgid "{h}h ago"
 msgstr "{h}시간 전"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1982
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2010
 msgid "{hiddenCount, plural, one {# merge request is hidden by the filters — show} other {# merge requests are hidden by the filters — show}}"
 msgstr "{hiddenCount, plural, other {#개의 병합 요청이 필터에 숨겨져 있습니다 — 표시}}"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1516
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1546
 msgid "{hiddenCount, plural, one {# pull request is hidden by the filters — show} other {# pull requests are hidden by the filters — show}}"
 msgstr "{hiddenCount, plural, other {#개의 풀 리퀘스트가 필터에 숨겨져 있습니다 — 표시}}"
 
@@ -117,9 +117,29 @@ msgstr "{label}: 테마 {slot}"
 msgid "{min}m ago"
 msgstr "{min}분 전"
 
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2077
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:334
+msgid "{n, plural, one {# MR} other {# MRs}}"
+msgstr "{n, plural, one {# MR} other {# MRs}}"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1614
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:346
+msgid "{n, plural, one {# PR} other {# PRs}}"
+msgstr "{n, plural, one {# PR} other {# PRs}}"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:81
 msgid "{n} files"
 msgstr "파일 {n}개"
+
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2076
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:333
+msgid "{n} merge requests"
+msgstr "머지 요청 {n}개"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1613
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:345
+msgid "{n} pull requests"
+msgstr "풀 리퀘스트 {n}개"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:144
 #: libs/shell-ui/src/app/ShellApp.tsx:4003
@@ -142,6 +162,10 @@ msgstr "{remoteStatusHost}에 로그인이 필요합니다"
 msgid "{unread} unread to-dos"
 msgstr "읽지 않은 할 일 {unread}개"
 
+#: libs/shell-ui/src/app/session-plugins/mrMap.tsx:457
+msgid "← All repositories"
+msgstr "← 모든 리포지토리"
+
 #. placeholder {0}: notice.token
 #. placeholder {1}: notice.hits.length
 #: libs/shell-ui/src/PathNotice.tsx:38
@@ -156,6 +180,16 @@ msgstr "<0>{0}</0>이(가) 아직 실행 중입니다 — 종료됩니다."
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:81
 msgid "1 file"
 msgstr "파일 1개"
+
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2076
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:333
+msgid "1 merge request"
+msgstr "머지 요청 1개"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1613
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:345
+msgid "1 pull request"
+msgstr "풀 리퀘스트 1개"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:1312
 msgid "A Lucide icon name (e.g. <0>GitFork</0>) or an inline SVG tag, e.g. <1>{SVG_HINT_EXAMPLE}</1>"
@@ -280,23 +314,36 @@ msgstr "<0>{asked}</0>에 요청합니다."
 msgid "Assign me"
 msgstr "나에게 할당"
 
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1594
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2058
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:51
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:564
 msgid "Assigned"
 msgstr "할당됨"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1573
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2030
+#. placeholder {0}: mr.assignees.join(', ')
+#: libs/shell-ui/src/app/session-plugins/mrMap.tsx:151
+msgid "assigned to {0}"
+msgstr "{0}에게 할당됨"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1630
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2082
 msgid "Assigned to me / authored without assignee"
 msgstr "나에게 할당됨 / 담당자 없이 작성됨"
 
+#: libs/shell-ui/src/app/session-plugins/mrMap.tsx:64
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:476
 msgid "Assignee"
 msgstr "담당자"
 
+#: libs/shell-ui/src/app/session-plugins/mrMap.tsx:62
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:266
 msgid "Assignees"
 msgstr "담당자"
+
+#: libs/shell-ui/src/app/session-plugins/mrMap.tsx:60
+msgid "Author — no assignee"
+msgstr "작성자 — 담당자 없음"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:69
 #: libs/shell-ui/src/app/SettingsModal.tsx:1042
@@ -327,6 +374,10 @@ msgstr "현재 해당 기기에서 axn-term이 실행 중이 아닙니다 — �
 #: libs/shell-ui/src/app/SettingsModal.tsx:670
 #~ msgid "axn-term-desktop (default)"
 #~ msgstr "axn-term-desktop (기본값)"
+
+#: libs/shell-ui/src/app/session-plugins/mrMap.tsx:422
+msgid "Back to all repositories"
+msgstr "모든 리포지토리로 돌아가기"
 
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:189
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:189
@@ -371,6 +422,11 @@ msgstr "폴더 찾아보기"
 #: libs/shell-ui/src/app/SettingsModal.tsx:505
 msgid "Built-in font"
 msgstr "기본 제공 글꼴"
+
+#. placeholder {0}: mr.author
+#: libs/shell-ui/src/app/session-plugins/mrMap.tsx:151
+msgid "by {0}"
+msgstr "작성자: {0}"
 
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:77
 #: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:116
@@ -488,6 +544,10 @@ msgstr "필터 지우기"
 msgid "Click to enlarge for scanning"
 msgstr "스캔하려면 클릭하여 확대"
 
+#: libs/shell-ui/src/app/session-plugins/mrMap.tsx:432
+msgid "click to go back"
+msgstr "클릭하여 돌아가기"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1782
 msgid "Client — this device connects out only"
 msgstr "클라이언트 — 이 기기는 외부로만 연결합니다"
@@ -520,10 +580,11 @@ msgstr "프로그램의 클립보드 쓰기"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:834
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:404
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:404
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1500
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1501
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1966
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1967
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1530
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1531
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1994
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1995
+#: libs/shell-ui/src/app/session-plugins/mrMap.tsx:122
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:415
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:215
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:215
@@ -864,6 +925,10 @@ msgstr "다시 묻지 않기"
 msgid "done"
 msgstr "완료"
 
+#: libs/shell-ui/src/app/session-plugins/mrMap.tsx:152
+msgid "draft"
+msgstr "초안"
+
 #. placeholder {0}: drag.from
 #: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:4309
 msgid "Drop here to move from {0} to {state}"
@@ -1035,7 +1100,7 @@ msgstr "컨테이너 필터…"
 msgid "Filter drafts…"
 msgstr "초안 필터…"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1905
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1924
 msgid "Filter merge requests…"
 msgstr "병합 요청 필터…"
 
@@ -1043,7 +1108,7 @@ msgstr "병합 요청 필터…"
 msgid "Filter plugins…"
 msgstr "플러그인 필터…"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1439
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1460
 msgid "Filter pull requests…"
 msgstr "풀 리퀘스트 필터…"
 
@@ -1158,8 +1223,8 @@ msgstr "세션 {0}(으)로 이동 — 관련 폴더 {folder}"
 msgid "Go to the session working on this"
 msgstr "이 작업을 하는 세션으로 이동"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1459
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1925
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1489
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1953
 msgid "Hide drafts"
 msgstr "초안 숨기기"
 
@@ -1167,11 +1232,11 @@ msgstr "초안 숨기기"
 msgid "Hide empty"
 msgstr "빈 항목 숨기기"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1933
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1961
 msgid "Hide merge requests with no activity for {staleDays} days"
 msgstr "{staleDays}일 동안 활동이 없는 병합 요청 숨기기"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1467
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1497
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "{staleDays}일 동안 활동이 없는 풀 리퀘스트 숨기기"
 
@@ -1333,6 +1398,10 @@ msgstr "댓글 남기기"
 msgid "Leave empty to use the system $SHELL."
 msgstr "비워 두면 시스템 $SHELL을 사용합니다."
 
+#: libs/shell-ui/src/app/session-plugins/mrMap.tsx:445
+msgid "Legend"
+msgstr "범례"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:619
 msgid "Let other programs start commands in new sessions"
 msgstr "다른 프로그램이 새 세션에서 명령을 시작하도록 허용"
@@ -1353,6 +1422,8 @@ msgstr "줄 간격"
 msgid "Linked"
 msgstr "연결됨"
 
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1468
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1932
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:462
 msgid "List"
 msgstr "목록"
@@ -1423,6 +1494,11 @@ msgstr "데스크톱 검색 중…"
 msgid "Main window"
 msgstr "메인 창"
 
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1469
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1933
+msgid "Map"
+msgstr "맵"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:729
 msgid "Map executable names or plugin ids to a Lucide icon (e.g., Bot, SquareTerminal) or an SVG tag."
 msgstr "실행 파일 이름이나 플러그인 ID를 Lucide 아이콘(예: Bot, SquareTerminal) 또는 SVG 태그에 매핑합니다."
@@ -1457,10 +1533,14 @@ msgstr "멘션"
 msgid "Merge"
 msgstr "병합"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1618
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1893
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1633
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1912
 msgid "Merge requests"
 msgstr "머지 요청"
+
+#: libs/shell-ui/src/app/session-plugins/mrMap.tsx:286
+msgid "Merge requests by repository"
+msgstr "리포지토리별 머지 요청"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:33
 msgid "Milestone"
@@ -1771,6 +1851,10 @@ msgstr "아직 게시된 것이 없습니다 — 호스트가 온라인이 되�
 msgid "Nothing matches the filter"
 msgstr "필터에 맞는 항목이 없습니다"
 
+#: libs/shell-ui/src/app/session-plugins/mrMap.tsx:305
+msgid "Nothing to map"
+msgstr "맵에 표시할 항목 없음"
+
 #: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:19
 msgid "now"
 msgstr "방금"
@@ -1830,6 +1914,7 @@ msgstr "이 기기만, 세션을 보고 있지 않음"
 
 #: libs/shell-ui/src/app/AppContextMenu.tsx:148
 #: libs/shell-ui/src/app/FilePickerModal.tsx:250
+#: libs/shell-ui/src/app/session-plugins/mrMap.tsx:175
 #: libs/shell-ui/src/PathActionMenu.tsx:264
 #: libs/shell-ui/src/PathActionMenu.tsx:277
 msgid "Open"
@@ -2077,10 +2162,15 @@ msgstr "게시"
 #~ msgid "Publishing \\u2014 connected"
 #~ msgstr "\\uac8c\\uc2dc \\uc911 \\u2014 \\uc5f0\\uacb0\\ub428"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1157
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1427
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1174
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1448
 msgid "Pull requests"
 msgstr "풀 리퀘스트"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1615
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:347
+msgid "Pull requests by repository"
+msgstr "리포지토리별 풀 리퀘스트"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:1046
 msgid "Rail icon only"
@@ -2115,10 +2205,10 @@ msgstr "자동으로 다시 연결됩니다"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:825
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:399
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:400
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1491
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1492
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1957
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1958
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1521
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1522
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1985
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1986
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:253
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:432
 msgid "Refresh"
@@ -2236,6 +2326,7 @@ msgstr "이름 바꾸기…"
 msgid "Render session summaries (set via axn-session-summary)"
 msgstr "세션 요약 표시 (axn-session-summary로 설정)"
 
+#: libs/shell-ui/src/app/session-plugins/mrMap.tsx:136
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:493
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx:436
 msgid "Repository"
@@ -2309,12 +2400,14 @@ msgstr "지금 다시 시도"
 #~ msgid "Retrying…"
 #~ msgstr "재시도 중…"
 
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1595
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2059
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:25
 msgid "Review"
 msgstr "리뷰"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1583
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2040
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1640
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2092
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:49
 msgid "Review requested"
 msgstr "리뷰 요청됨"
@@ -2563,24 +2656,24 @@ msgstr "코드 보기"
 msgid "Show diagram"
 msgstr "다이어그램 보기"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1459
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1925
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1489
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1953
 msgid "Show drafts"
 msgstr "초안 표시"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1978
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2006
 msgid "Show drafts and inactive merge requests"
 msgstr "초안 및 비활성 병합 요청 표시"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1512
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1542
 msgid "Show drafts and inactive pull requests"
 msgstr "초안 및 비활성 풀 리퀘스트 표시"
 
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1933
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1961
 msgid "Show inactive merge requests"
 msgstr "비활성 병합 요청 표시"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1467
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1497
 msgid "Show inactive pull requests"
 msgstr "비활성 풀 리퀘스트 표시"
 
@@ -2632,18 +2725,18 @@ msgstr "{0}(으)로 로그인됨"
 msgid "Sort"
 msgstr "정렬"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1445
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1911
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1475
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1939
 msgid "Sort: attention first"
 msgstr "정렬: 주의 필요 우선"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1447
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1913
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1477
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1941
 msgid "Sort: newest first"
 msgstr "정렬: 최신순"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1448
-#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1914
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1478
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1942
 msgid "Sort: oldest first"
 msgstr "정렬: 오래된순"
 
@@ -2874,6 +2967,10 @@ msgstr "이 기기는 {0} · 토큰은 자동으로 갱신됩니다"
 msgid "This ends the terminal on that device, not only the view here. Anything still running there is stopped."
 msgstr "여기의 보기뿐 아니라 해당 기기의 터미널이 종료됩니다. 그곳에서 실행 중인 모든 것이 중지됩니다."
 
+#: libs/shell-ui/src/app/session-plugins/mrMap.tsx:306
+msgid "This list is empty — nothing matches the current filters."
+msgstr "이 목록은 비어 있습니다 — 현재 필터와 일치하는 항목이 없습니다."
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1870
 msgid "This machine is the host"
 msgstr "이 머신이 호스트입니다"
@@ -3015,6 +3112,8 @@ msgstr "\\uc0ac\\uc6a9\\uc790 \\ud1a0\\ud070"
 #~ msgid "User token (optional)"
 #~ msgstr "\\uc0ac\\uc6a9\\uc790 \\ud1a0\\ud070(\\uc120\\ud0dd \\uc0ac\\ud56d)"
 
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1464
+#: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1928
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:409
 msgid "View"
 msgstr "보기"
@@ -3048,6 +3147,15 @@ msgstr "새 세션 \"+\" 버튼 위치: 각 작업 공간 세션 목록 끝의 �
 msgid "Where this plugin's status meters appear. Auto uses the rail on touch devices and the session panel otherwise."
 msgstr "이 플러그인의 상태 미터가 표시되는 위치입니다. '자동'은 터치 장치에서 레일을, 그 외에는 세션 패널을 사용합니다."
 
+#: libs/shell-ui/src/app/session-plugins/mrMap.tsx:287
+msgid "Which merge requests to map"
+msgstr "맵에 표시할 머지 요청"
+
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1616
+#: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:348
+msgid "Which pull requests to map"
+msgstr "맵에 표시할 풀 리퀘스트"
+
 #. placeholder {0}: k.n
 #: libs/shell-ui/src/app/MoveToWorkspaceModal.tsx:38
 msgid "Window {0}"
@@ -3077,6 +3185,7 @@ msgstr "내 스레드"
 
 #: libs/shell-ui/src/app/preview-plugins/pdf.tsx:354
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:193
+#: libs/shell-ui/src/app/session-plugins/mrMap.tsx:184
 msgid "Zoom in"
 msgstr "확대"
 

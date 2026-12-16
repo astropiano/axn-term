@@ -26,6 +26,7 @@ import {
   threadSummaryTip,
   relativeAgo,
   mrNeedsAction,
+  mrTodoCount,
   mrWaitingForMe,
   mergeMine,
   type GlabMrItem,
@@ -216,6 +217,18 @@ describe('mrNeedsAction', () => {
         mr({ discussions: [{ resolvable: false, resolved: false, notes: ['bob'] }] }),
       ),
     ).toBe(false);
+  });
+});
+
+describe('mrTodoCount', () => {
+  it('is 0 for a clean MR', () => {
+    expect(mrTodoCount(mr())).toBe(0);
+  });
+
+  it('counts open threads plus one each for a failing pipeline and conflicts', () => {
+    expect(mrTodoCount(mr({ discussions: [thread(['bob']), thread(['alice'])] }))).toBe(2);
+    expect(mrTodoCount(mr({ pipeline: 'failed' }))).toBe(1);
+    expect(mrTodoCount(mr({ conflicts: true, pipeline: 'failed', openThreadCount: 3 }))).toBe(5);
   });
 });
 

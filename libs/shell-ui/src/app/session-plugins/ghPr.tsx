@@ -1,4 +1,4 @@
-import { t } from '@lingui/core/macro';
+import { plural, t } from '@lingui/core/macro';
 import { Plural } from '@lingui/react/macro';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { PublishPanelStatus } from '../PanelStatusSection';
@@ -15,6 +15,8 @@ import {
   GitPullRequest,
   Globe,
   History,
+  List,
+  Orbit,
   PenLine,
   RefreshCw,
   Text,
@@ -47,6 +49,8 @@ import {
   type MrRowEnv,
 } from './mrActions';
 import { MrActionColumn, useSharedActionColumnWidth } from './MrActionColumn';
+import { MrMap } from './mrMap';
+import { Segmented } from './tracker/parts';
 import { CardChips } from './cardEnrichers';
 import { MrDescription } from './mrDescription';
 import { shellQuote } from '../../shellQuote';
@@ -75,6 +79,8 @@ import {
 import {
   mergeMine,
   mrNeedsAction,
+  mrStatusTone,
+  mrTodoCount,
   mrWaitingForMe,
   openThreads,
   summarizeOpenThreads,
@@ -150,6 +156,17 @@ export function prNeedsAction(
     Partial<Pick<GhPrItem, 'threadSummary' | 'mergeStatus' | 'openThreadCount'>>,
 ): boolean {
   return pr.reviewDecision === 'changes_requested' || mrNeedsAction(pr);
+}
+
+/**
+ * Things to do on a PR — the number inside its map dot: `mrTodoCount` plus
+ * CHANGES_REQUESTED, which GitHub reports as a review decision rather than an
+ * open thread (mirrors `prNeedsAction`).
+ */
+export function prTodoCount(
+  pr: Pick<GhPrItem, 'conflicts' | 'pipeline' | 'discussions' | 'openThreadCount' | 'reviewDecision'>,
+): number {
+  return mrTodoCount(pr) + (pr.reviewDecision === 'changes_requested' ? 1 : 0);
 }
 
 /**
@@ -1364,7 +1381,7 @@ function GhPrView({
   close: () => void;
   env: MrRowEnv;
   /** The plugin's settings — carries `hostname`; without it the CLI queries its default host. */
-  settings?: { hostname?: unknown; staleDays?: unknown };
+  settings?: { hostname?: unknown; staleDays?: unknown; ticketRegex?: unknown };
   /** The session selected in the panel — hosts the sign-in shell of the onboarding. */
   selectedSessionId?: string;
   appState: unknown;
@@ -1374,12 +1391,16 @@ function GhPrView({
   const columnsRef = useSharedActionColumnWidth<HTMLDivElement>();
   const me = data.username ?? '';
   const state = (appState ?? {}) as {
+    view?: string;
+    mapSet?: string;
     showDescriptions?: boolean;
     query?: string;
     hideDrafts?: boolean;
     hideStale?: boolean;
     sort?: string;
   };
+  const view = state.view === 'map' ? 'map' : 'list';
+  const mapSet = state.mapSet === 'review' ? 'review' : 'assigned';
   const showDescriptions = state.showDescriptions !== false;
   const query = state.query ?? '';
   const hideDrafts = state.hideDrafts === true;
@@ -1439,6 +1460,15 @@ function GhPrView({
             placeholder={t`Filter pull requests…`}
           />
         </div>
+        <Segmented
+          ariaLabel={t`View`}
+          value={view}
+          onChange={(v) => updateAppState({ view: v })}
+          options={[
+            { value: 'list', label: t`List`, icon: <List /> },
+            { value: 'map', label: t`Map`, icon: <Orbit /> },
+          ]}
+        />
         <PanelHeaderButton
           title={
             sort === 'attention'
@@ -1558,6 +1588,33 @@ function GhPrView({
               <div className="mt-1 text-[var(--text-secondary)]">{defaultHostNote('gh', 'GitHub')}</div>
             )}
           </div>
+        ) : view === 'map' ? (
+          <MrMap
+            sets={[
+              { id: 'assigned', label: t`Assigned`, mrs: mine },
+              { id: 'review', label: t`Review`, mrs: review },
+            ]}
+            activeSet={mapSet}
+            onSetChange={(id) => updateAppState({ mapSet: id })}
+            statusOf={(pr) =>
+              mrStatusTone({
+                draft: pr.draft,
+                conflicts: pr.conflicts,
+                pipeline: pr.pipeline,
+                mergeStatus: pr.mergeStatus,
+                openThreads: openThreads(pr),
+                threadSummary: pr.threadSummary,
+                changesRequested: pr.reviewDecision === 'changes_requested',
+              })
+            }
+            todoOf={prTodoCount}
+            ticketOf={(pr) => extractTicketFromTitle(pr.title, settings?.ticketRegex)}
+            env={env}
+            itemCount={(n) => (n === 1 ? t`1 pull request` : t`${n} pull requests`)}
+            itemCountShort={(n) => plural(n, { one: '# PR', other: '# PRs' })}
+            mapAriaLabel={t`Pull requests by repository`}
+            setAriaLabel={t`Which pull requests to map`}
+          />
         ) : (
           <>
             {data.warning && (
