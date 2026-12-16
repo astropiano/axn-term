@@ -9,6 +9,7 @@ use std::time::Duration;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Emitter, State};
 use crate::persist::state_dir;
+use crate::sandbox;
 #[cfg(unix)]
 use crate::exec::login_shell_path;
 use crate::procinfo::process_cwd;
@@ -39,6 +40,9 @@ pub(crate) struct Session {
     /// reads the live value to decide between `session-exited` and
     /// `subshell-exited`).
     pub(crate) parent_id: Arc<Mutex<Option<String>>>,
+    /// Workspace's `docker exec` target — the container this PTY was spawned
+    /// into; `None` = the configured sandbox default. Sub-shells inherit it.
+    pub(crate) sandbox_container: Option<String>,
 }
 
 /// Cap of a session's `OutputTail` in bytes (≤ chars) — the frontend
@@ -542,6 +546,7 @@ pub(crate) fn spawn_pty(
     cwd: Option<String>,
     size: PtySize,
     parent_id: Option<String>,
+    sandbox_container: Option<String>,
 ) -> Result<(), String> {
     let pty_system = native_pty_system();
     let pair = pty_system.openpty(size).map_err(|e| e.to_string())?;
@@ -667,6 +672,7 @@ pub(crate) fn spawn_pty(
         shell_pid,
         output,
         parent_id: Arc::clone(&parent_link),
+        sandbox_container,
     };
 
     {
@@ -774,6 +780,7 @@ pub(crate) fn create_session(
     cwd: Option<String>,
     cols: Option<u16>,
     rows: Option<u16>,
+    sandbox_container: Option<String>,
 ) -> Result<bool, String> {
     // Reattach: a live PTY already registered under this id (e.g. a detached
     // sub-shell adopted as its own session) is reused instead of respawned —
@@ -790,19 +797,34 @@ pub(crate) fn create_session(
 
     let shell = resolve_shell(shell);
 
-    // unix: the default-prog builder spawns the resolved $SHELL as a login
-    // shell (argv0 `-name`) and falls back to the passwd-db shell when the
-    // resolved path is not executable.
-    #[cfg(unix)]
-    let mut cmd = CommandBuilder::new_default_prog();
-    // Windows has no $SHELL spawn convention: the default-prog builder always
-    // resolves to %COMSPEC% (cmd.exe), which would ignore the configured
-    // shell — spawn the resolved shell directly.
-    #[cfg(windows)]
-    let mut cmd = CommandBuilder::new(&shell);
+    // A sandboxed session wraps the login shell in `sudo -u`/`docker exec`;
+    // portable-pty's default-prog login trick can't survive the rewrite, so
+    // sandbox::login_shell builds `shell -l` itself.
+    let policy = sandbox::policy();
+    let mut cmd = match sandbox::login_shell(
+        &policy,
+        &shell,
+        cwd.as_deref(),
+        &session_id,
+        sandbox_container.as_deref(),
+    )? {
+        Some(cmd) => cmd,
+        // unix: the default-prog builder spawns the resolved $SHELL as a
+        // login shell (argv0 `-name`) and falls back to the passwd-db shell
+        // when the resolved path is not executable.
+        #[cfg(unix)]
+        None => CommandBuilder::new_default_prog(),
+        // Windows has no $SHELL spawn convention: the default-prog builder
+        // always resolves to %COMSPEC% (cmd.exe), which would ignore the
+        // configured shell — spawn the resolved shell directly.
+        #[cfg(windows)]
+        None => CommandBuilder::new(&shell),
+    };
     cmd.env("SHELL", &shell);
+    // The login/title args rewrite argv — only valid on a direct shell
+    // spawn, not on a `docker exec`/`sudo` wrapper.
     #[cfg(windows)]
-    {
+    if policy.mode == sandbox::Mode::Off {
         posix_login_args(&mut cmd, &shell);
         cmd_title_report(&mut cmd, &shell);
         powershell_title_args(&mut cmd, &shell);
@@ -816,6 +838,7 @@ pub(crate) fn create_session(
         cwd,
         initial_pty_size(cols, rows),
         None,
+        sandbox_container,
     )?;
     Ok(true)
 }
@@ -836,8 +859,9 @@ pub(crate) fn create_subshell(
     cwd: Option<String>,
     cols: Option<u16>,
     rows: Option<u16>,
+    sandbox_container: Option<String>,
 ) -> Result<(), String> {
-    let parent_pid = {
+    let (parent_pid, parent_container) = {
         let sessions = state.sessions.lock().map_err(|e| e.to_string())?;
         // A live PTY under this id is attached to, not respawned (e.g. a
         // demoted main shell shown as a sub-shell tab). Refresh its parent
@@ -858,45 +882,93 @@ pub(crate) fn create_subshell(
         let parent = sessions
             .get(&parent_session_id)
             .ok_or("session not found")?;
-        parent.shell_pid
+        (parent.shell_pid, parent.sandbox_container.clone())
     };
     // Outside the session map lock: process_cwd spawns `lsof` on macOS.
     let cwd = cwd.or_else(|| process_cwd(parent_pid));
+    // A sub-shell belongs to the parent's session — it runs in the
+    // parent's sandbox container unless the caller names another.
+    let sandbox_container = sandbox_container.or(parent_container);
 
     let shell = resolve_shell(shell);
+    let policy = sandbox::policy();
     let mut cmd = match command.filter(|c| !c.trim().is_empty()) {
         Some(command) => {
             #[cfg(unix)]
-            let mut c = CommandBuilder::new("sh");
-            #[cfg(unix)]
-            c.arg("-c");
-            #[cfg(unix)]
-            c.arg(command);
+            let c = {
+                if policy.mode == sandbox::Mode::Off {
+                    let mut c = CommandBuilder::new("sh");
+                    c.arg("-c");
+                    c.arg(&command);
+                    // `sh -c` is not a login shell and inherits the app's
+                    // GUI-launch PATH; reuse the login-shell PATH captured
+                    // for plugin_exec so Homebrew tools (docker, glab, …)
+                    // resolve in command tabs too.
+                    if let Some(path) = login_shell_path() {
+                        c.env("PATH", path);
+                    }
+                    c
+                } else {
+                    // Env pairs cross as `docker exec -e` — the client env
+                    // never reaches the container.
+                    let mut env = sandbox::pty_env(&subshell_id);
+                    if let Some(path) = login_shell_path() {
+                        env.push(("PATH".into(), path));
+                    }
+                    sandbox::command_builder(
+                        &policy,
+                        "sh",
+                        &["-c".to_string(), command],
+                        cwd.as_deref(),
+                        &env,
+                        sandbox_container.as_deref(),
+                    )?
+                }
+            };
             #[cfg(windows)]
-            let c = windows_cmd(&command);
-            // `sh -c` is not a login shell and inherits the app's GUI-launch
-            // PATH; reuse the login-shell PATH captured for plugin_exec so
-            // Homebrew tools (docker, glab, …) resolve in command tabs too.
-            #[cfg(unix)]
-            if let Some(path) = login_shell_path() {
-                c.env("PATH", path);
-            }
+            let c = {
+                if policy.mode == sandbox::Mode::Off {
+                    windows_cmd(&command)
+                } else {
+                    let mut env = sandbox::pty_env(&subshell_id);
+                    // Same `%VAR%` line trick as windows_cmd — carried into
+                    // the container as -e instead of the client env.
+                    env.push((SUBSHELL_COMMAND_VAR.to_string(), command));
+                    sandbox::command_builder(
+                        &policy,
+                        "cmd",
+                        &["/C".to_string(), format!("%{}%", SUBSHELL_COMMAND_VAR)],
+                        cwd.as_deref(),
+                        &env,
+                        sandbox_container.as_deref(),
+                    )?
+                }
+            };
             c
         }
         // Same spawn path as the main session PTY: the user's login shell
         // (argv0 `-shell`), so profile-sourced PATH/env apply to sub-shells.
         // On Windows the default-prog builder would resolve to %COMSPEC%
         // (cmd.exe) regardless of the configured shell — spawn it directly.
-        #[cfg(unix)]
-        None => CommandBuilder::new_default_prog(),
-        #[cfg(windows)]
-        None => {
-            let mut c = CommandBuilder::new(&shell);
-            posix_login_args(&mut c, &shell);
-            cmd_title_report(&mut c, &shell);
-            powershell_title_args(&mut c, &shell);
-            c
-        }
+        None => match sandbox::login_shell(
+            &policy,
+            &shell,
+            cwd.as_deref(),
+            &subshell_id,
+            sandbox_container.as_deref(),
+        )? {
+            Some(c) => c,
+            #[cfg(unix)]
+            None => CommandBuilder::new_default_prog(),
+            #[cfg(windows)]
+            None => {
+                let mut c = CommandBuilder::new(&shell);
+                posix_login_args(&mut c, &shell);
+                cmd_title_report(&mut c, &shell);
+                powershell_title_args(&mut c, &shell);
+                c
+            }
+        },
     };
     cmd.env("SHELL", &shell);
     cmd.env("AXN_SESSION_ID", &parent_session_id);
@@ -912,6 +984,7 @@ pub(crate) fn create_subshell(
         cwd,
         initial_pty_size(cols, rows),
         Some(parent_session_id),
+        sandbox_container,
     )
 }
 
@@ -1388,6 +1461,7 @@ mod session_lock_tests {
                 shell_pid: 0,
                 output: None,
                 parent_id: Arc::new(Mutex::new(None)),
+                sandbox_container: None,
             },
         );
 
@@ -1647,6 +1721,7 @@ mod close_tests {
             shell_pid,
             output: None,
             parent_id: Arc::new(Mutex::new(parent.map(String::from))),
+            sandbox_container: None,
         };
         (session, reader)
     }

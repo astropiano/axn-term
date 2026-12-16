@@ -370,7 +370,8 @@ public sealed class AxnHostVm : ApplicationModel, IDisposable
     [Command]
     public async Task<JsonObject> CreatePty(
         string id, int cols = 80, int rows = 24, string? cmd = null, string? cwd = null,
-        string? sessionId = null, string? workspaceId = null, string? name = null, string? kind = null)
+        string? sessionId = null, string? workspaceId = null, string? name = null, string? kind = null,
+        string? sandboxContainer = null)
     {
         if (!PtyHost.IsValidPtyId(id))
         {
@@ -379,7 +380,7 @@ public sealed class AxnHostVm : ApplicationModel, IDisposable
 
         var (session, spawned) = await LiveOrSpawnAsync(_host, id, SpawnThrottled, async () =>
         {
-            var spawnedPty = await _host.SpawnAsync(id, cmd, cwd, cols, rows, CancellationToken.None);
+            var spawnedPty = await _host.SpawnAsync(id, cmd, cwd, cols, rows, CancellationToken.None, sandboxContainer);
             if (spawnedPty is not null)
             {
                 // Before the gate opens: a concurrent reattach must already

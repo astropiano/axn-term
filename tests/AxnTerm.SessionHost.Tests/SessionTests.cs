@@ -189,7 +189,7 @@ public sealed class SessionTests : IDisposable
         var client = WebSocket.CreateFromStream(tcpClient.GetStream(), new WebSocketCreationOptions { IsServer = false });
         _resources.AddRange(new IDisposable[] { server, client, tcpServer, tcpClient });
 
-        return (service.RunSessionAsync(server, cmd, null, CancellationToken.None), client);
+        return (service.RunSessionAsync(server, cmd, null, null, CancellationToken.None), client);
     }
 
     private static Task SendTextAsync(WebSocket socket, string text) =>

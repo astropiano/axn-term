@@ -14,6 +14,9 @@ export interface PtySpawnOptions {
   /** Shell binary override; undefined means the environment default. */
   shell?: string;
   cwd?: string;
+  /** Workspace's sandbox container — overrides the host's configured
+   * `sandbox.container` / `AXN_SANDBOX_CONTAINER` for this PTY. */
+  sandboxContainer?: string;
   cols: number;
   rows: number;
 }
@@ -61,6 +64,10 @@ export interface SubshellSpawnOptions {
    *  `command` spawns, which keep their fixed `sh -c`/`cmd /C` interpreter. */
   shell?: string;
   cwd?: string;
+  /** Sandbox container override — sub-shells inherit their parent's when
+   * the backend can resolve it (desktop); stateless transports (gateway,
+   * Ramphastos) need it passed explicitly. */
+  sandboxContainer?: string;
   cols: number;
   rows: number;
 }
