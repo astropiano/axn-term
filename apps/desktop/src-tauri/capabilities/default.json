@@ -512,6 +512,7 @@
     "allow-dev-hmr-install",
     "allow-dev-hmr-open-main",
     "allow-perf-mark",
-    "allow-acp-close"
+    "allow-acp-close",
+    "allow-get-session-processes"
   ]
 }

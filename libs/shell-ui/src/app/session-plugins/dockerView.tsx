@@ -20,7 +20,7 @@ import { ptyIdOf } from '../../types';
 import { useSessionBackend } from '../../services';
 import { PanelSearch, PluginIcon } from '../SessionPanel';
 import { toggleCollapsedGroup, useCollapsedGroup } from '../collapsedGroups';
-import { dockerPlugin, parseDockerAvailability } from './docker';
+import { dockerPlugin, parseDockerAvailability, parseDockerSize } from './docker';
 import type { DockerAvailability } from './docker';
 
 /**
@@ -52,7 +52,17 @@ interface RawStat { Name?: string; CPUPerc?: string; MemUsage?: string; MemPerc?
 export interface DockerContainer {
   id: string; name: string; image: string; state: string; status: string;
   ports: string; project?: string; service?: string;
+  /** The folder `docker compose` was started from (compose's `project.working_dir` label). */
+  workingDir?: string;
   cpu?: string; mem?: string;
+  /** Memory in KiB, from `docker stats` — running containers only. */
+  memKb?: number;
+}
+
+/** `docker stats` memory (`480.3MiB`) in KiB; undefined when it does not parse. */
+function memKbOf(text: string | undefined): number | undefined {
+  const bytes = text ? parseDockerSize(text) : null;
+  return bytes === null ? undefined : Math.round(bytes / 1024);
 }
 
 export function parsePs(output: string): DockerContainer[] {
@@ -77,6 +87,8 @@ export function parsePs(output: string): DockerContainer[] {
         status: j.Status ?? '', ports: j.Ports ?? '',
         project: labels.get('com.docker.compose.project'),
         service: labels.get('com.docker.compose.service'),
+        workingDir: labels.get('com.docker.compose.project.working_dir'),
+        memKb: memKbOf(stats.get(j.Names ?? '')?.mem),
         cpu: stats.get(j.Names ?? '')?.cpu,
         mem: stats.get(j.Names ?? '')?.mem,
       });

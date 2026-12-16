@@ -777,7 +777,23 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   ffmpeg); `progress.exclude-processes` substring-excludes;
   `BUILTIN_EXCLUDED_PROCESSES` covers monitors/editors/pagers.
 - **ram** — machine memory/swap meters; can raise an app-level flag on
-  pressure (`setAppAttention`).
+  pressure (`setAppAttention`). The rail item opens the **RAM view**
+  (`ramView.tsx`, data in `ramData.tsx` / `ramModel.ts`): every session with
+  its process tree down to the sub-processes and what each one uses
+  (`backend.getSessionProcesses` → Rust `get_session_processes`: one `ps`
+  with pid/ppid/rss/command; absent on other backends — then a session shows
+  its total only), and the running docker-compose stacks with their
+  containers (the docker plugin's overview store, refreshed from the view;
+  memory from `docker stats`). A stack belongs to exactly ONE session — the
+  one whose folder tree contains the folder it was started from
+  (`com.docker.compose.project.working_dir`); a session's own folder beats a
+  related folder, then the deepest match, then the first session
+  (`attributeStacks`). Stacks no session contains are listed on their own.
+  List / Map switch in the header: the map is a sunburst (sessions →
+  processes and stacks → sub-processes and containers) with curved labels,
+  every arc drawn (slivers get a hoverable minimum), click or tap pins an
+  info popover (Zoom in / Go to session for sessions), responsive with a
+  folding legend. Stories (`RamView.stories.tsx`) use invented projects only.
 
 The rail slot under the hamburger is a permanent `active/total` session
 counter; raised flags render pulsing-dot + level icon inside the same

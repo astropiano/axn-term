@@ -38,6 +38,7 @@ const APP_COMMANDS: &[&str] = &[
     "get_session_cwd",
     "get_session_tty",
     "get_memory_stats",
+    "get_session_processes",
     "stat_path",
     "fs_read_text",
     "fs_read_bytes",
