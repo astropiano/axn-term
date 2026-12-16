@@ -1,5 +1,5 @@
 # Node / pnpm
-node_modules/
+node_modules
 .pnpm-debug.log*
 
 # Rust / Cargo (Cargo.lock is committed — app builds must be reproducible)
