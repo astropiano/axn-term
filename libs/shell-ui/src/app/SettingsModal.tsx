@@ -381,11 +381,11 @@ function GeneralTab() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="shrink-0 border-b border-[var(--border)] px-3 py-2">
         <PanelSearch value={query} onChange={setQuery} placeholder={t`Filter settings…`} />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4">
       <div className="mb-4" hidden={!matchSetting(query, 'theme light dark appearance color scheme')}>
         <div className="mb-1 flex items-center justify-between">
           <label className="text-[13px] text-[var(--text-secondary)]"><Trans>Theme</Trans></label>
@@ -910,7 +910,7 @@ function PluginsTab({
       </div>
 
       {selected && (
-        <div className="min-w-0 flex-1 overflow-y-auto p-4">
+        <div className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-primary)]">
@@ -1216,7 +1216,7 @@ function SessionIconEditor({
             className="flex items-center gap-2 border-b border-[var(--border)] px-2 py-1 last:border-b-0"
           >
             <SessionIconGlyph value={icons[key]} className="h-4 w-4 shrink-0" />
-            <span className="flex-1 truncate font-mono text-[13px] text-[var(--text-primary)]" data-tip={key}>
+            <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-[var(--text-primary)]" data-tip={key}>
               {key}
             </span>
             <IconButton title={t`Edit icon`} size="sm" onClick={() => openEdit(key)}>
