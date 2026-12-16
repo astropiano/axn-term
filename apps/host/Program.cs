@@ -408,7 +408,8 @@ app.Map("/ws", async (HttpContext ctx, SessionHostService sessions, ILogger<Host
     {
         var cmd = ctx.Request.Query["cmd"].FirstOrDefault();
         var cwd = ctx.Request.Query["cwd"].FirstOrDefault();
-        await sessions.RunSessionAsync(socket, cmd, cwd, ctx.RequestAborted);
+        var container = ctx.Request.Query["container"].FirstOrDefault();
+        await sessions.RunSessionAsync(socket, cmd, cwd, container, ctx.RequestAborted);
     }
     catch (Exception ex)
     {
