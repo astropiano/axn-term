@@ -96,6 +96,24 @@ public class WebSocketAuthTests
         Assert.Null(fake.Accepted!.SubProtocol);
     }
 
+    [Fact]
+    public async Task StaleSubprotocolOnAReusedAcceptContextIsCleared()
+    {
+        // SignalR's no-subprotocol accept path reuses a static
+        // WebSocketAcceptContext — a protocol selected for an earlier
+        // connection lingers on it. An upgrade that offered nothing must
+        // still be accepted with none, not echo the stale selection.
+        var poisoned = new WebSocketAcceptContext { SubProtocol = "axn.v1" };
+        var ctx = Context();
+        var fake = new FakeWebSocketFeature();
+        ctx.Features.Set<IHttpWebSocketFeature>(fake);
+
+        await WebSocketAuth.NegotiateSubprotocol(ctx, () =>
+            ctx.Features.Get<IHttpWebSocketFeature>()!.AcceptAsync(poisoned));
+
+        Assert.Null(fake.Accepted!.SubProtocol);
+    }
+
     private static DefaultHttpContext Context(string? protocols = null, string query = "")
     {
         var ctx = new DefaultHttpContext();

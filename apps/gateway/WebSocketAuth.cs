@@ -135,12 +135,13 @@ public static class WebSocketAuth
 
         public Task<WebSocket> AcceptAsync(WebSocketAcceptContext context)
         {
-            // Whatever a handler asked for, the bearer entry is never echoed.
-            if (context.SubProtocol is null
-                || context.SubProtocol.StartsWith(BearerPrefix, StringComparison.Ordinal))
-            {
-                context.SubProtocol = selected;
-            }
+            // The accept context can be a pooled/shared instance that
+            // outlives the request (SignalR's no-subprotocol path reuses a
+            // static default) — a stale selection must be overwritten, not
+            // trusted. The gateway negotiates exactly one subprotocol:
+            // axn.v1 when offered, none otherwise; a bearer entry is never
+            // echoed.
+            context.SubProtocol = selected;
             return inner.AcceptAsync(context);
         }
     }
