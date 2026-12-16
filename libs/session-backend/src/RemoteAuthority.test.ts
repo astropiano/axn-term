@@ -283,17 +283,18 @@ describe('RemoteAuthority', () => {
     await invoke({ path: '/vm/resizePty', args: ['p1', 40, 10, 'v-phone'] });
     expect(resizes()).toEqual([[40, 10]]);
 
-    // A later, WIDER claim must not override — smallest still wins.
+    // A later, WIDER claim must not override — smallest still wins, and
+    // an unchanged effective size must not rewrite the real PTY at all.
     await invoke({ path: '/vm/resizePty', args: ['p1', 120, 40, 'v-tablet'] });
-    expect(resizes()).toEqual([[40, 10], [40, 10]]);
+    expect(resizes()).toEqual([[40, 10]]);
 
     // Drop the small claim → relax to min(200, 120) = 120.
     await invoke({ path: '/vm/unclaimViewport', args: ['p1', 'v-phone'] });
-    expect(resizes()).toEqual([[40, 10], [40, 10], [120, 40]]);
+    expect(resizes()).toEqual([[40, 10], [120, 40]]);
 
     // Last claim out → back to the owner's live size.
     await invoke({ path: '/vm/unclaimViewport', args: ['p1', 'v-tablet'] });
-    expect(resizes()).toEqual([[40, 10], [40, 10], [120, 40], [200, 50]]);
+    expect(resizes()).toEqual([[40, 10], [120, 40], [200, 50]]);
   });
 
   it('relaxes to the pre-claim size when no local terminal is mounted', async () => {
@@ -353,13 +354,13 @@ describe('RemoteAuthority', () => {
     expect(resizes()).toEqual([[200, 50], [40, 10]]);
 
     // Owner grows to 250 → PTY still 40 — never above the smallest claim
-    // (the re-application is idempotent: same value, no flicker).
+    // (unchanged effective size: deduped, no write at all).
     a.claimOwnerSize('p1', 250, 60);
-    expect(resizes()).toEqual([[200, 50], [40, 10], [40, 10]]);
+    expect(resizes()).toEqual([[200, 50], [40, 10]]);
 
     // Viewer leaves → owner size wins again.
     await invoke({ path: '/vm/unclaimViewport', args: ['p1', 'v-phone'] });
-    expect(resizes()).toEqual([[200, 50], [40, 10], [40, 10], [250, 60]]);
+    expect(resizes()).toEqual([[200, 50], [40, 10], [250, 60]]);
   });
 
   it('pokePty repaints a claimed PTY — shrinks/restores the real size, never the claim', async () => {
@@ -381,7 +382,7 @@ describe('RemoteAuthority', () => {
 
     await invoke({ path: '/vm/resizePty', args: ['p1', 40, 10, 'v-phone'] });
     a.claimOwnerSize('p1', 200, 50);
-    expect(resizes()).toEqual([[40, 10], [40, 10]]);
+    expect(resizes()).toEqual([[40, 10]]);
 
     // Owner-side poke: real PTY goes 40x10 → 40x9 → 40x10 — SIGWINCH fires
     // and the restore still lands at the claimed size.
@@ -389,12 +390,12 @@ describe('RemoteAuthority', () => {
     // A poke already in flight eats the second one (coalescing).
     a.pokePty('p1');
     await new Promise((r) => setTimeout(r, 120));
-    expect(resizes()).toEqual([[40, 10], [40, 10], [40, 9], [40, 10]]);
+    expect(resizes()).toEqual([[40, 10], [40, 9], [40, 10]]);
 
     // A viewer's nudge lands via /vm/pokePty — same effective-size poke.
     await invoke({ path: '/vm/pokePty', args: ['p1'] });
     await new Promise((r) => setTimeout(r, 120));
-    expect(resizes()).toEqual([[40, 10], [40, 10], [40, 9], [40, 10], [40, 9], [40, 10]]);
+    expect(resizes()).toEqual([[40, 10], [40, 9], [40, 10], [40, 9], [40, 10]]);
 
     // Unknown pty answers an error, not a poke.
     const res = (await invoke({ path: '/vm/pokePty', args: ['nope'] })) as { error?: string };

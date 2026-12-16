@@ -527,6 +527,7 @@ export class RemoteAuthority {
     this.claims.delete(id);
     this.ownerSizes.delete(id);
     this.baseSizes.delete(id);
+    this.appliedSizes.delete(id);
     this.poking.delete(id);
   }
 
@@ -548,9 +549,18 @@ export class RemoteAuthority {
     return { cols, rows };
   }
 
+  /** Last geometry actually written to the real PTY — a claim burst whose
+   *  effective size doesn't move (all claims above the current minimum, or
+   *  a flap that lands on the same value) must not syscall per event. */
+  private appliedSizes = new Map<string, { cols: number; rows: number }>();
+
   private applyEffectiveSize(id: string): void {
     const size = this.effectiveSize(id);
-    if (size) this.opts.backend.resize(id, size.cols, size.rows);
+    if (!size) return;
+    const cur = this.appliedSizes.get(id);
+    if (cur?.cols === size.cols && cur?.rows === size.rows) return;
+    this.appliedSizes.set(id, size);
+    this.opts.backend.resize(id, size.cols, size.rows);
   }
 
   /** Owner-side geometry: the local terminal's size is ONE claimant like

@@ -189,6 +189,10 @@ export class RemoteBackend implements SessionBackend {
   /** Reconnect bookkeeping — a dropped transport retries with backoff. */
   private reconnectTimer?: ReturnType<typeof setTimeout>;
   private reconnectAttempt = 0;
+  /** Viewport-claim coalescing — see queueClaim. */
+  private claimPending = new Map<string, { cols: number; rows: number }>();
+  private claimSent = new Map<string, { cols: number; rows: number }>();
+  private claimTimer?: ReturnType<typeof setTimeout>;
   private connErrorKind?: 'unreachable' | 'ws-broken' | 'auth' | 'authority-offline';
   /** Mirrored sessions this account owns (filled by discovery). */
   private availableSessions: RemoteSessionInfo[] = [];
@@ -942,6 +946,7 @@ export class RemoteBackend implements SessionBackend {
   releasePty(clientId: string): void {
     // Drop this device's width claim even when no stream was attached —
     // the authority recomputes the session's effective (smallest) size.
+    this.clearClaim(clientId);
     void this.session?.invoke('/vm/unclaimViewport', [clientId, this.viewerId]);
     if (this.remoteSpawned.has(clientId)) return;
     // Only pull-based (client-authoritative) streams can be re-acquired.
@@ -993,11 +998,54 @@ export class RemoteBackend implements SessionBackend {
     this.lastCols = cols;
     this.lastRows = rows;
     if (this.viewportPaused) return;
-    void this.session?.invoke('/vm/resizePty', [clientId, cols, rows, this.viewerId]);
+    this.queueClaim(clientId, cols, rows);
+  }
+
+  /**
+   * Viewport-claim coalescing. Every xterm onResize lands here — during a
+   * rotation or layout storm that is one invoke per intermediate geometry,
+   * each forcing a host SIGWINCH + full repaint. Only the settled size
+   * matters: claims sit in claimPending for a trailing-edge window, a new
+   * claim replaces the pending one, and a claim identical to the last one
+   * sent is dropped entirely.
+   */
+  private queueClaim(clientId: string, cols: number, rows: number): void {
+    const sent = this.claimSent.get(clientId);
+    if (sent?.cols === cols && sent?.rows === rows) {
+      this.claimPending.delete(clientId);
+      return;
+    }
+    this.claimPending.set(clientId, { cols, rows });
+    this.claimTimer ??= setTimeout(() => this.flushClaims(), 150);
+  }
+
+  private flushClaims(): void {
+    this.claimTimer = undefined;
+    const pending = [...this.claimPending];
+    this.claimPending.clear();
+    for (const [clientId, c] of pending) {
+      const sent = this.claimSent.get(clientId);
+      if (sent?.cols === c.cols && sent?.rows === c.rows) continue;
+      this.claimSent.set(clientId, c);
+      void this.session?.invoke('/vm/resizePty', [clientId, c.cols, c.rows, this.viewerId]);
+    }
+  }
+
+  /** Forget one pty's pending/sent claims — it was released or closed. */
+  private clearClaim(clientId: string): void {
+    this.claimPending.delete(clientId);
+    this.claimSent.delete(clientId);
   }
 
   setViewportPaused(paused: boolean): void {
     this.viewportPaused = paused;
+    // pauseViewport drops every claim we hold — pending flushes must not
+    // resurrect them, and claimSent must forget them so a resume at the
+    // same geometry still re-asserts.
+    if (paused) {
+      this.claimPending.clear();
+      this.claimSent.clear();
+    }
     this.refreshConsole();
     void this.session?.invoke(
       paused ? '/vm/pauseViewport' : '/vm/resumeViewport',
@@ -1011,12 +1059,7 @@ export class RemoteBackend implements SessionBackend {
     if (!paused) {
       for (const [clientId, entry] of this.ptys) {
         if (!entry.released && entry.stream) {
-          void this.session?.invoke('/vm/resizePty', [
-            clientId,
-            this.lastCols || 80,
-            this.lastRows || 24,
-            this.viewerId,
-          ]);
+          this.queueClaim(clientId, this.lastCols || 80, this.lastRows || 24);
         }
       }
     }
@@ -1026,6 +1069,7 @@ export class RemoteBackend implements SessionBackend {
     const entry = this.ptys.get(clientId);
     if (!entry) return;
     entry.intentionalClose = true;
+    this.clearClaim(clientId);
     void this.session?.invoke('/vm/closePty', [clientId]);
     for (const [childId, parentId] of this.parents) {
       if (parentId === clientId) this.close(childId);
@@ -1330,6 +1374,10 @@ export class RemoteBackend implements SessionBackend {
     this.ptys.clear();
     this.pulls.clear();
     this.tailsFetched.clear();
+    clearTimeout(this.claimTimer);
+    this.claimTimer = undefined;
+    this.claimPending.clear();
+    this.claimSent.clear();
     // Leave gracefully: drop this device's viewport claims BEFORE the conn
     // dies — the transport keeps streams alive for reconnect, so without an
     // explicit unclaim the remote PTYs stay pinned at our geometry until
