@@ -76,6 +76,8 @@ const APP_COMMANDS: &[&str] = &[
     "save_dropped_file",
     "secure_get",
     "remote_auth_report",
+    "remote_publish_report",
+    "remote_eval_result",
     "remote_fetch",
     "remote_announce",
     "secure_set",
