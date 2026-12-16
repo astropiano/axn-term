@@ -24,7 +24,7 @@ msgid "{0} earlier comments — open in browser"
 msgstr "이전 댓글 {0}개 — 브라우저에서 열기"
 
 #. placeholder {0}: found.join(', ')
-#: libs/shell-ui/src/app/ShellApp.tsx:369
+#: libs/shell-ui/src/app/ShellApp.tsx:370
 msgid "{0} found — enable this plugin?"
 msgstr "{0} 발견 — 이 플러그인을 활성화할까요?"
 
@@ -122,7 +122,7 @@ msgid "{n} files"
 msgstr "파일 {n}개"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:144
-#: libs/shell-ui/src/app/ShellApp.tsx:4002
+#: libs/shell-ui/src/app/ShellApp.tsx:4003
 msgid "{name} · diagram {n}"
 msgstr "{name} · 다이어그램 {n}"
 
@@ -134,7 +134,7 @@ msgstr "{path}이(가) 더 이상 없습니다"
 msgid "{remoteHostName} is still connecting — actions are available once it is up."
 msgstr "{remoteHostName}에 아직 연결 중입니다 — 연결되면 작업을 사용할 수 있습니다."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3883
+#: libs/shell-ui/src/app/ShellApp.tsx:3884
 msgid "{remoteStatusHost} needs sign-in"
 msgstr "{remoteStatusHost}에 로그인이 필요합니다"
 
@@ -401,7 +401,7 @@ msgstr "{host}에 연결할 수 없습니다"
 msgid "Cannot reach {remoteHostName} — the session returns when it reconnects."
 msgstr "{remoteHostName}에 연결할 수 없습니다 — 다시 연결되면 세션이 돌아옵니다."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3884
+#: libs/shell-ui/src/app/ShellApp.tsx:3885
 msgid "Cannot reach {remoteStatusHost} — retrying"
 msgstr "{remoteStatusHost}에 연결할 수 없습니다 — 재시도 중"
 
@@ -539,7 +539,7 @@ msgstr "닫기"
 msgid "Close {0} sessions"
 msgstr "세션 {0}개 닫기"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2428
+#: libs/shell-ui/src/app/ShellApp.tsx:2429
 msgid "Close on {host}"
 msgstr "{host}에서 닫기"
 
@@ -551,13 +551,13 @@ msgstr "세션 닫기"
 msgid "Close session?"
 msgstr "세션을 닫을까요?"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3849
-#: libs/shell-ui/src/app/ShellApp.tsx:4011
+#: libs/shell-ui/src/app/ShellApp.tsx:3850
 #: libs/shell-ui/src/app/ShellApp.tsx:4012
+#: libs/shell-ui/src/app/ShellApp.tsx:4013
 msgid "Close tab"
 msgstr "탭 닫기"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2426
+#: libs/shell-ui/src/app/ShellApp.tsx:2427
 msgid "Close the session on {host}?"
 msgstr "{host}의 세션을 닫을까요?"
 
@@ -631,7 +631,7 @@ msgstr "연결됨"
 msgid "Connecting to {host}…"
 msgstr "{host}에 연결하는 중…"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3881
+#: libs/shell-ui/src/app/ShellApp.tsx:3882
 msgid "Connecting to {remoteStatusHost}…"
 msgstr "{remoteStatusHost}에 연결 중…"
 
@@ -846,7 +846,7 @@ msgstr "비활성화됨"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:585
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:585
-#: libs/shell-ui/src/app/ShellApp.tsx:373
+#: libs/shell-ui/src/app/ShellApp.tsx:374
 msgid "Dismiss"
 msgstr "무시"
 
@@ -905,7 +905,7 @@ msgstr "비어 있음"
 msgid "Empty"
 msgstr "비어 있음"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:372
+#: libs/shell-ui/src/app/ShellApp.tsx:373
 msgid "Enable"
 msgstr "활성화"
 
@@ -1175,7 +1175,7 @@ msgstr "{staleDays}일 동안 활동이 없는 병합 요청 숨기기"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "{staleDays}일 동안 활동이 없는 풀 리퀘스트 숨기기"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3264
+#: libs/shell-ui/src/app/ShellApp.tsx:3265
 msgid "Hide sessions"
 msgstr "세션 숨기기"
 
@@ -1665,11 +1665,11 @@ msgstr "연결된 서버 없음 — 아래 Hosts에서 연결하세요"
 #~ msgid "No session carries a {0} issue."
 #~ msgstr "{0} 이슈를 가진 세션이 없습니다."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3871
+#: libs/shell-ui/src/app/ShellApp.tsx:3872
 msgid "No session selected"
 msgstr "선택된 세션 없음"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3871
+#: libs/shell-ui/src/app/ShellApp.tsx:3872
 msgid "No sessions"
 msgstr "세션 없음"
 
@@ -1840,7 +1840,7 @@ msgstr "열기"
 msgid "Open {title}"
 msgstr "{title} 열기"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3872
+#: libs/shell-ui/src/app/ShellApp.tsx:3873
 msgid "Open a new session with + in the session list, or pick one."
 msgstr "세션 목록의 + 로 새 세션을 열거나 하나를 선택하세요."
 
@@ -1900,8 +1900,8 @@ msgid "Open preview in a tab"
 msgstr "탭에서 미리보기 열기"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:116
-#: libs/shell-ui/src/app/ShellApp.tsx:810
-#: libs/shell-ui/src/app/ShellApp.tsx:3900
+#: libs/shell-ui/src/app/ShellApp.tsx:811
+#: libs/shell-ui/src/app/ShellApp.tsx:3901
 msgid "Open Remote"
 msgstr "Remote 열기"
 
@@ -1996,7 +1996,7 @@ msgid "Pick a folder — the new session starts in it"
 msgstr "폴더 선택 — 새 세션이 여기서 시작됩니다"
 
 #. placeholder {0}: ed.plugin
-#: libs/shell-ui/src/app/ShellApp.tsx:3382
+#: libs/shell-ui/src/app/ShellApp.tsx:3383
 msgid "Plugin '{0}' does not render this tab"
 msgstr "플러그인 '{0}'이 이 탭을 렌더링하지 않습니다"
 
@@ -2301,7 +2301,7 @@ msgid "Retry"
 msgstr "다시 시도"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:107
-#: libs/shell-ui/src/app/ShellApp.tsx:3891
+#: libs/shell-ui/src/app/ShellApp.tsx:3892
 msgid "Retry now"
 msgstr "지금 다시 시도"
 
@@ -2524,7 +2524,7 @@ msgid "Set up remote…"
 msgstr "원격 설정…"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3571
+#: libs/shell-ui/src/app/ShellApp.tsx:3572
 msgid "Settings"
 msgstr "설정"
 
@@ -2593,7 +2593,7 @@ msgstr "확인이 필요한 세션만 표시"
 msgid "Show scenarios from linked worktrees"
 msgstr "연결된 워크트리의 시나리오 표시"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3264
+#: libs/shell-ui/src/app/ShellApp.tsx:3265
 msgid "Show sessions"
 msgstr "세션 보기"
 
@@ -2806,7 +2806,7 @@ msgstr "이 컴퓨터에서 명령줄 도구를 찾을 수 없습니다. <0>{ins
 msgid "The default folder of “{0}” does not exist:"
 msgstr "“{0}”의 기본 폴더가 존재하지 않습니다:"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:871
+#: libs/shell-ui/src/app/ShellApp.tsx:872
 msgid "the remote"
 msgstr "원격 호스트"
 
@@ -2822,7 +2822,7 @@ msgstr "원격 호스트"
 msgid "The saved server is not answering — connect again"
 msgstr "저장된 서버가 응답하지 않습니다 — 다시 연결하세요"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:847
+#: libs/shell-ui/src/app/ShellApp.tsx:848
 msgid "The server is reachable, but the remote channel failed."
 msgstr "서버에는 연결되지만 원격 채널이 실패했습니다."
 
@@ -2870,7 +2870,7 @@ msgstr "이 기기"
 msgid "this device is {0} · tokens renew automatically"
 msgstr "이 기기는 {0} · 토큰은 자동으로 갱신됩니다"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2427
+#: libs/shell-ui/src/app/ShellApp.tsx:2428
 msgid "This ends the terminal on that device, not only the view here. Anything still running there is stopped."
 msgstr "여기의 보기뿐 아니라 해당 기기의 터미널이 종료됩니다. 그곳에서 실행 중인 모든 것이 중지됩니다."
 
