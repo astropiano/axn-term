@@ -114,11 +114,14 @@ export function nudgePtyRedraw(
   id: string,
   size: () => { cols: number; rows: number } | null | undefined,
 ): void {
-  const now = size();
-  if (!now || now.rows < 2) return;
   const pending = redrawNudges.get(id);
   if (pending) clearTimeout(pending);
-  else backend.resize(id, now.cols, now.rows - 1);
+  // Shared-geometry backends poke the real PTY themselves — plain resizes
+  // clamp to the claimed size, never move it, and fire no SIGWINCH.
+  else if (backend.nudgePty?.(id)) return;
+  const now = size();
+  if (!now || now.rows < 2) return;
+  if (!pending) backend.resize(id, now.cols, now.rows - 1);
   redrawNudges.set(
     id,
     setTimeout(() => {

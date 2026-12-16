@@ -53,6 +53,12 @@ export function createRemoteAuthority(opts?: {
   webSocketOnly?: boolean;
   /** Client shared-state writes (e.g. `app:icons`) land here — applied into config. */
   onSharedState?: (key: string, data: string | undefined) => void;
+  /** A viewer asks this host to open a session in the shared model. */
+  onOpenSession?: (opts: {
+    name?: string;
+    cwd?: string;
+    workspaceId?: string;
+  }) => string | undefined | Promise<string | undefined>;
 }): RemoteAuthority | undefined {
   const url = (opts?.url ?? authorityUrl)?.trim();
   if (!url) return undefined;
@@ -70,6 +76,7 @@ export function createRemoteAuthority(opts?: {
       getPtySize: (ptyId) => terminalSize(ptyId),
     meta: { kind: 'desktop', window: desktopPlatform.window?.id ?? 'main' },
     onSharedState: opts?.onSharedState,
+    onOpenSession: opts?.onOpenSession,
   });
   authorityStatus.set('connecting');
   authority
@@ -141,6 +148,10 @@ function ptysFromWindowState(state: unknown): PublishedPty[] {
   const sessions = (state as { sessions?: ShellSession[] })?.sessions ?? [];
   const out: PublishedPty[] = [];
   for (const s of sessions) {
+    // Remote sessions' PTYs live on the paired host — mirroring them back
+    // to that host's hub would publish the host's own terminal through
+    // this desktop as a pointless relay.
+    if (s.remote) continue;
     out.push({
       id: ptyIdOf(s),
       name: s.customName ?? s.name,

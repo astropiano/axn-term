@@ -28,6 +28,11 @@ class FakeAuthority {
   onReady() {
     return () => {};
   }
+  errorCb?: (e: { body?: { code?: string; message?: string } }) => void;
+  onError(cb: FakeAuthority['errorCb']) {
+    this.errorCb = cb;
+    return () => {};
+  }
   onStateChange() {
     return () => {};
   }
@@ -78,9 +83,10 @@ function fakeBackend() {
     write: vi.fn(),
     resize: vi.fn(),
     close: vi.fn(),
-    onOutput: vi.fn(() => () => {}),
+    onOutput: vi.fn((_id: string, _cb: (d: Uint8Array) => void) => () => {}),
     onSessionExit: vi.fn(() => () => {}),
     createSession: vi.fn(async () => true),
+    createSubshell: vi.fn(async () => true),
     getCwd: vi.fn(async () => '/home/dev'),
     getDefaultShell: vi.fn(async () => '/bin/zsh'),
     exec: vi.fn(async () => 'out'),
@@ -217,6 +223,48 @@ describe('RemoteAuthority', () => {
     }
   });
 
+  it('reclaims the session when a stale duplicate authority replaces the live conn', async () => {
+    // Regression (empty mirror / authority_offline): an app effect re-run
+    // can spawn a second RemoteAuthority while the first's connect() is
+    // in flight; whichever hello lands last wins the session, so the
+    // stale instance can supersede the live conn — and the client lib
+    // closes a replaced transport without emitting 'closed'. The live
+    // instance must re-hello and reclaim, else the mirror sits
+    // authority-less with an empty replica for ~60s.
+    vi.useFakeTimers();
+    try {
+      connectMock.mockClear();
+      const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend: fakeBackend() });
+      await a.start();
+      const first = inner(a);
+      expect(connectMock).toHaveBeenCalledTimes(1);
+      first.errorCb!({ body: { code: 'authority_replaced', message: 'replaced' } });
+      await vi.advanceTimersByTimeAsync(500);
+      expect(connectMock).toHaveBeenCalledTimes(2);
+      expect(inner(a)).not.toBe(first);
+      expect(inner(a).publishSnapshot).toHaveBeenCalled();
+      expect(a.remoteConsole.get().state).toBe('ready');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a stopped authority does not reclaim on authority_replaced', async () => {
+    vi.useFakeTimers();
+    try {
+      connectMock.mockClear();
+      const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend: fakeBackend() });
+      await a.start();
+      const first = inner(a);
+      await a.stop();
+      first.errorCb!({ body: { code: 'authority_replaced', message: 'replaced' } });
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(connectMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('effective size is the SMALLEST claim, never the last — and relaxes on unclaim', async () => {
     // The mirrored PTY must fit every viewer: owner 200 + phone 40 → 40.
     // A later/wider claim must not grow it (that would clip the phone),
@@ -235,17 +283,48 @@ describe('RemoteAuthority', () => {
     await invoke({ path: '/vm/resizePty', args: ['p1', 40, 10, 'v-phone'] });
     expect(resizes()).toEqual([[40, 10]]);
 
-    // A later, WIDER claim must not override — smallest still wins.
+    // A later, WIDER claim must not override — smallest still wins, and
+    // an unchanged effective size must not rewrite the real PTY at all.
     await invoke({ path: '/vm/resizePty', args: ['p1', 120, 40, 'v-tablet'] });
-    expect(resizes()).toEqual([[40, 10], [40, 10]]);
+    expect(resizes()).toEqual([[40, 10]]);
 
     // Drop the small claim → relax to min(200, 120) = 120.
     await invoke({ path: '/vm/unclaimViewport', args: ['p1', 'v-phone'] });
-    expect(resizes()).toEqual([[40, 10], [40, 10], [120, 40]]);
+    expect(resizes()).toEqual([[40, 10], [120, 40]]);
 
     // Last claim out → back to the owner's live size.
     await invoke({ path: '/vm/unclaimViewport', args: ['p1', 'v-tablet'] });
-    expect(resizes()).toEqual([[40, 10], [40, 10], [120, 40], [200, 50]]);
+    expect(resizes()).toEqual([[40, 10], [120, 40], [200, 50]]);
+  });
+
+  it('relaxes to the pre-claim size when no local terminal is mounted', async () => {
+    // Regression: with nobody watching on the host, getPtySize is
+    // undefined and the effective-size fallback read the published
+    // cols/rows — which the authority itself had already shrunk via
+    // reflectPtys feedback. Unclaiming then "relaxed" to the shrunk size:
+    // the PTY stayed pinned at the phone's width forever.
+    const backend = fakeBackend();
+    const a = new RemoteAuthority({
+      url: 'ws://h', sessionId: 's1', backend,
+      getPtySize: () => undefined,
+    });
+    await a.start();
+    const auth = inner(a);
+    a.reflectPtys([{ id: 'p1', kind: 'session' as const, cols: 200, rows: 50 }]);
+    const invoke = auth.invokeCb!;
+    const resizes = () => backend.resize.mock.calls.map((c) => c.slice(1));
+
+    // Phone claims 40 → PTY shrinks.
+    await invoke({ path: '/vm/resizePty', args: ['p1', 40, 10, 'v-phone'] });
+    expect(resizes()).toEqual([[40, 10]]);
+
+    // The shrunk size feeds back through the window-state reflect — this
+    // must NOT become the relax target.
+    a.reflectPtys([{ id: 'p1', kind: 'session' as const, cols: 40, rows: 10 }]);
+
+    // Phone leaves → PTY grows back to the captured natural size.
+    await invoke({ path: '/vm/unclaimViewport', args: ['p1', 'v-phone'] });
+    expect(resizes()).toEqual([[40, 10], [200, 50]]);
   });
 
   it('owner resizes are claims too — a local relayout cannot fight a viewer', async () => {
@@ -275,13 +354,89 @@ describe('RemoteAuthority', () => {
     expect(resizes()).toEqual([[200, 50], [40, 10]]);
 
     // Owner grows to 250 → PTY still 40 — never above the smallest claim
-    // (the re-application is idempotent: same value, no flicker).
+    // (unchanged effective size: deduped, no write at all).
     a.claimOwnerSize('p1', 250, 60);
-    expect(resizes()).toEqual([[200, 50], [40, 10], [40, 10]]);
+    expect(resizes()).toEqual([[200, 50], [40, 10]]);
 
     // Viewer leaves → owner size wins again.
     await invoke({ path: '/vm/unclaimViewport', args: ['p1', 'v-phone'] });
-    expect(resizes()).toEqual([[200, 50], [40, 10], [40, 10], [250, 60]]);
+    expect(resizes()).toEqual([[200, 50], [40, 10], [250, 60]]);
+  });
+
+  it('pokePty repaints a claimed PTY — shrinks/restores the real size, never the claim', async () => {
+    // The repaint nudge (shrink one row + restore = SIGWINCH) routed through
+    // resize/claimOwnerSize is a no-op under claims: both writes clamp to
+    // the SAME effective geometry, so the PTY never moves and the program
+    // never repaints — post-remount screens on the host stay stale. The
+    // poke resizes the REAL pty at the effective size directly.
+    const backend = fakeBackend();
+    const a = new RemoteAuthority({
+      url: 'ws://h', sessionId: 's1', backend,
+      getPtySize: () => ({ cols: 200, rows: 50 }),
+    });
+    await a.start();
+    const auth = inner(a);
+    a.reflectPtys([{ id: 'p1', kind: 'session' as const }]);
+    const invoke = auth.invokeCb!;
+    const resizes = () => backend.resize.mock.calls.map((c) => c.slice(1));
+
+    await invoke({ path: '/vm/resizePty', args: ['p1', 40, 10, 'v-phone'] });
+    a.claimOwnerSize('p1', 200, 50);
+    expect(resizes()).toEqual([[40, 10]]);
+
+    // Owner-side poke: real PTY goes 40x10 → 40x9 → 40x10 — SIGWINCH fires
+    // and the restore still lands at the claimed size.
+    a.pokePty('p1');
+    // A poke already in flight eats the second one (coalescing).
+    a.pokePty('p1');
+    await new Promise((r) => setTimeout(r, 120));
+    expect(resizes()).toEqual([[40, 10], [40, 9], [40, 10]]);
+
+    // A viewer's nudge lands via /vm/pokePty — same effective-size poke.
+    await invoke({ path: '/vm/pokePty', args: ['p1'] });
+    await new Promise((r) => setTimeout(r, 120));
+    expect(resizes()).toEqual([[40, 10], [40, 9], [40, 10], [40, 9], [40, 10]]);
+
+    // Unknown pty answers an error, not a poke.
+    const res = (await invoke({ path: '/vm/pokePty', args: ['nope'] })) as { error?: string };
+    expect(res.error).toBeTruthy();
+  });
+
+  it('ptyTail serves the rolling output tail to EVERY attacher — second viewer is not black', async () => {
+    // Regression (multi-viewer black pty): the capture buffer only filled
+    // while ZERO streams were attached and the output pipe was released
+    // when the last one closed — a phone attaching while a browser watched
+    // (or any attach to a session whose host xterm isn't mounted, so
+    // getScrollback has nothing) got no replay → black until new output.
+    // PtyHost.TailSnapshot semantics: the tail fills from birth and
+    // ptyTail answers it for every attacher.
+    const backend = fakeBackend();
+    const outputs = new Map<string, (d: Uint8Array) => void>();
+    backend.onOutput = vi.fn((id: string, cb: (d: Uint8Array) => void) => {
+      outputs.set(id, cb);
+      return () => {};
+    });
+    const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend });
+    await a.start();
+    const auth = inner(a);
+    const invoke = auth.invokeCb!;
+    const tail = async () =>
+      ((await invoke({ path: '/vm/ptyTail', args: ['p1'] })) as { data?: string }).data;
+    const decode = (d?: string) => (d ? Buffer.from(d, 'base64').toString() : undefined);
+
+    // Output BEFORE any viewer attaches is captured too (tail from birth).
+    a.reflectPtys([{ id: 'p1', kind: 'session' as const }]);
+    outputs.get('p1')!(enc('pre-attach output\r\n'));
+    expect(decode(await tail())).toBe('pre-attach output\r\n');
+
+    // A second (third…) attach gets the same tail — not once per pty.
+    expect(decode(await tail())).toBe('pre-attach output\r\n');
+
+    // Live output keeps accumulating while a stream is attached.
+    const stream = new FakeStream('pty:p1@v-1');
+    auth.streamCb!(stream);
+    outputs.get('p1')!(enc('live chunk\r\n'));
+    expect(decode(await tail())).toBe('pre-attach output\r\nlive chunk\r\n');
   });
 
   it('sweeps stale viewers + their claims once the heartbeat TTL expires', async () => {
@@ -349,5 +504,58 @@ describe('RemoteAuthority', () => {
         ok: boolean;
       }).ok,
     ).toBe(false);
+  });
+
+  it('/vm/openSession asks the app to create a session and returns its id', async () => {
+    // Viewer-driven session creation: the only legitimate "spawn" on a
+    // client-authoritative host — the app opens a real session and the
+    // next replica patch lands it on every device.
+    const onOpenSession = vi.fn(async () => 'pty-9');
+    const a = new RemoteAuthority({
+      url: 'ws://h', sessionId: 's1', backend: fakeBackend(), onOpenSession,
+    });
+    await a.start();
+    const invoke = inner(a).invokeCb!;
+    const res = (await invoke({
+      path: '/vm/openSession',
+      args: ['dev session', '/repo', 'w1'],
+    })) as { ok: boolean; id?: string };
+    expect(res).toEqual({ ok: true, id: 'pty-9' });
+    expect(onOpenSession).toHaveBeenCalledWith({
+      name: 'dev session',
+      cwd: '/repo',
+      workspaceId: 'w1',
+    });
+  });
+
+  it('/vm/openSession answers ok:false when the app is not wired or declines', async () => {
+    const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend: fakeBackend() });
+    await a.start();
+    const invoke = inner(a).invokeCb!;
+    const res = (await invoke({ path: '/vm/openSession', args: [null, null, null] })) as {
+      ok: boolean;
+      error?: string;
+    };
+    expect(res.ok).toBe(false);
+    expect(res.error).toBe('openSession unsupported');
+  });
+
+  it('rejects an interactive createPty on a mirrored host — no ghost spawns', async () => {
+    // A viewer clicking a stale session row must never materialize a
+    // detached PTY: interactive createPty (cmd absent — wire-encoded as
+    // null) is refused; sessions are created in the shared model via
+    // /vm/openSession.
+    const backend = fakeBackend();
+    const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend });
+    await a.start();
+    const invoke = inner(a).invokeCb!;
+    const res = (await invoke({
+      path: '/vm/createPty',
+      args: ['ghost', 80, 24, null, null],
+    })) as { ok: boolean; error?: string };
+    expect(res.ok).toBe(false);
+    expect(res.error).toMatch(/shared model/);
+    expect(backend.createSession).not.toHaveBeenCalled();
+    expect(backend.createSubshell).not.toHaveBeenCalled();
   });
 });

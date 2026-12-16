@@ -1,6 +1,6 @@
-import { RamphastosSession, RamphastosStream } from 'ramphastos-client';
+import { RamphastosError, RamphastosSession, RamphastosStream } from 'ramphastos-client';
 import { answerControl } from './types.ts';
-import { withWebSocketProtocols, wsTarget } from './wsAuth.ts';
+import { watchdogSocketFactory, withWebSocketProtocols, wsTarget } from './wsAuth.ts';
 import { listRemoteSessions, scopeSessionId, type RemoteSessionInfo } from './remoteScope.ts';
 import type {
   ControlCommandHandler,
@@ -37,6 +37,18 @@ export interface RemoteBackendOptions {
    * (the axn-term gateway) — skips the SignalR negotiate POST.
    */
   webSocketOnly?: boolean;
+  /**
+   * Socket impl for the hub connection — embedded hosts present a
+   * self-signed cert the WebView can't verify, so native clients hand in
+   * the pinned transport. Replaces `globalThis.WebSocket` while the
+   * connection is built (same mechanism as `withWebSocketProtocols`).
+   */
+  webSocketImpl?: (url: string, protocols?: string[]) => WebSocket;
+  /**
+   * Fetch impl for `/remote/sessions` discovery — same pinning reason as
+   * `webSocketImpl` (embedded host, self-signed https).
+   */
+  fetchImpl?: typeof fetch;
 }
 
 interface PtyEntry {
@@ -52,6 +64,33 @@ interface PtyEntry {
 
 /** RIS — clears screen and scrollback before a re-acquire replays the tail. */
 const RESET = '\x1bc';
+
+/**
+ * Auth-classified connect failures — a denied hello or a refused token
+ * mint. Backoff retries can't fix them (the credential itself is dead),
+ * so the status UI shows sign-in/re-pair instead of a futile retry.
+ */
+/** The authority died mid-session: invokes/stream-opens reject with an
+ *  `authority_offline` code (RamphastosError body, result body, or its
+ *  message). Distinct from transport loss — the hub conn is still up. */
+function isAuthorityOfflineError(e: unknown): boolean {
+  if (e instanceof RamphastosError && e.body.code === 'authority_offline') return true;
+  const code =
+    typeof e === 'object' && e !== null
+      ? ((e as { code?: unknown; error?: unknown }).code ??
+        (e as { error?: unknown }).error)
+      : undefined;
+  if (typeof code === 'string' && code === 'authority_offline') return true;
+  const msg = e instanceof Error ? e.message : typeof e === 'string' ? e : '';
+  return /authority_offline|authority[ -]?offline/i.test(msg);
+}
+
+function classifyRemoteConnError(e: unknown): 'auth' | undefined {
+  const msg = e instanceof Error ? e.message : String(e);
+  return /forbidden|unauthorized|unauthenticated|\b40[13]\b|denied|rejected/i.test(msg)
+    ? 'auth'
+    : undefined;
+}
 
 /** A connect attempt overtaken by chooseSession/disconnect. */
 class SupersededError extends Error {
@@ -150,9 +189,19 @@ export class RemoteBackend implements SessionBackend {
   /** Reconnect bookkeeping — a dropped transport retries with backoff. */
   private reconnectTimer?: ReturnType<typeof setTimeout>;
   private reconnectAttempt = 0;
-  private connErrorKind?: 'unreachable' | 'ws-broken';
+  /** Viewport-claim coalescing — see queueClaim. */
+  private claimPending = new Map<string, { cols: number; rows: number }>();
+  private claimSent = new Map<string, { cols: number; rows: number }>();
+  private claimTimer?: ReturnType<typeof setTimeout>;
+  private connErrorKind?: 'unreachable' | 'ws-broken' | 'auth' | 'authority-offline';
   /** Mirrored sessions this account owns (filled by discovery). */
   private availableSessions: RemoteSessionInfo[] = [];
+  /** Polls discovery while the authority is offline — the transport is
+   *  fine, only the desktop went away, so reconnect machinery doesn't
+   *  apply. Fires when the mirrored session reports online again. */
+  private authorityProbe?: ReturnType<typeof setInterval>;
+  /** The unscoped session id we're attached to (for probe matching). */
+  private attachedSessionId?: string;
 
   /**
    * Viewer-side read of the shared `/viewportClaims` + published ptys —
@@ -169,6 +218,7 @@ export class RemoteBackend implements SessionBackend {
     setViewportPaused: (paused) => this.setViewportPaused(paused),
     retryNow: () => this.retryNow(),
     chooseSession: (id) => this.chooseSession(id),
+    openSession: (opts) => this.requestSessionOpen(opts),
   };
 
   private ensureConsoleFeed(): void {
@@ -201,6 +251,19 @@ export class RemoteBackend implements SessionBackend {
     const ptys = Array.isArray(vm?.ptys) ? (vm!.ptys as Record<string, unknown>[]) : [];
     const claims =
       (vm?.viewportClaims as RemoteConsoleSnapshot['claims'] | undefined) ?? {};
+    // The authority's attention digest rides the shared plugin-state plane
+    // (`app:attention`) — surfaced here for the per-remote rail dot.
+    let attention: RemoteConsoleSnapshot['attention'];
+    for (const ps of (vm?.pluginStates as { key?: string; data?: string }[] | undefined) ?? []) {
+      if (ps?.key !== 'app:attention' || typeof ps.data !== 'string' || !ps.data) continue;
+      try {
+        const items = (JSON.parse(ps.data) as { items?: { level?: string }[] }).items ?? [];
+        attention = {
+          count: items.length,
+          hasCritical: items.some((i) => i.level === 'critical' || !i.level),
+        };
+      } catch { /* opaque */ }
+    }
     this.consoleSnapshot = {
       role: 'viewer',
       state: session?.state ?? 'idle',
@@ -221,10 +284,11 @@ export class RemoteBackend implements SessionBackend {
       errorKind: this.connErrorKind,
       retrying: this.reconnectTimer !== undefined,
       sessions: this.availableSessions.length
-        ? this.availableSessions.map((s) => s.id)
+        ? this.availableSessions.map((s) => ({ id: s.id, online: s.online }))
         : undefined,
       sessionId: session?.sessionId ?? this.opts.sessionId,
       authorityUrl: this.opts.url,
+      attention,
     };
     for (const cb of this.consoleCbs) cb();
   }
@@ -240,8 +304,8 @@ export class RemoteBackend implements SessionBackend {
       this.reconnectTimer = undefined;
       void this.connect()
         .then(() => this.refreshConsole())
-        .catch(async () => {
-          this.connErrorKind = await this.probe();
+        .catch(async (e) => {
+          this.connErrorKind = classifyRemoteConnError(e) ?? (await this.probe());
           this.refreshConsole();
           this.scheduleReconnect();
         });
@@ -253,7 +317,15 @@ export class RemoteBackend implements SessionBackend {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = undefined;
     }
-    this.scheduleReconnect();
+    // Really now — an in-flight connect is reused, a waiting backoff is
+    // skipped (rescheduling the timer would just wait it out again).
+    void this.connect()
+      .then(() => this.refreshConsole())
+      .catch(async (e) => {
+        this.connErrorKind = classifyRemoteConnError(e) ?? (await this.probe());
+        this.refreshConsole();
+        this.scheduleReconnect();
+      });
   }
 
   /** HTTP reachability of the hub — a response (even 4xx) means the server
@@ -268,11 +340,84 @@ export class RemoteBackend implements SessionBackend {
     }
   }
 
+  /** The desktop left while the hub transport stayed up: every stream pull
+   *  and invoke fails `authority_offline` and terminals freeze silently.
+   *  Surface it as a conn state and poll discovery until the session's
+   *  authority reports online again — reconnect() is the wrong tool (the
+   *  transport is fine and re-attach hits the same dead authority). */
+  private markAuthorityOffline(): void {
+    if (this.connErrorKind === 'authority-offline') return;
+    this.connErrorKind = 'authority-offline';
+    this.refreshConsole();
+    if (this.authorityProbe) return;
+    this.authorityProbe = setInterval(() => void this.probeAuthority(), 5_000);
+    void this.probeAuthority();
+  }
+
+  /** Discovery ids are account-scoped (`sub/name`) — a pinned attach may
+   *  hold the bare name; match either form. */
+  private findSessionRecord(id: string | undefined): RemoteSessionInfo | undefined {
+    if (!id) return undefined;
+    return this.availableSessions.find((s) => s.id === id || s.id.endsWith(`/${id}`));
+  }
+
+  private async probeAuthority(): Promise<void> {
+    const id = this.attachedSessionId;
+    if (!id) return;
+    try {
+      const token = await this.opts.getToken?.();
+      const sessions = await listRemoteSessions(
+        this.opts.url,
+        token,
+        this.opts.fetchImpl ?? fetch,
+      );
+      this.availableSessions = sessions;
+      const record = this.findSessionRecord(id);
+      if (record?.online) {
+        this.authorityRecovered();
+        return;
+      }
+      // Our record vanished entirely (hub dropped it): it can never come
+      // back online. When exactly one other session is online there is no
+      // ambiguity about where to go — hop instead of waiting on a corpse.
+      if (!record) {
+        const online = sessions.filter((s) => s.online);
+        if (online.length === 1) this.chooseSession(online[0].id);
+      }
+    } catch {
+      // Hub unreachable too — keep polling; the transport watchdog owns
+      // that state and the probe can't distinguish authority vs hub down.
+    }
+  }
+
+  private authorityRecovered(): void {
+    if (this.authorityProbe) {
+      clearInterval(this.authorityProbe);
+      this.authorityProbe = undefined;
+    }
+    if (this.connErrorKind === 'authority-offline') this.connErrorKind = undefined;
+    const session = this.session;
+    if (session) {
+      // Streams died with the authority — mark for re-pull.
+      this.dropStreams(true);
+      this.resumeStreams(session);
+    }
+    this.refreshConsole();
+  }
+
+  private stopAuthorityProbe(): void {
+    if (this.authorityProbe) clearInterval(this.authorityProbe);
+    this.authorityProbe = undefined;
+    if (this.connErrorKind === 'authority-offline') this.connErrorKind = undefined;
+  }
+
   /** Attach to a different mirrored session (console picker). */
   private chooseSession(id: string): void {
     const old = this.session;
     this.opts.sessionId = id;
     this.session = undefined;
+    this.attachedSessionId = undefined;
+    this.stopAuthorityProbe();
     this.connectPromise = undefined;
     this.connectGen++;
     // The old desktop's streams, waiters and queued input don't carry over.
@@ -289,6 +434,27 @@ export class RemoteBackend implements SessionBackend {
       this.refreshConsole();
       this.scheduleReconnect();
     });
+  }
+
+  /**
+   * Ask the authority to open a session in the shared model — the mirrored
+   * equivalent of spawning a shell: the host creates it, every attached
+   * device sees it via the next replica patch.
+   */
+  private async requestSessionOpen(opts: {
+    name?: string;
+    cwd?: string;
+    workspaceId?: string;
+  }): Promise<string | undefined> {
+    const session = await this.connect();
+    const res = await invoke(
+      session,
+      'openSession',
+      opts.name,
+      opts.cwd,
+      opts.workspaceId,
+    );
+    return typeof res?.id === 'string' ? res.id : undefined;
   }
 
   private async connect(): Promise<RamphastosSession> {
@@ -336,7 +502,11 @@ export class RemoteBackend implements SessionBackend {
     // the real fetch/CORS/HTTP cause instead of 'no sessions'.
     let sessionId = this.opts.sessionId;
     try {
-      this.availableSessions = await listRemoteSessions(this.opts.url, token);
+      this.availableSessions = await listRemoteSessions(
+        this.opts.url,
+        token,
+        this.opts.fetchImpl ?? fetch,
+      );
     } catch (e) {
       if (!sessionId)
         throw new Error(
@@ -357,13 +527,23 @@ export class RemoteBackend implements SessionBackend {
         'no mirrored sessions for this account — is the desktop remote-enabled and signed in?',
       );
     }
+    // Watchdog wraps every socket the impl produces — including SignalR's
+    // reconnect sockets, since the impl is captured once per connection. A
+    // half-open CONNECTING socket would otherwise hang connectPromise
+    // forever, making retryNow a no-op. The fallback factory must bind the
+    // real constructor now — withWebSocketProtocols swaps the global.
+    const RealWebSocket = globalThis.WebSocket;
+    const impl = watchdogSocketFactory(
+      this.opts.webSocketImpl ?? ((u, p) => new RealWebSocket(u, p)),
+    );
+    this.attachedSessionId = sessionId;
     const session = await withWebSocketProtocols(target.protocols, () => RamphastosSession.connect(url, {
       auth: token,
       role: this.opts.role ?? 'controller',
       // Tenant-scoped: viewers attach to their own account's namespace.
       sessionId: scopeSessionId(sessionId, token),
       webSocketOnly: this.opts.webSocketOnly,
-    }));
+    }), impl);
     if (gen !== this.connectGen) {
       // chooseSession/disconnect ran meanwhile — don't leak this one.
       void session.disconnect().catch(() => {});
@@ -417,6 +597,11 @@ export class RemoteBackend implements SessionBackend {
     });
     if (this.consoleCbs.size) this.bindConsole(session);
     this.resumeStreams(session);
+    // Attached to a record whose authority is already gone — the transport
+    // is 'ready' but every invoke/stream would dead-end. Surface it now:
+    // the probe flips the state back the moment the desktop republishes.
+    if (this.findSessionRecord(this.attachedSessionId)?.online === false)
+      this.markAuthorityOffline();
     return session;
   }
 
@@ -447,6 +632,37 @@ export class RemoteBackend implements SessionBackend {
       if (!this.streamWaiters.has(id) && !this.ptys.get(id)?.reacquiring)
         void this.waitForStream(id).catch(() => {});
     }
+  }
+
+  /** Is `id` a PTY the authority's model currently publishes? */
+  private replicaHasPty(session: RamphastosSession, id: string): boolean {
+    return ((session.vm().ptys as { id?: unknown }[] | undefined) ?? []).some(
+      (p) => p?.id === id,
+    );
+  }
+
+  /**
+   * Wait for a replica patch to publish `id` (post-reconnect the model
+   * lands a tick after the session list was rendered). Resolves silently
+   * either way — callers re-check `replicaHasPty`.
+   */
+  private waitForReplicaPty(
+    session: RamphastosSession,
+    id: string,
+    timeoutMs: number,
+  ): Promise<void> {
+    return new Promise((resolve) => {
+      let un = () => {};
+      const done = () => {
+        clearTimeout(timer);
+        un();
+        resolve();
+      };
+      const timer = setTimeout(done, timeoutMs);
+      un = session.onChange(() => {
+        if (this.session !== session || this.replicaHasPty(session, id)) done();
+      });
+    });
   }
 
   /** Send input queued while the transport was reconnecting. */
@@ -520,6 +736,9 @@ export class RemoteBackend implements SessionBackend {
     delete entry.released;
     delete entry.lost;
     this.ptys.set(id, entry);
+    // A stream grant means the authority is back — drop the probe/flag and
+    // re-pull the rest without waiting for the next poll tick.
+    if (this.connErrorKind === 'authority-offline') this.authorityRecovered();
 
     const waiters = this.streamWaiters.get(id);
     if (waiters) {
@@ -622,6 +841,12 @@ export class RemoteBackend implements SessionBackend {
       })
       .catch((e) => {
         if (this.session !== session) return done();
+        if (isAuthorityOfflineError(e)) {
+          // Retrying can't help — the desktop is gone. The probe re-pulls.
+          done();
+          this.markAuthorityOffline();
+          return;
+        }
         if (attempt < 5 && this.streamWaiters.has(id) && !this.ptys.get(id)?.stream) {
           setTimeout(() => this.pullStream(id, attempt + 1), 250);
         } else {
@@ -638,10 +863,38 @@ export class RemoteBackend implements SessionBackend {
       console.error(`[remote] connect failed for ${clientId}`, e);
       throw e;
     });
+    // Attach-only on mirrored (client-authoritative) sessions: interactive
+    // PTYs come from the host's own model — a createPty invoke for an id
+    // the replica doesn't know either gets rejected ("sessions are created
+    // in the shared model") or spawns a detached ghost no device renders.
+    // An unknown id is a stale session row or a replica still catching up
+    // after reconnect — wait a beat for the patch, then fail honestly.
+    if (session.vmType === 'client') {
+      if (!this.replicaHasPty(session, clientId)) {
+        await this.waitForReplicaPty(session, clientId, 3_000);
+      }
+      if (!this.replicaHasPty(session, clientId)) {
+        // Discovery knows whether the authority went away — if so the
+        // overlay/probe own the recovery path, not a spawn retry.
+        if (this.findSessionRecord(this.attachedSessionId)?.online === false)
+          this.markAuthorityOffline();
+        // Self-heal: a row pointing at a pty the host never had is dead
+        // weight — report it like a real pty exit so the app drops it
+        // instead of leaving a permanently-failing session behind.
+        this.sessionExitCbs.forEach((cb) => cb(clientId));
+        throw new Error(
+          `the host doesn't publish session '${clientId}' — it closed or the mirror is stale`,
+        );
+      }
+      this.ptys.set(clientId, this.ptys.get(clientId) ?? {});
+      await this.waitForStream(clientId);
+      return false;
+    }
     const result = await invoke(session, 'createPty', clientId, opts.cols, opts.rows,
       opts.shell ? `exec ${opts.shell}` : undefined, opts.cwd,
       clientId, undefined, undefined, 'session');
     if (result.ok !== true) {
+      if (isAuthorityOfflineError(result.error)) this.markAuthorityOffline();
       const err = new Error(String(result.error ?? 'createPty failed'));
       console.error(`[remote] createPty ${clientId} rejected`, result);
       throw err;
@@ -693,6 +946,7 @@ export class RemoteBackend implements SessionBackend {
   releasePty(clientId: string): void {
     // Drop this device's width claim even when no stream was attached —
     // the authority recomputes the session's effective (smallest) size.
+    this.clearClaim(clientId);
     void this.session?.invoke('/vm/unclaimViewport', [clientId, this.viewerId]);
     if (this.remoteSpawned.has(clientId)) return;
     // Only pull-based (client-authoritative) streams can be re-acquired.
@@ -725,28 +979,97 @@ export class RemoteBackend implements SessionBackend {
       });
   }
 
+  /**
+   * Repaint nudge on a shared PTY: a plain resize only edits this device's
+   * claim, and clamped to the same effective size the real PTY never moves
+   * — the authority's /vm/pokePty does the actual shrink/restore instead.
+   * Fire-and-forget: authorities predating the command answer 'unknown
+   * path' and the nudge is simply skipped (same as before it existed).
+   */
+  nudgePty(clientId: string): boolean {
+    if (!this.session) return false;
+    void this.session.invoke('/vm/pokePty', [clientId]).catch(() => {});
+    return true;
+  }
+
   resize(clientId: string, cols: number, rows: number): void {
     // Shown again after releasePty — get the live stream back.
     if (this.ptys.get(clientId)?.released) this.reacquire(clientId);
     this.lastCols = cols;
     this.lastRows = rows;
     if (this.viewportPaused) return;
-    void this.session?.invoke('/vm/resizePty', [clientId, cols, rows, this.viewerId]);
+    this.queueClaim(clientId, cols, rows);
+  }
+
+  /**
+   * Viewport-claim coalescing. Every xterm onResize lands here — during a
+   * rotation or layout storm that is one invoke per intermediate geometry,
+   * each forcing a host SIGWINCH + full repaint. Only the settled size
+   * matters: claims sit in claimPending for a trailing-edge window, a new
+   * claim replaces the pending one, and a claim identical to the last one
+   * sent is dropped entirely.
+   */
+  private queueClaim(clientId: string, cols: number, rows: number): void {
+    const sent = this.claimSent.get(clientId);
+    if (sent?.cols === cols && sent?.rows === rows) {
+      this.claimPending.delete(clientId);
+      return;
+    }
+    this.claimPending.set(clientId, { cols, rows });
+    this.claimTimer ??= setTimeout(() => this.flushClaims(), 150);
+  }
+
+  private flushClaims(): void {
+    this.claimTimer = undefined;
+    const pending = [...this.claimPending];
+    this.claimPending.clear();
+    for (const [clientId, c] of pending) {
+      const sent = this.claimSent.get(clientId);
+      if (sent?.cols === c.cols && sent?.rows === c.rows) continue;
+      this.claimSent.set(clientId, c);
+      void this.session?.invoke('/vm/resizePty', [clientId, c.cols, c.rows, this.viewerId]);
+    }
+  }
+
+  /** Forget one pty's pending/sent claims — it was released or closed. */
+  private clearClaim(clientId: string): void {
+    this.claimPending.delete(clientId);
+    this.claimSent.delete(clientId);
   }
 
   setViewportPaused(paused: boolean): void {
     this.viewportPaused = paused;
+    // pauseViewport drops every claim we hold — pending flushes must not
+    // resurrect them, and claimSent must forget them so a resume at the
+    // same geometry still re-asserts.
+    if (paused) {
+      this.claimPending.clear();
+      this.claimSent.clear();
+    }
     this.refreshConsole();
     void this.session?.invoke(
       paused ? '/vm/pauseViewport' : '/vm/resumeViewport',
       paused ? [this.viewerId] : [this.viewerId, this.lastCols || 80, this.lastRows || 24],
     );
+    // resumeViewport is a no-op upstream — re-assert claims for the ptys
+    // still mounted so the effective size doesn't wait for a fit/resize
+    // event to land. Only ptys with a live stream are claimed: discovery
+    // creates entries for every published pty, and claiming them all would
+    // pin every remote session at this device's geometry.
+    if (!paused) {
+      for (const [clientId, entry] of this.ptys) {
+        if (!entry.released && entry.stream) {
+          this.queueClaim(clientId, this.lastCols || 80, this.lastRows || 24);
+        }
+      }
+    }
   }
 
   close(clientId: string): void {
     const entry = this.ptys.get(clientId);
     if (!entry) return;
     entry.intentionalClose = true;
+    this.clearClaim(clientId);
     void this.session?.invoke('/vm/closePty', [clientId]);
     for (const [childId, parentId] of this.parents) {
       if (parentId === clientId) this.close(childId);
@@ -951,6 +1274,18 @@ export class RemoteBackend implements SessionBackend {
     this.parents.set(ptyId, opts.parentId);
     try {
       const session = await this.connect();
+      // Mirrored session: the tab's pty is already in the replica — attach.
+      // An unknown id is a spawn request, and mirroring is attach-only —
+      // on the authority it becomes a detached ghost no model publishes.
+      if (session.vmType === 'client') {
+        if (!this.replicaHasPty(session, ptyId))
+          throw new Error(
+            `the host doesn't publish sub-shell '${ptyId}' — mirrored sessions are attach-only`,
+          );
+        this.ptys.set(ptyId, this.ptys.get(ptyId) ?? {});
+        await this.waitForStream(ptyId);
+        return false;
+      }
       const result = await invoke(session, 'createPty', ptyId, opts.cols, opts.rows,
         opts.command, opts.cwd,
         // kind=subshell; sessionId = owning session (resolve through the
@@ -1017,7 +1352,10 @@ export class RemoteBackend implements SessionBackend {
   private invoke(command: string, ...args: unknown[]): Promise<Record<string, unknown>> {
     const session = this.session;
     if (!session) return Promise.reject(new Error('not connected'));
-    return invoke(session, command, ...args);
+    return invoke(session, command, ...args).catch((e: unknown) => {
+      if (isAuthorityOfflineError(e)) this.markAuthorityOffline();
+      throw e;
+    });
   }
 
   /** Drop the connection (all PTYs detach — the remote side keeps running). */
@@ -1026,6 +1364,7 @@ export class RemoteBackend implements SessionBackend {
     this.heartbeatTimer = undefined;
     clearTimeout(this.reconnectTimer);
     this.reconnectTimer = undefined;
+    this.stopAuthorityProbe();
     // Detach first: the session's own 'closed' event must not reconnect.
     const session = this.session;
     this.session = undefined;
@@ -1035,6 +1374,22 @@ export class RemoteBackend implements SessionBackend {
     this.ptys.clear();
     this.pulls.clear();
     this.tailsFetched.clear();
+    clearTimeout(this.claimTimer);
+    this.claimTimer = undefined;
+    this.claimPending.clear();
+    this.claimSent.clear();
+    // Leave gracefully: drop this device's viewport claims BEFORE the conn
+    // dies — the transport keeps streams alive for reconnect, so without an
+    // explicit unclaim the remote PTYs stay pinned at our geometry until
+    // the liveness TTL sweeps them (~30s of a wrongly-shrunk host).
+    if (session) {
+      // Bounded: a dying transport must not delay teardown — worst case
+      // the liveness TTL sweeps the claims as before.
+      await Promise.race([
+        session.invoke('/vm/pauseViewport', [this.viewerId]).catch(() => {}),
+        new Promise((r) => setTimeout(r, 1000)),
+      ]);
+    }
     await session?.disconnect();
   }
 }

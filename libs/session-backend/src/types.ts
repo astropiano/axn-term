@@ -127,6 +127,15 @@ export interface SessionBackend {
    */
   releasePty?(sessionId: string): void;
   /**
+   * Make the foreground program repaint: shrink the PTY by one row and
+   * restore (resize-to-same-size sends no SIGWINCH). Returns true when the
+   * backend handled the poke itself — shared-geometry backends must poke
+   * the REAL pty at the claim-clamped effective size, since a plain resize
+   * can never move a claimed PTY and no repaint would ever fire. Absent →
+   * the caller falls back to a raw shrink/restore via `resize`.
+   */
+  nudgePty?(sessionId: string): boolean;
+  /**
    * Write once the slave tty is in raw mode (ECHO/ICANON cleared) — for
    * emulator query replies (OSC 10/11/12 color reports) that a cooked+echo
    * tty would echo back as visible text and canonical-buffer into the
@@ -346,16 +355,39 @@ export interface RemoteConsoleSnapshot {
   /** This device is not contributing a claim right now (viewer only). */
   paused?: boolean;
   /** Classified by an HTTP probe after a failed reconnect (viewer only):
-   *  'unreachable' = hub down, 'ws-broken' = server up, WS path broken. */
-  errorKind?: 'unreachable' | 'ws-broken';
+   *  'unreachable' = hub down, 'ws-broken' = server up, WS path broken,
+   *  'auth' = the host refused this device's credential,
+   *  'authority-offline' = transport up but the desktop went away. */
+  errorKind?: 'unreachable' | 'ws-broken' | 'auth' | 'authority-offline';
   /** A backoff reconnect is scheduled (viewer only). */
   retrying?: boolean;
-  /** Mirrored sessions this account owns (viewer discovery, >1 = pick). */
-  sessions?: string[];
+  /** Mirrored sessions this account owns (viewer discovery, >1 = pick).
+   *  `online: false` = the authority went away — attach would fail. */
+  sessions?: { id: string; online: boolean }[];
   /** The session id this client is attached/pinned to. */
   sessionId?: string;
   /** The hub URL this viewer/authority is bound to (viewer only). */
   authorityUrl?: string;
+  /** Attention digest published by the authority (`app:attention` on the
+   *  shared plane): the remote's raised flags, for a per-remote rail dot. */
+  attention?: { count: number; hasCritical: boolean };
+}
+
+/** Per-session socket states of a remote (`/ws`) backend — the session
+ *  channel, distinct from the control/console channel. */
+export interface RemoteConnStates {
+  /** clientIds with an open socket. */
+  open: string[];
+  /** clientIds with a socket still handshaking. */
+  connecting: string[];
+  /** clientIds whose socket dropped without a PTY exit (until reopened). */
+  lost: string[];
+}
+
+/** Optional backend surface: live session-channel health (WsBackend). */
+export interface RemoteConnTracker {
+  connStates(): RemoteConnStates;
+  onConnChange(cb: () => void): Unsubscribe;
 }
 
 export interface RemoteConsole {
@@ -368,4 +400,11 @@ export interface RemoteConsole {
   retryNow?(): void;
   /** Attach to a different mirrored session by id (viewer only). */
   chooseSession?(id: string): void;
+  /**
+   * Ask the authority to open a session in the shared model — the mirrored
+   * way to "open a remote session": the session spawns on the host and
+   * arrives here through the next replica patch. Resolves the new session
+   * id, undefined when the authority can't open sessions.
+   */
+  openSession?(opts: { name?: string; cwd?: string; workspaceId?: string }): Promise<string | undefined>;
 }

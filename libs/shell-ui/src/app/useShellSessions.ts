@@ -135,7 +135,11 @@ export function mergeMirrorSessions(
   fresh: ShellSession[],
 ): ShellSession[] {
   const byId = new Map(prev.map((s) => [s.id, s]));
-  return fresh.map((s) => {
+  // A selected remote is a CONTEXT, not a merge: the list is exactly the
+  // remote's model — local sessions live in the Local store and reappear
+  // when that context is selected. Rows stamped to *other* hosts drop the
+  // same way: while mirroring kado you see what a user at kado sees.
+  const merged = fresh.map((s) => {
     const old = byId.get(s.id);
     if (!old) return s;
     const patch: Partial<ShellSession> = {};
@@ -158,6 +162,7 @@ export function mergeMirrorSessions(
     }
     return Object.keys(patch).length ? { ...s, ...patch } : s;
   });
+  return merged;
 }
 
 export interface UseShellSessionsOptions {
@@ -360,7 +365,9 @@ export function useShellSessions(
     return () => clearInterval(interval);
   }, [loaded, saveNow]);
 
-  // Initial load.
+  // Initial load — re-runs when the store itself swaps (remote-context
+  // switch: the mirror store replaces the local one, so the whole model
+  // reloads from the new context's own saved selection).
   useEffect(() => {
     let cancelled = false;
 
@@ -471,7 +478,7 @@ export function useShellSessions(
     return () => {
       cancelled = true;
     };
-  }, [windowId, saveNow, setSessionsWithRef, setWorkspacesWithRef, setPluginTabsWithRef, setPluginDataWithRef, setSelectedSessionIdWithRef, setSelectedWorkspaceIdWithRef]);
+  }, [windowId, stateStore, saveNow, setSessionsWithRef, setWorkspacesWithRef, setPluginTabsWithRef, setPluginDataWithRef, setSelectedSessionIdWithRef, setSelectedWorkspaceIdWithRef]);
 
   // Stores that mirror a remote model push changes through watch — reload
   // and merge upstream sessions/workspaces, keeping local selection when
@@ -481,15 +488,21 @@ export function useShellSessions(
     return stateStore.watch(windowId, () => {
       void loadWindowState(stateStoreRef.current, windowIdRef.current).then((fresh) => {
         if (!fresh) return;
+        const merged = mergeMirrorSessions(sessionsRef.current, fresh.sessions);
+        // The mirrored context renders the remote's workspace set exactly —
+        // device-local workspaces belong to the Local store's model.
         setWorkspacesWithRef(() => fresh.workspaces);
-        setSessionsWithRef((prev) => mergeMirrorSessions(prev, fresh.sessions));
-        if (fresh.sessions.length > 0 && waitingNoticeRef.current) setWaitingNotice(false);
-        if (!fresh.sessions.some((s) => s.id === selectedSessionIdRef.current)) {
-          setSelectedSessionIdWithRef(fresh.sessions[0]?.id ?? '');
+        setSessionsWithRef(() => merged);
+        // The shared `app:` plane (plugin activation, rail order, icons)
+        // lives in pluginData — mirror patches were dropping it entirely.
+        setPluginDataWithRef((prev) => ({ ...prev, ...fresh.pluginData }));
+        if (merged.length > 0 && waitingNoticeRef.current) setWaitingNotice(false);
+        if (!merged.some((s) => s.id === selectedSessionIdRef.current)) {
+          setSelectedSessionIdWithRef(merged[0]?.id ?? '');
         }
         if (!fresh.workspaces.some((w) => w.id === selectedWorkspaceIdRef.current)) {
           setSelectedWorkspaceIdWithRef(
-            fresh.sessions.find((s) => s.id === selectedSessionIdRef.current)?.workspaceId ??
+            merged.find((s) => s.id === selectedSessionIdRef.current)?.workspaceId ??
               fresh.workspaces[0]?.id ??
               '',
           );
@@ -662,7 +675,13 @@ export function useShellSessions(
       cwd?: string,
       name?: string,
       background?: boolean,
-      opts?: { mainView?: 'shell' | 'agent'; acpCommand?: string[]; shell?: string },
+      opts?: {
+        mainView?: 'shell' | 'agent';
+        acpCommand?: string[];
+        shell?: string;
+        /** Remote session — PTYs spawn on the paired host, not locally. */
+        remote?: { hostId: string; name?: string };
+      },
     ) => {
       // Only ids that exist right now — a stale/unknown id would create a
       // session no workspace lists (invisible, yet selected), which surfaces
@@ -686,6 +705,7 @@ export function useShellSessions(
       if (opts?.mainView) session.mainView = opts.mainView;
       if (opts?.acpCommand) session.acpCommand = opts.acpCommand;
       if (opts?.shell?.trim()) session.shell = opts.shell.trim();
+      if (opts?.remote) session.remote = opts.remote;
       setSessionsWithRef((prev) => [...prev, session]);
       // `background` (agent-driven `axn-session --background`) leaves the
       // user's selection alone — the session spawns silently in its workspace.

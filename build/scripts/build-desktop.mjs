@@ -9,6 +9,7 @@
 // `hmr` builds the axn-term-hmr dev variant against tauri.term-hmr.conf.json.
 // The docker desktop builder runs this same wrapper (build-desktop.sh).
 import { spawnSync } from "node:child_process";
+import { publishHostSidecar } from "./publish-host-sidecar.mjs";
 
 const platform = process.platform;
 const hmr = process.argv[2] === "hmr";
@@ -27,6 +28,10 @@ const dmg = ["dmg"];
 if (hmr) {
   build.push("-c", "src-tauri/tauri.term-hmr.conf.json");
   dmg.push("axn-term-hmr", "apps/desktop/src-tauri/tauri.term-hmr.conf.json");
+}
+if (!publishHostSidecar()) {
+  // No sidecar published → clear externalBin so the bundle still ships.
+  build.push("-c", JSON.stringify({ bundle: { externalBin: [] } }));
 }
 
 run("pnpm", build);

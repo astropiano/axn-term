@@ -112,3 +112,63 @@ hello carries the token. The gateway binds mirrored sessions to the JWT
 (`RemoteAuthority__AllowAnonymous=true` bypasses for dev). Hello tokens
 must come from an allowed client (`azp`): `RemoteAuthority__ClientIds`,
 unset = `Authentication:ClientId` + `axn-term-desktop`.
+
+Paired remote hosts — machines this one opens remote sessions on — live in
+the `remoteDevices` roster (`RemoteDeviceRef`: hostId, deviceId, url,
+name; the legacy single `remoteDevice` still reads via `pairedDevices()`).
+Each pairing's refresh token sits in the keychain under
+`host-refresh-<hostId>`; `remoteAuth.getAccessToken(hostId)` mints that
+host's JWT, `forgetDevice(hostId)` drops one pairing. Sessions route
+per-session through `RoutingBackend`/`remoteBackendFor(hostId)`;
+`axn-session --remote [host]` spawns on the roster's first or a named host.
+The *first* pairing also adopts the publish axis (`remoteServer`/hub/
+issuer via discovery) — later pairings only extend the roster.
+
+A paired client picks its mode from what the host publishes — accepting
+connections and publishing the model are independent axes. When
+`/remote/sessions` answers `axn/`-scoped sessions the client attaches a
+`RemoteBackend` and mirrors: same workspaces, same sessions as the host
+(the shared-model spawn lands on the authority; a per-client `/ws` spawn
+would fork its own PTY — `/ws` never dedups). An empty list means the
+host accepts connections but doesn't publish, and the client keeps its
+own local model whose `remote`-marked sessions spawn private `/ws`
+shells on the host.
+
+Publishing is part of hosting: when the sidecar starts, the desktop
+self-pairs over the loopback endpoint (a roster entry flagged `self`,
+kept out of the paired-host UI and the `--remote` roster) and points the
+publish axis at the sidecar's `/remote` — every paired device mirrors
+automatically. A configured publish axis (a connected server) wins and
+is never repointed; stopping the sidecar clears only a sidecar-pointing
+axis. *Deferred:* in the direct case the paired device should default
+to one session in one workspace rather than a full local workspace
+tree, and — further out — grow remote workspaces/sessions as a
+first-class remote view instead of the current local-model marking.
+
+### The embedded host (`AxnTerm.Host`)
+
+"Share this device" runs `apps/host` side-by-side with the desktop app
+(bundled as a sidecar, or `dotnet run` in dev). It serves pairing links
+(`/pair-issue`), device tokens (`/pair`, `/token`), the session hub
+(`/remote`), and a discovery document (`/.well-known/axn-host`). Pair
+links carry the host's P-256 identity key (`k`) plus its TLS SPKI pin
+(`p`); the advertised https endpoint is a self-signed cert wrapped around
+that same identity key, so the link's TOFU pin covers transport too —
+Android clients pin SPKI natively and never touch the OS trust store.
+Configuration:
+
+- `AXN_HOST_PORT` (default `7683`) — HTTP listener; used by desktop
+  clients and as the loopback/legacy endpoint.
+- `AXN_HOST_HTTPS_PORT` (default `AXN_HOST_PORT + 1`) — TLS listener
+  serving the self-signed identity cert; advertised first in discovery
+  and pair links.
+- `AXN_HOST_TLS=0` — disable the TLS listener (HTTP only).
+- `AXN_STATE_DIR` — state directory; defaults to
+  `~/.local/state/axn-host` (or the platform equivalent).
+- `AXN_HOST_INSECURE=1` — relax admin/loopback checks for local testing.
+- `Discovery:Name` (`AXN_DISCOVERY__NAME` etc.) — the friendly device
+  name shown in pair links and the roster.
+
+The `/remote`, `/pair`, and `/token` surface is rate-limited per client IP
+(`RemoteAuthority:RateLimit:PermitsPerMinute`, default 120/min; ≤0
+disables).

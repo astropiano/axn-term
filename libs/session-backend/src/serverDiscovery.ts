@@ -32,6 +32,19 @@ export interface ServerDiscovery {
   endpoints: DiscoveryEndpoint[];
   clients: { web?: string | null; desktop?: string | null; mobile?: string | null };
   features: { remote: boolean; cloud: boolean };
+  /**
+   * Non-OIDC servers advertise how to authenticate here. `mode: 'embedded'`
+   * means pair via `pair` (one-time link) and refresh via `token` — there
+   * is no issuer to sign in against; the pairing IS the sign-in.
+   */
+  auth?: {
+    mode?: string;
+    issuer?: string;
+    jwks?: string;
+    pair?: string;
+    token?: string;
+    fingerprint?: string;
+  };
 }
 
 /** `fedora.local:18092` → `https://fedora.local:18092`; drops path/query. */
@@ -87,6 +100,7 @@ export function parseServerDiscovery(value: unknown): ServerDiscovery | null {
     endpoints: endpoints.map((e) => ({ ...e, label: e.label || 'default' })),
     clients: v.clients ?? {},
     features: { remote: v.features?.remote ?? true, cloud: v.features?.cloud ?? true },
+    auth: v.auth && typeof v.auth === 'object' ? v.auth : undefined,
   };
 }
 

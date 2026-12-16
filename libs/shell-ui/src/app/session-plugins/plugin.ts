@@ -738,6 +738,14 @@ export interface PluginRailContext {
   setAppAttention: (attention: SessionAttention | null) => void;
   viewActive: boolean;
   toggleView: () => void;
+  /** Open a session — e.g. a rail host entry spawning a remote shell
+   *  (`remote: <hostId>`). Undefined when no workspace can take it. */
+  openSession?: (opts?: {
+    cwd?: string;
+    name?: string;
+    workspaceId?: string;
+    remote?: boolean | string;
+  }) => string | undefined;
   /**
    * App-level persisted data for this plugin — the view counterpart of
    * `pluginState`. Stored in window state under `pluginData.<settingsKey>`.
@@ -747,6 +755,8 @@ export interface PluginRailContext {
   updateAppState: (patch: Record<string, unknown>) => void;
   /** Live sessions — e.g. to keep app-level session mirrors consistent. */
   sessions: ShellSession[];
+  /** The window's selected session — e.g. to mark which rail entry owns it. */
+  selectedSessionId?: string;
   /**
    * This plugin's session-bound api for another session — lets a session-
    * less rail component drive per-session state (attention, pluginState).
@@ -985,6 +995,19 @@ export interface SessionViewPlugin {
      * clicking the session's row).
      */
     selectSession: (sessionId: string) => void;
+    /**
+     * Open a new session — same path as `axn-session create` and the
+     * panel's New button. `remote: true` opens it on the paired embedded
+     * host (a shell on the other machine); resolves its id, undefined
+     * when no valid workspace exists.
+     */
+    openSession?: (opts?: {
+      cwd?: string;
+      name?: string;
+      workspaceId?: string;
+      /** `true` opens on the roster's first paired host; a hostId selects it. */
+      remote?: boolean | string;
+    }) => string | undefined;
     /**
      * This plugin's session-bound api for another session — lets a
      * session-less view drive per-session state (pluginState, banners,

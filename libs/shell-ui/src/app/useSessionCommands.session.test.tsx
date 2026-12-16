@@ -153,6 +153,7 @@ it('axn-session completes flag names on a dash', async () => {
     'axn-session --create-ws ',
     'axn-session --summary ',
     'axn-session --command ',
+    'axn-session --remote ',
   ]);
 });
 

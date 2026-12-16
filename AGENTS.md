@@ -105,6 +105,8 @@ review. Do not auto-merge; wait for the user to merge after review.
   rail/shortcuts/panel, terminal input (OSC), links, drag & drop.
 - [docs/state-and-config.md](docs/state-and-config.md) — `~/.axn-term/`
   files, config/plugins watch, remote publishing.
+- [docs/remote.md](docs/remote.md) — the remote feature's UX contract
+  (rail = remote context switcher, never spawns) and its architecture.
 - [docs/session-hosts.md](docs/session-hosts.md) — gateway env vars, host
   secrets, per-user environment, `/ws` protocol.
 - [docs/agents.md](docs/agents.md) — agent-facing docs (what programs

@@ -37,6 +37,13 @@ class FakeStream {
 vi.mock('ramphastos-client', () => ({
   RamphastosSession: { connect: connectMock },
   RamphastosStream: FakeStream,
+  RamphastosError: class extends Error {
+    body: { code: string; message: string; fatal?: boolean };
+    constructor(body: { code: string; message: string; fatal?: boolean }) {
+      super(body.message);
+      this.body = body;
+    }
+  },
 }));
 
 const listSessionsMock = vi.fn(async () => [] as { id: string; online: boolean }[]);
@@ -50,15 +57,22 @@ const { RemoteBackend } = await import('./RemoteBackend.ts');
 function fakeSession(overrides: Record<string, unknown> = {}) {
   const stateCbs = new Set<(s: string) => void>();
   const changeCbs = new Set<() => void>();
+  const streamCbs = new Set<(s: FakeStream) => void>();
   const s = {
     sessionId: 'sess-1',
     state: 'ready',
     vmType: 'client',
     streams: new Map(),
-    vm: () => ({ defaultShell: '/bin/zsh' }),
+    vm: () => ({ defaultShell: '/bin/zsh', ptys: [{ id: 'p1' }] }),
     invoke: vi.fn(async (..._a: unknown[]): Promise<unknown> => ({ ok: true })),
     openStream: vi.fn(async (name: string) => new FakeStream(name)),
-    onStream: vi.fn(() => () => {}),
+    onStream: vi.fn((cb: (s: FakeStream) => void) => {
+      streamCbs.add(cb);
+      return () => streamCbs.delete(cb);
+    }),
+    fireStream(stream: FakeStream) {
+      for (const cb of [...streamCbs]) cb(stream);
+    },
     onChange: vi.fn((cb: () => void) => {
       changeCbs.add(cb);
       return () => changeCbs.delete(cb);
@@ -306,6 +320,76 @@ describe('RemoteBackend stream lifecycle', () => {
       return s;
     });
 
+  it('attaches to a replica-known pty without invoking createPty', async () => {
+    // Regression: clicking an existing mirrored session ran createPty, which
+    // the mirrored authority rejects ("sessions are created in the shared
+    // model") whenever its model sync races — attach is stream-open only.
+    connectMock.mockReset();
+    const streams: FakeStream[] = [];
+    const invoke = vi.fn(async (): Promise<unknown> => ({ ok: true }));
+    const session = fakeSession({
+      vm: () => ({ defaultShell: '/bin/zsh', ptys: [{ id: 'p1' }] }),
+      invoke,
+      openStream: recordStreams(streams),
+    });
+    connectMock.mockResolvedValue(session);
+    const b = new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1' });
+    b.onOutput('p1', () => {});
+    const spawned = await b.createSession('p1', { cols: 80, rows: 24 });
+    expect(spawned).toBe(false);
+    expect(invoke).not.toHaveBeenCalledWith('/vm/createPty', expect.anything());
+    await vi.waitFor(() => expect(streams).toHaveLength(1));
+    await b.disconnect();
+  });
+
+  it('spawns via createPty on a server-authoritative session', async () => {
+    // createPty is the spawn mechanism on hosted (AxnHostVm) sessions;
+    // the pty stream is then announced eagerly by the host.
+    connectMock.mockReset();
+    const invoke = vi.fn(async (): Promise<unknown> => ({ ok: true, spawned: true }));
+    const session = fakeSession({ vmType: 'AxnHostVm', invoke });
+    connectMock.mockResolvedValue(session);
+    const b = new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1' });
+    const p = b.createSession('p1', { cols: 80, rows: 24 });
+    await vi.waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith('/vm/createPty', expect.anything()),
+    );
+    session.fireStream(new FakeStream('pty:p1@v'));
+    await expect(p).resolves.toBe(true);
+    await b.disconnect();
+  });
+
+  it('never invokes createPty for a mirror-unknown id — errors instead of spawning', async () => {
+    // Regression: a stale session row (or a replica still syncing after
+    // reconnect) ran createPty on the mirrored authority — rejected as
+    // "sessions are created in the shared model" or spawning a ghost pty
+    // no device renders. Mirrored sessions are attach-only.
+    vi.useFakeTimers();
+    try {
+      connectMock.mockReset();
+      const invoke = vi.fn(async (): Promise<unknown> => ({ ok: true }));
+      const session = fakeSession({
+        vm: () => ({ defaultShell: '/bin/zsh', ptys: [] }),
+        invoke,
+      });
+      connectMock.mockResolvedValue(session);
+      const b = new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1' });
+      const exited: string[] = [];
+      b.onSessionExit((id) => exited.push(id));
+      const p = b.createSession('ghost', { cols: 80, rows: 24 });
+      p.catch(() => {});
+      await vi.advanceTimersByTimeAsync(3_100);
+      await expect(p).rejects.toThrow(/doesn't publish session 'ghost'/);
+      expect(invoke).not.toHaveBeenCalledWith('/vm/createPty', expect.anything());
+      // The dead row self-heals — reported like a pty exit so the app
+      // drops the session instead of leaving a permanently-failing card.
+      expect(exited).toEqual(['ghost']);
+      await b.disconnect();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('re-acquires the stream and replays the tail when a hidden tab is shown again', async () => {
     // Regression: releasePty closed the stream on hide and nothing re-pulled
     // it on show — output froze until a keypress and the hidden-time output
@@ -415,6 +499,77 @@ describe('RemoteBackend stream lifecycle', () => {
     await b.disconnect();
   });
 
+  it('resize asserts a viewport claim; releasePty unclaims it — only the visible view pins geometry', async () => {
+    // The contract (docs/remote.md): a viewer's /vm/resizePty is a CLAIM
+    // tagged with its viewerId — the authority takes min over claimants;
+    // hiding the session must drop the claim or the remote PTY stays
+    // pinned at this device's width forever.
+    connectMock.mockReset();
+    const invokes: { path: string; args: unknown[] }[] = [];
+    const session = fakeSession({
+      invoke: vi.fn(async (path: string, args: unknown[]) => {
+        invokes.push({ path, args });
+        return { ok: true };
+      }),
+    });
+    connectMock.mockResolvedValue(session);
+    const b = new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1' });
+    b.onOutput('p1', () => {});
+    await b.createSession('p1', { cols: 80, rows: 24 });
+
+    b.resize('p1', 80, 24);
+    await vi.waitFor(() =>
+      expect(invokes.some((i) => i.path === '/vm/resizePty')).toBe(true),
+    );
+    const claim = invokes.find((i) => i.path === '/vm/resizePty')!;
+    expect(claim.args[0]).toBe('p1');
+    expect(claim.args[1]).toBe(80);
+    expect(claim.args[2]).toBe(24);
+    expect(typeof claim.args[3]).toBe('string'); // viewerId
+
+    b.releasePty('p1'); // tab hidden
+    await vi.waitFor(() =>
+      expect(invokes.some((i) => i.path === '/vm/unclaimViewport')).toBe(true),
+    );
+    const drop = invokes.find((i) => i.path === '/vm/unclaimViewport')!;
+    expect(drop.args[0]).toBe('p1');
+    expect(drop.args[1]).toBe(claim.args[3]); // same viewer
+    await b.disconnect();
+  });
+
+  it('pauseViewport drops every claim of this device in one call', async () => {
+    connectMock.mockReset();
+    const invokes: { path: string; args: unknown[] }[] = [];
+    const session = fakeSession({
+      invoke: vi.fn(async (path: string, args: unknown[]) => {
+        invokes.push({ path, args });
+        return { ok: true };
+      }),
+    });
+    connectMock.mockResolvedValue(session);
+    const b = new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1' });
+    b.onOutput('p1', () => {});
+    await b.createSession('p1', { cols: 80, rows: 24 });
+    b.resize('p1', 80, 24);
+    await vi.waitFor(() =>
+      expect(invokes.some((i) => i.path === '/vm/resizePty')).toBe(true),
+    );
+    const viewer = invokes.find((i) => i.path === '/vm/resizePty')!.args[3];
+
+    b.setViewportPaused?.(true);
+    await vi.waitFor(() =>
+      expect(invokes.some((i) => i.path === '/vm/pauseViewport')).toBe(true),
+    );
+    expect(invokes.find((i) => i.path === '/vm/pauseViewport')!.args).toEqual([viewer]);
+    // While paused, resizes never claim — nothing this device does pins
+    // the remote's geometry.
+    invokes.length = 0;
+    b.resize('p1', 60, 20);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(invokes.some((i) => i.path === '/vm/resizePty')).toBe(false);
+    await b.disconnect();
+  });
+
   it('re-pulls a stream that is idle after the drop as soon as the new session lands', async () => {
     connectMock.mockReset();
     const s2Streams: FakeStream[] = [];
@@ -520,6 +675,145 @@ describe('RemoteBackend stream lifecycle', () => {
       expect(connectMock).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it('a pty published during the replica wait attaches — createPty is never invoked', async () => {
+    // Post-reconnect the replica patch lands a beat after the session list
+    // renders, so a real session row's id is momentarily unknown. The
+    // attach must wait for the patch — never escalate to a createPty the
+    // mirrored authority would reject or ghost.
+    vi.useFakeTimers();
+    try {
+      let ptys: { id: string }[] = [];
+      const streams: FakeStream[] = [];
+      const session = fakeSession({
+        vm: () => ({ defaultShell: '/bin/zsh', ptys }),
+        openStream: vi.fn(async (name: string) => {
+          const s = new FakeStream(name);
+          streams.push(s);
+          return s;
+        }),
+      });
+      connectMock.mockReset();
+      connectMock.mockResolvedValue(session);
+      const b = new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1' });
+      const created = b.createSession('p2', { cols: 80, rows: 24 });
+      created.catch(() => {});
+      await vi.advanceTimersByTimeAsync(0); // connect + first replica check
+      ptys = [{ id: 'p2' }]; // the patch lands mid-wait
+      session.fireChange();
+      await vi.advanceTimersByTimeAsync(0);
+      await expect(created).resolves.toBe(false);
+      expect(session.invoke.mock.calls.some((c) => c[0] === '/vm/createPty')).toBe(false);
+      expect(streams).toHaveLength(1);
+      await b.disconnect();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('mirrored createSubshell attaches a replica-known tab — an unknown id is not spawned', async () => {
+    // The mirror renders each model session tab as a sub-shell row; its
+    // pty is already in the replica — attach. An unknown id is a spawn
+    // request, and mirroring is attach-only.
+    const stream = new FakeStream('pty:sub-1@v');
+    const session = fakeSession({
+      vm: () => ({ ptys: [{ id: 'p1' }, { id: 'sub-1' }] }),
+      openStream: vi.fn(async () => stream),
+    });
+    connectMock.mockReset();
+    connectMock.mockResolvedValue(session);
+    const b = new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1' });
+    await expect(
+      b.createSubshell('sub-1', { parentId: 'p1', cols: 80, rows: 24 }),
+    ).resolves.toBe(false);
+    await expect(
+      b.createSubshell('ghost', { parentId: 'p1', cols: 80, rows: 24 }),
+    ).rejects.toThrow(/doesn't publish sub-shell 'ghost'/);
+    expect(session.invoke.mock.calls.some((c) => c[0] === '/vm/createPty')).toBe(false);
+    // A rejected sub-shell must not linger in the bookkeeping.
+    const subshells = (b as unknown as { subshells: Set<string> }).subshells;
+    expect(subshells.has('sub-1')).toBe(true);
+    expect(subshells.has('ghost')).toBe(false);
+    await b.disconnect();
+  });
+
+  it('remoteConsole.openSession invokes /vm/openSession on the authority', async () => {
+    // "Open remote session" on a mirrored host: the viewer asks the
+    // authority to open a session in the shared model instead of stamping
+    // a dead local row.
+    const invoke = vi.fn(async (path: string): Promise<unknown> =>
+      path === '/vm/openSession' ? { ok: true, id: 'pty-9' } : { ok: true },
+    );
+    const session = fakeSession({ invoke });
+    connectMock.mockReset();
+    connectMock.mockResolvedValue(session);
+    const b = new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1' });
+    await expect(
+      b.remoteConsole.openSession!({ name: 'dev', cwd: '/repo', workspaceId: 'w1' }),
+    ).resolves.toBe('pty-9');
+    expect(invoke).toHaveBeenCalledWith('/vm/openSession', ['dev', '/repo', 'w1']);
+    // A refused request resolves undefined — never throws into the caller.
+    invoke.mockImplementation(async (path) =>
+      path === '/vm/openSession' ? { ok: false, error: 'openSession unsupported' } : { ok: true },
+    );
+    await expect(b.remoteConsole.openSession!({ name: 'x' })).resolves.toBeUndefined();
+    await b.disconnect();
+  });
+
+  it('attaching to a record discovery marks offline surfaces authority-offline, and recovers', async () => {
+    // The transport handshake succeeds against the hub even when the
+    // desktop authority is gone — discovery is the truth. Without this,
+    // viewers saw a 'ready' console with frozen terminals instead of the
+    // offline overlay and its republish probe.
+    vi.useFakeTimers();
+    try {
+      const session = fakeSession();
+      connectMock.mockReset();
+      connectMock.mockResolvedValue(session);
+      listSessionsMock.mockReset();
+      let sessions = [{ id: 's1', online: false }];
+      listSessionsMock.mockImplementation(async () => sessions);
+      const b = new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1' });
+      await b.ramphastosSession();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(b.remoteConsole.get().errorKind).toBe('authority-offline');
+
+      // The desktop republishes — the next probe tick clears the state.
+      sessions = [{ id: 's1', online: true }];
+      await vi.advanceTimersByTimeAsync(5_100);
+      expect(b.remoteConsole.get().errorKind).toBeUndefined();
+      await b.disconnect();
+    } finally {
+      listSessionsMock.mockReset();
+      vi.useRealTimers();
+    }
+  });
+
+  it('hops to the sole remaining online session when our record vanishes', async () => {
+    // Desktop restarted and republished under a fresh session id: our
+    // record is gone entirely (it can never come back online) and exactly
+    // one session is online — attach there instead of polling a corpse.
+    const s1 = fakeSession();
+    const s2 = fakeSession({ sessionId: 'sess-2' });
+    connectMock.mockReset();
+    connectMock.mockResolvedValueOnce(s1).mockResolvedValue(s2);
+    listSessionsMock.mockReset();
+    listSessionsMock
+      .mockResolvedValueOnce([{ id: 's1', online: false }])
+      .mockResolvedValue([{ id: 's2', online: true }]);
+    try {
+      const b = new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1' });
+      await b.ramphastosSession();
+      await vi.waitFor(() => expect(connectMock).toHaveBeenCalledTimes(2));
+      expect((connectMock.mock.calls[1][1] as { sessionId?: string }).sessionId).toBe('s2');
+      expect(await b.ramphastosSession()).toBe(s2);
+      expect(b.remoteConsole.get().errorKind).toBeUndefined();
+      expect(b.remoteConsole.get().sessionId).toBe('sess-2');
+      await b.disconnect();
+    } finally {
+      listSessionsMock.mockReset();
     }
   });
 });

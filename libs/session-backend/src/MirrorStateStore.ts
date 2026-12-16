@@ -7,6 +7,8 @@ import type { RamphastosSession } from 'ramphastos-client';
 export interface MirrorStateStore {
   /** See ShellStateStore.attachOnly — set for remote (attach-only) mirrors. */
   attachOnly?: boolean;
+  /** See ShellStateStore.mirrorHostId — set when a remoteRef stamps sessions. */
+  mirrorHostId?: string;
   load(windowId: string): Promise<unknown>;
   save(windowId: string, state: unknown): Promise<void>;
   delete?(windowId: string): Promise<void>;
@@ -51,7 +53,7 @@ const REMOTE_WS = 'remote';
  */
 export function createMirrorStateStore(
   connect: () => Promise<RamphastosSession>,
-  opts?: { attachOnly?: boolean },
+  opts?: { attachOnly?: boolean; remoteRef?: { hostId: string; name?: string } },
 ): MirrorStateStore {
   const layoutKey = (id: string | undefined) => `axn-mirror:${id ?? 'session'}`;
   // Last meta we pushed per pty — avoids re-invoking on our own echo.
@@ -68,9 +70,21 @@ export function createMirrorStateStore(
 
   return {
     attachOnly: opts?.attachOnly,
+    mirrorHostId: opts?.remoteRef?.hostId,
     async load(windowId) {
-      const session = await connect();
-      return mirrorWindowState(session, windowId, readLayout(layoutKey(session.sessionId)));
+      // Never block the shell on the attach: during a context switch (or
+      // boot with a persisted remote) the app must render immediately —
+      // rail included — while the mirror is still connecting. The empty
+      // window state below lets the UI come up; watch() pushes the real
+      // model the moment the replica lands.
+      const session = await Promise.race([
+        connect(),
+        new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 750)),
+      ]).catch(() => undefined);
+      if (!session) {
+        return { id: windowId, workspaces: [], sessions: [], pluginData: {} };
+      }
+      return mirrorWindowState(session, windowId, readLayout(layoutKey(session.sessionId)), opts?.remoteRef);
     },
 
     async save(_windowId, state) {
@@ -89,11 +103,22 @@ export function createMirrorStateStore(
         };
         localStorage.setItem(layoutKey(s.sessionId), JSON.stringify(layout));
 
-        // Publish workspace names upstream — shared across devices.
+        // Publish workspace names upstream — shared across devices. A
+        // workspace that only groups device-local sessions stays local —
+        // pushing it would plant an empty group in every peer's panel.
+        const remotePtyIds = new Set(
+          (((s.vm().ptys as ReplicaPty[] | undefined) ?? []).map((p) => p.id)),
+        );
         const remoteWsNow = new Map((((s.vm().workspaces as ReplicaWorkspace[] | undefined) ?? []).map((w) => [w.id, w.name])));
+        const remoteWsIds = new Set(
+          ((state as { sessions?: { workspaceId?: string; mainPtyId?: string; id: string }[] }).sessions ?? [])
+            .filter((sess) => remotePtyIds.has(sess.mainPtyId ?? sess.id))
+            .map((sess) => sess.workspaceId),
+        );
         for (const w of layout.workspaces ?? []) {
           // 'remote' is the synthetic bucket — never a real workspace.
           if (!w.id || w.id === REMOTE_WS || remoteWsNow.get(w.id) === (w.name ?? null)) continue;
+          if (!remoteWsNow.has(w.id) && !remoteWsIds.has(w.id)) continue;
           const key = `ws:${w.id}`;
           const meta = w.name ?? '';
           if (pushed.get(key) === meta) continue;
@@ -111,6 +136,11 @@ export function createMirrorStateStore(
         const sessions = (state as { sessions?: { id: string; name?: string; workspaceId?: string; mainPtyId?: string }[] }).sessions ?? [];
         for (const sess of sessions) {
           const ptyId = sess.mainPtyId ?? sess.id;
+          // Device-local sessions (e.g. an Android on-device shell living
+          // beside the routed mirror) have no upstream pty — pushing meta
+          // for them answers noSuchPty and their sess: plugin state would
+          // pollute the shared plane.
+          if (!remotePtyIds.has(ptyId)) continue;
           const wsId = sess.workspaceId && sess.workspaceId !== REMOTE_WS ? sess.workspaceId : null;
           const name = sess.name && sess.name !== ptyId && sess.name !== sess.id ? sess.name : null;
           const meta = JSON.stringify([sess.id, wsId, name]);
@@ -135,6 +165,7 @@ export function createMirrorStateStore(
         const pluginData = (state as { pluginData?: Record<string, unknown> }).pluginData ?? {};
         for (const [pid, value] of Object.entries(pluginData)) pushPluginState(`app:${pid}`, value);
         for (const sess of sessions) {
+          if (!remotePtyIds.has(sess.mainPtyId ?? sess.id)) continue;
           const ps = (sess as { pluginState?: Record<string, unknown> }).pluginState ?? {};
           for (const [pid, value] of Object.entries(ps)) pushPluginState(`sess:${sess.id}:${pid}`, value);
         }
@@ -194,8 +225,10 @@ export function createMirrorStateStore(
               unsub();
               unsub = undefined;
               later(true);
-            } else if (rebind) {
-              // New session, possibly a changed model — reload once.
+            } else {
+              // Reload once on every bind: a raced-out load() (mirror still
+              // connecting) got an empty model — the replica may already be
+              // caught up when we subscribe, so no patch would ever bump us.
               bump();
             }
           },
@@ -217,6 +250,7 @@ function mirrorWindowState(
   session: RamphastosSession,
   windowId: string,
   layout: LocalLayout | null,
+  remoteRef?: { hostId: string; name?: string },
 ): Record<string, unknown> {
   const vm = session.vm();
   const ptys = ((vm.ptys as ReplicaPty[] | undefined) ?? []).filter((p) => p?.id);
@@ -246,10 +280,31 @@ function mirrorWindowState(
   // `sess:<sessionId>:<plugin>` → per-session pluginState.
   const pluginData: Record<string, unknown> = {};
   const sessionPluginStates = new Map<string, Record<string, unknown>>();
+  // `app:attention` carries the authority's attention digest — folded into
+  // each mirrored session's `agentAttention` so the existing indicators
+  // (row dot, rail badge, attention modal) show remote flags unchanged.
+  const remoteAttention = new Map<string, { message: string; level: 'critical' | 'warning' }>();
   for (const ps of ((vm.pluginStates as { key?: string; data?: string }[] | undefined) ?? [])) {
     if (!ps?.key || typeof ps.data !== 'string') continue;
     let value: unknown = null;
     try { value = JSON.parse(ps.data); } catch { /* opaque */ }
+    if (ps.key === 'app:attention') {
+      const items =
+        (value as { items?: { sessionId?: string; source?: string; message?: string; level?: string }[] } | null)
+          ?.items ?? [];
+      for (const item of items) {
+        if (!item?.sessionId) continue;
+        const level: 'critical' | 'warning' =
+          item.level === 'warning' ? 'warning' : 'critical';
+        const line = item.message ? `${item.source ?? 'remote'}: ${item.message}` : (item.source ?? 'remote');
+        const prev = remoteAttention.get(item.sessionId);
+        remoteAttention.set(item.sessionId, {
+          message: prev ? `${prev.message}\n${line}` : line,
+          level: prev?.level === 'critical' || level === 'critical' ? 'critical' : 'warning',
+        });
+      }
+      continue;
+    }
     if (ps.key.startsWith('app:')) {
       pluginData[ps.key.slice(4)] = value;
     } else if (ps.key.startsWith('sess:')) {
@@ -290,6 +345,12 @@ function mirrorWindowState(
             : ('idle' as const),
       process: p.process,
       pluginState: sessionPluginStates.get(sessionId) ?? {},
+      agentAttention: remoteAttention.get(sessionId),
+      // Stamped only when the mirror rides a RoutingBackend alongside a
+      // local backend — the resolver sends this session's PTY traffic to
+      // the mirror's RemoteBackend; unstamped (browser mirror) stays
+      // primary-backend traffic.
+      remote: remoteRef,
       editors: subs
         .filter((t) => (t.sessionId ?? t.workspaceId) === sessionId)
         .map((t) => ({

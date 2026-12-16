@@ -58,6 +58,26 @@ export interface RemoteAuthorityOptions {
    * Local `setSharedState` writes do not re-fire it.
    */
   onSharedState?: (key: string, data: string | undefined) => void;
+  /**
+   * A viewer asks the authority to open a session in the shared model —
+   * the mirrored equivalent of spawning a remote shell. The host app
+   * creates the session (its reflect lands it in `ptys`/`sessions` for
+   * every attached device). Absent → `/vm/openSession` answers
+   * `{ok:false}` and callers fall back to whatever they can do locally.
+   */
+  onOpenSession?: (opts: {
+    name?: string;
+    cwd?: string;
+    workspaceId?: string;
+  }) => string | undefined | Promise<string | undefined>;
+  /**
+   * Allow remote clients to spawn PTYs (`createPty`). Off by default: a
+   * mirroring authority's model comes from the host's window state, and a
+   * remote-spawned PTY could never become a model entry — it only leaked
+   * into /ptys as a ghost session no device owns. One-shot `exec` spawns
+   * (a `cmd`) stay allowed but unpublished — they are stream-only.
+   */
+  remoteSpawn?: boolean;
 }
 
 type PtyStatus = 'running' | 'exited';
@@ -90,6 +110,14 @@ export class RemoteAuthority {
    *  effective PTY size is the smallest claim in the collection, and a
    *  client's claim is removed when it leaves the session. */
   private claims = new Map<string, Map<string, { cols: number; rows: number }>>();
+
+  /** The PTY's natural size — geometry as last seen with NO claims
+   *  clamping it. Captured when the first claim lands (published size is
+   *  still pre-shrink then) and refreshed by reflectPtys while unclaimed.
+   *  Without it, relaxing falls back to the published size — which the
+   *  authority itself already shrank — and the PTY can never grow back
+   *  when no local terminal reports a live size. */
+  private baseSizes = new Map<string, { cols: number; rows: number }>();
   private streams = new Map<string, Set<RamphastosStream>>();
   /** Stream -> {ptyId, viewerId} so a stream close drops the right claim.
    *  A plain Map — entries are removed on close, and we iterate it to count
@@ -105,9 +133,12 @@ export class RemoteAuthority {
   /** Shared plugin-state plane — opaque JSON strings keyed `app:`/`sess:`. */
   private pluginStates = new Map<string, string>();
   private outputUnsubs = new Map<string, () => void>();
-  /** Output captured before any viewer attaches — replayed on stream open
-   *  (remote-spawned PTYs have no xterm buffer for ptyTail to serialize). */
-  private outputBuffers = new Map<string, (string | Uint8Array)[]>();
+  /** Rolling output tail per PTY — always filled, served via `ptyTail`
+   *  when no mounted xterm can serialize a scrollback (unmounted session,
+   *  remote-spawned PTY). PtyHost.TailSnapshot's 64 KB equivalent — the
+   *  late-attacher repaint for every viewer, not just the first. */
+  private outputBuffers = new Map<string, { chunks: Uint8Array[]; bytes: number }>();
+  private static readonly OUTPUT_TAIL_MAX = 64 * 1024;
   /** Last payload published per replace-path — identical patches are
    *  skipped instead of waking every viewer on each upstream save. */
   private lastPublished = new Map<string, string>();
@@ -185,12 +216,20 @@ export class RemoteAuthority {
     this.startRetryDelay = 3000;
     this.authority = authority;
 
-    this.defaultShell = (await this.opts.backend.getDefaultShell?.()) ?? '/bin/sh';
-
+    // Subscribe before ANY further await — a fast authority_replaced (a
+    // stale duplicate instance winning the attach race, then disconnecting
+    // itself) can arrive in microseconds; the client lib closes a replaced
+    // transport without emitting 'closed', so the onError channel is the
+    // only signal — an empty listener set drops it and leaves the session
+    // authority-less with an empty replica while we read 'connected'.
     authority.onInvoke((invoke) => this.handleInvoke(invoke.path, invoke.args));
     authority.onStreamRequest((req) => this.handleStreamRequest(req.stream));
     authority.onStream((s) => this.onStreamAnnounced(s));
     authority.onReady(() => this.publishSnapshot());
+    authority.onError((e) => {
+      if (e.body?.code === 'authority_replaced' && this.started && this.authority === authority)
+        void this.reconnect();
+    });
     this.subscribeBackendExit();
 
     // The connection's token was baked into the URL at connect() time and
@@ -220,6 +259,20 @@ export class RemoteAuthority {
         }, 12000);
       }
     });
+
+    this.defaultShell = (await this.opts.backend.getDefaultShell?.()) ?? '/bin/sh';
+
+    // The replace can land while connect() was still resolving — before any
+    // listener existed — and the lib intentionalClose's the transport while
+    // _state stays 'ready', so publishes drop silently on a dead conn
+    // forever. Reconcile against the actual transport state; the field is
+    // lib-internal (TS-private, runtime-readable) — if it changes shape the
+    // check degrades to the old behaviour, it never misfires.
+    const conn = (authority as unknown as { conn?: { state?: string } }).conn;
+    if (conn && conn.state !== 'Connected') {
+      void this.reconnect();
+      return;
+    }
 
     // 'ready' fired inside connect() — before our subscription landed — so
     // seed the console state here; without this it sits at 'idle' forever
@@ -262,12 +315,21 @@ export class RemoteAuthority {
 
   private refreshConsole(): void {
     const claims: Record<string, Record<string, { cols: number; rows: number }>> = {};
-    for (const [id, m] of this.claims) claims[id] = Object.fromEntries(m);
+    for (const [id, m] of this.claims) {
+      const row: Record<string, { cols: number; rows: number }> = Object.fromEntries(m);
+      // The owner's live size is a claimant too — merge it under a stable
+      // key so UI comparing claims (the constrained-by chip) sees it. The
+      // shared plane keeps remote claims only (patchClaims).
+      const own = this.ownerSizes.get(id);
+      if (own) row['owner'] = own;
+      claims[id] = row;
+    }
     this.consoleSnapshot = {
       role: 'authority',
       state: this.lastConnState,
       hostName: hostname(),
       hostDevice: 'desktop',
+      selfViewerId: 'owner',
       ptys: [...this.ptys.values()].map(publicEntry).map((p) => ({
         id: String(p.id),
         name: p.name === undefined ? undefined : String(p.name),
@@ -276,9 +338,12 @@ export class RemoteAuthority {
         rows: typeof p.rows === 'number' ? p.rows : undefined,
       })),
       claims,
-      viewers: Object.fromEntries(
-        [...this.viewers].map(([id, v]) => [id, { name: v.name, platform: v.platform }]),
-      ),
+      viewers: Object.fromEntries([
+        ['owner', { name: hostname(), platform: 'desktop' }],
+        ...[...this.viewers].map(
+          ([id, v]) => [id, { name: v.name, platform: v.platform }] as const,
+        ),
+      ]),
     };
     for (const cb of this.consoleCbs) cb();
   }
@@ -292,6 +357,7 @@ export class RemoteAuthority {
     if (this.reconnecting) return;
     this.reconnecting = true;
     try {
+      this.emitState('reconnecting');
       for (let i = 0; this.started; i++) {
         await new Promise((r) => setTimeout(r, Math.min(500 * 2 ** Math.min(i, 5), 15000)));
         if (!this.started) return;
@@ -329,13 +395,26 @@ export class RemoteAuthority {
       seen.add(p.id);
       const existing = this.ptys.get(p.id);
       if (existing) {
-        Object.assign(existing, { name: p.name, command: p.command, cwd: p.cwd ?? existing.cwd, workspaceId: p.workspaceId, sessionId: p.sessionId, kind: p.kind ?? existing.kind, appStatus: p.appStatus, process: p.process, cols: p.cols ?? this.opts.getPtySize?.(existing.id) ?? existing.cols, rows: p.rows ?? this.opts.getPtySize?.(existing.id) ?? existing.rows });
+        const live = this.opts.getPtySize?.(existing.id);
+        const cols = p.cols ?? live?.cols ?? existing.cols;
+        const rows = p.rows ?? live?.rows ?? existing.rows;
+        Object.assign(existing, { name: p.name, command: p.command, cwd: p.cwd ?? existing.cwd, workspaceId: p.workspaceId, sessionId: p.sessionId, kind: p.kind ?? existing.kind, appStatus: p.appStatus, process: p.process, cols, rows });
+        // Unclaimed reflects carry the PTY's real (unclamped) geometry;
+        // claimed ones carry the effective size — the live owner terminal
+        // (never itself clamped) is the only trustworthy natural size then.
+        if (!this.claims.has(p.id) && cols !== undefined && rows !== undefined)
+          this.baseSizes.set(p.id, { cols, rows });
+        else if (live) this.baseSizes.set(p.id, live);
       } else {
         this.ptys.set(p.id, {
           ...p,
           status: 'running',
           spawnedAt: new Date().toISOString(),
         });
+        if (p.cols && p.rows) this.baseSizes.set(p.id, { cols: p.cols, rows: p.rows });
+        // Capture the output tail from birth (PtyHost semantics) — output
+        // before the first viewer attaches still repaints a later one.
+        this.subscribeOutput(p.id);
       }
     }
     for (const id of [...this.ptys.keys()]) {
@@ -378,7 +457,7 @@ export class RemoteAuthority {
       hostname: hostname(),
       defaultCwd: '/',
       defaultShell: this.defaultShell,
-      ptys: [...this.ptys.values()].map(publicEntry),
+      ptys: [...this.ptys.values()].filter((e) => !e.remote).map(publicEntry),
       workspaces: this.workspaceEntries(),
       viewportClaims,
       pluginStates: [...this.pluginStates].map(([key, data]) => ({ key, data })),
@@ -432,7 +511,9 @@ export class RemoteAuthority {
   private patchPtys(): void {
     // Whole-array replace — the set is small and the diff bookkeeping of
     // index-addressed ops buys nothing here.
-    this.patchReplace('/ptys', [...this.ptys.values()].map(publicEntry));
+    // remote-spawned entries are stream-only — never published, so the
+    // shared model mirrors the host's sessions and nothing else.
+    this.patchReplace('/ptys', [...this.ptys.values()].filter((e) => !e.remote).map(publicEntry));
     this.refreshConsole();
   }
 
@@ -445,6 +526,9 @@ export class RemoteAuthority {
     this.streams.delete(id);
     this.claims.delete(id);
     this.ownerSizes.delete(id);
+    this.baseSizes.delete(id);
+    this.appliedSizes.delete(id);
+    this.poking.delete(id);
   }
 
   /** Smallest geometry among all claims plus the owner's live size. */
@@ -452,6 +536,7 @@ export class RemoteAuthority {
     const e = this.ptys.get(id);
     const own = this.ownerSizes.get(id)
       ?? this.opts.getPtySize?.(id)
+      ?? this.baseSizes.get(id)
       ?? (e?.cols && e.rows ? { cols: e.cols, rows: e.rows } : undefined);
     const m = this.claims.get(id);
     if ((!m || m.size === 0) && !own) return undefined;
@@ -464,9 +549,18 @@ export class RemoteAuthority {
     return { cols, rows };
   }
 
+  /** Last geometry actually written to the real PTY — a claim burst whose
+   *  effective size doesn't move (all claims above the current minimum, or
+   *  a flap that lands on the same value) must not syscall per event. */
+  private appliedSizes = new Map<string, { cols: number; rows: number }>();
+
   private applyEffectiveSize(id: string): void {
     const size = this.effectiveSize(id);
-    if (size) this.opts.backend.resize(id, size.cols, size.rows);
+    if (!size) return;
+    const cur = this.appliedSizes.get(id);
+    if (cur?.cols === size.cols && cur?.rows === size.rows) return;
+    this.appliedSizes.set(id, size);
+    this.opts.backend.resize(id, size.cols, size.rows);
   }
 
   /** Owner-side geometry: the local terminal's size is ONE claimant like
@@ -481,6 +575,7 @@ export class RemoteAuthority {
     const cur = this.ownerSizes.get(id);
     if (cur?.cols === cols && cur?.rows === rows) return;
     this.ownerSizes.set(id, { cols, rows });
+    this.baseSizes.set(id, { cols, rows });
     this.applyEffectiveSize(id);
   }
 
@@ -490,6 +585,25 @@ export class RemoteAuthority {
     if (!m.size) this.claims.delete(id);
     this.applyEffectiveSize(id);
     this.patchClaims();
+  }
+
+  private readonly poking = new Set<string>();
+  /** Force the foreground program to repaint: shrink the REAL pty one row
+   * below the effective size and restore. A claim-clamped resize never
+   * moves a shared PTY (same value → no SIGWINCH), so owner and viewer
+   * nudges both route through here instead of fighting the claims map.
+   * Back-to-back pokes coalesce — the restore resizes to whatever the
+   * effective size is THEN (a claim landing mid-poke still wins). */
+  pokePty(id: string): void {
+    const size = this.effectiveSize(id) ?? this.baseSizes.get(id);
+    if (!size || size.rows < 2 || this.poking.has(id)) return;
+    this.poking.add(id);
+    this.opts.backend.resize(id, size.cols, size.rows - 1);
+    setTimeout(() => {
+      this.poking.delete(id);
+      const cur = this.effectiveSize(id) ?? size;
+      this.opts.backend.resize(id, cur.cols, cur.rows);
+    }, 80);
   }
 
   private patchClaims(): void {
@@ -535,17 +649,22 @@ export class RemoteAuthority {
     let rosterChanged = false;
     for (const [viewer, v] of this.viewers) {
       if (v.lastSeen >= cutoff) continue;
-      let streaming = false;
-      for (const ref of this.streamViewers.values()) {
-        if (ref.viewer === viewer) { streaming = true; break; }
-      }
-      if (streaming) continue;
+      // Claims pin the effective viewport — they expire on a stale
+      // heartbeat no matter what. A lingering stream proves output
+      // subscription, not an active viewport: a dead client whose socket
+      // the server hasn't reaped yet must not keep the host's PTY pinned
+      // at its geometry forever.
       for (const [id, m] of this.claims) {
         if (!m.delete(viewer)) continue;
         if (!m.size) this.claims.delete(id);
         this.applyEffectiveSize(id);
         claimsChanged = true;
       }
+      let streaming = false;
+      for (const ref of this.streamViewers.values()) {
+        if (ref.viewer === viewer) { streaming = true; break; }
+      }
+      if (streaming) continue;
       this.viewers.delete(viewer);
       rosterChanged = true;
     }
@@ -587,18 +706,9 @@ export class RemoteAuthority {
     let set = this.streams.get(id);
     if (!set) { set = new Set(); this.streams.set(id, set); }
     set.add(s);
-    const buffered = this.outputBuffers.get(id);
-    // Replay the capture buffer only when ptyTail can't serialize a
-    // scrollback (remote-spawned or unmounted PTYs). A PTY with a live
-    // xterm gets its history from the tail dump — replaying the buffer
-    // too would paint those lines twice.
-    const scrollback = this.opts.getScrollback?.(id);
-    const hasTail =
-      scrollback !== undefined && scrollback.length > 0;
-    if (buffered?.length && !hasTail) {
-      for (const d of buffered) s.write(d);
-    }
-    this.outputBuffers.delete(id);
+    // No server-side replay here — the client fetches `ptyTail` (scrollback
+    // or the rolling output tail) and paints it BEFORE live frames;
+    // writing the buffer into the stream as well would double-paint.
     s.onData((data) => this.opts.backend.write(id, decodeUtf8(data)));
     s.onClose((reason) => this.onStreamClosed(s, reason));
     this.subscribeOutput(id);
@@ -609,12 +719,22 @@ export class RemoteAuthority {
     this.outputUnsubs.set(
       id,
       this.opts.backend.onOutput(id, (data) => {
+        // Rolling tail regardless of who's watching — ptyTail only serves
+        // scrollback while the host's xterm is mounted, so this buffer is
+        // the ONLY replay a second viewer (browser + phone) or an
+        // unmounted-session attach can paint; without it they open black.
+        let buf = this.outputBuffers.get(id);
+        if (!buf) this.outputBuffers.set(id, (buf = { chunks: [], bytes: 0 }));
+        buf.chunks.push(data);
+        buf.bytes += data.length;
+        while (buf.bytes > RemoteAuthority.OUTPUT_TAIL_MAX) buf.bytes -= buf.chunks.shift()!.length;
         const set = this.streams.get(id);
-        if (set?.size) { for (const s of set) s.write(data); return; }
-        const buf = this.outputBuffers.get(id) ?? [];
-        buf.push(data);
-        if (buf.length > 256) buf.splice(0, buf.length - 256);
-        this.outputBuffers.set(id, buf);
+        if (set?.size)
+          for (const s of set) {
+            // A zombie stream (socket dead, close not yet reaped) must not
+            // starve the other viewers' fanout — drop it and keep going.
+            try { s.write(data); } catch { s.close('lost'); }
+          }
       }),
     );
   }
@@ -626,12 +746,10 @@ export class RemoteAuthority {
     const { id, viewer } = ref;
     const set = this.streams.get(id);
     set?.delete(s);
-    if (!set?.size) {
-      this.streams.delete(id);
-      // Release the output pipe so a re-attaching viewer resubscribes.
-      this.outputUnsubs.get(id)?.();
-      this.outputUnsubs.delete(id);
-    }
+    if (!set?.size) this.streams.delete(id);
+    // The output pipe stays: with zero viewers the rolling tail keeps
+    // filling, so the next attach replays the session's recent output —
+    // releasing it here would leave every detached-until-now window black.
     const entry = this.ptys.get(id);
     // Only PTYs this authority spawned may die with their stream — a
     // mirrored PTY belongs to the local session; a viewer detach, page
@@ -718,7 +836,13 @@ export class RemoteAuthority {
         const viewer = a[3] === undefined ? 'anon' : String(a[3]);
         this.touchViewer(viewer);
         let m = this.claims.get(id);
-        if (!m) { m = new Map(); this.claims.set(id, m); }
+        if (!m) {
+          m = new Map();
+          this.claims.set(id, m);
+          // First claim — snapshot the pre-shrink size as the relax target.
+          const natural = this.opts.getPtySize?.(id) ?? (r.cols && r.rows ? { cols: r.cols, rows: r.rows } : undefined);
+          if (natural) this.baseSizes.set(id, natural);
+        }
         m.set(viewer, { cols, rows });
         this.applyEffectiveSize(id);
         this.patchClaims();
@@ -735,6 +859,15 @@ export class RemoteAuthority {
         // Drop every claim held by this client.
         const viewer = a[0] === undefined ? 'anon' : String(a[0]);
         for (const id of [...this.claims.keys()]) this.dropClaim(id, viewer);
+        return { ok: true };
+      }
+      case 'pokePty': {
+        // A viewer wants the foreground program to repaint — poke the
+        // REAL pty at the effective size (resizePty would only update the
+        // claim and, clamped to the same geometry, fire no SIGWINCH).
+        const r = this.requirePty(String(a[0]));
+        if ('error' in r) return r;
+        this.pokePty(String(a[0]));
         return { ok: true };
       }
       case 'resumeViewport':
@@ -765,6 +898,18 @@ export class RemoteAuthority {
         this.patchPtys();
         return { ok: true };
       }
+      case 'openSession': {
+        // Viewer-driven session creation — the only way to "spawn" on a
+        // client-authoritative host: the app opens a real session, its
+        // model reflect publishes it to every device.
+        if (!this.opts.onOpenSession) return { ok: false, error: 'openSession unsupported' };
+        const id = await this.opts.onOpenSession({
+          name: a[0] === undefined ? undefined : String(a[0]),
+          cwd: a[1] === undefined ? undefined : String(a[1]),
+          workspaceId: a[2] === undefined ? undefined : String(a[2]),
+        });
+        return id ? { ok: true, id } : { ok: false, error: 'session not opened' };
+      }
       case 'upsertWorkspace': {
         // Shared workspace names — rename on one device lands everywhere.
         const id = String(a[0]);
@@ -786,8 +931,19 @@ export class RemoteAuthority {
         const r = this.requirePty(String(a[0]));
         if ('error' in r) return r;
         const data = this.opts.getScrollback?.(String(a[0]));
-        const bytes =
+        let bytes =
           typeof data === 'string' ? new TextEncoder().encode(data) : data;
+        if (!bytes?.length) {
+          // No mounted-xterm scrollback (unmounted session, remote-spawned
+          // PTY) — the rolling output tail is the attach repaint, exactly
+          // AxnHostVm's PtyTail → PtyHost.TailSnapshot.
+          const buf = this.outputBuffers.get(String(a[0]));
+          if (buf?.bytes) {
+            bytes = new Uint8Array(buf.bytes);
+            let off = 0;
+            for (const c of buf.chunks) { bytes.set(c, off); off += c.length; }
+          }
+        }
         return { ok: true, data: bytes?.length ? toB64(bytes) : undefined };
       }
       case 'ptyCwd': {
@@ -894,6 +1050,11 @@ export class RemoteAuthority {
     cwd?: string,
   ): Promise<Record<string, unknown>> {
     if (this.ptys.has(id)) return { ok: true, spawned: false, id };
+    if (cmd === undefined && !this.opts.remoteSpawn) {
+      // Mirroring means mirroring — a remote interactive spawn could never
+      // land in the host's model; reject instead of inventing a ghost.
+      return { ok: false, error: 'mirrored host — sessions are created in the shared model' };
+    }
     const backend = this.opts.backend;
     try {
       // One-shot commands spawn as detached sub-shell PTYs; interactive

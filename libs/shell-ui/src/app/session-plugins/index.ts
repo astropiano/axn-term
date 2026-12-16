@@ -62,6 +62,7 @@ export { worktreesPlugin } from './worktrees';
 export { scratchpadPlugin } from './scratchpad';
 export { agentsPlugin } from './agents';
 export { taggingPlugin } from './tagging';
+export { remoteLinkPlugin } from './remoteLink';
 export { parsePersonas, resolvePersona, listPersonas, registerPersonas } from './agentRegistry';
 export type { AgentPersona } from './agentRegistry';
 

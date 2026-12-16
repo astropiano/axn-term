@@ -1,4 +1,4 @@
-import type { ControlReply, KnownServer, RemoteConsole, Unsubscribe } from '@axn-term/session-backend';
+import type { AnnouncedDesktop, ControlReply, KnownServer, RemoteConnStates, RemoteConsole, Unsubscribe } from '@axn-term/session-backend';
 import type { RemoteStatus } from '@axn-term/session-backend/remote';
 import type { AppSettings } from './themes';
 import type { WindowBootIntent } from './app/sessionTearOff';
@@ -43,6 +43,14 @@ export interface ShellStateStore {
    * "create a fresh session". Cloud/hosted stores leave this unset.
    */
   attachOnly?: boolean;
+  /**
+   * Mirrored-model stores (Android local-shell + routed remote): sessions
+   * stamped `remote.hostId === mirrorHostId` belong to the mirror — the
+   * store's load/watch replaces them wholesale. Sessions stamped anything
+   * else (device-local, routed to another host) are device-owned and must
+   * survive mirror reloads.
+   */
+  mirrorHostId?: string;
 }
 
 /** YAML persistence for plugin settings (plugins.yaml content). */
@@ -197,6 +205,59 @@ export interface ShellPlatform {
    */
   remoteConsole?: RemoteConsole;
   /**
+   * Live session-channel health per paired host — which remote (`/ws`)
+   * sockets are open/connecting/lost. Distinct from the console channel:
+   * the console can be 'connected' while a session socket died.
+   */
+  remoteChannels?: {
+    /** Per-host snapshot (stable reference between changes), or undefined
+     *  when no remote backend exists for the host yet. */
+    get(hostId: string): RemoteConnStates | undefined;
+    subscribe(cb: () => void): () => void;
+  };
+  /**
+   * The session model is a mirrored authority's (RemoteBackend attached
+   * to /remote). `remote`-marked spawns would fork a separate host PTY
+   * per client, so openSession ignores the marking — every session
+   * spawns on the authority through the shared model.
+   */
+  remoteMirroring?: boolean;
+  /**
+   * Set when the mirror rides a RoutingBackend beside a local backend
+   * (Android): mirrored sessions are stamped `session.remote` with this
+   * hostId so the resolver routes their PTY traffic to the mirror's
+   * RemoteBackend — and the per-remote status overlay scopes to these
+   * sessions only, leaving local sessions unaffected by a dead remote.
+   */
+  remoteMirrorHostId?: string;
+  /**
+   * The remote-context switcher: which paired host's mirrored UI is
+   * showing — `null` = local. The rail writes through `select()`; the
+   * app listens and swaps backend + state store (attach-on-select —
+   * ramphastos attach is cheap). Absent where no remote contexts exist
+   * (the desktop publishes, it doesn't mirror).
+   */
+  selectedRemote?: {
+    get(): string | null;
+    subscribe(cb: () => void): () => void;
+    /** `null` selects the local context. */
+    select(hostId: string | null): void;
+  };
+  /**
+   * Mobile-only pairing: this device can pair to a host from inside the
+   * Remote panel — Wi-Fi discovery, QR scan, pair-link/address redeem.
+   * Present only on the native app; `pair` persists the pairing and the
+   * platform reloads onto the (possibly new) server.
+   */
+  mobilePairing?: {
+    /** Desktops announcing themselves on the local network. */
+    discover?(): Promise<AnnouncedDesktop[]>;
+    /** Camera QR scan — resolves the scanned payload or null. */
+    scanCode?(): Promise<string | null>;
+    /** Pair link (`axn-term://pair#…`) or server address — throws on failure. */
+    pair(input: string): Promise<void>;
+  };
+  /**
    * Publish a shared app-level state entry to every connected device —
    * desktop authority: a `setPluginState`-equivalent local write + replica
    * patch; web viewer: a `/vm/setPluginState` invoke upstream. Absent when
@@ -224,8 +285,15 @@ export interface ShellPlatform {
     subscribe(cb: () => void): () => void;
     signIn(): Promise<void>;
     signOut(): Promise<void>;
-    /** Fresh access token for the authority hello; undefined when signed out. */
-    getAccessToken?(): Promise<string | undefined>;
+    /** Fresh access token for the authority hello; undefined when signed out.
+     *  With `hostId`, mints a token for that paired host instead (each
+     *  pairing's refresh token lives under `host-refresh-<hostId>`). */
+    getAccessToken?(hostId?: string): Promise<string | undefined>;
+    /** The roster URL for a paired host, or the endpoint that last answered
+     *  when `getAccessToken` failed over to an advertised alternate. */
+    resolvedDeviceUrl?(hostId: string): string | undefined;
+    /** Drop one paired host's session: keychain refresh token + cached JWT. */
+    forgetDevice?(hostId: string): Promise<void>;
   };
   /**
    * Connect-by-address for remote publishing — desktop only. `connect`
@@ -234,11 +302,34 @@ export interface ShellPlatform {
    * `pairingLink` is what the "Connect a phone" QR code carries.
    */
   remoteServer?: {
-    connect(input: string): Promise<Partial<AppSettings>>;
+    connect(input: string, current?: AppSettings): Promise<Partial<AppSettings>>;
     pairingLink(server: KnownServer): string | null;
     /** The server's view of this account: mirrored sessions + recent
      *  hello attempts with denial reasons (GET <hub>/status). */
     status?(hubUrl: string): Promise<RemoteStatus>;
+  };
+  /**
+   * This device can spawn its own sessions (desktop always can; Android
+   * via the LocalPty plugin). The remote view's "This device" section
+   * uses it to show the real role instead of "connects out only".
+   */
+  localShell?: boolean;
+  /**
+   * Local host sidecar ("Share this device") — desktop only. The
+   * standalone AxnTerm.Host process serving /ws + /remote + pairing on
+   * this machine; absent everywhere else.
+   */
+  host?: {
+    status(): Promise<HostStatus>;
+    start(port?: number): Promise<HostStatus>;
+    stop(): Promise<HostStatus>;
+    /** Mint a one-time pairing key + link (admin call on the local host). */
+    issuePairLink(): Promise<PairIssue>;
+    /** Paired-device roster + revoke. */
+    listDevices(): Promise<HostDevice[]>;
+    /** Past authorizations (revoked/expired) within the retention window. */
+    listDeviceHistory(): Promise<HostHistoryEntry[]>;
+    revokeDevice(id: string): Promise<void>;
   };
   /**
    * Close the window when the last session is closed. True on desktop;
@@ -286,6 +377,44 @@ export interface ShellPlatform {
    */
   peers?: PeerChannel;
 }
+
+/** Snapshot of the local host sidecar ("Share this device"). */
+export type HostStatus = {
+  state: 'stopped' | 'running' | 'error';
+  pid?: number;
+  port?: number;
+  url?: string;
+  error?: string;
+  logTail: string[];
+};
+
+/** A fresh pairing key + shareable link from `POST /pair-issue`. */
+export type PairIssue = {
+  key: string;
+  link: string;
+  expiresAt: string;
+  fingerprint: string;
+};
+
+/** One paired device from `GET /devices`. */
+export type HostDevice = {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastSeenAt: string;
+  /** Sliding refresh-token expiry — past it the entry moves to history. */
+  expiresAt?: string;
+};
+
+/** A removed/expired authorization from `GET /devices/history`. */
+export type HostHistoryEntry = {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastSeenAt: string;
+  removedAt: string;
+  reason: string;
+};
 
 export interface PeerChannel {
   publish(topic: string, payload: unknown): void;

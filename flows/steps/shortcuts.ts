@@ -1,7 +1,8 @@
 import type { Page } from 'playwright-core';
 
-// SessionPanel marks the selected session row with this accent inset shadow.
-const SELECTED_SESSION_CLS = 'shadow-[inset_2px_0_0_var(--accent)]';
+// SessionPanel marks the selected session row: the inner draggable row gets
+// `bg-[var(--fill-accent)]`, the outer card an `after:` accent edge shadow.
+const SELECTED_SESSION_CLS = 'bg-[var(--fill-accent)]';
 // WorkspaceHeader's data-tip is `<name> (drag to reorder, right-click for options)`.
 const WORKSPACE_TIP_SUFFIX = ' (drag to reorder, right-click for options)';
 
@@ -35,11 +36,10 @@ function readPanel(page: Page): Promise<PanelWorkspace[]> {
         .map((header) => {
           const block = header.parentElement!;
           const sessions = Array.from(block.querySelectorAll<HTMLElement>('div[draggable="true"]'))
-            .map((handle) => handle.parentElement!)
-            .filter((row) => row !== block && row.classList.contains('cursor-pointer'))
-            .map((row) => ({
-              name: row.querySelector('span.font-semibold')?.textContent?.trim() ?? '',
-              selected: row.classList.contains(selectedCls),
+            .filter((handle) => handle.parentElement !== block && handle.parentElement!.classList.contains('cursor-pointer'))
+            .map((handle) => ({
+              name: handle.querySelector('span.line-clamp-2')?.textContent?.trim() ?? '',
+              selected: handle.classList.contains(selectedCls),
             }));
           return { name: header.dataset.tip!.slice(0, -suffix.length), sessions };
         }),

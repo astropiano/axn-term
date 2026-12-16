@@ -37,15 +37,22 @@ function viewerPlatform(overrides: Partial<ShellPlatform> = {}): ShellPlatform {
   } as unknown as ShellPlatform;
 }
 
-function renderView(platform: ShellPlatform, configYaml?: string) {
+function renderView(
+  platform: ShellPlatform,
+  config?: string | {
+    load: () => Promise<string>;
+    save: (yaml: string) => Promise<void>;
+  },
+  ctx?: Parameters<NonNullable<typeof remoteLinkPlugin.renderView>>[0],
+) {
   registerShellPlatform(platform);
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
-  const view = remoteLinkPlugin.renderView?.({} as never);
-  const configStore = configYaml
-    ? { load: () => Promise.resolve(configYaml), save: () => Promise.resolve() }
-    : undefined;
+  const view = remoteLinkPlugin.renderView?.((ctx ?? {}) as never);
+  const configStore = typeof config === 'string'
+    ? { load: () => Promise.resolve(config), save: () => Promise.resolve() }
+    : config;
   act(() => {
     root!.render(
       <ShellPlatformProvider platform={platform}>
@@ -149,12 +156,22 @@ function hostPlatform(status: (hubUrl: string) => Promise<unknown>): ShellPlatfo
   } as unknown as ShellPlatform;
 }
 
+/** The setup moved into the "Set up remote…" modal — open it first. */
+function openSetup(el: HTMLElement) {
+  const btn = [...el.querySelectorAll('button')].find(
+    (b) => b.textContent?.trim() === 'Set up remote…',
+  );
+  expect(btn).toBeTruthy();
+  act(() => btn!.click());
+}
+
 it('host view: a saved server that does not answer gates sign-in', async () => {
   // Stale saved config (dead ports from an old deployment): the Server step
   // must not show done and Sign in must stay disabled — no login against
   // nonsense.
   const status = vi.fn().mockRejectedValue(new TypeError('unreachable'));
   const el = renderView(hostPlatform(status), STALE_CONFIG);
+  openSetup(el);
   await act(async () => {});
   expect(el.textContent).toContain('needs attention');
   expect(el.textContent).toContain('not answering');
@@ -168,10 +185,297 @@ it('host view: a saved server that does not answer gates sign-in', async () => {
 it('host view: any HTTP answer (even 401) counts as reachable', async () => {
   const status = vi.fn().mockRejectedValue(Object.assign(new Error('HTTP 401'), { status: 401 }));
   const el = renderView(hostPlatform(status), STALE_CONFIG);
+  openSetup(el);
   await act(async () => {});
   const btn = [...el.querySelectorAll('button')].find(
     (b) => b.textContent?.trim() === 'Sign in…',
   ) as HTMLButtonElement | undefined;
   expect(btn).toBeTruthy();
   expect(btn!.disabled).toBe(false);
+});
+
+const PAIRED_CONFIG = [
+  'remoteEnabled: true',
+  'remoteDevice:',
+  '  hostId: axn-AbCdEf0123456789',
+  '  deviceId: dev_1234abcd',
+  '  url: http://192.168.1.10:7683',
+  "  name: 'workstation'",
+].join('\n');
+
+const SIGNED_IN = { state: 'signedIn', user: 'dev_1234abcd' };
+const CONNECTED_STATUS = { state: 'connected' };
+
+it('paired host: card shows the host, its state, and a forget action', async () => {
+  const hostSnapshot: RemoteConsoleSnapshot = { ...VIEWER_SNAPSHOT, role: 'authority', state: 'idle', viewers: {} };
+  const el = renderView(
+    {
+      remoteConsole: { get: () => hostSnapshot, subscribe: () => () => {} },
+      remoteAuthorityStatus: { get: () => CONNECTED_STATUS, subscribe: () => () => {} },
+      remoteAuth: {
+        get: () => SIGNED_IN,
+        subscribe: () => () => {},
+        signIn: vi.fn(),
+        signOut: vi.fn(),
+      },
+    } as unknown as ShellPlatform,
+    PAIRED_CONFIG,
+  );
+  await act(async () => {});
+  expect(el.textContent).toContain('This device');
+  expect(el.textContent).toContain('Hosts');
+  expect(el.textContent).toContain('workstation');
+  expect(el.textContent).toContain('axn-AbCdEf0123456789');
+  expect(el.textContent).toContain('connected');
+  expect(el.textContent).toContain('dev_1234abcd');
+  expect(el.textContent).toContain('publishing');
+  const forget = [...el.querySelectorAll('button')].find(
+    (b) => b.textContent?.trim() === 'Forget',
+  );
+  expect(forget).toBeTruthy();
+});
+
+it('paired host: Open remote session asks the app for a remote-bound session', async () => {
+  const openSession = vi.fn(() => 'new-id');
+  const hostSnapshot: RemoteConsoleSnapshot = { ...VIEWER_SNAPSHOT, role: 'authority', state: 'idle', viewers: {} };
+  const el = renderView(
+    {
+      remoteConsole: { get: () => hostSnapshot, subscribe: () => () => {} },
+      remoteAuthorityStatus: { get: () => CONNECTED_STATUS, subscribe: () => () => {} },
+      remoteAuth: {
+        get: () => SIGNED_IN,
+        subscribe: () => () => {},
+        signIn: vi.fn(),
+        signOut: vi.fn(),
+      },
+    } as unknown as ShellPlatform,
+    PAIRED_CONFIG,
+    { openSession } as never,
+  );
+  await act(async () => {});
+  const btn = [...el.querySelectorAll('button')].find(
+    (b) => b.textContent?.trim() === 'Open remote session',
+  );
+  expect(btn).toBeTruthy();
+  act(() => btn!.click());
+  expect(openSession).toHaveBeenCalledWith({
+    remote: 'axn-AbCdEf0123456789',
+    name: 'workstation',
+  });
+});
+
+function pairedPlatform(overrides: Partial<ShellPlatform> = {}): ShellPlatform {
+  const hostSnapshot: RemoteConsoleSnapshot = { ...VIEWER_SNAPSHOT, role: 'authority', state: 'idle', viewers: {} };
+  return {
+    remoteConsole: { get: () => hostSnapshot, subscribe: () => () => {} },
+    remoteAuthorityStatus: { get: () => CONNECTED_STATUS, subscribe: () => () => {} },
+    remoteAuth: {
+      get: () => SIGNED_IN,
+      subscribe: () => () => {},
+      signIn: vi.fn(),
+      signOut: vi.fn(),
+    },
+    ...overrides,
+  } as unknown as ShellPlatform;
+}
+
+const forgetBtn = (el: HTMLElement) =>
+  [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Forget');
+
+it('paired host: Forget updates settings AND calls the platform forgetDevice', async () => {
+  // Regression: the forget ran only one of the two clears — either the
+  // platform pairing (axn-mobile:* keys on mobile) survived while settings
+  // dropped the row, or vice versa, resurrecting the card on next load.
+  // updateSettings must be invoked before forgetDevice — the platform one
+  // reloads the page and a later settings write would never land.
+  const saved: string[] = [];
+  const forgetDevice = vi.fn(async () => {});
+  const el = renderView(
+    pairedPlatform({
+      remoteAuth: {
+        get: () => SIGNED_IN,
+        subscribe: () => () => {},
+        signIn: vi.fn(),
+        signOut: vi.fn(),
+        forgetDevice,
+      } as ShellPlatform['remoteAuth'],
+    }),
+    {
+      load: () => Promise.resolve(PAIRED_CONFIG),
+      save: (yaml: string) => {
+        saved.push(yaml);
+        return Promise.resolve();
+      },
+    },
+  );
+  await act(async () => {});
+  const btn = forgetBtn(el);
+  expect(btn).toBeTruthy();
+  act(() => btn!.click());
+  await act(async () => {});
+  expect(forgetDevice).toHaveBeenCalledWith('axn-AbCdEf0123456789');
+  // The settings write landed with the forgotten host gone.
+  expect(saved.at(-1)).not.toContain('axn-AbCdEf0123456789');
+});
+
+it('paired host: Forget on a platform without forgetDevice signs out', async () => {
+  // Web/mobile: the pairing lives outside the settings blob (axn-mobile:*
+  // keys) — sign-out is the only way to actually clear it.
+  const signOut = vi.fn();
+  const el = renderView(pairedPlatform({ signOut }), PAIRED_CONFIG);
+  await act(async () => {});
+  act(() => forgetBtn(el)!.click());
+  await act(async () => {});
+  expect(signOut).toHaveBeenCalledOnce();
+});
+
+it('paired host: Forget with neither seam falls back to clearing settings', async () => {
+  const saved: string[] = [];
+  const el = renderView(
+    pairedPlatform({
+      remoteAuth: {
+        get: () => SIGNED_IN,
+        subscribe: () => () => {},
+        signIn: vi.fn(),
+        signOut: vi.fn(),
+        // no forgetDevice
+      } as ShellPlatform['remoteAuth'],
+    }),
+    {
+      load: () => Promise.resolve(PAIRED_CONFIG),
+      save: (yaml: string) => {
+        saved.push(yaml);
+        return Promise.resolve();
+      },
+    },
+  );
+  await act(async () => {});
+  act(() => forgetBtn(el)!.click());
+  await act(async () => {});
+  expect(saved.at(-1)).not.toContain('axn-AbCdEf0123456789');
+  expect(saved.at(-1)).not.toContain('remoteDevice');
+});
+
+it('mobile pairing: an already-paired host is not offered again', async () => {
+  // The desktop app AND its sidecar announce the same server; pairing is
+  // already established, so neither entry belongs in the Wi-Fi list.
+  const discover = vi.fn(async () => [
+    { server: 'http://172.18.0.1:7683', desktopId: 'axn-AbCdEf0123456789', name: 'workstation' },
+    { server: 'http://172.18.0.9:7683', desktopId: 'other-host', name: 'other' },
+  ]);
+  const el = renderView(
+    pairedPlatform({
+      mobilePairing: { discover, pair: vi.fn(async () => {}), scanCode: vi.fn(async () => null) },
+    }),
+    PAIRED_CONFIG,
+  );
+  await act(async () => {});
+  await act(async () => {});
+  expect(el.textContent).toContain('other');
+  // The paired desktop matches by identity — never listed as a pairing offer.
+  expect(el.querySelector('ul')).not.toBeNull();
+  expect(el.querySelector('ul')!.textContent).not.toContain('workstation');
+});
+
+it('mobile pairing: a paired host recognized by address shows the all-paired empty state', async () => {
+  // The announcement's desktopId doesn't have to match — the same pairing
+  // target via a differently-spelled URL still counts as already paired
+  // (host:port is the address identity; a different port IS another host).
+  const discover = vi.fn(async () => [
+    { server: 'http://192.168.1.10:7683/', desktopId: 'unknown-id', name: 'workstation' },
+  ]);
+  const el = renderView(
+    pairedPlatform({
+      mobilePairing: { discover, pair: vi.fn(async () => {}), scanCode: vi.fn(async () => null) },
+    }),
+    PAIRED_CONFIG,
+  );
+  await act(async () => {});
+  await act(async () => {});
+  expect(el.querySelector('ul')).toBeNull();
+  expect(el.textContent).toContain('Every desktop found here is already paired');
+});
+
+function renderRail(
+  platform: ShellPlatform,
+  config: string,
+  ctx: Parameters<NonNullable<typeof remoteLinkPlugin.renderRail>>[0],
+) {
+  registerShellPlatform(platform);
+  host = document.createElement('div');
+  document.body.appendChild(host);
+  root = createRoot(host);
+  const configStore = { load: () => Promise.resolve(config), save: () => Promise.resolve() };
+  const rail = remoteLinkPlugin.renderRail?.(ctx);
+  act(() => {
+    root!.render(
+      <ShellPlatformProvider platform={platform}>
+        <SettingsProvider configStore={configStore}>{rail}</SettingsProvider>
+      </ShellPlatformProvider>,
+    );
+  });
+  return host;
+}
+
+const railBtn = (el: HTMLElement, label: string) =>
+  [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
+
+function remoteContextStore(initial: string | null = null) {
+  let current = initial;
+  const cbs = new Set<() => void>();
+  return {
+    get: () => current,
+    subscribe: (cb: () => void) => {
+      cbs.add(cb);
+      return () => cbs.delete(cb);
+    },
+    select: vi.fn((hostId: string | null) => {
+      current = hostId;
+      for (const cb of cbs) cb();
+    }),
+  };
+}
+
+it('rail: tapping a host entry selects the remote context — it never spawns a session', async () => {
+  // UX contract (docs/remote.md): the rail's remote box is a context
+  // switcher — a tap chooses which remote's UI you're mirroring. Spawning
+  // is the host card's explicit "Open remote session" button only. The
+  // spawn-on-tap regression this guards shipped undetected because only
+  // the view was unit-tested.
+  const selectedRemote = remoteContextStore();
+  const toggleView = vi.fn();
+  const openSession = vi.fn();
+  const el = renderRail(viewerPlatform({ selectedRemote }), PAIRED_CONFIG, {
+    viewActive: false,
+    toggleView,
+    openSession,
+    sessions: [],
+    selectedSessionId: undefined,
+  } as never);
+  await act(async () => {});
+  const entry = railBtn(el, 'workstation');
+  expect(entry).toBeTruthy();
+  act(() => entry!.click());
+  expect(selectedRemote.select).toHaveBeenCalledWith('axn-AbCdEf0123456789');
+  expect(toggleView).not.toHaveBeenCalled();
+  expect(openSession).not.toHaveBeenCalled();
+});
+
+it('rail: Local selects the local context; the selected remote carries the accent', async () => {
+  const selectedRemote = remoteContextStore('axn-AbCdEf0123456789');
+  const openSession = vi.fn();
+  const el = renderRail(viewerPlatform({ selectedRemote }), PAIRED_CONFIG, {
+    viewActive: false,
+    toggleView: vi.fn(),
+    openSession,
+    sessions: [],
+    selectedSessionId: undefined,
+  } as never);
+  await act(async () => {});
+  // The selected remote's entry is accented — the rail says where you are.
+  expect(railBtn(el, 'workstation')?.getAttribute('aria-pressed')).toBe('true');
+  expect(railBtn(el, 'Local')?.getAttribute('aria-pressed')).toBeNull();
+  act(() => railBtn(el, 'Local')!.click());
+  expect(selectedRemote.select).toHaveBeenCalledWith(null);
+  expect(openSession).not.toHaveBeenCalled();
 });

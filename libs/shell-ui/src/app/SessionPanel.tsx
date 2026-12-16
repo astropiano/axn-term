@@ -178,15 +178,23 @@ export function cwdLabel(cwd: string | undefined): string | null {
  * needs no second line).
  */
 export function sessionMetaLine(
-  session: Pick<ShellSession, 'name' | 'cwd'>,
+  session: Pick<ShellSession, 'name' | 'cwd' | 'remote'>,
   attentionTitle?: string,
+  /** The mirrored context's own host — its sessions render unstamped:
+   *  while mirroring kado you ARE looking at kado's model, no badge. */
+  mirrorHostId?: string,
 ): string | null {
   if (attentionTitle) return attentionTitle.split('\n')[0];
+  // Remote sessions run on the paired host — the host name is the "where".
+  const remote =
+    session.remote && session.remote.hostId !== mirrorHostId
+      ? `⇄ ${session.remote.name ?? session.remote.hostId}`
+      : null;
   const label = cwdLabel(session.cwd);
-  if (!label) return null;
+  if (!label) return remote;
   const folder = label.split('/').filter(Boolean).pop();
-  if (!folder || folder === '~' || session.name.toLowerCase().includes(folder.toLowerCase())) return null;
-  return label;
+  if (!folder || folder === '~' || session.name.toLowerCase().includes(folder.toLowerCase())) return remote;
+  return remote ? `${remote} · ${label}` : label;
 }
 
 // Inline rename editing for the workspace header — triggered programmatically
@@ -378,6 +386,7 @@ function WorkspaceContextMenu({
           onClose();
         }}
         className={itemClass}
+        data-ws-rename
       >
         <Pencil className="h-3.5 w-3.5 shrink-0" />
         <Trans>Rename workspace…</Trans>
@@ -748,6 +757,28 @@ function useShellChoices(open: boolean): { choices: string[]; canPick: boolean }
   };
 }
 
+/** Connection state of a session's remote host — drives menu gating:
+ *  actions on a remote session round-trip through that host's channel,
+ *  so a down/connecting remote means the menu shows a status, not items. */
+function remoteConnStateFor(
+  platform: ReturnType<typeof useShellPlatform>,
+  hostId: string,
+): 'connecting' | 'down' | undefined {
+  if (!hostId) return undefined;
+  if (platform?.remoteMirrorHostId === hostId) {
+    const st = platform.remoteConsole?.get?.().state;
+    if (st === 'ready' || st === 'connected') return undefined;
+    if (!st || st === 'idle' || st === 'connecting' || st === 'reconnecting')
+      return 'connecting';
+    return 'down';
+  }
+  const channels = platform?.remoteChannels?.get(hostId);
+  if (!channels) return 'connecting';
+  if (channels.open.length > 0) return undefined;
+  if (channels.connecting.length > 0) return 'connecting';
+  return 'down';
+}
+
 interface SessionContextMenuProps {
   session: ShellSession;
   /** Multi-selected session ids when this session is in a multi-selection. */
@@ -797,6 +828,7 @@ function SessionContextMenu({
   pluginItems,
 }: SessionContextMenuProps) {
   const { t } = useLingui();
+  const platform = useShellPlatform();
   const [renaming, setRenaming] = useState(false);
   // A foreground process makes "Close session" a kill — confirm inline
   // inside the menu instead of closing without a word.
@@ -827,6 +859,16 @@ function SessionContextMenu({
     onClose();
   };
 
+  // A session whose remote is down or still connecting can't act — every
+  // item below round-trips through that host's channel (rename pushes
+  // upstream, sub-shell/browse attach over the dead conn). Show the conn
+  // state instead of a menu that would just fail.
+  const remoteConnState =
+    session.remote && (bulkIds?.length ?? 0) <= 1
+      ? remoteConnStateFor(platform, session.remote.hostId)
+      : undefined;
+  const remoteHostName = session.remote?.name ?? session.remote?.hostId ?? '';
+
   const itemClass =
     'flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs text-[var(--text-primary)] transition-colors duration-[var(--dur-1)] hover:bg-[var(--fill-2)]';
 
@@ -837,7 +879,22 @@ function SessionContextMenu({
       onClose={onClose}
       className="rounded-[var(--radius-lg)] bg-[var(--elevated)] p-1 shadow-[var(--shadow-pop)]"
     >
-      {confirmClose ? (
+      {remoteConnState ? (
+        <div className="px-2 py-2">
+          <div className="mb-1 text-xs font-semibold text-[var(--text-primary)]">
+            {remoteConnState === 'connecting' ? (
+              <Trans>Connecting…</Trans>
+            ) : (
+              <Trans>Unreachable</Trans>
+            )}
+          </div>
+          <div className="text-[11px] text-[var(--text-secondary)]">
+            {remoteConnState === 'connecting'
+              ? t`${remoteHostName} is still connecting — actions are available once it is up.`
+              : t`Cannot reach ${remoteHostName} — the session returns when it reconnects.`}
+          </div>
+        </div>
+      ) : confirmClose ? (
         <div className="px-2 py-2">
           <div className="mb-1 text-xs font-semibold text-[var(--text-primary)]">
             <Trans>Close session?</Trans>
@@ -1308,7 +1365,7 @@ export function SessionItem({
   const tagPalette = themeTagPalette(activeTheme);
   const attention = summarizeAttention(sessionAttention(session, plugins));
   const attentionColor = attention?.level === 'warning' ? 'var(--orange)' : 'var(--attention)';
-  const metaLine = sessionMetaLine(session, attention?.title);
+  const metaLine = sessionMetaLine(session, attention?.title, platform?.remoteMirrorHostId);
   const { t } = useLingui();
   const { onContextMenu, onMouseDown, onMouseUp, onMouseLeave, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, wrapClick } =
     useContextMenuTrigger((pos) => {

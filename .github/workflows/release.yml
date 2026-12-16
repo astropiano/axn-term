@@ -149,6 +149,16 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # The pairing/discovery sidecar ships inside every installer via
+      # externalBin — publish it for this matrix RID or tauri-build fails
+      # on the missing resource (and a silent skip ships a release that
+      # cannot host pairings, so --required).
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish host sidecar
+        run: node build/scripts/publish-host-sidecar.mjs --required
+
       - name: Build installers
         shell: bash
         env:

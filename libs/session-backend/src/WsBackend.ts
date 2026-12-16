@@ -5,11 +5,12 @@ import type {
   FsResult,
   PathStat,
   PtySpawnOptions,
+  RemoteConnStates,
   SessionBackend,
   SubshellSpawnOptions,
   Unsubscribe,
 } from './types';
-import { wsTarget } from './wsAuth.ts';
+import { watchdogSocketFactory, wsTarget } from './wsAuth.ts';
 
 interface PendingRequest {
   resolve: (msg: Record<string, unknown>) => void;
@@ -52,6 +53,12 @@ export interface WsBackendOptions {
   url: string;
   /** Optional auth token (e.g. Keycloak), sent as the `bearer.<token>` subprotocol. */
   getToken?: () => Promise<string | undefined> | string | undefined;
+  /**
+   * Socket constructor override — platforms where the WebView cannot reach
+   * the host (e.g. pinned TLS on Android, where self-signed wss is refused)
+   * provide a native socket with the WebSocket surface.
+   */
+  socketFactory?: (url: string, protocols?: string | string[]) => WebSocket;
 }
 
 /**
@@ -89,8 +96,37 @@ export class WsBackend implements SessionBackend {
   private subshellExitCbs = new Set<(ptyId: string, exitCode: number | null) => void>();
   private anyOutputCbs = new Set<(sessionId: string, data: Uint8Array) => void>();
   private encoder = new TextEncoder();
+  /** Sessions whose conn dropped without a PTY exit — 'lost' until reopened. */
+  private lostSessions = new Set<string>();
+  private connChangeCbs = new Set<() => void>();
+  private connStatesSnap: RemoteConnStates = { open: [], connecting: [], lost: [] };
 
   constructor(private opts: WsBackendOptions) {}
+
+  /** Per-session channel states — refreshed snapshot per change (#185-safe). */
+  connStates(): RemoteConnStates {
+    return this.connStatesSnap;
+  }
+
+  onConnChange(cb: () => void): Unsubscribe {
+    this.connChangeCbs.add(cb);
+    return () => this.connChangeCbs.delete(cb);
+  }
+
+  private emitConnChange(): void {
+    const open: string[] = [];
+    const connecting: string[] = [...this.connecting.keys()];
+    for (const [id, conn] of this.conns) {
+      if (conn.ws.readyState === WebSocket.OPEN) open.push(id);
+      else connecting.push(id);
+    }
+    this.connStatesSnap = {
+      open,
+      connecting,
+      lost: [...this.lostSessions],
+    };
+    for (const cb of this.connChangeCbs) cb();
+  }
 
   /** Server-assigned session id (arrives via the `session` control message). */
   serverSessionId(clientId: string): string | undefined {
@@ -131,10 +167,14 @@ export class WsBackend implements SessionBackend {
     }
     const attempt = this.openConn(clientId, opts);
     this.connecting.set(clientId, attempt);
+    this.emitConnChange();
     try {
       return await attempt;
     } finally {
-      if (this.connecting.get(clientId) === attempt) this.connecting.delete(clientId);
+      if (this.connecting.get(clientId) === attempt) {
+        this.connecting.delete(clientId);
+        this.emitConnChange();
+      }
     }
   }
 
@@ -153,7 +193,10 @@ export class WsBackend implements SessionBackend {
 
     // The token rides Sec-WebSocket-Protocol, never the URL (access logs).
     const target = wsTarget(url, token);
-    const ws = target.protocols ? new WebSocket(target.url, target.protocols) : new WebSocket(target.url);
+    const ws = watchdogSocketFactory(
+      this.opts.socketFactory ??
+        ((u, p) => (p ? new WebSocket(u, p) : new WebSocket(u))),
+    )(target.url, target.protocols);
     // PTY output arrives as binary — deliver bytes, never Blob objects.
     ws.binaryType = 'arraybuffer';
     const conn: WsConn = {
@@ -161,15 +204,22 @@ export class WsBackend implements SessionBackend {
       pending: new Map(),
       openPromise: Promise.resolve(),
     };
+    let rejectOpen: (e: Error) => void = () => {};
     conn.openPromise = new Promise<void>((resolve, reject) => {
+      rejectOpen = reject;
       ws.onopen = () => {
+        this.lostSessions.delete(clientId);
         ws.send(JSON.stringify({ type: 'resize', cols: opts.cols, rows: opts.rows }));
+        this.emitConnChange();
         resolve();
       };
       ws.onerror = () => reject(new Error('WebSocket connection failed'));
     });
     ws.onmessage = (event) => this.handleMessage(clientId, conn, event);
     ws.onclose = (event) => {
+      // A close before open (watchdog kill, refused upgrade) must settle the
+      // promise too — onerror isn't guaranteed on a manual CONNECTING close.
+      rejectOpen(new Error('WebSocket closed during handshake'));
       for (const p of conn.pending.values()) p.reject(new Error('session closed'));
       conn.pending.clear();
       // A remount may already have created a replacement conn — only treat
@@ -179,16 +229,22 @@ export class WsBackend implements SessionBackend {
       for (const cb of this.closedCbs.get(clientId) ?? []) cb();
       // Client-initiated closes (unmount, page unload, explicit close) are
       // not exits.
-      if (conn.intentionalClose) return;
+      if (conn.intentionalClose) {
+        this.emitConnChange();
+        return;
+      }
       // Only the session host's PTY_EXITED_CLOSE_CODE (forwarded by the
       // gateway) means the shell exited. Anything else — network drop,
       // gateway restart, failed connect — keeps the session and tells the
       // user in its terminal instead of deleting it.
       if (event.code !== PTY_EXITED_CLOSE_CODE) {
+        this.lostSessions.add(clientId);
+        this.emitConnChange();
         const notice = this.encoder.encode(CONNECTION_LOST_NOTICE);
         for (const cb of this.outputListeners.get(clientId) ?? []) cb(notice);
         return;
       }
+      this.emitConnChange();
       // PTY exit: session conns surface `session-exited`, sub-shell conns
       // `subshell-exited` (exit code unknown over WS).
       if (this.subshells.has(clientId)) {

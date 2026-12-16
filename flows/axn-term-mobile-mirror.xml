@@ -1,0 +1,85 @@
+<?xml version="1.0"?>
+<flows>
+  <flow name="axn-term mobile - mirror: rail selects the remote, host card spawns in the shared model">
+    <description>
+      The mirrored-host path on the REAL Android app — the flow that was
+      missing when "tap the rail host → lands on a local shell" shipped:
+
+        AxnTerm.Host.dll (adapter-spawned, temp state dir)
+             │ pair link → mirror-authority.mjs: a REAL RemoteAuthority
+             │   publishing axn/flow-authority + script-spawned host PTYs
+             │   (the desktop app's role, headless)
+             ▼
+        axn-term Android app (emulator, real WebView):
+             pair → rail tap selects the remote (attach-on-select) →
+             seeded session 'mirror-shell' appears as a plain row under
+             the authority's 'desktop' workspace (the phone's own ws is
+             renamed 'phone' first — each context renders its own model) →
+             globe → host card "Open remote session" → /vm/openSession →
+             new row → tap it → keystrokes → marker file on host
+
+      Every step operates on the UI (Playwright CDP over the WebView), not
+      on APIs. The rail tap is a context switch (docs/remote.md) and must
+      NOT spawn — spawning is the host card's explicit button, and it must
+      reach the authority's /vm/openSession or the step fails. The mirror
+      session must render UNSTAMPED — inside the mirrored context there
+      is no ⇄ badge. Viewport claims: only the session the viewer has
+      VISIBLE pins the host's geometry — while mirror-shell is on screen
+      the host PTY takes the phone's size; selecting Local detaches the
+      mirror, the claim dies, and the PTY relaxes to the owner's 200x50.
+
+      Prerequisites: ANDROID_HOME (or ~/android-sdk), a booted emulator
+      (or AXN_TERM_AVD), a debug APK, `dotnet build apps/host`,
+      `pnpm install` (ramphastos-client).
+    </description>
+    <setup>
+      <env>
+        <var name="AXN_HOST_DLL" value="apps/host/bin/Debug/net10.0/AxnTerm.Host.dll" />
+      </env>
+    </setup>
+    <steps>
+      <step adapter="axn-term-mobile" action="prepare" description="Emulator up, APK installed, app data wiped">
+        <assert that="contains" value="emulator ready" />
+      </step>
+      <step adapter="axn-term-mobile" action="hostStart" description="Bare AxnTerm.Host with a temp state dir">
+        <assert that="contains" value="host up" />
+      </step>
+      <step adapter="axn-term-mobile" action="authorityStart"
+            description="Node RemoteAuthority pairs like a device and publishes axn/flow-authority">
+        <assert that="contains" value="authority publishing" description="Mirrored session advertised on the hub" />
+      </step>
+      <step adapter="axn-term-mobile" action="hostPairIssue" description="Mint the phone's pair link">
+        <assert that="contains" value="pair link issued" />
+      </step>
+      <step adapter="axn-term-mobile" action="appLaunch" description="Launch the app, attach the WebView">
+        <assert that="contains" value="pairing view showing" />
+      </step>
+      <step adapter="axn-term-mobile" action="pairViaLink" description="Paste the pair link — pinned /pair redemption">
+        <assert that="contains" value="pin stored" />
+      </step>
+      <step adapter="axn-term-mobile" action="renameLocalWs"
+            description="UI: on Local — long-press the workspace → Rename → 'phone'">
+        <assert that="contains" value="local workspace renamed" description="The phone's own model gets a distinct workspace name" />
+      </step>
+      <step adapter="axn-term-mobile" action="railSelect"
+            description="UI: tap rail host entry → mirror attaches → 'mirror-shell' lands as a plain row">
+        <assert that="contains" value="remote selected" description="The remote's model fills the drawer — unstamped" />
+      </step>
+      <step adapter="axn-term-mobile" action="hostSpawn"
+            description="UI: globe → Remote view → host card 'Open remote session' → /vm/openSession">
+        <assert that="contains" value="/vm/openSession" description="Spawn went through the model — not a local shell" />
+      </step>
+      <step adapter="axn-term-mobile" action="remoteType"
+            description="UI: tap the remote row, type — marker file lands on the host">
+        <assert that="contains" value="mirror roundtrip" description="pty stream carried keystrokes to the host PTY" />
+      </step>
+      <step adapter="axn-term-mobile" action="viewportRelax"
+            description="UI: while watching, the phone's claim shrank the host PTY; tapping Local detaches → PTY relaxes to owner size">
+        <assert that="contains" value="200x50" description="Claims follow the visible view only — nothing watched, nothing pinned" />
+      </step>
+      <step adapter="axn-term-mobile" action="close" description="Stop app + authority + host">
+        <assert that="contains" value="stopped" />
+      </step>
+    </steps>
+  </flow>
+</flows>

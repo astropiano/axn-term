@@ -23,6 +23,8 @@ export interface KnownServer {
   endpoints: DiscoveryEndpoint[];
   clients: ServerDiscovery['clients'];
   features: ServerDiscovery['features'];
+  /** Embedded-auth advertisement — `mode: 'embedded'` servers pair by link. */
+  auth?: ServerDiscovery['auth'];
   /** Gateway of the endpoint used last — probed first next time. */
   lastGateway?: string;
 }
@@ -35,6 +37,7 @@ export function knownServerFrom(url: string, doc: ServerDiscovery, previous?: Kn
     endpoints: doc.endpoints,
     clients: doc.clients,
     features: doc.features,
+    auth: doc.auth,
     lastGateway: previous?.lastGateway,
   };
 }
@@ -114,6 +117,7 @@ function asDiscovery(s: KnownServer): ServerDiscovery {
     endpoints: s.endpoints,
     clients: s.clients,
     features: s.features,
+    auth: s.auth,
   };
 }
 

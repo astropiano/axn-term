@@ -118,6 +118,15 @@ public class RemoteLimitsTests
             using var ws = limiter.AttemptAcquire(Request("/ws", "10.0.0.1"));
             Assert.True(ws.IsAcquired);
         }
+        for (var i = 0; i < 3; i++)
+        {
+            using var pair = limiter.AttemptAcquire(Request("/pair", "10.0.0.3"));
+            Assert.True(pair.IsAcquired);
+        }
+        using (var denied = limiter.AttemptAcquire(Request("/token", "10.0.0.3")))
+        {
+            Assert.False(denied.IsAcquired);
+        }
 
         using var off = RemoteRateLimit.Create(0, TimeSpan.FromHours(1));
         for (var i = 0; i < 10; i++)

@@ -1,3 +1,11 @@
+import { load as loadYaml, dump as dumpYaml } from 'js-yaml';
+
+/** pluginData key the shared activation digest is folded into on viewers
+ * (`app:axn-plugins` on the wire). */
+export const PLUGINS_ENABLED_DATA_KEY = 'axn-plugins';
+/** Shared-plane key the enabled-flag digest publishes under. */
+export const PLUGINS_ENABLED_SHARED_KEY = 'app:axn-plugins';
+
 export interface PluginSettingsSection {
   /** Whether the plugin is active. When unset, `plugin.defaultEnabled` applies. */
   enabled?: boolean;
@@ -93,4 +101,33 @@ export function pluginSettingsToYaml(
     out[key] = s;
   }
   return out;
+}
+
+/**
+ * Merge a shared enabled-flag digest ({settingsKey: bool}) into a
+ * plugins.yaml document — the authority-side apply of `app:axn-plugins`
+ * shared-state writes. Flags merge per section, other keys and unknown
+ * sections are kept. Returns the updated yaml text, or null when the
+ * existing file is unparseable (the UI already flags that separately).
+ */
+export function mergePluginEnabledYaml(
+  raw: string | null | undefined,
+  flags: Record<string, boolean>,
+): string | null {
+  let parsed: unknown = null;
+  if (raw?.trim()) {
+    try {
+      parsed = loadYaml(raw);
+    } catch {
+      return null;
+    }
+    if (parsed != null && (typeof parsed !== 'object' || Array.isArray(parsed))) {
+      return null;
+    }
+  }
+  const settings = normalizePluginSettings(parsed);
+  for (const [key, enabled] of Object.entries(flags)) {
+    settings[key] = { ...settings[key], enabled };
+  }
+  return dumpYaml(pluginSettingsToYaml(settings));
 }

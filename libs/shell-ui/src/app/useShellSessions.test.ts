@@ -96,4 +96,47 @@ describe('mergeMirrorSessions', () => {
     expect(merged['dev-workflow'].banner).toEqual({ level: 'info' });
     expect(merged['local-only'].a).toBe(1);
   });
+
+  it('drops device-local sessions — they live in the Local context, not the mirror', () => {
+    // A selected remote is a context, not a merge: while mirroring kado
+    // the panel shows exactly kado's model. The phone's own sessions live
+    // in the local state store and reappear when Local is selected.
+    const prev = [
+      session('local1'),
+      session('mirror1', { remote: { hostId: 'h1', name: 'desk' } }),
+    ];
+    const fresh = [session('mirror1', { remote: { hostId: 'h1', name: 'desk' } })];
+    const merged = mergeMirrorSessions(prev, fresh);
+    expect(merged.map((s) => s.id)).toEqual(['mirror1']);
+  });
+
+  it('still drops mirror-stamped sessions the replica removed', () => {
+    const prev = [
+      session('local1'),
+      session('gone1', { remote: { hostId: 'h1' } }),
+      session('mirror1', { remote: { hostId: 'h1' } }),
+    ];
+    const fresh = [session('mirror1', { remote: { hostId: 'h1' } })];
+    const merged = mergeMirrorSessions(prev, fresh);
+    expect(merged.map((s) => s.id)).toEqual(['mirror1']);
+  });
+
+  it('drops unstamped sessions on a pure viewer (no local backend)', () => {
+    // mirrorHostId unset: nothing here is device-owned — stale sessions go.
+    const prev = [session('s1'), session('s2')];
+    const fresh = [session('s1')];
+    expect(mergeMirrorSessions(prev, fresh).map((s) => s.id)).toEqual(['s1']);
+  });
+
+  it('drops sessions stamped to a different remote — the context shows only the selected model', () => {
+    // While mirroring kado you see what a user at kado sees; a session
+    // routed to another host is a local-model row and reappears under
+    // Local, not inside this remote's mirror.
+    const prev = [
+      session('r1', { remote: { hostId: 'other-host' } }),
+      session('m1', { remote: { hostId: 'h1' } }),
+    ];
+    const fresh = [session('m1', { remote: { hostId: 'h1' } })];
+    expect(mergeMirrorSessions(prev, fresh).map((s) => s.id)).toEqual(['m1']);
+  });
 });

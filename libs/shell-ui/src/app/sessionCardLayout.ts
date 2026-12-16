@@ -71,6 +71,7 @@ export const DEFAULT_SESSION_CARD: ResolvedCardLayout = {
     'vibe.attention',
     'worktrees.worktree',
     'agents.persona',
+    'remote-link.viewers',
     'core.status',
   ],
   always: [['core.summary']],

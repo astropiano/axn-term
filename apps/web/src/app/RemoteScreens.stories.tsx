@@ -1,13 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { KnownServer } from '@axn-term/session-backend';
 import { LoginScreen } from './LoginScreen';
-import { RemoteWaitingView } from './RemoteWaiting';
-import { ConnectScreen, UnreachableScreen } from '../mobile/ConnectScreen';
+import { RemoteStatusView } from '@axn-term/shell-ui';
 
 /**
- * The viewer's full-screen states (browser and mobile app): sign-in, the
- * device-code wait, "no desktop yet", refused/offline/unreachable, and the
- * app's connect and unreachable screens. Phone-sized frame.
+ * The viewer's states (browser and mobile app): sign-in, the device-code
+ * wait, and the per-remote status view that replaces a remote's session
+ * content when it's down — never the whole app. Phone-sized frame.
  */
 
 function Phone({ children }: { children: React.ReactNode }) {
@@ -22,19 +20,6 @@ const meta = { title: 'web/RemoteScreens', component: Phone } satisfies Meta<typ
 export default meta;
 type Story = StoryObj<typeof meta>;
 const noop = () => {};
-
-const server: KnownServer = {
-  id: 'srv',
-  name: 'fedora.local',
-  url: 'https://192.168.1.41:18092',
-  endpoints: [
-    { label: 'lan', gateway: 'https://fedora.local:18092/gw', issuer: 'https://fedora.local:18092/auth/realms/axn-term' },
-    { label: 'lan-ip', gateway: 'https://192.168.1.41:18092/gw', issuer: 'https://192.168.1.41:18092/auth/realms/axn-term' },
-    { label: 'tailnet', gateway: 'https://fedora.taila3c9a7.ts.net/gw', issuer: 'https://fedora.taila3c9a7.ts.net/auth/realms/axn-term' },
-  ],
-  clients: {},
-  features: { remote: true, cloud: false },
-};
 
 export const Login: Story = {
   args: { children: null },
@@ -79,11 +64,7 @@ export const NoDesktopYet: Story = {
   args: { children: null },
   render: () => (
     <Phone>
-      <RemoteWaitingView
-        summary={{ kind: 'waiting', title: 'No desktop is publishing for demo yet', detail: '' }}
-        user="demo"
-        onSignOut={noop}
-      />
+      <RemoteStatusView state="waiting" hostLabel="fedora.local" />
     </Phone>
   ),
 };
@@ -92,14 +73,10 @@ export const DesktopRefused: Story = {
   args: { children: null },
   render: () => (
     <Phone>
-      <RemoteWaitingView
-        summary={{
-          kind: 'denied',
-          title: 'Your desktop was refused',
-          detail:
-            'It tried to connect 2 min ago: sign-in expired — sign in again. In axn-term on the computer, open Remote and sign in again with this same account.',
-        }}
-        onSignOut={noop}
+      <RemoteStatusView
+        state="unreachable"
+        hostLabel="fedora.local"
+        detail="The server is reachable, but the remote channel failed — the host may have refused this device."
       />
     </Phone>
   ),
@@ -109,14 +86,7 @@ export const DesktopOffline: Story = {
   args: { children: null },
   render: () => (
     <Phone>
-      <RemoteWaitingView
-        summary={{
-          kind: 'offline',
-          title: 'Your desktop is offline',
-          detail: 'It was connected before. Check that axn-term is running on the computer and has network.',
-        }}
-        onSignOut={noop}
-      />
+      <RemoteStatusView state="connecting" hostLabel="fedora.local" />
     </Phone>
   ),
 };
@@ -125,41 +95,60 @@ export const HubUnreachable: Story = {
   args: { children: null },
   render: () => (
     <Phone>
-      <RemoteWaitingView summary={null} error="Cannot reach the server's remote hub (Failed to fetch)." onSignOut={noop} />
+      <RemoteStatusView state="unreachable" hostLabel="fedora.local" />
     </Phone>
   ),
 };
 
-export const AppConnect: Story = {
+/** The host was forgotten — this session can never attach again. */
+export const HostUnpaired: Story = {
   args: { children: null },
   render: () => (
     <Phone>
-      <ConnectScreen
-        onPaired={noop}
-        native
-        discover={async () => [
-          { server: 'https://fedora.local:18092/gw', serverId: 'srv', desktopId: 'host-1', name: 'fedora' },
-          { server: 'https://192.168.1.50:18092/gw', serverId: 'srv2', desktopId: 'host-2', name: 'studio-mac' },
-        ]}
+      <RemoteStatusView
+        state="unpaired"
+        hostLabel="fedora.local"
+        onAction={() => {}}
+        actionLabel="Open Remote"
       />
     </Phone>
   ),
 };
 
-export const AppConnectNothingFound: Story = {
+/** The stored credential was refused — retry can't fix it, only
+ *  sign-in/re-pair via the Remote panel can. */
+export const HostAuthRefused: Story = {
   args: { children: null },
   render: () => (
     <Phone>
-      <ConnectScreen onPaired={noop} native discover={async () => []} />
+      <RemoteStatusView
+        state="auth"
+        hostLabel="fedora.local"
+        onAction={() => {}}
+        actionLabel="Open Remote"
+      />
     </Phone>
   ),
 };
 
-export const AppUnreachable: Story = {
+/** The overlay's real home: it sits inside ONE remote's session view —
+ *  a second session tab and the local shell stay usable underneath. */
+export const OverlayInsideSession: Story = {
   args: { children: null },
   render: () => (
     <Phone>
-      <UnreachableScreen server={server} retrying={false} onRetry={noop} onChangeServer={noop} />
+      <div className="flex h-full flex-col">
+        <div className="flex items-center gap-2 border-b border-[var(--border)] bg-[var(--chrome)] px-3 py-2 text-xs text-[var(--text-secondary)]">
+          <span className="rounded bg-[var(--accent)]/15 px-2 py-0.5 font-medium text-[var(--accent)]">fedora · zsh</span>
+          <span className="rounded px-2 py-0.5">local · bash</span>
+        </div>
+        <div className="relative flex-1 bg-[var(--bg)] p-3 font-mono text-[11px] text-[var(--text-tertiary)]">
+          <p>$ building…</p>
+          <p>$ tests passed (142)</p>
+          <RemoteStatusView state="unreachable" hostLabel="fedora" />
+        </div>
+      </div>
     </Phone>
   ),
 };
+

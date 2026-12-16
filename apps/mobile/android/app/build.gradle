@@ -27,6 +27,13 @@ android {
             ndk { abiFilters 'arm64-v8a' }
         }
     }
+    // Local-shell PTY (src/main/cpp/pty.c via PtyPlugin) — debug keeps the
+    // default ABI set, release is arm64-only like the scanner's libs.
+    externalNativeBuild {
+        cmake {
+            path file('src/main/cpp/CMakeLists.txt')
+        }
+    }
 }
 
 repositories {
@@ -41,6 +48,8 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    // PinnedTransportPlugin — pinned fetch/WebSocket to paired hosts.
+    implementation "com.squareup.okhttp3:okhttp:$okhttpVersion"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

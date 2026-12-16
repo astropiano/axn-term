@@ -14,7 +14,7 @@ msgstr "{0, plural, one {# werkitem} other {# werkitems}}"
 
 #. placeholder {0}: server.name
 #. placeholder {1}: endpoint.label
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:416
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:590
 msgid "{0} · via {1}"
 msgstr "{0} · via {1}"
 
@@ -24,7 +24,7 @@ msgid "{0} earlier comments — open in browser"
 msgstr "{0} eerdere reacties — openen in browser"
 
 #. placeholder {0}: found.join(', ')
-#: libs/shell-ui/src/app/ShellApp.tsx:356
+#: libs/shell-ui/src/app/ShellApp.tsx:369
 msgid "{0} found — enable this plugin?"
 msgstr "{0} gevonden — deze plugin inschakelen?"
 
@@ -44,6 +44,16 @@ msgstr "{0} is niet ingesteld"
 msgid "{0} items"
 msgstr "{0} items"
 
+#. placeholder {0}: conn.open.length
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1396
+msgid "{0} live"
+msgstr "{0} actief"
+
+#. placeholder {0}: conn.lost.length
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1398
+msgid "{0} lost"
+msgstr "{0} verloren"
+
 #. placeholder {0}: running.length
 #. placeholder {1}: running.length === 1 ? 'process' : 'processes'
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:59
@@ -51,7 +61,7 @@ msgid "{0} running {1} will be terminated"
 msgstr "{0} actieve {1} worden beëindigd"
 
 #. placeholder {0}: bulkIds!.length
-#: libs/shell-ui/src/app/SessionPanel.tsx:895
+#: libs/shell-ui/src/app/SessionPanel.tsx:952
 msgid "{0} sessions selected"
 msgstr "{0} sessies geselecteerd"
 
@@ -59,7 +69,7 @@ msgstr "{0} sessies geselecteerd"
 msgid "{agent} is running in the main checkout — isolate it in a worktree?"
 msgstr "{agent} draait in de hoofd-checkout — isoleren in een worktree?"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2479
+#: libs/shell-ui/src/app/SessionPanel.tsx:2536
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount} wachtend"
 
@@ -83,6 +93,18 @@ msgstr "{hiddenCount, plural, one {# merge request is verborgen door de filters 
 msgid "{hiddenCount, plural, one {# pull request is hidden by the filters — show} other {# pull requests are hidden by the filters — show}}"
 msgstr "{hiddenCount, plural, one {# pull request is verborgen door de filters — tonen} other {# pull requests zijn verborgen door de filters — tonen}}"
 
+#: libs/shell-ui/src/app/RemoteStatusView.tsx:49
+msgid "{host} is not paired"
+msgstr "{host} is niet gekoppeld"
+
+#: libs/shell-ui/src/app/RemoteStatusView.tsx:53
+msgid "{host} refused the sign-in"
+msgstr "{host} heeft de aanmelding geweigerd"
+
+#: libs/shell-ui/src/app/RemoteStatusView.tsx:55
+msgid "{host} went away"
+msgstr "{host} is verdwenen"
+
 #: libs/shell-ui/src/app/session-plugins/TagColorInput.tsx:72
 msgid "{label} (hex)"
 msgstr "{label} (hex)"
@@ -100,7 +122,7 @@ msgid "{n} files"
 msgstr "{n} bestanden"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:144
-#: libs/shell-ui/src/app/ShellApp.tsx:3610
+#: libs/shell-ui/src/app/ShellApp.tsx:3992
 msgid "{name} · diagram {n}"
 msgstr "{name} · diagram {n}"
 
@@ -108,12 +130,20 @@ msgstr "{name} · diagram {n}"
 msgid "{path} no longer exists"
 msgstr "{path} bestaat niet meer"
 
+#: libs/shell-ui/src/app/SessionPanel.tsx:893
+msgid "{remoteHostName} is still connecting — actions are available once it is up."
+msgstr "{remoteHostName} maakt nog verbinding — acties zijn beschikbaar zodra de verbinding staat."
+
+#: libs/shell-ui/src/app/ShellApp.tsx:3873
+msgid "{remoteStatusHost} needs sign-in"
+msgstr "{remoteStatusHost} vereist aanmelding"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/plugin.tsx:58
 msgid "{unread} unread to-dos"
 msgstr "{unread} ongelezen to-do’s"
 
 #. placeholder {0}: session.process
-#: libs/shell-ui/src/app/SessionPanel.tsx:846
+#: libs/shell-ui/src/app/SessionPanel.tsx:903
 msgid "<0>{0}</0> is still running — it will be terminated."
 msgstr "<0>{0}</0> is nog actief — het wordt beëindigd."
 
@@ -121,7 +151,7 @@ msgstr "<0>{0}</0> is nog actief — het wordt beëindigd."
 msgid "1 file"
 msgstr "1 bestand"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1268
+#: libs/shell-ui/src/app/SettingsModal.tsx:1291
 msgid "A Lucide icon name (e.g. <0>GitFork</0>) or an inline SVG tag, e.g. <1>{SVG_HINT_EXAMPLE}</1>"
 msgstr "Een Lucide-iconaam (bijv. <0>GitFork</0>) of een inline SVG-tag, bijv. <1>{SVG_HINT_EXAMPLE}</1>"
 
@@ -133,6 +163,10 @@ msgstr "Een sessie werkt hieraan"
 #: libs/shell-ui/src/app/SettingsModal.tsx:647
 #~ msgid "Account"
 #~ msgstr "Account"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1060
+msgid "Active"
+msgstr "Actief"
 
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:189
 msgid "Actual size"
@@ -152,12 +186,16 @@ msgstr "Pad of URL toevoegen — of '> een commando' (> label = commando)"
 msgid "Add as related folder"
 msgstr "Toevoegen als gerelateerde map"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1293
-#: libs/shell-ui/src/app/SettingsModal.tsx:1295
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1792
+msgid "Add host…"
+msgstr "Host toevoegen…"
+
+#: libs/shell-ui/src/app/SettingsModal.tsx:1316
+#: libs/shell-ui/src/app/SettingsModal.tsx:1318
 msgid "Add icon"
 msgstr "Icoon toevoegen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1012
+#: libs/shell-ui/src/app/SessionPanel.tsx:1069
 msgid "Add related folder…"
 msgstr "Gerelateerde map toevoegen…"
 
@@ -174,7 +212,7 @@ msgstr "Toevoegen aan awesome-lijst"
 msgid "Add view"
 msgstr "Weergave toevoegen"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:687
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1647
 msgid "Advanced"
 msgstr "Geavanceerd"
 
@@ -194,12 +232,13 @@ msgstr "Agentopdracht \"{command}\" niet gevonden. Installeer deze of corrigeer 
 msgid "Agents"
 msgstr "Agents"
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1061
 #: libs/shell-ui/src/app/session-plugins/TagFilter.tsx:66
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:561
 msgid "All"
 msgstr "Alle"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1097
+#: libs/shell-ui/src/app/SettingsModal.tsx:1120
 msgid "Also used as the session icon while this process is foreground."
 msgstr "Wordt ook gebruikt als sessiepictogram terwijl dit proces op de voorgrond is."
 
@@ -250,7 +289,7 @@ msgid "Assignees"
 msgstr "Toegewezen aan"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:69
-#: libs/shell-ui/src/app/SettingsModal.tsx:998
+#: libs/shell-ui/src/app/SettingsModal.tsx:1021
 msgid "Auto"
 msgstr "Auto"
 
@@ -258,7 +297,7 @@ msgstr "Auto"
 msgid "Auto (WebGL → canvas → DOM)"
 msgstr "Auto (WebGL → canvas → DOM)"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:630
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:859
 msgid "Away from home? Put the phone and this computer on the same Tailscale network — the app switches between Wi-Fi and Tailscale and stays the same device."
 msgstr "Niet thuis? Zet de telefoon en deze computer op hetzelfde Tailscale-netwerk — de app wisselt tussen wifi en Tailscale en blijft hetzelfde apparaat."
 
@@ -270,6 +309,10 @@ msgstr "Awesome-lijst"
 #: libs/shell-ui/src/app/ErrorBoundary.tsx:61
 msgid "axn-term hit an unexpected error"
 msgstr "axn-term liep tegen een onverwachte fout aan"
+
+#: libs/shell-ui/src/app/RemoteStatusView.tsx:66
+msgid "axn-term on that device isn't running right now — sessions come back untouched when it returns."
+msgstr "axn-term draait nu niet op dat apparaat — sessies komen ongewijzigd terug zodra het terug is."
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:670
 #~ msgid "axn-term-desktop (default)"
@@ -311,7 +354,7 @@ msgid "Branch"
 msgstr "Branch"
 
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:123
-#: libs/shell-ui/src/app/SessionPanel.tsx:1000
+#: libs/shell-ui/src/app/SessionPanel.tsx:1057
 msgid "Browse folder"
 msgstr "Map bladeren"
 
@@ -326,10 +369,10 @@ msgstr "Ingebouwd lettertype"
 #: libs/shell-ui/src/app/PluginConfirmModal.tsx:37
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:367
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:368
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:120
-#: libs/shell-ui/src/app/SessionPanel.tsx:857
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:193
+#: libs/shell-ui/src/app/SessionPanel.tsx:914
 #: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:68
-#: libs/shell-ui/src/app/SettingsModal.tsx:1279
+#: libs/shell-ui/src/app/SettingsModal.tsx:1302
 #: libs/shell-ui/src/app/TagModal.tsx:185
 msgid "Cancel"
 msgstr "Annuleren"
@@ -338,6 +381,18 @@ msgstr "Annuleren"
 #: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:4286
 msgid "Cannot move from {0} to {state}"
 msgstr "Verplaatsen van {0} naar {state} is niet mogelijk"
+
+#: libs/shell-ui/src/app/RemoteStatusView.tsx:51
+msgid "Cannot reach {host}"
+msgstr "{host} is onbereikbaar"
+
+#: libs/shell-ui/src/app/SessionPanel.tsx:894
+msgid "Cannot reach {remoteHostName} — the session returns when it reconnects."
+msgstr "{remoteHostName} is onbereikbaar — de sessie keert terug zodra de verbinding hersteld is."
+
+#: libs/shell-ui/src/app/ShellApp.tsx:3874
+msgid "Cannot reach {remoteStatusHost} — retrying"
+msgstr "{remoteStatusHost} is onbereikbaar — opnieuw proberen"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:653
 msgid "Cell renderer for terminals. Auto uses GPU (WebGL) and falls back automatically. Force canvas/DOM if you hit rendering glitches."
@@ -368,9 +423,21 @@ msgstr "Wijzigingen gevraagd"
 msgid "Check again"
 msgstr "Opnieuw controleren"
 
+#: libs/shell-ui/src/app/RemoteStatusView.tsx:64
+msgid "Check that axn-term is running on that device and has network. Retrying automatically."
+msgstr "Controleer of axn-term op dat apparaat draait en netwerk heeft. Automatisch opnieuw proberen."
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1353
+msgid "checking…"
+msgstr "controleren…"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:27
 msgid "Checks"
 msgstr "Checks"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1187
+msgid "Choose a server"
+msgstr "Kies een server"
 
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:144
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:174
@@ -397,18 +464,27 @@ msgstr "{label} wissen"
 msgid "Clear a filter chip or the search to see more."
 msgstr "Wis een filter of de zoekopdracht om meer te zien."
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:419
+#: libs/shell-ui/src/app/SessionPanel.tsx:428
 msgid "Clear default folder"
 msgstr "Standaardmap wissen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:280
+#: libs/shell-ui/src/app/SessionPanel.tsx:288
 msgid "Clear filter"
 msgstr "Filter wissen"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:843
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1003
+msgid "Click to enlarge for scanning"
+msgstr "Klik om te vergroten om te scannen"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1782
+msgid "Client — this device connects out only"
+msgstr "Client — dit apparaat maakt alleen uitgaande verbindingen"
 
 #~ msgid "Client ID"
 #~ msgstr "Client-ID"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:300
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:375
 msgid "Clients"
 msgstr "Clients"
 
@@ -420,8 +496,8 @@ msgstr "Clients"
 
 #. placeholder {0}: viewers.length
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:798
-msgid "Clients: {0}"
-msgstr "Clients: {0}"
+#~ msgid "Clients: {0}"
+#~ msgstr "Clients: {0}"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:662
 msgid "Clipboard writes from programs"
@@ -437,33 +513,42 @@ msgstr "Klembordschrijfacties van programma's"
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1501
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1966
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1967
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:415
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:215
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:215
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:246
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:435
-#: libs/shell-ui/src/app/SessionPanel.tsx:867
+#: libs/shell-ui/src/app/SessionPanel.tsx:924
 #: libs/shell-ui/src/app/SettingsModal.tsx:170
 msgid "Close"
 msgstr "Sluiten"
 
 #. placeholder {0}: bulkIds!.length
-#: libs/shell-ui/src/app/SessionPanel.tsx:923
+#: libs/shell-ui/src/app/SessionPanel.tsx:980
 msgid "Close {0} sessions"
 msgstr "{0} sessies sluiten"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1106
+#: libs/shell-ui/src/app/ShellApp.tsx:2418
+msgid "Close on {host}"
+msgstr "Sluiten op {host}"
+
+#: libs/shell-ui/src/app/SessionPanel.tsx:1163
 msgid "Close session"
 msgstr "Sessie sluiten"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:843
+#: libs/shell-ui/src/app/SessionPanel.tsx:900
 msgid "Close session?"
 msgstr "Sessie sluiten?"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3501
-#: libs/shell-ui/src/app/ShellApp.tsx:3619
-#: libs/shell-ui/src/app/ShellApp.tsx:3620
+#: libs/shell-ui/src/app/ShellApp.tsx:3839
+#: libs/shell-ui/src/app/ShellApp.tsx:4001
+#: libs/shell-ui/src/app/ShellApp.tsx:4002
 msgid "Close tab"
 msgstr "Tabblad sluiten"
+
+#: libs/shell-ui/src/app/ShellApp.tsx:2416
+msgid "Close the session on {host}?"
+msgstr "Sessie op {host} sluiten?"
 
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:182
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:183
@@ -471,7 +556,7 @@ msgid "Close this view"
 msgstr "Deze weergave sluiten"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:254
-#: libs/shell-ui/src/app/SessionPanel.tsx:628
+#: libs/shell-ui/src/app/SessionPanel.tsx:637
 msgid "Collapse"
 msgstr "Inklappen"
 
@@ -501,7 +586,7 @@ msgstr "Reacties"
 msgid "Config file"
 msgstr "Configuratiebestand"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:96
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:169
 msgid "Confirm this code in the browser to finish signing in:"
 msgstr "Bevestig deze code in de browser om het aanmelden af te ronden:"
 
@@ -509,7 +594,8 @@ msgstr "Bevestig deze code in de browser om het aanmelden af te ronden:"
 msgid "Conflicts"
 msgstr "Conflicten"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:408
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:582
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1595
 msgid "Connect"
 msgstr "Verbinden"
 
@@ -517,39 +603,61 @@ msgstr "Verbinden"
 msgid "Connect {forgeName}"
 msgstr "{forgeName} verbinden"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:610
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:836
 msgid "Connect a phone"
 msgstr "Telefoon koppelen"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:830
-msgid "Connected to"
-msgstr "Verbonden met"
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1350
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1355
+msgid "connected"
+msgstr "verbonden"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:538
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:830
+#~ msgid "Connected to"
+#~ msgstr "Verbonden met"
+
+#: libs/shell-ui/src/app/RemoteStatusView.tsx:58
+msgid "Connecting to {host}…"
+msgstr "Verbinden met {host}…"
+
+#: libs/shell-ui/src/app/ShellApp.tsx:3871
+msgid "Connecting to {remoteStatusHost}…"
+msgstr "Verbinden met {remoteStatusHost}…"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:713
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1162
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1226
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1387
 msgid "connecting…"
 msgstr "verbinden…"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:408
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:582
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1536
+#: libs/shell-ui/src/app/SessionPanel.tsx:886
 msgid "Connecting…"
 msgstr "Verbinden…"
 
 #~ msgid "Connecting\\u2026"
 #~ msgstr "Verbinden\\u2026"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:294
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:676
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:369
 msgid "Connection"
 msgstr "Verbinding"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:206
-msgid "Connection lost"
-msgstr "Verbinding verbroken"
+#~ msgid "Connection lost"
+#~ msgstr "Verbinding verbroken"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:461
+msgid "Connection to this host is broken"
+msgstr "Verbinding met deze host is verbroken"
 
 #: libs/shell-ui/src/app/PluginConfirmModal.tsx:45
 msgid "Continue"
 msgstr "Doorgaan"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:640
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:869
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1016
 msgid "Copied"
 msgstr "Gekopieerd"
 
@@ -584,13 +692,14 @@ msgstr "Afbeelding naar het klembord kopiëren"
 msgid "Copy key"
 msgstr "Sleutel kopiëren"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:640
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:869
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1016
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:206
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:206
 msgid "Copy link"
 msgstr "Link kopiëren"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1037
+#: libs/shell-ui/src/app/SessionPanel.tsx:1094
 msgid "Copy path"
 msgstr "Pad kopiëren"
 
@@ -668,7 +777,7 @@ msgid "Default folder"
 msgstr "Standaardmap"
 
 #. placeholder {0}: workspace.defaultFolder
-#: libs/shell-ui/src/app/SessionPanel.tsx:367
+#: libs/shell-ui/src/app/SessionPanel.tsx:375
 msgid "default folder: {0}"
 msgstr "standaardmap: {0}"
 
@@ -686,7 +795,7 @@ msgid "Delete {name}"
 msgstr "{name} verwijderen"
 
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:84
-#: libs/shell-ui/src/app/SessionPanel.tsx:671
+#: libs/shell-ui/src/app/SessionPanel.tsx:680
 msgid "Delete workspace"
 msgstr "Workspace verwijderen"
 
@@ -699,21 +808,34 @@ msgstr "Workspace “{0}” verwijderen?"
 msgid "Dev workflows"
 msgstr "Dev-workflows"
 
+#. placeholder {0}: viewers.length
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1865
+msgid "Devices: {0}"
+msgstr "Apparaten: {0}"
+
 #: libs/shell-ui/src/app/preview-plugins/diagram.tsx:77
 msgid "Diagram {n} is no longer in {doc}."
 msgstr "Diagram {n} staat niet meer in {doc}."
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1029
+msgid "Direct — devices on your network pair straight to this machine"
+msgstr "Direct — apparaten op je netwerk koppelen rechtstreeks met deze machine"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1210
+msgid "direct off"
+msgstr "direct uit"
 
 #: libs/shell-ui/src/PathActionMenu.tsx:45
 msgid "Directory"
 msgstr "Map"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:902
+#: libs/shell-ui/src/app/SettingsModal.tsx:925
 msgid "disabled"
 msgstr "uitgeschakeld"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:585
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:585
-#: libs/shell-ui/src/app/ShellApp.tsx:360
+#: libs/shell-ui/src/app/ShellApp.tsx:373
 msgid "Dismiss"
 msgstr "Negeren"
 
@@ -727,7 +849,7 @@ msgstr "Docker"
 msgid "Don't ask again"
 msgstr "Niet opnieuw vragen"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:338
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:512
 msgid "done"
 msgstr "klaar"
 
@@ -740,7 +862,7 @@ msgstr "Hier neerzetten om van {0} naar {state} te verplaatsen"
 msgid "Due"
 msgstr "Deadline"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:965
+#: libs/shell-ui/src/app/SessionPanel.tsx:1022
 msgid "Duplicate session"
 msgstr "Sessie dupliceren"
 
@@ -752,11 +874,11 @@ msgstr "Elke weergave krijgt een eigen item in de balk. Geef een URL op, of een 
 msgid "Edit"
 msgstr "Bewerken"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1222
+#: libs/shell-ui/src/app/SettingsModal.tsx:1245
 msgid "Edit icon"
 msgstr "Icoon bewerken"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:954
+#: libs/shell-ui/src/app/SessionPanel.tsx:1011
 msgid "Edit summary…"
 msgstr "Samenvatting bewerken…"
 
@@ -768,7 +890,7 @@ msgstr "leeg"
 msgid "Empty"
 msgstr "Leeg"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:359
+#: libs/shell-ui/src/app/ShellApp.tsx:372
 msgid "Enable"
 msgstr "Inschakelen"
 
@@ -788,8 +910,8 @@ msgstr "Remote inschakelen — Remote-console in de rail tonen"
 #~ msgid "Enable the worktrees plugin and open a session to start a worktree."
 #~ msgstr "Schakel de worktrees-plugin in en open een sessie om een worktree te starten."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:902
-#: libs/shell-ui/src/app/SettingsModal.tsx:965
+#: libs/shell-ui/src/app/SettingsModal.tsx:925
+#: libs/shell-ui/src/app/SettingsModal.tsx:988
 msgid "enabled"
 msgstr "ingeschakeld"
 
@@ -806,8 +928,12 @@ msgstr "Einde van de sessielijst"
 msgid "Estimate"
 msgstr "Schatting"
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1549
+msgid "Every desktop found here is already paired."
+msgstr "Elke hier gevonden desktop is al gekoppeld."
+
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:223
-#: libs/shell-ui/src/app/SessionPanel.tsx:628
+#: libs/shell-ui/src/app/SessionPanel.tsx:637
 msgid "Expand"
 msgstr "Uitklappen"
 
@@ -815,6 +941,19 @@ msgstr "Uitklappen"
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:223
 msgid "Expand {0}"
 msgstr "{0} uitklappen"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1128
+msgid "expired"
+msgstr "verlopen"
+
+#. placeholder {0}: relTime(d.expiresAt)
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1104
+msgid "expires {0}"
+msgstr "verloopt over {0}"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1013
+msgid "Expires in {remaining}s — one-time use"
+msgstr "Verloopt over {remaining} s — eenmalig gebruik"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:354
 msgid "Export failed."
@@ -828,11 +967,11 @@ msgstr "Exporteren…"
 msgid "Exported."
 msgstr "Geëxporteerd."
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:938
+#: libs/shell-ui/src/app/SessionPanel.tsx:995
 msgid "F2 · double-click"
 msgstr "F2 · dubbelklik"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:539
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:714
 msgid "failed"
 msgstr "mislukt"
 
@@ -845,15 +984,15 @@ msgstr "mislukt"
 msgid "Failing"
 msgstr "Mislukt"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:936
+#: libs/shell-ui/src/app/SessionPanel.tsx:993
 msgid "Faster: F2 on the selected session, or double-click its name"
 msgstr "Sneller: F2 op de geselecteerde sessie of dubbelklik op de naam"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:921
+#: libs/shell-ui/src/app/SettingsModal.tsx:944
 msgid "file preview"
 msgstr "bestandsvoorbeeld"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:831
+#: libs/shell-ui/src/app/SettingsModal.tsx:854
 msgid "File previews"
 msgstr "Bestandsvoorbeelden"
 
@@ -885,7 +1024,7 @@ msgstr "Concepten filteren…"
 msgid "Filter merge requests…"
 msgstr "Merge requests filteren…"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:873
+#: libs/shell-ui/src/app/SettingsModal.tsx:896
 msgid "Filter plugins…"
 msgstr "Plugins filteren…"
 
@@ -897,7 +1036,7 @@ msgstr "Pull requests filteren…"
 msgid "Filter scenarios…"
 msgstr "Scenario's filteren…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:273
+#: libs/shell-ui/src/app/SessionPanel.tsx:281
 msgid "Filter sessions…"
 msgstr "Sessies filteren…"
 
@@ -957,7 +1096,8 @@ msgstr "Voor starters zoals het MR-dashboard: `axn-term command axn-session crea
 msgid "Force remove"
 msgstr "Geforceerd verwijderen"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:430
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:605
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1365
 msgid "Forget"
 msgstr "Vergeten"
 
@@ -1020,15 +1160,31 @@ msgstr "Merge requests zonder activiteit gedurende {staleDays} dagen verbergen"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "Pull requests zonder activiteit gedurende {staleDays} dagen verbergen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2926
+#: libs/shell-ui/src/app/ShellApp.tsx:3254
 msgid "Hide sessions"
 msgstr "Sessies verbergen"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1062
+msgid "History"
+msgstr "Geschiedenis"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:370
 #~ msgid "host — this machine"
 #~ msgstr "host — deze machine"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:691
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1210
+msgid "hosting"
+msgstr "hostend"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1028
+msgid "Hosting — others can pair and open a shell here"
+msgstr "Hosten actief — anderen kunnen koppelen en hier een shell openen"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1789
+msgid "Hosts"
+msgstr "Hosts"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1651
 msgid "Hub URL"
 msgstr "Hub-URL"
 
@@ -1036,7 +1192,7 @@ msgstr "Hub-URL"
 msgid "Icon"
 msgstr "Pictogram"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1024
+#: libs/shell-ui/src/app/SessionPanel.tsx:1081
 msgid "IDE view"
 msgstr "IDE-weergave"
 
@@ -1056,7 +1212,7 @@ msgstr "Geïmporteerd."
 msgid "In flight"
 msgstr "In uitvoering"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:338
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:512
 msgid "in progress"
 msgstr "bezig"
 
@@ -1125,6 +1281,13 @@ msgstr "Labels"
 #: libs/shell-ui/src/app/SettingsModal.tsx:434
 msgid "Language"
 msgstr "Taal"
+
+#. placeholder {0}: relTime(d.lastSeenAt)
+#. placeholder {0}: relTime(h.lastSeenAt)
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1102
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1128
+msgid "last seen {0}"
+msgstr "voor het laatst gezien {0}"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:454
 msgid "Layout"
@@ -1204,13 +1367,29 @@ msgstr "laden…"
 msgid "Loading…"
 msgstr "Laden…"
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:314
+msgid "Local"
+msgstr "Lokaal"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1780
+msgid "Local shell"
+msgstr "Lokale shell"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:752
 msgid "Log level"
 msgstr "Logniveau"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1077
+#: libs/shell-ui/src/app/SettingsModal.tsx:1100
 msgid "Logo"
 msgstr "Logo"
+
+#: libs/shell-ui/src/app/RemoteStatusView.tsx:57
+msgid "Looking for {host}"
+msgstr "Zoeken naar {host}"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1547
+msgid "Looking for desktops…"
+msgstr "Desktops zoeken…"
 
 #: libs/shell-ui/src/app/MoveToWorkspaceModal.tsx:38
 msgid "Main window"
@@ -1267,7 +1446,7 @@ msgstr "Mijn"
 msgid "Move “{sessionName}” to workspace"
 msgstr "„{sessionName}“ naar workspace verplaatsen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:491
+#: libs/shell-ui/src/app/SessionPanel.tsx:500
 msgid "Move down"
 msgstr "Omlaag verplaatsen"
 
@@ -1279,27 +1458,27 @@ msgstr "Hierheen verplaatsen"
 msgid "Move to"
 msgstr "Verplaatsen naar"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1086
+#: libs/shell-ui/src/app/SessionPanel.tsx:1143
 msgid "Move to new window"
 msgstr "Naar nieuw venster verplaatsen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1070
+#: libs/shell-ui/src/app/SessionPanel.tsx:1127
 msgid "Move to workspace…"
 msgstr "Naar workspace verplaatsen…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:480
+#: libs/shell-ui/src/app/SessionPanel.tsx:489
 msgid "Move up"
 msgstr "Omhoog verplaatsen"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:338
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:512
 msgid "needs attention"
 msgstr "vraagt aandacht"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1745
+#: libs/shell-ui/src/app/SessionPanel.tsx:1802
 msgid "Needs you"
 msgstr "Wacht op jou"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:432
+#: libs/shell-ui/src/app/SessionPanel.tsx:441
 msgid "New agent session…"
 msgstr "Nieuwe agent-sessie…"
 
@@ -1311,7 +1490,7 @@ msgstr "Nieuwe reactie"
 msgid "New name for {name}"
 msgstr "Nieuwe naam voor {name}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2670
+#: libs/shell-ui/src/app/SessionPanel.tsx:2727
 msgid "New session"
 msgstr "Nieuwe sessie"
 
@@ -1319,11 +1498,11 @@ msgstr "Nieuwe sessie"
 msgid "New session button"
 msgstr "Knop nieuwe sessie"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2794
+#: libs/shell-ui/src/app/SessionPanel.tsx:2851
 msgid "New session in folder…"
 msgstr "Nieuwe sessie in map…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:657
+#: libs/shell-ui/src/app/SessionPanel.tsx:666
 msgid "New session in workspace"
 msgstr "Nieuwe sessie in workspace"
 
@@ -1337,7 +1516,11 @@ msgstr "Nieuwe sessie met agent…"
 msgid "New sessions in “{0}” start in this folder. Leave empty for your home directory."
 msgstr "Nieuwe sessies in „{0}“ starten in deze map. Leeg laten voor je homemap."
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:976
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1044
+msgid "New share link"
+msgstr "Nieuwe deellink"
+
+#: libs/shell-ui/src/app/SessionPanel.tsx:1033
 msgid "New sub-shell"
 msgstr "Nieuwe subshell"
 
@@ -1345,7 +1528,7 @@ msgstr "Nieuwe subshell"
 msgid "New tag colour"
 msgstr "Nieuwe tagkleur"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:293
+#: libs/shell-ui/src/app/SessionPanel.tsx:301
 msgid "New workspace"
 msgstr "Nieuwe workspace"
 
@@ -1376,7 +1559,7 @@ msgstr "Er is geen bord gevonden voor de projectsleutels in je jira-instellingen
 msgid "No boards yet"
 msgstr "Nog geen borden"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:820
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1887
 msgid "no clients"
 msgstr "geen clients"
 
@@ -1384,11 +1567,19 @@ msgstr "geen clients"
 msgid "No description."
 msgstr "Geen beschrijving."
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1551
+msgid "No desktop found on this Wi-Fi. Check that Remote is on and both devices use the same network."
+msgstr "Geen desktop gevonden op dit wifi-netwerk. Controleer of Remote aan staat en beide apparaten op hetzelfde netwerk zitten."
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1083
+msgid "No device connected right now — paired devices appear under \"All\""
+msgstr "Er is nu geen apparaat verbonden — gekoppelde apparaten staan onder „Alle“"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:305
 msgid "No epic"
 msgstr "Geen epic"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1232
+#: libs/shell-ui/src/app/SettingsModal.tsx:1255
 msgid "No icons configured — every session shows the default terminal icon."
 msgstr "Geen iconen geconfigureerd — elke sessie toont het standaard terminalicoon."
 
@@ -1408,6 +1599,14 @@ msgstr "Geen resultaten."
 msgid "No matching font"
 msgstr "Geen overeenkomend lettertype"
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1084
+msgid "No paired devices"
+msgstr "Geen gekoppelde apparaten"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1119
+msgid "No past connections"
+msgstr "Geen eerdere verbindingen"
+
 #: libs/shell-ui/src/app/PreviewView.tsx:146
 msgid "No preview available for this file."
 msgstr "Geen voorbeeld beschikbaar voor dit bestand."
@@ -1416,16 +1615,32 @@ msgstr "Geen voorbeeld beschikbaar voor dit bestand."
 msgid "No project"
 msgstr "Geen project"
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1846
+msgid "No remote hosts — pair one or connect a server."
+msgstr "Geen remote hosts — koppel er een of verbind een server."
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1195
+msgid "No server connected — connect one under Hosts below"
+msgstr "Geen server verbonden — verbind er een onder Hosts hieronder"
+
 #. placeholder {0}: adapter.forgeName
 #: libs/shell-ui/src/app/session-plugins/forgeIssues.tsx:617
 #~ msgid "No session carries a {0} issue."
 #~ msgstr "Geen sessie heeft een {0}-issue."
 
+#: libs/shell-ui/src/app/ShellApp.tsx:3861
+msgid "No session selected"
+msgstr "Geen sessie geselecteerd"
+
+#: libs/shell-ui/src/app/ShellApp.tsx:3861
+msgid "No sessions"
+msgstr "Geen sessies"
+
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:49
 msgid "No sessions inside."
 msgstr "Geen sessies aanwezig."
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:451
+#: libs/shell-ui/src/app/SessionPanel.tsx:460
 msgid "No shells found"
 msgstr "Geen shells gevonden."
 
@@ -1472,9 +1687,13 @@ msgstr "Niemand"
 msgid "Not a valid config.yaml — expected a YAML mapping."
 msgstr "Geen geldige config.yaml — YAML-mapping verwacht."
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:723
+msgid "not connected"
+msgstr "niet verbonden"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:548
-msgid "not connected — enter the server address above"
-msgstr "niet verbonden — vul hierboven het serveradres in"
+#~ msgid "not connected — enter the server address above"
+#~ msgstr "niet verbonden — vul hierboven het serveradres in"
 
 #: libs/shell-ui/src/app/PluginDetectModal.tsx:99
 #~ msgid "Not now"
@@ -1489,11 +1708,11 @@ msgstr "niet verbonden — vul hierboven het serveradres in"
 msgid "Not shown (needs an http(s) URL or a command): {0}"
 msgstr "Niet getoond (heeft een http(s)-URL of een opdracht nodig): {0}"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:139
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:212
 msgid "Not signed in"
 msgstr "Niet ingelogd"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:539
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:714
 msgid "not yet"
 msgstr "nog niet"
 
@@ -1504,6 +1723,10 @@ msgstr "Niets hier"
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:294
 msgid "Nothing is in progress, and no session works on a to-do."
 msgstr "Niets is in uitvoering en geen sessie werkt aan een taak."
+
+#: libs/shell-ui/src/app/RemoteStatusView.tsx:70
+msgid "Nothing is published yet — this fills in when the host comes online."
+msgstr "Er is nog niets gepubliceerd — dit verschijnt zodra de host online komt."
 
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:292
 #: libs/shell-ui/src/app/session-plugins/tracker/ListView.tsx:129
@@ -1518,21 +1741,37 @@ msgstr "zojuist"
 msgid "Number"
 msgstr "Nummer"
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1165
+msgid "off"
+msgstr "uit"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:674
 msgid "Off"
 msgstr "Uit"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:727
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1761
+msgid "offline"
+msgstr "offline"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1752
+msgid "Offline — the desktop went away"
+msgstr "Offline — de desktop is verdwenen"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1687
 msgid "OIDC client"
 msgstr "OIDC-client"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:715
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1675
 msgid "OIDC issuer"
 msgstr "OIDC-issuer"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:624
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:853
 msgid "On the same Wi-Fi, the axn-term app finds this desktop by itself. Anywhere else, scan this code in the app."
 msgstr "Op hetzelfde wifi-netwerk vindt de axn-term-app deze desktop vanzelf. Overal anders scan je deze code in de app."
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1506
+msgid "On this Wi-Fi"
+msgstr "Op dit wifi-netwerk"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:673
 msgid "Only from the focused terminal"
@@ -1546,7 +1785,7 @@ msgstr "Alleen actieve containers tonen"
 msgid "Only list running scenarios"
 msgstr "Alleen actieve scenario's tonen"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:820
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1887
 msgid "only this device, not viewing a session"
 msgstr "alleen dit apparaat, geen sessie geopend"
 
@@ -1562,7 +1801,11 @@ msgstr "Openen"
 msgid "Open {title}"
 msgstr "{title} openen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2774
+#: libs/shell-ui/src/app/ShellApp.tsx:3862
+msgid "Open a new session with + in the session list, or pick one."
+msgstr "Open een nieuwe sessie met + in de sessielijst, of kies er een."
+
+#: libs/shell-ui/src/app/SessionPanel.tsx:2831
 msgid "Open a saved workspace set file"
 msgstr "Opgeslagen workspace-setbestand openen"
 
@@ -1617,6 +1860,16 @@ msgstr "Logmap openen…"
 msgid "Open preview in a tab"
 msgstr "Voorbeeld in een tabblad openen"
 
+#: libs/shell-ui/src/app/RemoteStatusView.tsx:116
+#: libs/shell-ui/src/app/ShellApp.tsx:810
+#: libs/shell-ui/src/app/ShellApp.tsx:3890
+msgid "Open Remote"
+msgstr "Remote openen"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1413
+msgid "Open remote session"
+msgstr "Externe sessie openen"
+
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:110
 msgid "Open sub-shell here"
 msgstr "Sub-shell hier openen"
@@ -1625,13 +1878,17 @@ msgstr "Sub-shell hier openen"
 msgid "Open the diff in the repo inspect view"
 msgstr "Open de diff in de repo-inspectieweergave"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2782
+#: libs/shell-ui/src/app/SessionPanel.tsx:2839
 msgid "Open workspace set from file…"
 msgstr "Workspace-set uit bestand openen…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2444
+#: libs/shell-ui/src/app/SessionPanel.tsx:2501
 msgid "Open…"
 msgstr "Openen…"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1397
+msgid "opening…"
+msgstr "openen…"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:743
 #: libs/shell-ui/src/app/SettingsModal.tsx:755
@@ -1650,11 +1907,19 @@ msgstr "Overig"
 msgid "Overall UI scale in percent — panel, tabs, banners, menus. The terminal uses its own font size."
 msgstr "Totale UI-schaling in procent — paneel, tabbladen, banners, menu's. De terminal gebruikt zijn eigen lettergrootte."
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:616
-msgid "Pairing code for the axn-term app"
-msgstr "Koppelcode voor de axn-term-app"
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1002
+msgid "Pairing code — click to enlarge"
+msgstr "Koppelcode — klik om te vergroten"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:999
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:616
+#~ msgid "Pairing code for the axn-term app"
+#~ msgstr "Koppelcode voor de axn-term-app"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:842
+msgid "Pairing code for the axn-term app — click to enlarge"
+msgstr "Koppelcode voor de axn-term-app — klik om te vergroten"
+
+#: libs/shell-ui/src/app/SettingsModal.tsx:1022
 msgid "Panel accordion"
 msgstr "Paneel-accordeon"
 
@@ -1671,7 +1936,7 @@ msgstr "Geslaagd"
 msgid "Paste"
 msgstr "Plakken"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:766
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1734
 msgid "Pause viewport"
 msgstr "Viewport pauzeren"
 
@@ -1679,26 +1944,30 @@ msgstr "Viewport pauzeren"
 msgid "Permission denied running agent command \"{command}\". Make it executable, or fix the acpAgents command in Settings → plugins."
 msgstr "Geen toestemming om agentopdracht \"{command}\" uit te voeren. Maak deze uitvoerbaar of corrigeer de acpAgents-opdracht in Instellingen → plug-ins."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:945
+#: libs/shell-ui/src/app/SettingsModal.tsx:968
 msgid "permissions:"
 msgstr "machtigingen:"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:536
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:711
 msgid "phones and browsers signed in as the same account can attach"
 msgstr "telefoons en browsers met hetzelfde account kunnen meekijken"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2789
+#: libs/shell-ui/src/app/SessionPanel.tsx:2846
 msgid "Pick a folder — the new session starts in it"
 msgstr "Kies een map — de nieuwe sessie start daarin"
 
 #. placeholder {0}: ed.plugin
-#: libs/shell-ui/src/app/ShellApp.tsx:3044
+#: libs/shell-ui/src/app/ShellApp.tsx:3372
 msgid "Plugin '{0}' does not render this tab"
 msgstr "Plugin '{0}' rendert deze tab niet"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:120
 msgid "Plugins"
 msgstr "Plugins"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:799
+msgid "Point the phone camera at this code — click anywhere to close"
+msgstr "Richt de telefooncamera op deze code — klik ergens om te sluiten"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:429
 msgid "Press / to focus. Qualifiers: assignee:@me, label:, repo:, type:, status:, is:open|closed|pr|issue — prefix - to exclude."
@@ -1723,7 +1992,7 @@ msgstr "Vorige pagina"
 msgid "Priority"
 msgstr "Prioriteit"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1241
+#: libs/shell-ui/src/app/SettingsModal.tsx:1264
 msgid "Process"
 msgstr "Proces"
 
@@ -1735,6 +2004,16 @@ msgstr "Programma's zoals Claude Code kopiëren tekst met OSC 52. Schrijfacties 
 msgid "Project"
 msgstr "Project"
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1173
+msgid "Publish"
+msgstr "Publiceren"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1164
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1228
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1388
+msgid "publish failed"
+msgstr "publiceren mislukt"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:764
 #~ msgid "Publish this window's terminals to a /remote hub — other devices attach via the web app with ?remote=<session>."
 #~ msgstr "Publiceert de terminals van dit venster op een /remote-hub — andere apparaten maken verbinding via de webapp met ?remote=<session>."
@@ -1742,7 +2021,13 @@ msgstr "Project"
 #~ msgid "Publish this window's terminals to a /remote hub \\u2014 other devices attach via the web app with ?remote=<session>."
 #~ msgstr "Publiceert de terminals van dit venster naar een /remote-hub \\u2014 andere apparaten verbinden via de web-app met ?remote=<session>."
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:566
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1160
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1224
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1385
+msgid "publishing"
+msgstr "aan het publiceren"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:741
 msgid "Publishing"
 msgstr "Publiceren"
 
@@ -1758,11 +2043,11 @@ msgstr "Publiceren"
 msgid "Pull requests"
 msgstr "Pull requests"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1002
+#: libs/shell-ui/src/app/SettingsModal.tsx:1025
 msgid "Rail icon only"
 msgstr "Alleen railpictogram"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1002
+#: libs/shell-ui/src/app/SettingsModal.tsx:1025
 msgid "Rail item"
 msgstr "Rail-item"
 
@@ -1782,6 +2067,10 @@ msgstr "Klaar om te mergen"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:535
 msgid "Recently updated"
 msgstr "Recent bijgewerkt"
+
+#: libs/shell-ui/src/app/RemoteStatusView.tsx:98
+msgid "Reconnects automatically"
+msgstr "Verbindt automatisch opnieuw"
 
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:824
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:825
@@ -1825,9 +2114,9 @@ msgstr "Weergave herladen"
 msgid "Reload window"
 msgstr "Venster herladen"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:104
-#~ msgid "Remote"
-#~ msgstr "Op afstand"
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1720
+msgid "Remote"
+msgstr "Op afstand"
 
 #. placeholder {0}: snap.role === 'authority' ? 'host' : `viewing ${snap.hostName ?? 'host'}`
 #. placeholder {1}: stateLabel(snap)
@@ -1835,11 +2124,21 @@ msgstr "Venster herladen"
 #~ msgid "Remote — {0} · {1} · {count} client(s)"
 #~ msgstr "Remote — {0} · {1} · {count} client(s)"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:752
+#. placeholder {0}: devices.length
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1715
+msgid "Remote — {0} paired hosts"
+msgstr "Remote — {0} gekoppelde hosts"
+
+#. placeholder {0}: devices[0].name ?? devices[0].url
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1713
+msgid "Remote — paired with {0}"
+msgstr "Remote — gekoppeld aan {0}"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1717
 msgid "Remote — this machine is the host"
 msgstr "Remote — deze machine is de host"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:752
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1719
 msgid "Remote — viewing"
 msgstr "Remote — weergave"
 
@@ -1855,6 +2154,10 @@ msgstr "Remote-toegang"
 #~ msgid "Remote control"
 #~ msgstr "Afstandsbediening"
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1858
+msgid "Remote setup"
+msgstr "Remote-instelling"
+
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:91
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:471
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:248
@@ -1862,7 +2165,7 @@ msgstr "Remote-toegang"
 msgid "Remove"
 msgstr "Verwijderen"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1225
+#: libs/shell-ui/src/app/SettingsModal.tsx:1248
 msgid "Remove icon"
 msgstr "Icoon verwijderen"
 
@@ -1878,15 +2181,15 @@ msgstr "Worktree verwijderen"
 msgid "Rename {name}"
 msgstr "{name} hernoemen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1682
+#: libs/shell-ui/src/app/SessionPanel.tsx:1739
 msgid "Rename session"
 msgstr "Sessie hernoemen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:383
+#: libs/shell-ui/src/app/SessionPanel.tsx:392
 msgid "Rename workspace…"
 msgstr "Werkruimte hernoemen…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:933
+#: libs/shell-ui/src/app/SessionPanel.tsx:990
 msgid "Rename…"
 msgstr "Hernoemen…"
 
@@ -1901,7 +2204,7 @@ msgstr "Repository"
 
 #. placeholder {0}: dep.id
 #. placeholder {1}: dep.version ? ` ${dep.version}` : ''
-#: libs/shell-ui/src/app/SettingsModal.tsx:937
+#: libs/shell-ui/src/app/SettingsModal.tsx:960
 msgid "requires {0}{1}"
 msgstr "vereist {0}{1}"
 
@@ -1914,8 +2217,8 @@ msgstr "Kleur van {tag} resetten"
 msgid "Reset to derived colour ({0})"
 msgstr "Terug naar afgeleide kleur ({0})"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:901
-#: libs/shell-ui/src/app/SessionPanel.tsx:902
+#: libs/shell-ui/src/app/SessionPanel.tsx:958
+#: libs/shell-ui/src/app/SessionPanel.tsx:959
 msgid "Reset to process name"
 msgstr "Terugzetten naar procesnaam"
 
@@ -1947,7 +2250,7 @@ msgstr "{quoted} hervatten"
 msgid "Resume an earlier {agent} session"
 msgstr "Eerdere {agent}-sessie hervatten"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:766
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1734
 msgid "Resume viewport"
 msgstr "Viewport hervatten"
 
@@ -1958,13 +2261,14 @@ msgstr "Viewport hervatten"
 msgid "Retry"
 msgstr "Opnieuw proberen"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:222
+#: libs/shell-ui/src/app/RemoteStatusView.tsx:107
+#: libs/shell-ui/src/app/ShellApp.tsx:3881
 msgid "Retry now"
 msgstr "Nu opnieuw proberen"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:213
-msgid "Retrying…"
-msgstr "Opnieuw verbinden…"
+#~ msgid "Retrying…"
+#~ msgstr "Opnieuw verbinden…"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:25
 msgid "Review"
@@ -1992,6 +2296,14 @@ msgstr "Worktree-wijzigingen bekijken"
 msgid "Reviews"
 msgstr "Reviews"
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1113
+msgid "Revoke"
+msgstr "Intrekken"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1128
+msgid "revoked"
+msgstr "ingetrokken"
+
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:226
 msgid "Run in a shell tab"
 msgstr "Uitvoeren in een shell-tabblad"
@@ -2001,11 +2313,11 @@ msgid "Run the login in a shell, then check again."
 msgstr "Voer de aanmelding uit in een shell en controleer daarna opnieuw."
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:65
-#: libs/shell-ui/src/app/SessionPanel.tsx:2733
+#: libs/shell-ui/src/app/SessionPanel.tsx:2790
 msgid "Running"
 msgstr "Actief"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:951
+#: libs/shell-ui/src/app/SettingsModal.tsx:974
 msgid "sandboxed — no permissions (no shell, files or terminal access)"
 msgstr "gesandboxt — geen machtigingen (geen shell-, bestands- of terminaltoegang)"
 
@@ -2013,11 +2325,11 @@ msgstr "gesandboxt — geen machtigingen (geen shell-, bestands- of terminaltoeg
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:358
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:359
 #: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:75
-#: libs/shell-ui/src/app/SettingsModal.tsx:1287
+#: libs/shell-ui/src/app/SettingsModal.tsx:1310
 msgid "Save"
 msgstr "Opslaan"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2440
+#: libs/shell-ui/src/app/SessionPanel.tsx:2497
 msgid "Save workspace set"
 msgstr "Workspace-set opslaan"
 
@@ -2069,21 +2381,29 @@ msgstr "Deze map selecteren"
 msgid "Sending…"
 msgstr "Verzenden…"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:543
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:718
 msgid "Server"
 msgstr "Server"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:405
-msgid "Server address"
-msgstr "Serveradres"
+#~ msgid "Server address"
+#~ msgstr "Serveradres"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:579
+msgid "Server address or pairing link"
+msgstr "Serveradres of koppellink"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1229
+msgid "server share off"
+msgstr "serverdelen uit"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:650
 #: libs/shell-ui/src/app/SettingsModal.tsx:658
 #~ msgid "Server URL"
 #~ msgstr "Server-URL"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1718
-#: libs/shell-ui/src/app/SessionPanel.tsx:1720
+#: libs/shell-ui/src/app/SessionPanel.tsx:1775
+#: libs/shell-ui/src/app/SessionPanel.tsx:1777
 msgid "Session actions"
 msgstr "Sessieacties"
 
@@ -2098,11 +2418,11 @@ msgstr "Sessie-iconen"
 #~ msgid "Session name on the hub (optional)"
 #~ msgstr "Sessienaam op de hub (optioneel)"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:921
+#: libs/shell-ui/src/app/SettingsModal.tsx:944
 msgid "session plugin"
 msgstr "sessie-plugin"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:825
+#: libs/shell-ui/src/app/SettingsModal.tsx:848
 msgid "Session plugins"
 msgstr "Sessie-plugins"
 
@@ -2111,17 +2431,17 @@ msgid "Session summary"
 msgstr "Sessiesamenvatting"
 
 #. placeholder {0}: snap.sessionId.includes('/') ? snap.sessionId.slice(snap.sessionId.indexOf('/') + 1) : snap.sessionId
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:843
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1829
 msgid "Session: {0}"
 msgstr "Sessie: {0}"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:287
-#: libs/shell-ui/src/app/SessionPanel.tsx:2728
+#: libs/shell-ui/src/app/SessionPanel.tsx:2785
 msgid "Sessions"
 msgstr "Sessies"
 
 #. placeholder {0}: snap.sessions.length
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:776
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1744
 msgid "Sessions ({0})"
 msgstr "Sessies ({0})"
 
@@ -2133,12 +2453,12 @@ msgstr "Sessies die hieraan werken — kies er één"
 #~ msgid "Set colour"
 #~ msgstr "Kleur instellen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:406
+#: libs/shell-ui/src/app/SessionPanel.tsx:415
 msgid "Set default folder to session dir"
 msgstr "Sessiemap als standaardmap instellen"
 
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:59
-#: libs/shell-ui/src/app/SessionPanel.tsx:394
+#: libs/shell-ui/src/app/SessionPanel.tsx:403
 msgid "Set default folder…"
 msgstr "Standaardmap instellen…"
 
@@ -2146,10 +2466,18 @@ msgstr "Standaardmap instellen…"
 msgid "Set the Jira URL, account email, project keys and an API token in the jira section of Settings → Plugins."
 msgstr "Stel de Jira-URL, het account-e-mailadres, de projectsleutels en een API-token in onder de jira-sectie van Instellingen → Plugins."
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1792
+msgid "Set up remote…"
+msgstr "Remote instellen…"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3233
+#: libs/shell-ui/src/app/ShellApp.tsx:3561
 msgid "Settings"
 msgstr "Instellingen"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:71
+msgid "Shared with {names} — the smallest screen sets the size"
+msgstr "Gedeeld met {names} — het kleinste scherm bepaalt de grootte"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:49
 #~ msgid "shell"
@@ -2164,7 +2492,7 @@ msgstr "Shell"
 msgid "Shell font"
 msgstr "Shell-lettertype"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2472
+#: libs/shell-ui/src/app/SessionPanel.tsx:2529
 msgid "Show all sessions"
 msgstr "Alle sessies tonen"
 
@@ -2203,7 +2531,7 @@ msgstr "Inactieve merge requests tonen"
 msgid "Show inactive pull requests"
 msgstr "Inactieve pull requests tonen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2472
+#: libs/shell-ui/src/app/SessionPanel.tsx:2529
 msgid "Show only sessions that need you"
 msgstr "Alleen sessies tonen die op jou wachten"
 
@@ -2212,11 +2540,11 @@ msgstr "Alleen sessies tonen die op jou wachten"
 msgid "Show scenarios from linked worktrees"
 msgstr "Scenario's uit gekoppelde worktrees tonen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2926
+#: libs/shell-ui/src/app/ShellApp.tsx:3254
 msgid "Show sessions"
 msgstr "Sessies tonen"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:994
+#: libs/shell-ui/src/app/SettingsModal.tsx:1017
 msgid "Show this plugin's status as an accordion in the session panel, or keep only its rail icon."
 msgstr "Toon de status van deze plugin als accordeon in het sessiepaneel, of houd alleen het railpictogram."
 
@@ -2228,23 +2556,22 @@ msgstr "Worktree-scenario's tonen"
 msgid "Sign in"
 msgstr "Aanmelden"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:113
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:134
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:186
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:207
 msgid "Sign in…"
 msgstr "Inloggen…"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:87
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:231
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:853
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:160
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1839
 msgid "Sign out"
 msgstr "Uitloggen"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:558
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:733
 msgid "Signed in"
 msgstr "Ingelogd"
 
 #. placeholder {0}: auth.user ?? ''
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:80
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:153
 msgid "Signed in as {0}"
 msgstr "Ingelogd als {0}"
 
@@ -2272,7 +2599,16 @@ msgstr "Sorteren: oudste eerst"
 msgid "Start {0} in…"
 msgstr "{0} starten in…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:443
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1032
+msgid "Start hosting"
+msgstr "Hosten starten"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1040
+#: libs/shell-ui/src/app/SettingsModal.tsx:811
+msgid "Start hosting automatically"
+msgstr "Hosting automatisch starten"
+
+#: libs/shell-ui/src/app/SessionPanel.tsx:452
 msgid "Start session with…"
 msgstr "Sessie starten met…"
 
@@ -2297,9 +2633,17 @@ msgstr "Status gewijzigd"
 msgid "Status"
 msgstr "Status"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:991
+#: libs/shell-ui/src/app/SettingsModal.tsx:1014
 msgid "Status display"
 msgstr "Statusweergave"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1032
+msgid "Stop hosting"
+msgstr "Hosten stoppen"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1173
+msgid "Stop publishing"
+msgstr "Publiceren stoppen"
 
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:517
 msgid "Stop the whole stack"
@@ -2309,7 +2653,7 @@ msgstr "Hele stack stoppen"
 msgid "Stored in ~/.axn-term/config.yaml"
 msgstr "Opgeslagen in ~/.axn-term/config.yaml"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1029
+#: libs/shell-ui/src/app/SettingsModal.tsx:1052
 msgid "Stored in ~/.axn-term/plugins.yaml"
 msgstr "Opgeslagen in ~/.axn-term/plugins.yaml"
 
@@ -2409,21 +2753,37 @@ msgstr "Het opdrachtregelprogramma is niet gevonden op deze computer. Installeer
 msgid "The default folder of “{0}” does not exist:"
 msgstr "De standaardmap van „{0}“ bestaat niet:"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:194
-msgid "The remote host is unreachable — is it running?"
-msgstr "De remote-host is onbereikbaar — draait deze?"
+#: libs/shell-ui/src/app/ShellApp.tsx:871
+msgid "the remote"
+msgstr "de externe host"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:553
+#: libs/shell-ui/src/app/RemoteStatusView.tsx:36
+msgid "the remote host"
+msgstr "de externe host"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:194
+#~ msgid "The remote host is unreachable — is it running?"
+#~ msgstr "De remote-host is onbereikbaar — draait deze?"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:728
 msgid "The saved server is not answering — connect again"
 msgstr "De opgeslagen server reageert niet — maak opnieuw verbinding"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:196
+#: libs/shell-ui/src/app/ShellApp.tsx:847
 msgid "The server is reachable, but the remote channel failed."
 msgstr "De server is bereikbaar, maar het remote-kanaal is mislukt."
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:571
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:746
 msgid "The server refused this desktop: {lastDenied}"
 msgstr "De server heeft deze desktop geweigerd: {lastDenied}"
+
+#: libs/shell-ui/src/app/RemoteStatusView.tsx:71
+msgid "The session picks up where it left off — no need to restart it."
+msgstr "De sessie gaat verder waar hij gebleven was — opnieuw starten is niet nodig."
+
+#: libs/shell-ui/src/app/RemoteStatusView.tsx:68
+msgid "The stored credential was rejected — sign in again or pair the host once more."
+msgstr "De opgeslagen aanmeldgegevens zijn geweigerd — meld opnieuw aan of koppel de host opnieuw."
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:391
 msgid "Theme"
@@ -2443,13 +2803,35 @@ msgstr "Dit bord heeft geen backlog buiten zijn kolommen."
 msgid "This closes {0} {1} inside it."
 msgstr "Sluit de {0} {1} erin."
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:803
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:953
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1098
+msgid "this device"
+msgstr "dit apparaat"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1771
+msgid "This device"
+msgstr "Dit apparaat"
+
+#. placeholder {0}: device.deviceId
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1372
+msgid "this device is {0} · tokens renew automatically"
+msgstr "dit apparaat is {0} · tokens worden automatisch vernieuwd"
+
+#: libs/shell-ui/src/app/ShellApp.tsx:2417
+msgid "This ends the terminal on that device, not only the view here. Anything still running there is stopped."
+msgstr "Hiermee wordt de terminal op dat apparaat beëindigd, niet alleen de weergave hier. Alles wat daar nog draait, wordt gestopt."
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1870
 msgid "This machine is the host"
 msgstr "Deze machine is de host"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1024
+#: libs/shell-ui/src/app/SettingsModal.tsx:1047
 msgid "This plugin declares no settings."
 msgstr "Deze plugin declareert geen instellingen."
+
+#: libs/shell-ui/src/app/RemoteStatusView.tsx:62
+msgid "This session's remote was forgotten — pair it again or close the session."
+msgstr "De externe host van deze sessie is vergeten — koppel opnieuw of sluit de sessie."
 
 #: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:90
 msgid "This text is longer than three lines — it will be shortened in the session list."
@@ -2471,12 +2853,20 @@ msgstr "Deze weergave toont de requests die op {forgeName} op je wachten. Ze wor
 msgid "This window"
 msgstr "Dit venster"
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1143
+msgid "Through a server — {serverLabel} relays your sessions"
+msgstr "Via een server — {serverLabel} geeft je sessies door"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1144
+msgid "Through a server — a remote hub relays your sessions"
+msgstr "Via een server — een externe hub geeft je sessies door"
+
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:246
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:538
 msgid "Title"
 msgstr "Titel"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:338
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:512
 msgid "to do"
 msgstr "te doen"
 
@@ -2487,13 +2877,17 @@ msgstr "te doen"
 #~ msgid "Tracker"
 #~ msgstr "Tracker"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:988
+#: libs/shell-ui/src/app/SessionPanel.tsx:1045
 msgid "Turn into workspace"
 msgstr "Omzetten in werkruimte"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:191
 #~ msgid "Turn on GitHub or GitLab in the tracker section of Settings → Plugins (they use your gh / glab login), or set up the Jira plugin."
 #~ msgstr "Schakel GitHub of GitLab in bij de tracker-sectie van Instellingen → Plugins (ze gebruiken je gh-/glab-login), of stel de Jira-plugin in."
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1500
+msgid "Turn on Remote in axn-term on your computer, then pick it here."
+msgstr "Zet Remote aan in axn-term op je computer en kies die hier."
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:278
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:501
@@ -2526,9 +2920,17 @@ msgstr "Toewijzing intrekken"
 msgid "Unassigned"
 msgstr "Niet toegewezen"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:938
+#: libs/shell-ui/src/app/SettingsModal.tsx:961
 msgid "unmet, plugin disabled"
 msgstr "niet vervuld, plugin uitgeschakeld"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1352
+msgid "unreachable"
+msgstr "onbereikbaar"
+
+#: libs/shell-ui/src/app/SessionPanel.tsx:888
+msgid "Unreachable"
+msgstr "Onbereikbaar"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:51
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:224
@@ -2553,7 +2955,7 @@ msgstr "Systeemstandaard gebruiken"
 msgid "Use this host"
 msgstr "Deze host gebruiken"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:703
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1663
 msgid "User token"
 msgstr "Gebruikerstoken"
 
@@ -2564,6 +2966,11 @@ msgstr "Gebruikerstoken"
 msgid "View"
 msgstr "Weergave"
 
+#. placeholder {0}: snap.selfViewerId ? ` · ${snap.selfViewerId}` : ''
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1778
+msgid "Viewer{0}"
+msgstr "Kijker{0}"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:440
 #~ msgid "waiting for the browser sign-in…"
 #~ msgstr "wachten op aanmelden in de browser…"
@@ -2572,11 +2979,15 @@ msgstr "Weergave"
 msgid "Weight"
 msgstr "Gewicht"
 
+#: libs/shell-ui/src/app/SettingsModal.tsx:817
+msgid "When hosting was on, restarting the app brings the local share server back up and resumes publishing — pairings survive."
+msgstr "Was hosting actief, dan start de app de lokale deelservice opnieuw en hervat het publiceren — koppelingen blijven bewaard."
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:627
 msgid "Where the \"+\" for a new session appears: a ghost row at the end of each workspace's session list, the workspace header, or both."
 msgstr "Waar de \"+\" voor een nieuwe sessie verschijnt: een spookrij aan het einde van de sessielijst van elke werkruimte, de kop van de werkruimte, of beide."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:993
+#: libs/shell-ui/src/app/SettingsModal.tsx:1016
 msgid "Where this plugin's status meters appear. Auto uses the rail on touch devices and the session panel otherwise."
 msgstr "Waar de statusmeters van deze plugin verschijnen. 'Auto' gebruikt de rail op aanraakapparaten en anders het sessiepaneel."
 

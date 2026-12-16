@@ -1,8 +1,15 @@
 # axn-term mobile (Android)
 
-The remote viewer for phones: the web viewer (`apps/web`, built with
+The phone app: the web viewer (`apps/web`, built with
 `vite build --mode mobile` from `apps/web/mobile/index.html` →
-`src/mobile/main.tsx`) in a Capacitor shell.
+`src/mobile/main.tsx`) in a Capacitor shell, plus a local shell —
+sessions run `/system/bin/sh` on a real pty inside the app sandbox
+(`android/…/PtyPlugin.java` + `src/main/cpp/pty.c`, the Termux model:
+`posix_openpt` + `fork` + `TIOCSCTTY`, since bionic has no libutil).
+Pair to a desktop and `axn-session create --remote` (or the host card's
+"Open remote session") opens a shell on the host instead. "Work locally"
+on the connect screen runs the app unpaired, fully on-device. iOS has no
+fork/exec — it stays a pure client there.
 
 ## Build
 
