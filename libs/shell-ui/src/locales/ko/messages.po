@@ -49,7 +49,7 @@ msgid "{0} earlier comments — open in browser"
 msgstr "이전 댓글 {0}개 — 브라우저에서 열기"
 
 #. placeholder {0}: found.join(', ')
-#: libs/shell-ui/src/app/ShellApp.tsx:383
+#: libs/shell-ui/src/app/ShellApp.tsx:384
 msgid "{0} found — enable this plugin?"
 msgstr "{0} 발견 — 이 플러그인을 활성화할까요?"
 
@@ -154,6 +154,10 @@ msgstr "{label}: 테마 {slot}"
 msgid "{min}m ago"
 msgstr "{min}분 전"
 
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:279
+msgid "{missingCount} referenced paths do not exist in this checkout."
+msgstr "참조된 경로 {missingCount}개가 이 체크아웃에 없습니다."
+
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2143
 #: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:339
 msgid "{n, plural, one {# MR} other {# MRs}}"
@@ -179,7 +183,7 @@ msgid "{n} pull requests"
 msgstr "풀 리퀘스트 {n}개"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:149
-#: libs/shell-ui/src/app/ShellApp.tsx:4135
+#: libs/shell-ui/src/app/ShellApp.tsx:4149
 msgid "{name} · diagram {n}"
 msgstr "{name} · 다이어그램 {n}"
 
@@ -207,7 +211,7 @@ msgstr "프로세스 {procs}개"
 msgid "{remoteHostName} is still connecting — actions are available once it is up."
 msgstr "{remoteHostName}에 아직 연결 중입니다 — 연결되면 작업을 사용할 수 있습니다."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4007
+#: libs/shell-ui/src/app/ShellApp.tsx:4021
 msgid "{remoteStatusHost} needs sign-in"
 msgstr "{remoteStatusHost}에 로그인이 필요합니다"
 
@@ -258,6 +262,14 @@ msgstr "<0>{0}</0>은(는) 이 세션에 없고 관련 폴더 {1}곳에 있습�
 msgid "<0>{0}</0> is still running — it will be terminated."
 msgstr "<0>{0}</0>이(가) 아직 실행 중입니다 — 종료됩니다."
 
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:712
+msgid "<0>{cwd}</0> is not inside a Git repository."
+msgstr "<0>{cwd}</0>는(은) Git 저장소 안에 있지 않습니다."
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:497
+msgid "<0>axn-dev c4model scan</0> reads the file tree, manifests and README of this commit. The result is kept until the commit changes."
+msgstr "<0>axn-dev c4model scan</0>은(는) 이 커밋의 파일 트리, 매니페스트, README를 읽습니다. 결과는 커밋이 바뀔 때까지 유지됩니다."
+
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:105
 msgid "1 container"
 msgstr "컨테이너 1개"
@@ -292,7 +304,7 @@ msgstr "Lucide 아이콘 이름(예: <0>GitFork</0>) 또는 인라인 SVG 태그
 msgid "A Lucide icon name or an SVG tag."
 msgstr "Lucide 아이콘 이름 또는 SVG 태그."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3959
+#: libs/shell-ui/src/app/ShellApp.tsx:3973
 msgid "A session is a terminal of its own, with tabs for sub-shells, files and tools. Start one here, or with + in the session list."
 msgstr "세션은 서브셸, 파일, 도구용 탭을 가진 독립된 터미널입니다. 여기에서 시작하거나 세션 목록의 +로 시작하세요."
 
@@ -409,9 +421,13 @@ msgstr "에이전트"
 msgid "All"
 msgstr "전체"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3994
+#: libs/shell-ui/src/app/ShellApp.tsx:4008
 msgid "All commands"
 msgstr "모든 명령"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:426
+msgid "All levels in one document, as assembled by Render"
+msgstr "Render가 조립한, 한 문서의 모든 레벨"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:210
 #: libs/shell-ui/src/app/SettingsModal.tsx:211
@@ -463,6 +479,16 @@ msgstr "승인됨"
 #: libs/shell-ui/src/app/session-plugins/ram.tsx:198
 msgid "Approximate RSS of this session's process tree"
 msgstr "이 세션 프로세스 트리의 대략적인 RSS"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:689
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:744
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:772
+msgid "Architecture"
+msgstr "아키텍처"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:680
+msgid "Architecture agent"
+msgstr "아키텍처 에이전트"
 
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx:377
 msgid "As a multiple of the text size."
@@ -636,6 +662,14 @@ msgstr "기본 제공 글꼴"
 msgid "by {0}"
 msgstr "작성자: {0}"
 
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:670
+msgid "C4 agent"
+msgstr "C4 에이전트"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:385
+msgid "C4 decompositions"
+msgstr "C4 분해"
+
 #: libs/shell-ui/src/app/CloseConfirmModal.tsx:142
 #: libs/shell-ui/src/app/CloseConfirmModal.tsx:148
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:74
@@ -669,7 +703,7 @@ msgstr "{host}에 연결할 수 없습니다"
 msgid "Cannot reach {remoteHostName} — the session returns when it reconnects."
 msgstr "{remoteHostName}에 연결할 수 없습니다 — 다시 연결되면 세션이 돌아옵니다."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4008
+#: libs/shell-ui/src/app/ShellApp.tsx:4022
 msgid "Cannot reach {remoteStatusHost} — retrying"
 msgstr "{remoteStatusHost}에 연결할 수 없습니다 — 재시도 중"
 
@@ -855,7 +889,7 @@ msgstr "모든 창 닫고 저장"
 msgid "Close all windows & save ({secondsLeft}s)"
 msgstr "모든 창 닫고 저장 ({secondsLeft}초)"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2443
+#: libs/shell-ui/src/app/ShellApp.tsx:2444
 msgid "Close on {host}"
 msgstr "{host}에서 닫기"
 
@@ -871,14 +905,14 @@ msgstr "세션을 닫을까요?"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:182
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:183
-#: libs/shell-ui/src/app/ShellApp.tsx:3934
-#: libs/shell-ui/src/app/ShellApp.tsx:4144
-#: libs/shell-ui/src/app/ShellApp.tsx:4145
+#: libs/shell-ui/src/app/ShellApp.tsx:3948
+#: libs/shell-ui/src/app/ShellApp.tsx:4158
+#: libs/shell-ui/src/app/ShellApp.tsx:4159
 #: libs/shell-ui/src/app/shortcuts.ts:389
 msgid "Close tab"
 msgstr "탭 닫기"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2441
+#: libs/shell-ui/src/app/ShellApp.tsx:2442
 msgid "Close the session on {host}?"
 msgstr "{host}의 세션을 닫을까요?"
 
@@ -907,7 +941,7 @@ msgstr "{secondsLeft}초 후 자동으로 닫힙니다 — 취소하면 창이 �
 msgid "Closing this window ends its sessions for good. Closing all windows saves every window’s sessions for the next launch."
 msgstr "이 창을 닫으면 창의 세션이 완전히 종료됩니다. 모든 창을 닫으면 각 창의 세션이 다음 실행을 위해 저장됩니다."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4414
+#: libs/shell-ui/src/app/ShellApp.tsx:4428
 msgid "Closing…"
 msgstr "닫는 중…"
 
@@ -924,7 +958,7 @@ msgstr "접기"
 msgid "Collapse {0}"
 msgstr "{0} 접기"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4417
+#: libs/shell-ui/src/app/ShellApp.tsx:4431
 msgid "Collecting session state from plugins before closing."
 msgstr "닫기 전에 플러그인에서 세션 상태를 수집하고 있습니다."
 
@@ -942,7 +976,7 @@ msgid "Colour of {tag}"
 msgstr "{tag} 색상"
 
 #: libs/shell-ui/src/app/CommandPalette.tsx:170
-#: libs/shell-ui/src/app/ShellApp.tsx:3649
+#: libs/shell-ui/src/app/ShellApp.tsx:3663
 msgid "Command palette"
 msgstr "명령 팔레트"
 
@@ -959,6 +993,12 @@ msgstr "댓글"
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:166
 msgid "Completed"
 msgstr "완료됨"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:214
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:222
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:259
+msgid "Components"
+msgstr "컴포넌트"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1839
 msgid "Computers sharing with you"
@@ -1025,7 +1065,7 @@ msgstr "{busyName}에 연결하는 중…"
 msgid "Connecting to {host}…"
 msgstr "{host}에 연결하는 중…"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4005
+#: libs/shell-ui/src/app/ShellApp.tsx:4019
 msgid "Connecting to {remoteStatusHost}…"
 msgstr "{remoteStatusHost}에 연결 중…"
 
@@ -1084,6 +1124,11 @@ msgstr "복사"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1074
 msgid "Copy address"
 msgstr "주소 복사"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:248
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:321
+msgid "Copy agent prompt"
+msgstr "에이전트 프롬프트 복사"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:111
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:111
@@ -1188,6 +1233,10 @@ msgstr "다크 테마"
 msgid "Dark themes"
 msgstr "다크 테마"
 
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:368
+msgid "Decompose with agent"
+msgstr "에이전트로 분해"
+
 #: libs/shell-ui/src/app/settings/SettingRow.tsx:282
 msgid "Decrease {title}"
 msgstr "{title} 줄이기"
@@ -1233,6 +1282,10 @@ msgstr "워크스페이스 삭제"
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:42
 msgid "Delete workspace “{0}”?"
 msgstr "워크스페이스 “{0}”을(를) 삭제하시겠습니까?"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:176
+msgid "Depends on {id}"
+msgstr "{id}에 의존"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1423
 msgid "Details for {name}"
@@ -1302,7 +1355,7 @@ msgstr "{0}에서 연결이 끊김"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:586
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:586
-#: libs/shell-ui/src/app/ShellApp.tsx:387
+#: libs/shell-ui/src/app/ShellApp.tsx:388
 msgid "Dismiss"
 msgstr "무시"
 
@@ -1370,6 +1423,10 @@ msgstr "각 보기는 레일에 고유한 항목을 갖습니다. URL을 입력�
 msgid "Edit"
 msgstr "편집"
 
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:331
+msgid "Edit file"
+msgstr "파일 편집"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:1272
 #~ msgid "Edit icon"
 #~ msgstr "아이콘 편집"
@@ -1402,7 +1459,7 @@ msgstr "비어 있음"
 msgid "Empty"
 msgstr "비어 있음"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:386
+#: libs/shell-ui/src/app/ShellApp.tsx:387
 msgid "Enable"
 msgstr "활성화"
 
@@ -1448,7 +1505,7 @@ msgstr "오류:"
 msgid "Estimate"
 msgstr "추정"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3965
+#: libs/shell-ui/src/app/ShellApp.tsx:3979
 msgid "Every action is in the command palette: press <0>{keys}</0>."
 msgstr "모든 동작은 명령 팔레트에 있습니다: <0>{keys}</0>을(를) 누르세요."
 
@@ -1724,6 +1781,10 @@ msgstr "연결된 폴더 {0}에서"
 msgid "from the session's folder"
 msgstr "세션 폴더에서"
 
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:431
+msgid "Full document"
+msgstr "전체 문서"
+
 #: libs/shell-ui/src/app/PreviewView.tsx:121
 #: libs/shell-ui/src/app/PreviewView.tsx:122
 msgid "Full width"
@@ -1812,7 +1873,7 @@ msgstr "{staleDays}일 동안 활동이 없는 병합 요청 숨기기"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "{staleDays}일 동안 활동이 없는 풀 리퀘스트 숨기기"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3333
+#: libs/shell-ui/src/app/ShellApp.tsx:3334
 msgid "Hide sessions"
 msgstr "세션 숨기기"
 
@@ -1929,6 +1990,14 @@ msgstr "{title} 늘리기"
 #: libs/shell-ui/src/app/SettingsModal.tsx:317
 #~ msgid "Increase line height"
 #~ msgstr "줄 간격 늘리기"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:114
+msgid "Inferred"
+msgstr "추론됨"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:543
+msgid "Infrastructure files found in the repository"
+msgstr "저장소에서 발견된 인프라 파일"
 
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:402
 msgid "Inner ring: sessions. Next rings: their processes and docker stacks, then sub-processes and containers. Docker stacks are drawn darker."
@@ -2050,6 +2119,11 @@ msgstr "범례"
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx:134
 msgid "Let other programs start commands in new sessions"
 msgstr "다른 프로그램이 새 세션에서 명령을 시작하도록 허용"
+
+#. placeholder {0}: l.label
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:450
+msgid "Level {n} · {0}"
+msgstr "레벨 {n} · {0}"
 
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx:197
 msgid "Light"
@@ -2372,7 +2446,7 @@ msgid "New name for the workspace"
 msgstr "워크스페이스의 새 이름"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:2906
-#: libs/shell-ui/src/app/ShellApp.tsx:3980
+#: libs/shell-ui/src/app/ShellApp.tsx:3994
 #: libs/shell-ui/src/app/shortcuts.ts:330
 msgid "New session"
 msgstr "새 세션"
@@ -2473,6 +2547,10 @@ msgstr "아직 보드가 없습니다"
 msgid "No command matches “{query}”. Try another word, or @ to find a session."
 msgstr "“{query}”와(과) 일치하는 명령이 없습니다. 다른 단어를 입력하거나 @로 세션을 찾으세요."
 
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:285
+msgid "No components listed."
+msgstr "나열된 컴포넌트 없음."
+
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:392
 msgid "No description."
 msgstr "설명이 없습니다."
@@ -2572,7 +2650,7 @@ msgstr "“{name}”와(과) 일치하는 세션이 없습니다."
 msgid "No session open"
 msgstr "열린 세션 없음"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3956
+#: libs/shell-ui/src/app/ShellApp.tsx:3970
 msgid "No session selected"
 msgstr "선택된 세션 없음"
 
@@ -2588,7 +2666,7 @@ msgstr "세션이 없습니다."
 msgid "No sessions to measure"
 msgstr "측정할 세션이 없습니다"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3956
+#: libs/shell-ui/src/app/ShellApp.tsx:3970
 msgid "No sessions yet"
 msgstr "아직 세션이 없습니다"
 
@@ -2607,6 +2685,10 @@ msgstr "파싱된 스텝 없음"
 #: libs/shell-ui/src/app/FilePickerModal.tsx:128
 msgid "No such path: {path}"
 msgstr "경로가 없습니다: {path}"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:565
+msgid "No supported manifests found."
+msgstr "지원되는 매니페스트를 찾지 못했습니다."
 
 #: libs/shell-ui/src/app/session-plugins/TagColorSettings.tsx:52
 msgid "No tags yet — right-click a session or workspace and choose Tag…."
@@ -2644,6 +2726,10 @@ msgstr "워크스페이스 없음"
 msgid "Nobody"
 msgstr "없음"
 
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:392
+msgid "None yet. <0>axn-dev c4model init</0> creates one under <1>.axn-dev/c4model/</1>; the c4-decomposition skill fills its levels."
+msgstr "아직 없습니다. <0>axn-dev c4model init</0>이 <1>.axn-dev/c4model/</1> 아래에 생성합니다. c4-decomposition 스킬이 레벨을 채웁니다."
+
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx:598
 msgid "Not a valid config.yaml — expected a YAML mapping."
 msgstr "유효한 config.yaml이 아닙니다 — YAML 매핑이어야 합니다."
@@ -2655,6 +2741,14 @@ msgstr "연결되지 않음"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:548
 #~ msgid "not connected — enter the server address above"
 #~ msgstr "연결되지 않음 — 위에 서버 주소를 입력하세요"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:154
+msgid "Not found in this checkout"
+msgstr "이 체크아웃에서 찾지 못함"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:711
+msgid "Not inside a Git repository"
+msgstr "Git 저장소 안이 아님"
 
 #: libs/shell-ui/src/app/PluginDetectModal.tsx:99
 #~ msgid "Not now"
@@ -2840,6 +2934,10 @@ msgstr "이미지를 별도 탭에서 열기"
 msgid "Open in {0}"
 msgstr "{0}에서 열기"
 
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:162
+msgid "Open in a tab"
+msgstr "탭에서 열기"
+
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:171
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:172
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:202
@@ -2877,8 +2975,8 @@ msgid "Open preview in a tab"
 msgstr "탭에서 미리보기 열기"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:118
-#: libs/shell-ui/src/app/ShellApp.tsx:826
-#: libs/shell-ui/src/app/ShellApp.tsx:4024
+#: libs/shell-ui/src/app/ShellApp.tsx:827
+#: libs/shell-ui/src/app/ShellApp.tsx:4038
 msgid "Open Remote"
 msgstr "Remote 열기"
 
@@ -2925,6 +3023,18 @@ msgstr "열기…"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1379
 msgid "opening…"
 msgstr "여는 중…"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:235
+msgid "Opens a tab running the agent in the repository root"
+msgstr "저장소 루트에서 에이전트를 실행하는 탭을 엽니다"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:308
+msgid "Opens a tab where the agent checks the file against the source and fixes what changed"
+msgstr "에이전트가 파일을 소스와 대조해 변경된 부분을 수정하는 탭을 엽니다"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:365
+msgid "Opens a tab where the agent runs axn-dev c4model init, fills the levels and renders them"
+msgstr "에이전트가 axn-dev c4model init을 실행하고 레벨을 채워 렌더링하는 탭을 엽니다"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:743
 #: libs/shell-ui/src/app/SettingsModal.tsx:755
@@ -2996,6 +3106,11 @@ msgstr "통과"
 msgid "Paste"
 msgstr "붙여넣기"
 
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:245
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:318
+msgid "Paste it into an agent session in this repository"
+msgstr "이 저장소의 에이전트 세션에 붙여 넣으세요"
+
 #: libs/shell-ui/src/app/FilePickerModal.tsx:151
 msgid "Path"
 msgstr "경로"
@@ -3024,7 +3139,7 @@ msgstr "페어링한 휴대폰과 컴퓨터가 여기에 표시됩니다. 언제
 msgid "Pick a folder — the new session starts in it"
 msgstr "폴더 선택 — 새 세션이 여기서 시작됩니다"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3960
+#: libs/shell-ui/src/app/ShellApp.tsx:3974
 msgid "Pick a session in the list, find one by name, or start a new one."
 msgstr "목록에서 세션을 선택하거나, 이름으로 찾거나, 새 세션을 시작하세요."
 
@@ -3033,9 +3148,13 @@ msgid "pid"
 msgstr "pid"
 
 #. placeholder {0}: ed.plugin
-#: libs/shell-ui/src/app/ShellApp.tsx:3452
+#: libs/shell-ui/src/app/ShellApp.tsx:3456
 msgid "Plugin '{0}' does not render this tab"
 msgstr "플러그인 '{0}'이 이 탭을 렌더링하지 않습니다"
+
+#: libs/shell-ui/src/app/PluginTabView.tsx:37
+msgid "Plugin not available"
+msgstr "플러그인을 사용할 수 없음"
 
 #: libs/shell-ui/src/app/commands.ts:42
 #: libs/shell-ui/src/app/settings/pages.ts:27
@@ -3046,6 +3165,10 @@ msgstr "플러그인"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:816
 msgid "Point the phone camera at this code — click anywhere to close"
 msgstr "휴대폰 카메라로 이 코드를 비추세요 — 아무 곳이나 클릭하면 닫힙니다"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:238
+msgid "Prepare with agent"
+msgstr "에이전트로 준비"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:430
 msgid "Press / to focus. Qualifiers: assignee:@me, label:, repo:, type:, status:, is:open|closed|pr|issue — prefix - to exclude."
@@ -3111,6 +3234,10 @@ msgstr "Claude Code 같은 프로그램이 텍스트를 대신 복사합니다(O
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:264
 msgid "Project"
 msgstr "프로젝트"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:551
+msgid "Projects and source files"
+msgstr "프로젝트와 소스 파일"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1173
 #~ msgid "Publish"
@@ -3180,10 +3307,18 @@ msgstr "RAM 사용량"
 msgid "Reach this device from anywhere through a server you run"
 msgstr "직접 운영하는 서버를 통해 어디서나 이 기기에 접속하세요"
 
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:111
+msgid "Read off the file tree by axn-dev — facts, not design"
+msgstr "axn-dev가 파일 트리에서 읽음 — 설계가 아닌 사실"
+
 #: libs/shell-ui/src/app/PreviewView.tsx:121
 #: libs/shell-ui/src/app/PreviewView.tsx:122
 msgid "Readable width"
 msgstr "읽기 좋은 너비"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:706
+msgid "Reading the repository…"
+msgstr "저장소 읽는 중…"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:71
 msgid "Ready to merge"
@@ -3239,6 +3374,10 @@ msgstr "관련 폴더: {0}"
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:164
 msgid "Reload"
 msgstr "새로고침"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:699
+msgid "Reload the architecture files"
+msgstr "아키텍처 파일 다시 로드"
 
 #: libs/shell-ui/src/app/ErrorBoundary.tsx:72
 msgid "Reload view"
@@ -3348,6 +3487,14 @@ msgstr "워크스페이스 이름 바꾸기…"
 msgid "Rename…"
 msgstr "이름 바꾸기…"
 
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:415
+msgid "Render"
+msgstr "렌더링"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:415
+msgid "Render again"
+msgstr "다시 렌더링"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:611
 #~ msgid "Render session summaries (set via axn-session-summary)"
 #~ msgstr "세션 요약 표시 (axn-session-summary로 설정)"
@@ -3361,17 +3508,30 @@ msgstr "리포트를 읽을 수 없습니다"
 msgid "Reports"
 msgstr "리포트"
 
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:518
 #: libs/shell-ui/src/app/session-plugins/mrMap.tsx:139
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:494
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx:436
 msgid "Repository"
 msgstr "저장소"
 
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:578
+msgid "Repository map"
+msgstr "저장소 맵"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:487
+msgid "Repository scan"
+msgstr "저장소 스캔"
+
 #. placeholder {0}: dep.id
 #. placeholder {1}: dep.version ? ` ${dep.version}` : ''
 #: libs/shell-ui/src/app/settings/PluginSettings.tsx:211
 msgid "requires {0}{1}"
 msgstr "{0}{1} 필요"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:531
+msgid "Rescan"
+msgstr "다시 스캔"
 
 #: libs/shell-ui/src/app/settings/SettingRow.tsx:264
 msgid "Reset {title} to {fallback}"
@@ -3457,7 +3617,7 @@ msgid "Retry"
 msgstr "다시 시도"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:109
-#: libs/shell-ui/src/app/ShellApp.tsx:4015
+#: libs/shell-ui/src/app/ShellApp.tsx:4029
 msgid "Retry now"
 msgstr "지금 다시 시도"
 
@@ -3501,6 +3661,10 @@ msgstr "해제"
 msgid "revoked"
 msgstr "해지됨"
 
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:528
+msgid "Run axn-dev c4model scan again"
+msgstr "axn-dev c4model scan 다시 실행"
+
 #: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:210
 #: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:997
 msgid "Run flow"
@@ -3538,6 +3702,14 @@ msgstr "실행 중인 프로세스가 종료됩니다."
 #: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:589
 msgid "runs {0}× — block passes at ≥{1}% success"
 msgstr "{0}회 실행 — {1}% 이상 성공 시 블록 통과"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:376
+msgid "Runs axn-dev c4model init — empty level stubs to fill yourself"
+msgstr "axn-dev c4model init 실행 — 직접 채울 빈 레벨 스텁"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:412
+msgid "Runs axn-dev c4model render — assembles the levels into c4-decomposition.md"
+msgstr "axn-dev c4model render 실행 — 레벨을 c4-decomposition.md로 조립"
 
 #: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:40
 #: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:52
@@ -3579,13 +3751,29 @@ msgstr "저장된 사본 · 새로 고치는 중"
 msgid "Saving…"
 msgstr "저장 중…"
 
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:379
+msgid "Scaffold"
+msgstr "스캐폴드"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1604
 msgid "Scan QR code"
 msgstr "QR 코드 스캔"
 
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:505
+msgid "Scan repository"
+msgstr "저장소 스캔"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1120
 msgid "Scan with the axn-term app"
 msgstr "axn-term 앱으로 스캔"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:522
+msgid "scanned {ago}"
+msgstr "{ago}에 스캔됨"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:505
+msgid "Scanning…"
+msgstr "스캔 중…"
 
 #: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:172
 msgid "scenarios:"
@@ -3610,7 +3798,7 @@ msgstr "탭을 오른쪽으로 스크롤"
 msgid "Search {0}"
 msgstr "{0} 검색"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3990
+#: libs/shell-ui/src/app/ShellApp.tsx:4004
 #: libs/shell-ui/src/app/shortcuts.ts:288
 msgid "Search sessions"
 msgstr "세션 검색"
@@ -3799,7 +3987,7 @@ msgstr "설정 → 플러그인의 jira 섹션에서 Jira URL, 계정 이메일,
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1156
 #: libs/shell-ui/src/app/SettingsModal.tsx:57
 #: libs/shell-ui/src/app/SettingsModal.tsx:158
-#: libs/shell-ui/src/app/ShellApp.tsx:3654
+#: libs/shell-ui/src/app/ShellApp.tsx:3668
 msgid "Settings"
 msgstr "설정"
 
@@ -3886,7 +4074,7 @@ msgstr "세션 패널 표시 또는 숨기기"
 msgid "Show scenarios from linked worktrees"
 msgstr "연결된 워크트리의 시나리오 표시"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3333
+#: libs/shell-ui/src/app/ShellApp.tsx:3334
 msgid "Show sessions"
 msgstr "세션 보기"
 
@@ -4010,6 +4198,10 @@ msgstr "스텝"
 msgid "Step"
 msgstr "스텝"
 
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:445
+msgid "Still the stub from init"
+msgstr "아직 init의 스텁 상태"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1032
 #~ msgid "Stop hosting"
 #~ msgstr "호스팅 중지"
@@ -4033,6 +4225,10 @@ msgstr "~/.axn-term/plugins.yaml에 저장됨"
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx:500
 msgid "Stored in browser localStorage"
 msgstr "브라우저 localStorage에 저장됨"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:456
+msgid "stub"
+msgstr "스텁"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:64
 msgid "Subscribed"
@@ -4165,7 +4361,7 @@ msgstr "파일에 저장되지 않은 변경 사항이 있습니다. 편집기�
 msgid "The icon a session shows while a program runs in it."
 msgstr "프로그램이 실행되는 동안 세션에 표시되는 아이콘입니다."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:887
+#: libs/shell-ui/src/app/ShellApp.tsx:888
 msgid "the remote"
 msgstr "원격 호스트"
 
@@ -4185,7 +4381,11 @@ msgstr "원격 호스트"
 msgid "The saved server is not answering — connect again"
 msgstr "저장된 서버가 응답하지 않습니다 — 다시 연결하세요"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:863
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:492
+msgid "The scan needs a current axn-dev on the PATH of the session's login shell."
+msgstr "스캔에는 세션 로그인 셸의 PATH에 있는 최신 axn-dev가 필요합니다."
+
+#: libs/shell-ui/src/app/ShellApp.tsx:864
 msgid "The server is reachable, but the remote channel failed."
 msgstr "서버에는 연결되지만 원격 채널이 실패했습니다."
 
@@ -4247,7 +4447,7 @@ msgstr "이 기기를 공유 중입니다"
 msgid "This editor is unavailable. Cancel to return to the file, or discard its changes."
 msgstr "이 편집기를 사용할 수 없습니다. 취소하여 파일로 돌아가거나 변경 사항을 버리세요."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2442
+#: libs/shell-ui/src/app/ShellApp.tsx:2443
 msgid "This ends the terminal on that device, not only the view here. Anything still running there is stopped."
 msgstr "여기의 보기뿐 아니라 해당 기기의 터미널이 종료됩니다. 그곳에서 실행 중인 모든 것이 중지됩니다."
 
@@ -4263,9 +4463,17 @@ msgstr "이 목록은 비어 있습니다 — 현재 필터와 일치하는 항�
 msgid "This plugin declares no settings."
 msgstr "이 플러그인은 설정을 선언하지 않았습니다."
 
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:224
+msgid "This repository has no <0>{CURATED_FILE}</0> yet. Ask an agent to write it — it names the components, what each is responsible for, the paths that implement it and what it depends on."
+msgstr "이 저장소에는 아직 <0>{CURATED_FILE}</0>이(가) 없습니다. 에이전트에게 작성을 요청하세요 — 컴포넌트, 각 역할, 구현 경로, 의존성을 명시합니다."
+
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:63
 msgid "This session's remote was forgotten — pair it again or close the session."
 msgstr "이 세션의 원격 호스트가 삭제되었습니다 — 다시 페어링하거나 세션을 닫으세요."
+
+#: libs/shell-ui/src/app/PluginTabView.tsx:39
+msgid "This tab belongs to the <0>{id}</0> plugin, which is disabled or not installed. Enable it in Settings → Plugins, or close the tab."
+msgstr "이 탭은 비활성화되었거나 설치되지 않은 <0>{id}</0> 플러그인의 것입니다. 설정 → 플러그인에서 활성화하거나 탭을 닫으세요."
 
 #: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:87
 msgid "This text is longer than three lines — it will be shortened in the session list."
@@ -4406,7 +4614,7 @@ msgid "Unreachable"
 msgstr "연결할 수 없음"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:152
-#: libs/shell-ui/src/app/ShellApp.tsx:4138
+#: libs/shell-ui/src/app/ShellApp.tsx:4152
 msgid "Unsaved changes"
 msgstr "저장되지 않은 변경 사항"
 
@@ -4429,6 +4637,10 @@ msgstr "상위 폴더"
 msgid "Update"
 msgstr "업데이트"
 
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:311
+msgid "Update with agent"
+msgstr "에이전트로 업데이트"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:317
 msgid "Updated"
 msgstr "업데이트됨"
@@ -4444,6 +4656,10 @@ msgstr "시스템 셸 사용"
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:183
 msgid "Use this host"
 msgstr "이 호스트 사용"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:182
+msgid "Used by {user}"
+msgstr "{user}가 사용"
 
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:533
 msgid "Used of the machine's memory"
@@ -4552,6 +4768,14 @@ msgstr "워크트리 삭제 실패 (변경 사항 있음?): {0}"
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx:806
 msgid "worktree removed — branch {0} kept"
 msgstr "워크트리 삭제됨 — 브랜치 {0} 유지"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:445
+msgid "Written"
+msgstr "작성됨"
+
+#: libs/shell-ui/src/app/session-plugins/architecture.tsx:445
+msgid "Written, with a diagram"
+msgstr "작성됨, 다이어그램 포함"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1821
 msgid "You are working on that computer from this device."
