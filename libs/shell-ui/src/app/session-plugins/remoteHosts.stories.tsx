@@ -95,7 +95,7 @@ function RemotePlugin({ settings, viewOpen = true, ...opts }: Args & { viewOpen?
   const rail = remoteLinkPlugin.renderRail?.({
     viewActive: open,
     toggleView: () => setOpen((v) => !v),
-    openSession: (o) => {
+    openSession: (o?: { remote?: boolean | string; name?: string }) => {
       setOpened(typeof o?.remote === 'string' ? `session on ${o.name ?? o.remote}` : 'local session');
       return 's-1';
     },

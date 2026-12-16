@@ -28,7 +28,7 @@ class FakeAuthority {
   onReady() {
     return () => {};
   }
-  errorCb?: (e: { body?: { code?: string } }) => void;
+  errorCb?: (e: { body?: { code?: string; message?: string } }) => void;
   onError(cb: FakeAuthority['errorCb']) {
     this.errorCb = cb;
     return () => {};
@@ -83,7 +83,7 @@ function fakeBackend() {
     write: vi.fn(),
     resize: vi.fn(),
     close: vi.fn(),
-    onOutput: vi.fn(() => () => {}),
+    onOutput: vi.fn((_id: string, _cb: (d: Uint8Array) => void) => () => {}),
     onSessionExit: vi.fn(() => () => {}),
     createSession: vi.fn(async () => true),
     createSubshell: vi.fn(async () => true),

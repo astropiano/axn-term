@@ -116,7 +116,7 @@ describe('RoutingBackend', () => {
 
   it('broadcast events fan in across local and remotes', () => {
     const mk = (tag: string) => {
-      const b = stubBackend(tag) as SessionBackend & {
+      const b = stubBackend(tag) as unknown as SessionBackend & {
         fireExit: (id: string) => void;
       };
       const cbs = new Set<(id: string) => void>();

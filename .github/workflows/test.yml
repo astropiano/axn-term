@@ -64,4 +64,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: cargo test
         working-directory: apps/desktop/src-tauri
+        # The axn-term-host sidecar (externalBin) is only published by the
+        # desktop build script — unit tests don't ship it, so drop the
+        # resource requirement or tauri-build codegen panics.
+        env:
+          TAURI_CONFIG: '{ "bundle": { "externalBin": [] } }'
         run: cargo test --locked
