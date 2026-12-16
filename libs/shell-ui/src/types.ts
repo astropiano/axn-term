@@ -150,9 +150,17 @@ export interface EditorTab {
    * read-only file preview rendered by a preview plugin, 'git' the repo
    * inspect view (`path` is the repo root), 'ide' a tree+editor composite
    * (`path` is the tree's root dir), 'acp' an agent-chat view over
-   * the Agent Client Protocol; default is a file editor.
+   * the Agent Client Protocol, 'plugin' a view rendered by a session-view
+   * plugin (`plugin`/`view` identify it); default is a file editor.
    */
-  kind?: 'editor' | 'browser' | 'shell' | 'preview' | 'git' | 'ide' | 'acp';
+  kind?: 'editor' | 'browser' | 'shell' | 'preview' | 'git' | 'ide' | 'acp' | 'plugin';
+  /**
+   * For kind 'plugin': id of the session-view plugin that renders this tab
+   * via its `renderSessionTab` hook.
+   */
+  plugin?: string;
+  /** For kind 'plugin': the plugin-internal view name (e.g. 'pipeline'). */
+  view?: string;
   /** For kind 'shell': the `sh -c` command; absent means an interactive sub-shell. */
   command?: string;
   /**
@@ -200,7 +208,7 @@ export interface EditorTab {
   progress?: number;
   /** For kinds 'shell'/'acp': working directory override; defaults to the session's live cwd. */
   cwd?: string;
-  /** For kinds 'shell'/'acp': custom tab label; absent falls back to the command/dir default. */
+  /** For kinds 'shell'/'acp'/'plugin': custom tab label; absent falls back to the command/dir default. */
   label?: string;
   /**
    * For kind 'acp': the agent executable + argv to spawn (e.g.
