@@ -4,6 +4,7 @@ const TEST_USER = process.env.TEST_USER ?? 'demo';
 const TEST_PASSWORD = process.env.TEST_PASSWORD ?? 'changeme';
 
 const SETTINGS_KEY = 'axn-term:settings';
+const PLUGINS_KEY = 'axn-term:plugins.yaml';
 
 /**
  * Text of the visible terminal. xterm's default WebGL/canvas renderers paint
@@ -21,11 +22,12 @@ function terminalText(page: Page): Promise<string> {
 export default async function login(page: Page, baseUrl: string) {
   const appHost = new URL(baseUrl).host;
 
-  // Force xterm's DOM renderer before the app loads: merge
-  // `terminalRenderer: 'dom'` into the stored settings on the app origin only
-  // (the init script also runs on the Keycloak pages).
+  // Force xterm's DOM renderer and a fixed UI language before the app loads:
+  // merge into the stored settings on the app origin only (the init script
+  // also runs on the Keycloak pages). Pinning `language: 'en'` keeps
+  // data-tip/text selectors deterministic regardless of the host OS locale.
   await page.context().addInitScript(
-    ([host, key]) => {
+    ([host, key, pluginsKey]) => {
       if (location.host !== host) return;
       let stored: Record<string, unknown> = {};
       try {
@@ -33,9 +35,17 @@ export default async function login(page: Page, baseUrl: string) {
       } catch {
         // corrupt blob — overwrite
       }
-      localStorage.setItem(key, JSON.stringify({ ...stored, terminalRenderer: 'dom' }));
+      localStorage.setItem(
+        key,
+        JSON.stringify({ ...stored, terminalRenderer: 'dom', language: 'en' }),
+      );
+      // Flows exercise the opt-in devin plugin (axn-devin-resume). Seed
+      // plugins.yaml only when absent so existing flow state survives.
+      if (!localStorage.getItem(pluginsKey)) {
+        localStorage.setItem(pluginsKey, 'devin:\n  enabled: true\n');
+      }
     },
-    [appHost, SETTINGS_KEY] as const,
+    [appHost, SETTINGS_KEY, PLUGINS_KEY] as const,
   );
 
   await page.goto(baseUrl, { waitUntil: 'networkidle' });
@@ -63,12 +73,14 @@ export default async function login(page: Page, baseUrl: string) {
   //  - remote-only (AXN_REMOTE_ONLY): the "no desktop is publishing"
   //    waiting screen — cloud is disabled server-side, so a shell can
   //    never appear here.
-  const workspace = page.locator('[data-tip="New workspace"]');
-  // The remote viewer's waiting screen — its title varies with state
-  // (waiting / offline / refused), the poll hint is constant.
-  const waiting = page.locator('text=/checking every few seconds/i');
+  // Locale-free landing signals: a mounted xterm (cloud session or an
+  // attached mirror painted), or the remote-only waiting UI —
+  // RemoteStatusView's role=status overlay / the remote-status line's
+  // pulsing dot. All visible strings are translated; never select on text.
+  const landed = page.locator('.xterm, div[role="status"], span[class*="animate-ping"]');
+  const waiting = page.locator('div[role="status"], span[class*="animate-ping"]');
   try {
-    await workspace.or(waiting).first().waitFor({ state: 'visible', timeout: 15000 });
+    await landed.first().waitFor({ state: 'visible', timeout: 15000 });
   } catch (e) {
     await page.screenshot({ path: '/tmp/login-debug.png', fullPage: true });
     console.log('DEBUG landed at:', page.url());
@@ -76,15 +88,11 @@ export default async function login(page: Page, baseUrl: string) {
     console.log('DEBUG body:', (await page.locator('body').innerText()).slice(0, 500));
     throw e;
   }
-  if (await waiting.isVisible().catch(() => false)) {
+  if (await waiting.first().isVisible().catch(() => false)) {
     return 'Shell login verified — remote-only deployment, waiting screen shown';
   }
-  await page
-    .locator(`[data-tip^="workspace-"]`)
-    .first()
-    .waitFor({ state: 'visible', timeout: 15000 });
-
-  // The session host is spawned on first connect — allow for a cold start.
+  // A cloud shell mounts the terminal; the ~$ prompt confirms the session
+  // host is up (spawned on first connect — allow for a cold start).
   const deadline = Date.now() + 60000;
   let text = '';
   while (Date.now() < deadline) {

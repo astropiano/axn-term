@@ -28,10 +28,15 @@
         <var name="TEST_PASSWORD" value="changeme" />
         <!-- The flow needs hosted shell sessions: force the cloud path even
              where the scenario is configured remote-only (axn-dev.yaml env).
-             Only effective when the flow itself starts the scenario — stop
-             a remote-only stack first. -->
+             Only effective when the flow itself starts the scenario — a
+             remote-only stack on the default port reads as "already
+             running" and is reused. Either stop it first
+             (`axn-dev stop -s axn-term-online -p 18092`) or run a parallel
+             copy: `axn-dev flow -f <this>.xml --port 18192` (AXN_PLAIN_PORT
+             below keeps the plain multiplexed port free for it). -->
         <var name="AXN_REMOTE_ONLY" value="0" />
         <var name="HUB_CLOUD_ENABLED" value="true" />
+        <var name="AXN_PLAIN_PORT" value="18197" />
         <!-- Keep the per-user session-host container names under DNS's
              63-char label limit: the default <compose-project>-host prefix
              overflows on long repo+branch+port names, and the gateway's
