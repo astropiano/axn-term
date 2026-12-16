@@ -24,7 +24,7 @@ msgid "{0} earlier comments — open in browser"
 msgstr "{0} 条更早的评论 — 在浏览器中打开"
 
 #. placeholder {0}: found.join(', ')
-#: libs/shell-ui/src/app/ShellApp.tsx:369
+#: libs/shell-ui/src/app/ShellApp.tsx:370
 msgid "{0} found — enable this plugin?"
 msgstr "检测到 {0} — 要启用此插件吗？"
 
@@ -122,7 +122,7 @@ msgid "{n} files"
 msgstr "{n} 个文件"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:144
-#: libs/shell-ui/src/app/ShellApp.tsx:4002
+#: libs/shell-ui/src/app/ShellApp.tsx:4003
 msgid "{name} · diagram {n}"
 msgstr "{name} · 图 {n}"
 
@@ -134,7 +134,7 @@ msgstr "{path} 已不存在"
 msgid "{remoteHostName} is still connecting — actions are available once it is up."
 msgstr "{remoteHostName} 仍在连接中，连接成功后可执行操作。"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3883
+#: libs/shell-ui/src/app/ShellApp.tsx:3884
 msgid "{remoteStatusHost} needs sign-in"
 msgstr "{remoteStatusHost} 需要登录"
 
@@ -401,7 +401,7 @@ msgstr "无法连接到 {host}"
 msgid "Cannot reach {remoteHostName} — the session returns when it reconnects."
 msgstr "无法连接到 {remoteHostName}，重新连接后会话将恢复。"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3884
+#: libs/shell-ui/src/app/ShellApp.tsx:3885
 msgid "Cannot reach {remoteStatusHost} — retrying"
 msgstr "无法连接到 {remoteStatusHost}，正在重试"
 
@@ -539,7 +539,7 @@ msgstr "关闭"
 msgid "Close {0} sessions"
 msgstr "关闭 {0} 个会话"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2428
+#: libs/shell-ui/src/app/ShellApp.tsx:2429
 msgid "Close on {host}"
 msgstr "在 {host} 上关闭"
 
@@ -551,13 +551,13 @@ msgstr "关闭会话"
 msgid "Close session?"
 msgstr "关闭会话？"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3849
-#: libs/shell-ui/src/app/ShellApp.tsx:4011
+#: libs/shell-ui/src/app/ShellApp.tsx:3850
 #: libs/shell-ui/src/app/ShellApp.tsx:4012
+#: libs/shell-ui/src/app/ShellApp.tsx:4013
 msgid "Close tab"
 msgstr "关闭标签页"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2426
+#: libs/shell-ui/src/app/ShellApp.tsx:2427
 msgid "Close the session on {host}?"
 msgstr "关闭 {host} 上的会话？"
 
@@ -631,7 +631,7 @@ msgstr "已连接"
 msgid "Connecting to {host}…"
 msgstr "正在连接 {host}…"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3881
+#: libs/shell-ui/src/app/ShellApp.tsx:3882
 msgid "Connecting to {remoteStatusHost}…"
 msgstr "正在连接到 {remoteStatusHost}…"
 
@@ -846,7 +846,7 @@ msgstr "已禁用"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:585
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:585
-#: libs/shell-ui/src/app/ShellApp.tsx:373
+#: libs/shell-ui/src/app/ShellApp.tsx:374
 msgid "Dismiss"
 msgstr "忽略"
 
@@ -905,7 +905,7 @@ msgstr "空"
 msgid "Empty"
 msgstr "空"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:372
+#: libs/shell-ui/src/app/ShellApp.tsx:373
 msgid "Enable"
 msgstr "启用"
 
@@ -1175,7 +1175,7 @@ msgstr "隐藏 {staleDays} 天无活动的合并请求"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "隐藏 {staleDays} 天无活动的拉取请求"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3264
+#: libs/shell-ui/src/app/ShellApp.tsx:3265
 msgid "Hide sessions"
 msgstr "隐藏会话"
 
@@ -1664,11 +1664,11 @@ msgstr "未连接服务器 — 请在下方 Hosts 中连接"
 #~ msgid "No session carries a {0} issue."
 #~ msgstr "没有会话关联 {0} 议题。"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3871
+#: libs/shell-ui/src/app/ShellApp.tsx:3872
 msgid "No session selected"
 msgstr "未选择会话"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3871
+#: libs/shell-ui/src/app/ShellApp.tsx:3872
 msgid "No sessions"
 msgstr "没有会话"
 
@@ -1838,7 +1838,7 @@ msgstr "打开"
 msgid "Open {title}"
 msgstr "打开{title}"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3872
+#: libs/shell-ui/src/app/ShellApp.tsx:3873
 msgid "Open a new session with + in the session list, or pick one."
 msgstr "在会话列表中点 + 新建会话，或选择一个会话。"
 
@@ -1898,8 +1898,8 @@ msgid "Open preview in a tab"
 msgstr "在标签页中打开预览"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:116
-#: libs/shell-ui/src/app/ShellApp.tsx:810
-#: libs/shell-ui/src/app/ShellApp.tsx:3900
+#: libs/shell-ui/src/app/ShellApp.tsx:811
+#: libs/shell-ui/src/app/ShellApp.tsx:3901
 msgid "Open Remote"
 msgstr "打开 Remote"
 
@@ -1994,7 +1994,7 @@ msgid "Pick a folder — the new session starts in it"
 msgstr "选择文件夹 — 新会话在其中启动"
 
 #. placeholder {0}: ed.plugin
-#: libs/shell-ui/src/app/ShellApp.tsx:3382
+#: libs/shell-ui/src/app/ShellApp.tsx:3383
 msgid "Plugin '{0}' does not render this tab"
 msgstr "插件 '{0}' 不渲染此标签页"
 
@@ -2299,7 +2299,7 @@ msgid "Retry"
 msgstr "重试"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:107
-#: libs/shell-ui/src/app/ShellApp.tsx:3891
+#: libs/shell-ui/src/app/ShellApp.tsx:3892
 msgid "Retry now"
 msgstr "立即重试"
 
@@ -2522,7 +2522,7 @@ msgid "Set up remote…"
 msgstr "设置远程…"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3571
+#: libs/shell-ui/src/app/ShellApp.tsx:3572
 msgid "Settings"
 msgstr "设置"
 
@@ -2591,7 +2591,7 @@ msgstr "仅显示需要处理的会话"
 msgid "Show scenarios from linked worktrees"
 msgstr "显示链接工作树的场景"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3264
+#: libs/shell-ui/src/app/ShellApp.tsx:3265
 msgid "Show sessions"
 msgstr "显示会话"
 
@@ -2804,7 +2804,7 @@ msgstr "在这台电脑上找不到该命令行工具。请从 <0>{installUrl}</
 msgid "The default folder of “{0}” does not exist:"
 msgstr "“{0}”的默认文件夹不存在："
 
-#: libs/shell-ui/src/app/ShellApp.tsx:871
+#: libs/shell-ui/src/app/ShellApp.tsx:872
 msgid "the remote"
 msgstr "远程主机"
 
@@ -2820,7 +2820,7 @@ msgstr "远程主机"
 msgid "The saved server is not answering — connect again"
 msgstr "已保存的服务器无响应 — 请重新连接"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:847
+#: libs/shell-ui/src/app/ShellApp.tsx:848
 msgid "The server is reachable, but the remote channel failed."
 msgstr "，。"
 
@@ -2868,7 +2868,7 @@ msgstr "本设备"
 msgid "this device is {0} · tokens renew automatically"
 msgstr "本设备为 {0} · 令牌自动续期"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2427
+#: libs/shell-ui/src/app/ShellApp.tsx:2428
 msgid "This ends the terminal on that device, not only the view here. Anything still running there is stopped."
 msgstr "这会结束该设备上的终端，不仅仅是这里的视图。那里仍在运行的所有内容都会停止。"
 

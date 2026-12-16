@@ -244,6 +244,12 @@ automatically, and also when a dirty editor is hidden or closed.
 sub-shell context menus offer "Copy path" — the shell's live cwd via
 `backend.getCwd` (works while a program runs; recorded cwd is the fallback;
 absent where the backend can't read one).
+Tabs that show a path — editor, browser (folder), preview, git (repo root),
+IDE (tree root) — also offer "Copy path" (the tab's absolute path,
+`tabFsPath` in `app/tabPaths.ts`) and the OS file manager row ("Reveal in
+Finder" / Explorer / file manager), which is hidden when the host has no
+`revealPath` or the session is remote (a local file manager cannot show a
+remote path).
 
 **Git inspect tabs** (`kind: 'git'`, `app/GitInspectView.tsx`) — a
 GitKraken-style workbench for the repo root in `path`: file lists with

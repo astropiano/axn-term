@@ -24,7 +24,7 @@ msgid "{0} earlier comments — open in browser"
 msgstr "{0} commentaires plus anciens — ouvrir dans le navigateur"
 
 #. placeholder {0}: found.join(', ')
-#: libs/shell-ui/src/app/ShellApp.tsx:369
+#: libs/shell-ui/src/app/ShellApp.tsx:370
 msgid "{0} found — enable this plugin?"
 msgstr "{0} trouvé — activer ce plugin ?"
 
@@ -122,7 +122,7 @@ msgid "{n} files"
 msgstr "{n} fichiers"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:144
-#: libs/shell-ui/src/app/ShellApp.tsx:4002
+#: libs/shell-ui/src/app/ShellApp.tsx:4003
 msgid "{name} · diagram {n}"
 msgstr "{name} · diagramme {n}"
 
@@ -134,7 +134,7 @@ msgstr "{path} n’existe plus"
 msgid "{remoteHostName} is still connecting — actions are available once it is up."
 msgstr "{remoteHostName} est encore en cours de connexion — les actions seront disponibles une fois connecté."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3883
+#: libs/shell-ui/src/app/ShellApp.tsx:3884
 msgid "{remoteStatusHost} needs sign-in"
 msgstr "{remoteStatusHost} nécessite une connexion"
 
@@ -401,7 +401,7 @@ msgstr "Impossible de joindre {host}"
 msgid "Cannot reach {remoteHostName} — the session returns when it reconnects."
 msgstr "Impossible de joindre {remoteHostName} — la session reviendra à la reconnexion."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3884
+#: libs/shell-ui/src/app/ShellApp.tsx:3885
 msgid "Cannot reach {remoteStatusHost} — retrying"
 msgstr "Impossible de joindre {remoteStatusHost} — nouvelle tentative en cours"
 
@@ -539,7 +539,7 @@ msgstr "Fermer"
 msgid "Close {0} sessions"
 msgstr "Fermer {0} sessions"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2428
+#: libs/shell-ui/src/app/ShellApp.tsx:2429
 msgid "Close on {host}"
 msgstr "Fermer sur {host}"
 
@@ -551,13 +551,13 @@ msgstr "Fermer la session"
 msgid "Close session?"
 msgstr "Fermer la session ?"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3849
-#: libs/shell-ui/src/app/ShellApp.tsx:4011
+#: libs/shell-ui/src/app/ShellApp.tsx:3850
 #: libs/shell-ui/src/app/ShellApp.tsx:4012
+#: libs/shell-ui/src/app/ShellApp.tsx:4013
 msgid "Close tab"
 msgstr "Fermer l'onglet"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2426
+#: libs/shell-ui/src/app/ShellApp.tsx:2427
 msgid "Close the session on {host}?"
 msgstr "Fermer la session sur {host} ?"
 
@@ -631,7 +631,7 @@ msgstr "connecté"
 msgid "Connecting to {host}…"
 msgstr "Connexion à {host}…"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3881
+#: libs/shell-ui/src/app/ShellApp.tsx:3882
 msgid "Connecting to {remoteStatusHost}…"
 msgstr "Connexion à {remoteStatusHost}…"
 
@@ -846,7 +846,7 @@ msgstr "désactivé"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:585
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:585
-#: libs/shell-ui/src/app/ShellApp.tsx:373
+#: libs/shell-ui/src/app/ShellApp.tsx:374
 msgid "Dismiss"
 msgstr "Ignorer"
 
@@ -905,7 +905,7 @@ msgstr "vide"
 msgid "Empty"
 msgstr "Vide"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:372
+#: libs/shell-ui/src/app/ShellApp.tsx:373
 msgid "Enable"
 msgstr "Activer"
 
@@ -1175,7 +1175,7 @@ msgstr "Masquer les demandes de fusion sans activité depuis {staleDays} jours"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "Masquer les demandes de tirage sans activité depuis {staleDays} jours"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3264
+#: libs/shell-ui/src/app/ShellApp.tsx:3265
 msgid "Hide sessions"
 msgstr "Masquer les sessions"
 
@@ -1664,11 +1664,11 @@ msgstr "Aucun serveur connecté — connectez-en un sous Hosts ci-dessous"
 #~ msgid "No session carries a {0} issue."
 #~ msgstr "Aucune session ne porte de ticket {0}."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3871
+#: libs/shell-ui/src/app/ShellApp.tsx:3872
 msgid "No session selected"
 msgstr "Aucune session sélectionnée"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3871
+#: libs/shell-ui/src/app/ShellApp.tsx:3872
 msgid "No sessions"
 msgstr "Aucune session"
 
@@ -1838,7 +1838,7 @@ msgstr "Ouvrir"
 msgid "Open {title}"
 msgstr "Ouvrir {title}"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3872
+#: libs/shell-ui/src/app/ShellApp.tsx:3873
 msgid "Open a new session with + in the session list, or pick one."
 msgstr "Ouvrez une nouvelle session avec + dans la liste des sessions, ou choisissez-en une."
 
@@ -1898,8 +1898,8 @@ msgid "Open preview in a tab"
 msgstr "Ouvrir l'aperçu dans un onglet"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:116
-#: libs/shell-ui/src/app/ShellApp.tsx:810
-#: libs/shell-ui/src/app/ShellApp.tsx:3900
+#: libs/shell-ui/src/app/ShellApp.tsx:811
+#: libs/shell-ui/src/app/ShellApp.tsx:3901
 msgid "Open Remote"
 msgstr "Ouvrir Remote"
 
@@ -1994,7 +1994,7 @@ msgid "Pick a folder — the new session starts in it"
 msgstr "Choisir un dossier — la nouvelle session y démarre"
 
 #. placeholder {0}: ed.plugin
-#: libs/shell-ui/src/app/ShellApp.tsx:3382
+#: libs/shell-ui/src/app/ShellApp.tsx:3383
 msgid "Plugin '{0}' does not render this tab"
 msgstr "Le plugin '{0}' ne rend pas cet onglet"
 
@@ -2299,7 +2299,7 @@ msgid "Retry"
 msgstr "Réessayer"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:107
-#: libs/shell-ui/src/app/ShellApp.tsx:3891
+#: libs/shell-ui/src/app/ShellApp.tsx:3892
 msgid "Retry now"
 msgstr "Réessayer"
 
@@ -2522,7 +2522,7 @@ msgid "Set up remote…"
 msgstr "Configurer le distant…"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3571
+#: libs/shell-ui/src/app/ShellApp.tsx:3572
 msgid "Settings"
 msgstr "Réglages"
 
@@ -2591,7 +2591,7 @@ msgstr "Afficher uniquement les sessions qui vous attendent"
 msgid "Show scenarios from linked worktrees"
 msgstr "Afficher les scénarios des worktrees liés"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3264
+#: libs/shell-ui/src/app/ShellApp.tsx:3265
 msgid "Show sessions"
 msgstr "Afficher les sessions"
 
@@ -2804,7 +2804,7 @@ msgstr "L'outil en ligne de commande est introuvable sur cette machine. Installe
 msgid "The default folder of “{0}” does not exist:"
 msgstr "Le dossier par défaut de « {0} » n'existe pas :"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:871
+#: libs/shell-ui/src/app/ShellApp.tsx:872
 msgid "the remote"
 msgstr "l'hôte distant"
 
@@ -2820,7 +2820,7 @@ msgstr "l'hôte distant"
 msgid "The saved server is not answering — connect again"
 msgstr "Le serveur enregistré ne répond pas — reconnectez-vous"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:847
+#: libs/shell-ui/src/app/ShellApp.tsx:848
 msgid "The server is reachable, but the remote channel failed."
 msgstr "Le serveur est joignable, mais le canal distant a échoué."
 
@@ -2868,7 +2868,7 @@ msgstr "Cet appareil"
 msgid "this device is {0} · tokens renew automatically"
 msgstr "cet appareil est {0} · les jetons se renouvellent automatiquement"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2427
+#: libs/shell-ui/src/app/ShellApp.tsx:2428
 msgid "This ends the terminal on that device, not only the view here. Anything still running there is stopped."
 msgstr "Cela ferme le terminal sur cet appareil, pas seulement la vue ici. Tout ce qui y tourne encore est arrêté."
 

@@ -14,7 +14,7 @@ import {
 import type { FileReader, RemoteConsole, SessionBackend, ShellServices } from '@axn-term/session-backend';
 import { RoutingBackend, defunctBackend } from '@axn-term/session-backend';
 import type { ShellPlatform } from '../platform';
-import { isMac, registerShellPlatform } from '../platform';
+import { isMac, registerShellPlatform, revealLabel as osRevealLabel } from '../platform';
 import { resolveFilePreviewPlugin } from './preview-plugins/plugin';
 import { RestoringOverlay } from './RestoringOverlay';
 import { TooltipHost } from './Tooltip';
@@ -133,6 +133,7 @@ import { ptyIdOf } from '../types';
 import { CloseConfirmModal } from './CloseConfirmModal';
 import { PluginConfirmModal } from './PluginConfirmModal';
 import { TabContextMenu } from './TabContextMenu';
+import { tabFsPath } from './tabPaths';
 import { useSessionCommands } from './useSessionCommands';
 import { useRelatedFolderChecks } from './useRelatedFolderChecks';
 import { relateFolderPatch } from './relatedFolders';
@@ -4119,7 +4120,9 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
               : undefined
           }
           onCopyPath={
-            tabMenu.session && tabMenu.tab.kind === 'shell' && backend.getCwd
+            tabFsPath(tabMenu.tab)
+              ? () => void services.copyText(tabFsPath(tabMenu.tab)!)
+              : tabMenu.session && tabMenu.tab.kind === 'shell' && backend.getCwd
               ? () => {
                   const tab = tabMenu.tab;
                   const fallback = tab.cwd ?? tabMenu.session?.cwd;
@@ -4132,6 +4135,15 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                 }
               : undefined
           }
+          // The OS file manager only knows this machine's paths — not a remote session's.
+          onReveal={
+            tabFsPath(tabMenu.tab) &&
+            services.revealPath &&
+            !(tabMenu.session as (ShellSession & { remote?: unknown }) | undefined)?.remote
+              ? () => services.revealPath?.(tabFsPath(tabMenu.tab)!)
+              : undefined
+          }
+          revealLabel={services.revealLabel ?? osRevealLabel}
           onCloseTab={() =>
             tabMenu.session
               ? closeTab(tabMenu.session, tabMenu.tab.id)
