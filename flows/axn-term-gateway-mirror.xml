@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flows>
+  <flow name="axn-term - gateway mirror: browser viewer attaches to app-published session"
+        orchestrator="orchestrators/playwright.ts">
+    <description>
+      Full mirror path through the .NET gateway: the real desktop app signs
+      in via the device flow (Keycloak on the plain multiplexed port), then
+      publishes axn/flow-desktop into the gateway hub. A Playwright browser
+      logs into the remote-only shell as the same account and must attach
+      to the mirrored session and see painted terminal content — proving
+      authority → hub → viewer sync end-to-end.
+    </description>
+    <scenarios>
+      <scenario name="axn-term-online" service="shell" adapter="tsAdapter" />
+    </scenarios>
+    <setup>
+      <env>
+        <var name="AXN_TERM_BINARY" value="target/release/axn-term" />
+        <var name="AXN_TERM_TEST_VARIANT" value="single" />
+        <var name="AXN_TERM_REMOTE_ISSUER" value="http://127.0.0.1:18097/auth/realms/axn-term" />
+        <var name="AXN_TERM_REMOTE_CLIENT_ID" value="axn-term-desktop" />
+        <var name="AXN_TERM_REMOTE_HUB" value="ws://127.0.0.1:18097/gw/remote" />
+        <var name="AXN_TERM_REMOTE_SESSION" value="flow-desktop" />
+        <var name="TEST_USER" value="demo" />
+        <var name="TEST_PASSWORD" value="changeme" />
+      </env>
+    </setup>
+    <steps>
+      <step adapter="axn-term" action="prepare" description="Temp state dir + remote-control port/token" >
+        <assert that="contains" value="state dir prepared" description="The test harness is ready" />
+      </step>
+      <step adapter="axn-term" action="remoteConfig" description="Seed remote settings into the run's config.yaml" >
+        <assert that="contains" value="remote config written" description="config.yaml carries issuer + hub" />
+      </step>
+      <step adapter="axn-term" action="start" description="Launch the real axn-term" >
+        <assert that="contains" value="app started" description="The app started" />
+      </step>
+      <step adapter="axn-term" action="remoteSignIn"
+            description="Trigger signIn() in-app; device POST must reach pending" >
+        <assert that="contains" value="sign" description="Device endpoint accepted the app's client_id (or a live keychain session short-circuits)" />
+      </step>
+      <step adapter="axn-term" action="remoteApprove"
+            description="Headless Chromium approves the device grant" >
+        <assert that="contains" value="approved" description="The grant is approved (or no pending grant — already signed in)" />
+      </step>
+      <step adapter="axn-term" action="remoteAuthAwait"
+            description="App polls the token endpoint and lands signedIn" >
+        <assert that="contains" value="remote auth signedIn" description="App is signed in" />
+      </step>
+      <step adapter="axn-term" action="remotePublish"
+            description="Authority publish must reach connected on the gateway hub" >
+        <assert that="contains" value="remote publish connected" description="Publishing into the hub" />
+      </step>
+      <step src="steps/gateway-mirror-viewer.ts"
+            description="Browser logs into the remote-only shell and must see the mirrored terminal" />
+      <step adapter="axn-term" action="close" description="Close axn-term" >
+        <assert that="contains" value="app closed" description="The app closed" />
+      </step>
+    </steps>
+  </flow>
+</flows>

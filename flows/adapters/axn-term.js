@@ -2795,8 +2795,23 @@ export async function run(step, env) {
     // replaces the human who would click through the verification page.
     // Uses the verification URI the remoteSignIn step captured.
     case "remoteApprove": {
-      const uri = env.AXN_TERM_REMOTE_VERIFICATION_URI;
-      if (!uri) throw new Error("AXN_TERM_REMOTE_VERIFICATION_URI not set — run remoteSignIn first");
+      let uri = env.AXN_TERM_REMOTE_VERIFICATION_URI;
+      if (!uri) {
+        // remoteSignIn can short-circuit to signedIn on a live keychain
+        // refresh (it persists across temp state dirs) — or catch the
+        // state mid-flip, leaving the real pending grant uncaptured.
+        // Read the current snapshot: signedIn → nothing to approve;
+        // pending → approve the live grant instead of the captured one.
+        const res = await rc(env, "/remote-auth");
+        const snap = JSON.parse(await res.text());
+        if (snap?.state === "signedIn") return `no pending grant — approved already signed in: ${snap.user ?? ""}`.trim();
+        if (snap?.state === "pending" && snap?.verificationUri) {
+          uri = snap.verificationUri;
+          env.AXN_TERM_REMOTE_USER_CODE = snap.userCode ?? env.AXN_TERM_REMOTE_USER_CODE;
+        } else {
+          throw new Error(`no pending grant and not signedIn: ${JSON.stringify(snap)}`);
+        }
+      }
       const { chromium } = await import("playwright-core");
       const { findChromium } = await import("../orchestrators/playwright.ts");
       const executablePath = env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || findChromium();
