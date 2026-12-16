@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { Fragment, useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import type { DirEntry } from '@axn-term/session-backend';
 import { FileText, Folder, FolderOpen, ChevronDown, ChevronLeft, ChevronRight, ArrowUp, RefreshCw, FilePlus, FolderPlus, Copy, FolderSearch, FolderSymlink, PanelLeft, Search, X } from 'lucide-react';
 import { Trans } from '@lingui/react/macro';
@@ -45,7 +45,7 @@ interface BrowserViewProps {
 }
 
 type BrowserMenu =
-  | { kind: 'entry'; x: number; y: number; entry: DirEntry; path: string }
+  | { kind: 'entry'; x: number; y: number; entry: DirEntry; path: string; /** The row's own path — where a new item created in it goes. */ rowPath: string }
   | { kind: 'background'; x: number; y: number };
 
 function splitDirBase(p: string): { dir: string; base: string } {
@@ -90,8 +90,10 @@ export function BrowserView({
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [children, setChildren] = useState<ReadonlyMap<string, ChildListing>>(() => new Map());
   const [menu, setMenu] = useState<BrowserMenu | null>(null);
-  // Inline "new file/folder" row — Enter creates, Esc cancels.
-  const [creating, setCreating] = useState<'file' | 'dir' | null>(null);
+  // Inline "new file/folder" row — Enter creates, Esc cancels. `parent` is the
+  // folder it is created in: the current directory (background menu) or a
+  // folder row (its context menu), where the row appears under that folder.
+  const [creating, setCreating] = useState<{ kind: 'file' | 'dir'; parent: string } | null>(null);
   const [createDraft, setCreateDraft] = useState('');
   const [createError, setCreateError] = useState<string | null>(null);
   const [pathDraft, setPathDraft] = useState<string | null>(null);
@@ -208,11 +210,16 @@ export function BrowserView({
     setCreateError(null);
   }, [currentPath]);
 
-  const startCreate = (kind: 'file' | 'dir') => {
+  const startCreate = (kind: 'file' | 'dir', parent: string = currentPath) => {
     setMenu(null);
     setCreateDraft('');
     setCreateError(null);
-    setCreating(kind);
+    setCreating({ kind, parent });
+    // The new row sits under its folder — open the folder so it shows.
+    if (parent !== currentPath && !expanded.has(parent)) {
+      setExpanded((prev) => new Set(prev).add(parent));
+      loadChildren(parent);
+    }
   };
 
   const commitCreate = async () => {
@@ -226,17 +233,18 @@ export function BrowserView({
       setCreateError('enter a plain name, not a path');
       return;
     }
-    if (entries.some((e) => e.name === name)) {
+    const listed = creating.parent === currentPath ? entries : (children.get(creating.parent)?.entries ?? []);
+    if (listed.some((e) => e.name === name)) {
       setCreateError(`'${name}' already exists`);
       return;
     }
-    const target = `${currentPath.replace(/\/$/, '')}/${name}`;
+    const target = `${creating.parent.replace(/\/$/, '')}/${name}`;
     try {
       if (await backend.fsExists?.(sessionId, target)) {
         setCreateError(`'${name}' already exists`);
         return;
       }
-      if (creating === 'dir') {
+      if (creating.kind === 'dir') {
         await backend.mkdir?.(sessionId, target);
         setSelected(target);
       } else {
@@ -296,6 +304,39 @@ export function BrowserView({
   const canBack = history.index > 0;
   const canForward = history.index < history.stack.length - 1;
   // Dotfiles are filtered at render time so toggling reuses the same listing.
+  /** The inline name input of a pending create — `className` places it (top of the list, or under a folder). */
+  const createRow = (kind: 'file' | 'dir', className: string) => (
+    <div
+      className={`${className} flex items-center gap-2 rounded bg-[var(--surface)] px-1.5 py-1`}
+      onContextMenu={(e) => e.stopPropagation()}
+    >
+      {kind === 'dir' ? (
+        <FolderPlus className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+      ) : (
+        <FilePlus className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+      )}
+      <input
+        autoFocus
+        type="text"
+        value={createDraft}
+        placeholder={kind === 'dir' ? 'new folder name' : 'new file name'}
+        onChange={(e) => {
+          setCreateDraft(e.target.value);
+          setCreateError(null);
+        }}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') void commitCreate();
+          else if (e.key === 'Escape') setCreating(null);
+        }}
+        onBlur={() => setCreating(null)}
+        spellCheck={false}
+        className="min-w-0 flex-1 rounded border border-[var(--accent)] bg-[var(--bg)] px-1 font-mono text-[11px] text-[var(--text-primary)] outline-none"
+      />
+      {createError && <span className="shrink-0 text-[11px] text-[var(--red)]">{createError}</span>}
+    </div>
+  );
+
   const rows = flattenTree(currentPath, entries, expanded, children, showHidden);
   const entryRows = rows.filter((r): r is Extract<TreeRow, { kind: 'entry' }> => r.kind === 'entry');
   const rootEntryCount = rows.filter((r) => r.depth === 0).length;
@@ -640,42 +681,10 @@ export function BrowserView({
           <div className="text-[11px] text-[var(--text-secondary)]">loading...</div>
         )}
         {error && <div className="text-[11px] text-[var(--red)]">{error}</div>}
-        {!loading && !error && rootEntryCount === 0 && !creating && (
+        {!loading && !error && rootEntryCount === 0 && !(creating && creating.parent === currentPath) && (
           <div className="text-[11px] text-[var(--text-secondary)]">empty directory</div>
         )}
-        {creating && (
-          <div
-            className="mb-1.5 flex items-center gap-2 rounded bg-[var(--surface)] px-1.5 py-1"
-            onContextMenu={(e) => e.stopPropagation()}
-          >
-            {creating === 'dir' ? (
-              <FolderPlus className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
-            ) : (
-              <FilePlus className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
-            )}
-            <input
-              autoFocus
-              type="text"
-              value={createDraft}
-              placeholder={creating === 'dir' ? 'new folder name' : 'new file name'}
-              onChange={(e) => {
-                setCreateDraft(e.target.value);
-                setCreateError(null);
-              }}
-              onKeyDown={(e) => {
-                e.stopPropagation();
-                if (e.key === 'Enter') void commitCreate();
-                else if (e.key === 'Escape') setCreating(null);
-              }}
-              onBlur={() => setCreating(null)}
-              spellCheck={false}
-              className="min-w-0 flex-1 rounded border border-[var(--accent)] bg-[var(--bg)] px-1 font-mono text-[11px] text-[var(--text-primary)] outline-none"
-            />
-            {createError && (
-              <span className="shrink-0 text-[11px] text-[var(--red)]">{createError}</span>
-            )}
-          </div>
-        )}
+        {creating && creating.parent === currentPath && createRow(creating.kind, 'mb-1.5')}
         {searchActive ? (
           <ul className="space-y-0.5">
             {searching && searchHits.length === 0 && (
@@ -715,7 +724,8 @@ export function BrowserView({
         <ul className="space-y-0.5">
           {rows.map((row) =>
             row.kind === 'status' ? (
-              <li
+              // a folder getting its first item shows the new-item row, not "empty"
+              creating && row.path === `${creating.parent}#empty` ? null : <li
                 key={row.path}
                 style={{ paddingLeft: `${row.depth * 14 + 20}px` }}
                 className="truncate py-0.5 text-[11px] text-[var(--text-secondary)]"
@@ -723,7 +733,8 @@ export function BrowserView({
                 {row.text}
               </li>
             ) : (
-              <li key={row.path} style={{ paddingLeft: `${row.depth * 14}px` }}>
+              <Fragment key={row.path}>
+              <li style={{ paddingLeft: `${row.depth * 14}px` }}>
                 <button
                   type="button"
                   onClick={() => {
@@ -746,6 +757,7 @@ export function BrowserView({
                       y: e.clientY,
                       entry: row.entry,
                       path: resolvePath(undefined, row.path),
+                      rowPath: row.path,
                     });
                   }}
                   className={`flex w-full items-center gap-1 rounded px-1 py-0.5 text-left text-xs transition hover:bg-[var(--surface)] ${
@@ -789,6 +801,10 @@ export function BrowserView({
                   <span className="ml-1 min-w-0 flex-1 truncate">{row.entry.name}</span>
                 </button>
               </li>
+              {creating && creating.parent === row.path && (
+                <li style={{ paddingLeft: `${(row.depth + 1) * 14}px` }}>{createRow(creating.kind, 'my-0.5')}</li>
+              )}
+              </Fragment>
             ),
           )}
         </ul>
@@ -808,18 +824,31 @@ export function BrowserView({
             }}
             onDismiss={() => setMenu(null)}
             extraItems={
-              onAddRelatedFolder && menu.entry.isDirectory ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onAddRelatedFolder(menu.path);
-                    setMenu(null);
-                  }}
-                  className={menuItemClass}
-                >
-                  <FolderSymlink className="h-3.5 w-3.5 shrink-0" />
-                  <Trans>Add as related folder</Trans>
-                </button>
+              menu.entry.isDirectory ? (
+                <>
+                  <div className={menuDividerClass} />
+                  <button type="button" onClick={() => startCreate('file', menu.rowPath)} className={menuItemClass}>
+                    <FilePlus className="h-3.5 w-3.5 shrink-0" />
+                    <Trans>New file</Trans>
+                  </button>
+                  <button type="button" onClick={() => startCreate('dir', menu.rowPath)} className={menuItemClass}>
+                    <FolderPlus className="h-3.5 w-3.5 shrink-0" />
+                    <Trans>New folder</Trans>
+                  </button>
+                  {onAddRelatedFolder && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onAddRelatedFolder(menu.path);
+                        setMenu(null);
+                      }}
+                      className={menuItemClass}
+                    >
+                      <FolderSymlink className="h-3.5 w-3.5 shrink-0" />
+                      <Trans>Add as related folder</Trans>
+                    </button>
+                  )}
+                </>
               ) : undefined
             }
           />

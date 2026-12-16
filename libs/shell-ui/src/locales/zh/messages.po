@@ -187,8 +187,8 @@ msgstr "添加路径或 URL — 或 \"> 命令\" (> 标签 = 命令)"
 #~ msgid "Add a related folder"
 #~ msgstr "添加相关文件夹"
 
-#: libs/shell-ui/src/app/BrowserView.tsx:821
-#: libs/shell-ui/src/app/BrowserView.tsx:866
+#: libs/shell-ui/src/app/BrowserView.tsx:848
+#: libs/shell-ui/src/app/BrowserView.tsx:895
 msgid "Add as related folder"
 msgstr "添加为相关文件夹"
 
@@ -1504,6 +1504,14 @@ msgstr "新建代理会话…"
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:55
 msgid "New comment"
 msgstr "新评论"
+
+#: libs/shell-ui/src/app/BrowserView.tsx:832
+msgid "New file"
+msgstr "新建文件"
+
+#: libs/shell-ui/src/app/BrowserView.tsx:836
+msgid "New folder"
+msgstr "新建文件夹"
 
 #: libs/shell-ui/src/app/TagModal.tsx:136
 msgid "New name for {name}"

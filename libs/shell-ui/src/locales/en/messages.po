@@ -187,8 +187,8 @@ msgstr "Add a path or URL — or '> a command'  (> label = cmd)"
 #~ msgid "Add a related folder"
 #~ msgstr "Add a related folder"
 
-#: libs/shell-ui/src/app/BrowserView.tsx:821
-#: libs/shell-ui/src/app/BrowserView.tsx:866
+#: libs/shell-ui/src/app/BrowserView.tsx:848
+#: libs/shell-ui/src/app/BrowserView.tsx:895
 msgid "Add as related folder"
 msgstr "Add as related folder"
 
@@ -1504,6 +1504,14 @@ msgstr "New agent session…"
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:55
 msgid "New comment"
 msgstr "New comment"
+
+#: libs/shell-ui/src/app/BrowserView.tsx:832
+msgid "New file"
+msgstr "New file"
+
+#: libs/shell-ui/src/app/BrowserView.tsx:836
+msgid "New folder"
+msgstr "New folder"
 
 #: libs/shell-ui/src/app/TagModal.tsx:136
 msgid "New name for {name}"
