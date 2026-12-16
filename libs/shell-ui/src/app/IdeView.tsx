@@ -129,6 +129,9 @@ export function IdeView({
       }
       return ok;
     },
+    discard: () => {
+      for (const handle of handlesRef.current.values()) handle.discard();
+    },
     // The IDE's own focus target: the active editor, or the tree when no
     // file is open (used by the aggregate handle and the focus registry).
     focus: () => {

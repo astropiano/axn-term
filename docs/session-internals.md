@@ -233,6 +233,13 @@ persona launches) resolve their repository from it.
 ## Session views, tabs, and auxiliary views
 
 The session tab strip keeps `shell` pinned leftmost; sub-view tabs
+**Unsaved editor text** survives the view being unmounted (session or view
+switch): `EditorView` parks it in the in-memory `editorDrafts` store, keyed by
+resolved path, and restores it — still marked unsaved — on the next mount.
+Save drops the draft; the close dialog's Discard calls `EditorHandle.discard()`.
+The `editorAutoSave` setting (`off` | `afterDelay` | `onFocusChange`) saves
+automatically, and also when a dirty editor is hidden or closed.
+
 (editor/browser/shell/preview/git) are drag-reorderable. The session and
 sub-shell context menus offer "Copy path" — the shell's live cwd via
 `backend.getCwd` (works while a program runs; recorded cwd is the fallback;

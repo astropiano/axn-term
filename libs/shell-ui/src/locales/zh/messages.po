@@ -157,7 +157,7 @@ msgstr "<0>{0}</0> 仍在运行 — 将被终止。"
 msgid "1 file"
 msgstr "1 个文件"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1291
+#: libs/shell-ui/src/app/SettingsModal.tsx:1312
 msgid "A Lucide icon name (e.g. <0>GitFork</0>) or an inline SVG tag, e.g. <1>{SVG_HINT_EXAMPLE}</1>"
 msgstr "一个 Lucide 图标名称（如 <0>GitFork</0>）或内联 SVG 标签，例如 <1>{SVG_HINT_EXAMPLE}</1>"
 
@@ -196,8 +196,8 @@ msgstr "添加为相关文件夹"
 msgid "Add host…"
 msgstr "添加主机…"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1316
-#: libs/shell-ui/src/app/SettingsModal.tsx:1318
+#: libs/shell-ui/src/app/SettingsModal.tsx:1337
+#: libs/shell-ui/src/app/SettingsModal.tsx:1339
 msgid "Add icon"
 msgstr "添加图标"
 
@@ -222,6 +222,10 @@ msgstr "添加视图"
 msgid "Advanced"
 msgstr "高级"
 
+#: libs/shell-ui/src/app/SettingsModal.tsx:575
+msgid "After a short delay"
+msgstr "短暂延迟后"
+
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:68
 msgid "agent"
 msgstr "智能体"
@@ -244,11 +248,11 @@ msgstr "代理"
 msgid "All"
 msgstr "全部"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1120
+#: libs/shell-ui/src/app/SettingsModal.tsx:1141
 msgid "Also used as the session icon while this process is foreground."
 msgstr "此进程位于前台时也用作会话图标。"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:779
+#: libs/shell-ui/src/app/SettingsModal.tsx:800
 msgid "Applies immediately to the running app. Logs rotate in the OS log folder (~/Library/Logs/axn-term); LOG_LEVEL env overrides."
 msgstr "立即应用于正在运行的应用。日志在系统日志文件夹 (~/Library/Logs/axn-term) 中轮转；LOG_LEVEL 环境变量优先生效。"
 
@@ -295,11 +299,11 @@ msgid "Assignees"
 msgstr "负责人"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:69
-#: libs/shell-ui/src/app/SettingsModal.tsx:1021
+#: libs/shell-ui/src/app/SettingsModal.tsx:1042
 msgid "Auto"
 msgstr "自动"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:647
+#: libs/shell-ui/src/app/SettingsModal.tsx:668
 msgid "Auto (WebGL → canvas → DOM)"
 msgstr "自动（WebGL → canvas → DOM）"
 
@@ -351,7 +355,7 @@ msgstr "看板"
 msgid "Board order"
 msgstr "看板顺序"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:622
+#: libs/shell-ui/src/app/SettingsModal.tsx:643
 msgid "Both"
 msgstr "两者"
 
@@ -378,7 +382,7 @@ msgstr "内置字体"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:193
 #: libs/shell-ui/src/app/SessionPanel.tsx:959
 #: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:68
-#: libs/shell-ui/src/app/SettingsModal.tsx:1302
+#: libs/shell-ui/src/app/SettingsModal.tsx:1323
 #: libs/shell-ui/src/app/TagModal.tsx:185
 #: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:69
 msgid "Cancel"
@@ -401,7 +405,7 @@ msgstr "无法连接到 {remoteHostName}，重新连接后会话将恢复。"
 msgid "Cannot reach {remoteStatusHost} — retrying"
 msgstr "无法连接到 {remoteStatusHost}，正在重试"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:653
+#: libs/shell-ui/src/app/SettingsModal.tsx:674
 msgid "Cell renderer for terminals. Auto uses GPU (WebGL) and falls back automatically. Force canvas/DOM if you hit rendering glitches."
 msgstr "终端的单元格渲染器。“自动”使用 GPU（WebGL）并自动回退。如遇到渲染故障可强制使用 canvas/DOM。"
 
@@ -506,7 +510,7 @@ msgstr "客户端"
 #~ msgid "Clients: {0}"
 #~ msgstr "：{0}"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:662
+#: libs/shell-ui/src/app/SettingsModal.tsx:683
 msgid "Clipboard writes from programs"
 msgstr "程序写入剪贴板"
 
@@ -589,7 +593,7 @@ msgstr "评论"
 msgid "Comments"
 msgstr "评论"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:717
+#: libs/shell-ui/src/app/SettingsModal.tsx:738
 msgid "Config file"
 msgstr "配置文件"
 
@@ -836,7 +840,7 @@ msgstr "直接关闭"
 msgid "Directory"
 msgstr "目录"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:925
+#: libs/shell-ui/src/app/SettingsModal.tsx:946
 msgid "disabled"
 msgstr "已禁用"
 
@@ -881,13 +885,17 @@ msgstr "每个视图在侧栏中都有自己的项目。请填写 URL，或填�
 msgid "Edit"
 msgstr "编辑"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1245
+#: libs/shell-ui/src/app/SettingsModal.tsx:1266
 msgid "Edit icon"
 msgstr "编辑图标"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:1056
 msgid "Edit summary…"
 msgstr "编辑摘要…"
+
+#: libs/shell-ui/src/app/SettingsModal.tsx:564
+msgid "Editor autosave"
+msgstr "编辑器自动保存"
 
 #: libs/shell-ui/src/app/FilePickerModal.tsx:178
 msgid "empty"
@@ -905,11 +913,11 @@ msgstr "启用"
 #~ msgid "Enable detected plugins?"
 #~ msgstr ""
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:571
+#: libs/shell-ui/src/app/SettingsModal.tsx:592
 msgid "Enable devin task parser"
 msgstr "启用 Devin 任务解析器"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:797
+#: libs/shell-ui/src/app/SettingsModal.tsx:818
 msgid "Enable remote — show the Remote console in the rail"
 msgstr " — "
 
@@ -917,12 +925,12 @@ msgstr " — "
 #~ msgid "Enable the worktrees plugin and open a session to start a worktree."
 #~ msgstr "启用 worktrees 插件并打开一个会话以开始 worktree。"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:925
-#: libs/shell-ui/src/app/SettingsModal.tsx:988
+#: libs/shell-ui/src/app/SettingsModal.tsx:946
+#: libs/shell-ui/src/app/SettingsModal.tsx:1009
 msgid "enabled"
 msgstr "已启用"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:623
+#: libs/shell-ui/src/app/SettingsModal.tsx:644
 msgid "End of session list"
 msgstr "会话列表末尾"
 
@@ -966,7 +974,7 @@ msgstr "{remaining} 秒后过期 — 一次性使用"
 msgid "Export failed."
 msgstr "导出失败。"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:732
+#: libs/shell-ui/src/app/SettingsModal.tsx:753
 msgid "Export…"
 msgstr "导出…"
 
@@ -995,11 +1003,11 @@ msgstr "失败"
 msgid "Faster: F2 on the selected session, or double-click its name"
 msgstr "更快：在所选会话上按 F2，或双击其名称"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:944
+#: libs/shell-ui/src/app/SettingsModal.tsx:965
 msgid "file preview"
 msgstr "文件预览"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:854
+#: libs/shell-ui/src/app/SettingsModal.tsx:875
 msgid "File previews"
 msgstr "文件预览"
 
@@ -1031,7 +1039,7 @@ msgstr "筛选草稿…"
 msgid "Filter merge requests…"
 msgstr "筛选合并请求…"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:896
+#: libs/shell-ui/src/app/SettingsModal.tsx:917
 msgid "Filter plugins…"
 msgstr "筛选插件…"
 
@@ -1095,7 +1103,7 @@ msgstr "字体未安装 — 保留之前的字体。"
 msgid "Font size (px)"
 msgstr "字号（px）"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:602
+#: libs/shell-ui/src/app/SettingsModal.tsx:623
 msgid "For launchers such as the MR dashboard: `axn-term command axn-session create … --command`. Any program running as you can then start a command here, as with agterm."
 msgstr "用于 MR 仪表板等启动器：`axn-term command axn-session create … --command`。以你的用户身份运行的任何程序都可以在此启动命令，与 agterm 相同。"
 
@@ -1203,11 +1211,11 @@ msgstr "图标"
 msgid "IDE view"
 msgstr "IDE 视图"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:740
+#: libs/shell-ui/src/app/SettingsModal.tsx:761
 msgid "Import replaces all settings with the picked config.yaml."
 msgstr "导入将用所选 config.yaml 替换所有设置。"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:725
+#: libs/shell-ui/src/app/SettingsModal.tsx:746
 msgid "Import…"
 msgstr "导入…"
 
@@ -1325,7 +1333,7 @@ msgstr "发表评论"
 msgid "Leave empty to use the system $SHELL."
 msgstr "留空则使用系统 $SHELL。"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:598
+#: libs/shell-ui/src/app/SettingsModal.tsx:619
 msgid "Let other programs start commands in new sessions"
 msgstr "允许其他程序在新会话中启动命令"
 
@@ -1395,11 +1403,11 @@ msgstr "本地"
 msgid "Local shell"
 msgstr "本地 Shell"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:752
+#: libs/shell-ui/src/app/SettingsModal.tsx:773
 msgid "Log level"
 msgstr "日志级别"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1100
+#: libs/shell-ui/src/app/SettingsModal.tsx:1121
 msgid "Logo"
 msgstr "徽标"
 
@@ -1415,7 +1423,7 @@ msgstr "…"
 msgid "Main window"
 msgstr "主窗口"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:708
+#: libs/shell-ui/src/app/SettingsModal.tsx:729
 msgid "Map executable names or plugin ids to a Lucide icon (e.g., Bot, SquareTerminal) or an SVG tag."
 msgstr "将可执行文件名或插件 ID 映射到 Lucide 图标（如 Bot、SquareTerminal）或 SVG 标签。"
 
@@ -1522,7 +1530,7 @@ msgstr "{name} 的新名称"
 msgid "New session"
 msgstr "新建会话"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:611
+#: libs/shell-ui/src/app/SettingsModal.tsx:632
 msgid "New session button"
 msgstr "新建会话按钮"
 
@@ -1607,7 +1615,7 @@ msgstr "当前没有已连接的设备 — 已配对的设备显示在“全部�
 msgid "No epic"
 msgstr "无史诗"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1255
+#: libs/shell-ui/src/app/SettingsModal.tsx:1276
 msgid "No icons configured — every session shows the default terminal icon."
 msgstr "未配置图标 — 每个会话都显示默认终端图标。"
 
@@ -1773,7 +1781,8 @@ msgstr "编号"
 msgid "off"
 msgstr "关闭"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:674
+#: libs/shell-ui/src/app/SettingsModal.tsx:574
+#: libs/shell-ui/src/app/SettingsModal.tsx:695
 msgid "Off"
 msgstr "关闭"
 
@@ -1801,7 +1810,7 @@ msgstr "在同一 Wi-Fi 下，axn-term 应用会自动找到这台电脑。在�
 msgid "On this Wi-Fi"
 msgstr " Wi-Fi "
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:673
+#: libs/shell-ui/src/app/SettingsModal.tsx:694
 msgid "Only from the focused terminal"
 msgstr "仅限获得焦点的终端"
 
@@ -1880,7 +1889,7 @@ msgstr "在工作区中打开"
 msgid "Open link"
 msgstr "打开链接"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:775
+#: libs/shell-ui/src/app/SettingsModal.tsx:796
 msgid "Open log folder…"
 msgstr "打开日志文件夹…"
 
@@ -1947,7 +1956,7 @@ msgstr "配对码 — 点击放大"
 msgid "Pairing code for the axn-term app — click to enlarge"
 msgstr "axn-term 应用配对码 — 点击放大"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1022
+#: libs/shell-ui/src/app/SettingsModal.tsx:1043
 msgid "Panel accordion"
 msgstr "面板折叠区"
 
@@ -1972,7 +1981,7 @@ msgstr "暂停视口"
 msgid "Permission denied running agent command \"{command}\". Make it executable, or fix the acpAgents command in Settings → plugins."
 msgstr "没有权限运行智能体命令“{command}”。请将其设为可执行，或在 设置 → 插件 中修正 acpAgents 命令。"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:968
+#: libs/shell-ui/src/app/SettingsModal.tsx:989
 msgid "permissions:"
 msgstr "权限："
 
@@ -2020,11 +2029,11 @@ msgstr "上一页"
 msgid "Priority"
 msgstr "优先级"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1264
+#: libs/shell-ui/src/app/SettingsModal.tsx:1285
 msgid "Process"
 msgstr "进程"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:677
+#: libs/shell-ui/src/app/SettingsModal.tsx:698
 msgid "Programs such as Claude Code copy text with OSC 52. Writes from a terminal you are not in are ignored, so output you only view cannot replace your clipboard."
 msgstr "Claude Code 等程序通过 OSC 52 复制文本。来自你当前未使用的终端的写入会被忽略，因此你只是查看的输出无法替换你的剪贴板。"
 
@@ -2071,11 +2080,11 @@ msgstr "发布"
 msgid "Pull requests"
 msgstr "拉取请求"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1025
+#: libs/shell-ui/src/app/SettingsModal.tsx:1046
 msgid "Rail icon only"
 msgstr "仅侧栏图标"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1025
+#: libs/shell-ui/src/app/SettingsModal.tsx:1046
 msgid "Rail item"
 msgstr "边栏项"
 
@@ -2170,7 +2179,7 @@ msgstr " — "
 msgid "Remote — viewing"
 msgstr " — "
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:788
+#: libs/shell-ui/src/app/SettingsModal.tsx:809
 msgid "Remote access"
 msgstr "远程访问"
 
@@ -2193,7 +2202,7 @@ msgstr "远程设置"
 msgid "Remove"
 msgstr "移除"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1248
+#: libs/shell-ui/src/app/SettingsModal.tsx:1269
 msgid "Remove icon"
 msgstr "移除图标"
 
@@ -2221,7 +2230,7 @@ msgstr "重命名工作区…"
 msgid "Rename…"
 msgstr "重命名…"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:584
+#: libs/shell-ui/src/app/SettingsModal.tsx:605
 msgid "Render session summaries (set via axn-session-summary)"
 msgstr "显示会话摘要（通过 axn-session-summary 设置）"
 
@@ -2232,7 +2241,7 @@ msgstr "仓库"
 
 #. placeholder {0}: dep.id
 #. placeholder {1}: dep.version ? ` ${dep.version}` : ''
-#: libs/shell-ui/src/app/SettingsModal.tsx:960
+#: libs/shell-ui/src/app/SettingsModal.tsx:981
 msgid "requires {0}{1}"
 msgstr "需要 {0}{1}"
 
@@ -2349,7 +2358,7 @@ msgstr "运行中"
 msgid "Sandbox container"
 msgstr "沙箱容器"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:974
+#: libs/shell-ui/src/app/SettingsModal.tsx:995
 msgid "sandboxed — no permissions (no shell, files or terminal access)"
 msgstr "已沙箱化 — 无权限（无 shell、文件或终端访问）"
 
@@ -2357,10 +2366,14 @@ msgstr "已沙箱化 — 无权限（无 shell、文件或终端访问）"
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:358
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:359
 #: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:75
-#: libs/shell-ui/src/app/SettingsModal.tsx:1310
+#: libs/shell-ui/src/app/SettingsModal.tsx:1331
 #: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:76
 msgid "Save"
 msgstr "保存"
+
+#: libs/shell-ui/src/app/SettingsModal.tsx:579
+msgid "Save edited files automatically. Unsaved text is always kept while you switch views."
+msgstr "自动保存已编辑的文件。切换视图时，未保存的文本始终会保留。"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:2544
 msgid "Save workspace set"
@@ -2440,7 +2453,7 @@ msgstr "服务器共享关闭"
 msgid "Session actions"
 msgstr "会话操作"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:687
+#: libs/shell-ui/src/app/SettingsModal.tsx:708
 msgid "Session icons"
 msgstr "会话图标"
 
@@ -2451,11 +2464,11 @@ msgstr "会话图标"
 #~ msgid "Session name on the hub (optional)"
 #~ msgstr "Hub \\u4e0a\\u7684\\u4f1a\\u8bdd\\u540d\\u79f0\\uff08\\u53ef\\u9009\\uff09"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:944
+#: libs/shell-ui/src/app/SettingsModal.tsx:965
 msgid "session plugin"
 msgstr "会话插件"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:848
+#: libs/shell-ui/src/app/SettingsModal.tsx:869
 msgid "Session plugins"
 msgstr "会话插件"
 
@@ -2582,7 +2595,7 @@ msgstr "显示链接工作树的场景"
 msgid "Show sessions"
 msgstr "显示会话"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1017
+#: libs/shell-ui/src/app/SettingsModal.tsx:1038
 msgid "Show this plugin's status as an accordion in the session panel, or keep only its rail icon."
 msgstr "将此插件的状态以折叠面板显示在会话面板中，或仅保留其侧栏图标。"
 
@@ -2642,7 +2655,7 @@ msgid "Start hosting"
 msgstr "开始托管"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1040
-#: libs/shell-ui/src/app/SettingsModal.tsx:811
+#: libs/shell-ui/src/app/SettingsModal.tsx:832
 msgid "Start hosting automatically"
 msgstr "自动开始托管"
 
@@ -2671,7 +2684,7 @@ msgstr "状态已更改"
 msgid "Status"
 msgstr "状态"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1014
+#: libs/shell-ui/src/app/SettingsModal.tsx:1035
 msgid "Status display"
 msgstr "状态显示"
 
@@ -2687,15 +2700,15 @@ msgstr "停止发布"
 msgid "Stop the whole stack"
 msgstr "停止整个堆栈"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:744
+#: libs/shell-ui/src/app/SettingsModal.tsx:765
 msgid "Stored in ~/.axn-term/config.yaml"
 msgstr "存储于 ~/.axn-term/config.yaml"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1052
+#: libs/shell-ui/src/app/SettingsModal.tsx:1073
 msgid "Stored in ~/.axn-term/plugins.yaml"
 msgstr "存储于 ~/.axn-term/plugins.yaml"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:745
+#: libs/shell-ui/src/app/SettingsModal.tsx:766
 msgid "Stored in browser localStorage"
 msgstr "存储于浏览器 localStorage"
 
@@ -2778,7 +2791,7 @@ msgstr "此窗口中使用的标签 — 在会话或工作区上选择“标签�
 msgid "Terminal font family, size in px, and line height. Empty uses the built-in monospace stack at 14px."
 msgstr "终端字体、像素大小和行高。留空则使用内置等宽字体栈，14px。"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:636
+#: libs/shell-ui/src/app/SettingsModal.tsx:657
 msgid "Terminal renderer"
 msgstr "终端渲染器"
 
@@ -2863,7 +2876,7 @@ msgstr "这会结束该设备上的终端，不仅仅是这里的视图。那里
 msgid "This machine is the host"
 msgstr "本机是主机"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1047
+#: libs/shell-ui/src/app/SettingsModal.tsx:1068
 msgid "This plugin declares no settings."
 msgstr "此插件未声明任何设置。"
 
@@ -2958,7 +2971,7 @@ msgstr "取消分配"
 msgid "Unassigned"
 msgstr "未分配"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:961
+#: libs/shell-ui/src/app/SettingsModal.tsx:982
 msgid "unmet, plugin disabled"
 msgstr "未满足，插件已禁用"
 
@@ -3017,15 +3030,19 @@ msgstr "查看器{0}"
 msgid "Weight"
 msgstr "权重"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:817
+#: libs/shell-ui/src/app/SettingsModal.tsx:576
+msgid "When focus leaves the editor"
+msgstr "焦点离开编辑器时"
+
+#: libs/shell-ui/src/app/SettingsModal.tsx:838
 msgid "When hosting was on, restarting the app brings the local share server back up and resumes publishing — pairings survive."
 msgstr "如果之前开启了托管，重启应用会重新启动本地共享服务器并恢复发布——配对关系保留。"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:627
+#: libs/shell-ui/src/app/SettingsModal.tsx:648
 msgid "Where the \"+\" for a new session appears: a ghost row at the end of each workspace's session list, the workspace header, or both."
 msgstr "新建会话的 \"+\" 显示位置：每个工作区会话列表末尾的占位行、工作区标题，或两者。"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1016
+#: libs/shell-ui/src/app/SettingsModal.tsx:1037
 msgid "Where this plugin's status meters appear. Auto uses the rail on touch devices and the session panel otherwise."
 msgstr "此插件状态仪表的显示位置。“自动”在触摸设备上使用边栏，否则使用会话面板。"
 
@@ -3034,7 +3051,7 @@ msgstr "此插件状态仪表的显示位置。“自动”在触摸设备上使
 msgid "Window {0}"
 msgstr "窗口 {0}"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:624
+#: libs/shell-ui/src/app/SettingsModal.tsx:645
 msgid "Workspace header"
 msgstr "工作区标题"
 

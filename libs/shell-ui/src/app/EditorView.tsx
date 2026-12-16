@@ -4,9 +4,13 @@ import { useSettings } from '../SettingsProvider';
 import { monaco, applyAxnMonacoTheme, languageForPath, AXN_MONACO_THEME } from './monacoSetup';
 import { bindEditorClipboard } from './monacoClipboard';
 import { resolvePath, type FileService } from './fileService';
+import { editorDrafts } from './editorDrafts';
 import { registerViewFocus } from './viewFocus';
 import { shellServices } from '../services';
 import { isMac } from '../platform';
+
+/** Quiet time after the last keystroke before `afterDelay` autosave writes. */
+const AUTOSAVE_DELAY_MS = 1000;
 
 const saveTip = isMac ? 'Save (⌘S / Ctrl+S)' : 'Save (Ctrl+S)';
 const findTip = isMac ? 'Find (⌘F / Ctrl+F)' : 'Find (Ctrl+F)';
@@ -17,6 +21,8 @@ export interface EditorHandle {
   focus(): void;
   /** Focus the editor and open Monaco's find widget. */
   find(): void;
+  /** Forget the unsaved text, so unmounting does not keep it as a draft. */
+  discard(): void;
 }
 
 interface EditorViewProps {
@@ -53,6 +59,7 @@ export function EditorView({ ref, path, cwd, isVisible, fileService, onDirtyChan
   const [loaded, setLoaded] = useState(false);
   const loadedRef = useRef(false);
   const dirtyRef = useRef(false);
+  const discardedRef = useRef(false);
   const savingRef = useRef(false);
   const onDirtyChangeRef = useRef(onDirtyChange);
   onDirtyChangeRef.current = onDirtyChange;
@@ -63,7 +70,10 @@ export function EditorView({ ref, path, cwd, isVisible, fileService, onDirtyChan
   // and recreate the editor on every parent re-render.
   const fileServiceRef = useRef(fileService);
   fileServiceRef.current = fileService;
-  const { activeTheme } = useSettings();
+  const { activeTheme, settings } = useSettings();
+  const autoSave = settings?.editorAutoSave ?? 'off';
+  const autoSaveRef = useRef(autoSave);
+  autoSaveRef.current = autoSave;
 
   const markDirty = useCallback((value: boolean) => {
     dirtyRef.current = value;
@@ -82,6 +92,7 @@ export function EditorView({ ref, path, cwd, isVisible, fileService, onDirtyChan
       if (editorRef.current !== editor) return false;
       const changed = editor.getValue() !== contents;
       markDirty(changed);
+      if (!changed) editorDrafts.drop(resolvedPath);
       setError(null);
       return !changed;
     } catch (e) {
@@ -100,6 +111,9 @@ export function EditorView({ ref, path, cwd, isVisible, fileService, onDirtyChan
     isDirty: () => dirtyRef.current,
     save: () => saveRef.current(),
     focus: () => editorRef.current?.focus(),
+    discard: () => {
+      discardedRef.current = true;
+    },
     find: () => {
       const editor = editorRef.current;
       if (!editor) return;
@@ -113,6 +127,7 @@ export function EditorView({ ref, path, cwd, isVisible, fileService, onDirtyChan
     if (!containerRef.current) return;
     let disposed = false;
     loadedRef.current = false;
+    discardedRef.current = false;
     setLoaded(false);
 
     applyAxnMonacoTheme(activeTheme);
@@ -140,8 +155,13 @@ export function EditorView({ ref, path, cwd, isVisible, fileService, onDirtyChan
         : null;
     if (container) resizeObserver?.observe(container);
 
+    let autoSaveTimer: ReturnType<typeof setTimeout> | undefined;
     const changeSub = editor.onDidChangeModelContent(() => {
       if (!dirtyRef.current) markDirty(true);
+      if (autoSaveRef.current === 'afterDelay' && loadedRef.current) {
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = setTimeout(() => void saveRef.current(), AUTOSAVE_DELAY_MS);
+      }
     });
 
     // CtrlCmd is Cmd on macOS / Ctrl elsewhere; WinCtrl is Ctrl on
@@ -163,8 +183,11 @@ export function EditorView({ ref, path, cwd, isVisible, fileService, onDirtyChan
       .readFile(resolvedPath)
       .then((contents) => {
         if (disposed) return;
-        editor.setValue(contents);
-        markDirty(false);
+        // Unsaved text from an earlier mount of this file wins over disk.
+        const draft = editorDrafts.get(resolvedPath);
+        editor.setValue(draft ?? contents);
+        markDirty(draft !== undefined && draft !== contents);
+        if (draft === contents) editorDrafts.drop(resolvedPath);
         editor.updateOptions({ readOnly: false });
         loadedRef.current = true;
         setLoaded(true);
@@ -175,6 +198,23 @@ export function EditorView({ ref, path, cwd, isVisible, fileService, onDirtyChan
 
     return () => {
       disposed = true;
+      clearTimeout(autoSaveTimer);
+      if (loadedRef.current && dirtyRef.current && !discardedRef.current) {
+        const contents = editor.getValue();
+        editorDrafts.set(resolvedPath, contents);
+        // Autosave also covers the editor being hidden or closed; the draft
+        // stays as the fallback when the write fails.
+        if (autoSaveRef.current !== 'off') {
+          void fileServiceRef.current
+            .writeFile(resolvedPath, undefined, contents)
+            .then(() => {
+              if (editorDrafts.get(resolvedPath) === contents) editorDrafts.drop(resolvedPath);
+            })
+            .catch(() => {});
+        }
+      } else if (discardedRef.current) {
+        editorDrafts.drop(resolvedPath);
+      }
       resizeObserver?.disconnect();
       changeSub.dispose();
       editor.dispose();
@@ -205,6 +245,11 @@ export function EditorView({ ref, path, cwd, isVisible, fileService, onDirtyChan
       // Monaco's own bindings only fire while its textarea is focused; this
       // catches ⌘S/Ctrl+S and ⌘F/Ctrl+F pressed with focus anywhere else in
       // the view (⇧⌘F delegates to the container-wide search, if any).
+      onBlur={(event) => {
+        if (autoSaveRef.current !== 'onFocusChange') return;
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+        if (dirtyRef.current) void saveRef.current();
+      }}
       onKeyDown={(event) => {
         if (!event.metaKey && !event.ctrlKey) return;
         const key = event.key.toLowerCase();
