@@ -151,7 +151,7 @@ App chrome (rail, session panel, tab strips, plugin view headers, dialogs)
 is styled from a small token set in `libs/shell-ui/src/styles.css`, derived
 in CSS (`color-mix`) from the theme values `applyTheme()` sets — theme
 files need no changes; a theme may pin one through the optional `ui` keys
-`chrome`, `raised`, `elevated`, `attention`.
+`chrome`, `raised`, `elevated`, `attention`. Two more `ui` keys, `chromeGradient` and `bgGradient`, take a bare CSS gradient (`safeGradient` in `themes.ts` rejects `url()` and extra declarations) painted by `.chrome-surface` (rail, session panel, window base — one window-fixed wash) and `.content-surface` (content pane); terminals stay flat.
 
 - Fonts: `--font-ui` (system UI stack, `uiFontFamily` setting) for all
   chrome; `--font-mono` only for terminal/editor/inline code. Sentence case,

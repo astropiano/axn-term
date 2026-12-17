@@ -2518,7 +2518,7 @@ export function SessionPanel({
 
   return (
     <div
-      className="relative flex h-full w-full select-none flex-col bg-[var(--chrome)] [&_input]:select-text [&_textarea]:select-text"
+      className="relative flex h-full w-full select-none flex-col chrome-surface [&_input]:select-text [&_textarea]:select-text"
       style={{ zoom: uiScale === 1 ? undefined : uiScale }}
     >
       {/* Hairline against the rail — starts below the title-bar row so it

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  safeGradient,
   TAG_SLOTS,
   defaultSettings,
   mixHex,
@@ -204,5 +205,19 @@ describe('user themes', () => {
     expect(themeMap.get('axn-dark')).toMatchObject({ name: 'My Axn Dark', user: true });
     setUserThemes([]);
     expect(themeMap.get('axn-dark')?.name).toBe(builtin.name);
+  });
+});
+
+describe('safeGradient', () => {
+  it('accepts bare gradient functions', () => {
+    expect(safeGradient('linear-gradient(155deg, #3B0F18 0%, #0C2219 100%)')).toBeDefined();
+    expect(safeGradient(' radial-gradient(circle, red, blue) ')).toBe('radial-gradient(circle, red, blue)');
+  });
+  it('rejects urls, extra declarations and non-gradients', () => {
+    expect(safeGradient('url(https://x/y.png)')).toBeUndefined();
+    expect(safeGradient('linear-gradient(red, url(x))')).toBeUndefined();
+    expect(safeGradient('linear-gradient(red, blue); position: fixed')).toBeUndefined();
+    expect(safeGradient('red')).toBeUndefined();
+    expect(safeGradient(42)).toBeUndefined();
   });
 });
