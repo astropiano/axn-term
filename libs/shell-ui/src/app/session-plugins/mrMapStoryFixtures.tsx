@@ -255,7 +255,12 @@ export function mrMapStorySessions(forge: 'gitlab' | 'github'): ShellSession[] {
     output: '',
     pluginState: { [key]: { [field]: [{ url }] } },
   });
-  return [on('s-1', 'api · review', review[0].url), on('s-2', 'app · tokens', assigned[4].url)];
+  return [
+    on('s-1', 'api · review', review[0].url),
+    on('s-2', 'app · tokens', assigned[4].url),
+    on('s-3', 'web · fixes', assigned[0].url),
+    on('s-4', 'web · fixes 2', assigned[1].url),
+  ];
 }
 
 const glabStatusOf = (m: GlabMrItem) =>
