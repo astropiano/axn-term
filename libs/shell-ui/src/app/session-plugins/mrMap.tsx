@@ -388,7 +388,7 @@ export function MrMap<T extends MrMapItem>({
                     // Left of the label in its reading direction. The label is centred on the arc
                     // (~6.3px a character), so the icon sits half a label plus a gap before it.
                     const label = arcText ?? clipTo(node.label, (mode === 'radial' ? radialFit : curvedFit) - iconRoom);
-                    const off = mode ? (label.length * 6.3) / 2 + 8 : 0;
+                    const off = mode ? (label.length * 6.3) / 2 + 11 : 0;
                     let px: number;
                     let py: number;
                     let rot: number;
@@ -410,11 +410,11 @@ export function MrMap<T extends MrMapItem>({
                     return (
                       <g transform={`translate(${px.toFixed(1)} ${py.toFixed(1)}) rotate(${rot.toFixed(1)})`} className="pointer-events-none">
                         {/* A dark plate under the icon, plus a halo like the label text's (3px, rgb(0 0 0 / .55)).
-                            lucide draws in a 24-unit box scaled to 12px (1 unit = .5px); inline styles because
+                            lucide draws in a 24-unit box scaled to 10px (1 unit = .42px: white 1.5px, halo 4.5px = the text's 3px halo + the stroke); inline styles because
                             a stylesheet rule on svg strokes would beat the presentation attributes. */}
-                        <rect x={-7.5} y={-7.5} width={15} height={15} rx={3.5} fill="#000" fillOpacity={0.55} />
-                        <SquareTerminal x={-6} y={-6} width={12} height={12} aria-hidden="true" style={{ overflow: 'visible', stroke: '#000', strokeOpacity: 0.55, strokeWidth: 9 }} />
-                        <SquareTerminal x={-6} y={-6} width={12} height={12} aria-hidden="true" style={{ overflow: 'visible', stroke: '#fff', strokeWidth: 3 }} />
+                        <rect x={-6} y={-6} width={12} height={12} rx={3} fill="#000" fillOpacity={0.55} />
+                        <SquareTerminal x={-5} y={-5} width={10} height={10} aria-hidden="true" style={{ overflow: 'visible', stroke: '#000', strokeOpacity: 0.55, strokeWidth: 10.8 }} />
+                        <SquareTerminal x={-5} y={-5} width={10} height={10} aria-hidden="true" style={{ overflow: 'visible', stroke: '#fff', strokeWidth: 3.6 }} />
                       </g>
                     );
                   })()}
