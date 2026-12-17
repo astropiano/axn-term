@@ -412,9 +412,8 @@ export function MrMap<T extends MrMapItem>({
                         {/* A dark plate under the icon, plus a halo like the label text's (3px, rgb(0 0 0 / .55)).
                             lucide draws in a 24-unit box scaled to 10px (1 unit = .42px: white 1.5px, halo 4.5px = the text's 3px halo + the stroke); inline styles because
                             a stylesheet rule on svg strokes would beat the presentation attributes. */}
-                        <rect x={-6} y={-6} width={12} height={12} rx={3} fill="#000" fillOpacity={0.55} />
-                        <SquareTerminal x={-5} y={-5} width={10} height={10} aria-hidden="true" style={{ overflow: 'visible', stroke: '#000', strokeOpacity: 0.55, strokeWidth: 10.8 }} />
-                        <SquareTerminal x={-5} y={-5} width={10} height={10} aria-hidden="true" style={{ overflow: 'visible', stroke: '#fff', strokeWidth: 3.6 }} />
+                        <SquareTerminal x={-5} y={-5} width={10} height={10} aria-hidden="true" style={{ overflow: 'visible', stroke: '#000', strokeOpacity: 0.6, strokeWidth: 7.5 }} />
+                        <SquareTerminal x={-5} y={-5} width={10} height={10} aria-hidden="true" style={{ overflow: 'visible', stroke: '#fff', strokeWidth: 2.8 }} />
                       </g>
                     );
                   })()}
