@@ -322,7 +322,11 @@ export function MrMap<T extends MrMapItem>({
               const lower = onLowerHalf(am);
               const curvedFit = Math.floor((arcLen - 6) / 6.3);
               const radialFit = Math.floor((thick - 6) / 6.3);
-              const mode = tiny ? null : curvedFit >= 5 ? 'curved' : arcLen >= 14 && radialFit >= 4 ? 'radial' : null;
+              // A session already running on this MR (the list's jump button): its icon goes
+              // next to the reference in the MR lane, so it shows without opening the popover.
+              const hasSession = node.kind === 'mr' && !!node.mr && sessionsForMr(env.sessions, node.mr.url).length > 0;
+              const iconRoom = hasSession ? 2 : 0; // characters of label the icon displaces
+              const mode = tiny ? null : curvedFit >= 5 + iconRoom ? 'curved' : arcLen >= 14 + iconRoom * 6 && radialFit >= 4 + iconRoom ? 'radial' : null;
               const textStyle = { paintOrder: 'stroke', stroke: 'rgb(0 0 0 / 0.55)', strokeWidth: 3 } as const;
               const [r0, r1] = ARC_RING[depth];
               const isMr = node.kind === 'mr';
@@ -333,16 +337,13 @@ export function MrMap<T extends MrMapItem>({
                 : node.kind === 'person' && node.role === 'assignees'
                   ? `${(node.people ?? []).join(', ')}\n${itemCount(node.value)}`
                   : `${node.label}\n${itemCount(node.value)}`;
-              const arcText = isMr ? (mode ? mrArcText(node, mode === 'curved' ? curvedFit : radialFit) : null) : null;
+              const arcText = isMr ? (mode ? mrArcText(node, (mode === 'curved' ? curvedFit : radialFit) - iconRoom) : null) : null;
               // One status-coloured dot per MR, at its share's mid-angle on the outer track;
               // the number inside counts the things to do on it (threads, pipeline, conflicts).
               const dot = isMr ? arcPoint(C, C, dotTrack, am) : null;
               const todo = node.mr ? todoOf(node.mr) : 0;
               const shareR = Math.max(DOT_R_MIN, Math.min(DOT_R_MAX, ((t1 - t0) * dotTrack) / 2 - 1.5));
-              // A session already running on this MR (the list's jump button) — shown on the dot,
-              // left of the count, so it is visible without opening the popover.
-              const hasSession = !!node.mr && sessionsForMr(env.sessions, node.mr.url).length > 0;
-              const dotR = hasSession ? Math.max(shareR, todo > 0 ? 13 : 9.5) : todo > 0 ? Math.max(shareR, 8.5) : shareR;
+              const dotR = todo > 0 ? Math.max(shareR, 8.5) : shareR;
               return (
                 <g key={node.id}>
                   <path
@@ -365,7 +366,7 @@ export function MrMap<T extends MrMapItem>({
                       <path id={`mrmap-arc-${node.id}`} d={arcLine(C, C, lower ? rm + 4 : rm - 4, a0, a1, lower)} fill="none" stroke="none" />
                       <text className="pointer-events-none fill-white text-[11px]" style={textStyle}>
                         <textPath href={`#mrmap-arc-${node.id}`} startOffset="50%" textAnchor="middle">
-                          {arcText ?? clipTo(node.label, curvedFit)}
+                          {arcText ?? clipTo(node.label, curvedFit - iconRoom)}
                         </textPath>
                       </text>
                     </>
@@ -380,9 +381,38 @@ export function MrMap<T extends MrMapItem>({
                       className="pointer-events-none fill-white text-[11px]"
                       style={textStyle}
                     >
-                      {arcText ?? clipTo(node.label, radialFit)}
+                      {arcText ?? clipTo(node.label, radialFit - iconRoom)}
                     </text>
                   )}
+                  {hasSession && !tiny && (() => {
+                    // Left of the label in its reading direction. The label is centred on the arc
+                    // (~6.3px a character), so the icon sits half a label plus a gap before it.
+                    const label = arcText ?? clipTo(node.label, (mode === 'radial' ? radialFit : curvedFit) - iconRoom);
+                    const off = mode ? (label.length * 6.3) / 2 + 8 : 0;
+                    let px: number;
+                    let py: number;
+                    let rot: number;
+                    if (mode === 'radial') {
+                      const cx = C + rm * Math.sin(am);
+                      const cy = C - rm * Math.cos(am);
+                      rot = (am * 180) / Math.PI - 90 + (am > Math.PI ? 180 : 0);
+                      const r = (rot * Math.PI) / 180;
+                      px = cx - off * Math.cos(r);
+                      py = cy - off * Math.sin(r);
+                    } else {
+                      // along the ring: text reads clockwise on the upper half, counter-clockwise below
+                      const da = off / rm;
+                      const ai = lower ? am + da : am - da;
+                      px = C + rm * Math.sin(ai);
+                      py = C - rm * Math.cos(ai);
+                      rot = (ai * 180) / Math.PI + (lower ? 180 : 0);
+                    }
+                    return (
+                      <g transform={`translate(${px.toFixed(1)} ${py.toFixed(1)}) rotate(${rot.toFixed(1)})`} className="pointer-events-none">
+                        <SquareTerminal x={-5.5} y={-5.5} width={11} height={11} strokeWidth={2.2} stroke="white" aria-hidden="true" />
+                      </g>
+                    );
+                  })()}
                   {dot && (
                     <>
                       <circle
@@ -401,21 +431,9 @@ export function MrMap<T extends MrMapItem>({
                         onMouseLeave={() => setHover(null)}
                         onClick={(e) => pin(node, e)}
                       />
-                      {hasSession && (
-                        <SquareTerminal
-                          x={dot.x - (todo > 0 ? 11 : 5.5)}
-                          y={dot.y - 5.5}
-                          width={11}
-                          height={11}
-                          strokeWidth={2.2}
-                          stroke="white"
-                          className="pointer-events-none"
-                          aria-hidden="true"
-                        />
-                      )}
                       {todo > 0 && dotR >= 7 && (
                         <text
-                          x={dot.x + (hasSession ? 6 : 0)}
+                          x={dot.x}
                           y={dot.y}
                           dy={3.5}
                           textAnchor="middle"
