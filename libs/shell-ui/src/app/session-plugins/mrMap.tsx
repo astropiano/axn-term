@@ -409,9 +409,12 @@ export function MrMap<T extends MrMapItem>({
                     }
                     return (
                       <g transform={`translate(${px.toFixed(1)} ${py.toFixed(1)}) rotate(${rot.toFixed(1)})`} className="pointer-events-none">
-                        {/* the label text's dark halo (stroke rgb(0 0 0 / .55), 3px), drawn as a wider stroke underneath */}
-                        <SquareTerminal x={-5.5} y={-5.5} width={11} height={11} strokeWidth={2.2 + 3} stroke="rgb(0 0 0 / 0.55)" aria-hidden="true" />
-                        <SquareTerminal x={-5.5} y={-5.5} width={11} height={11} strokeWidth={2.2} stroke="white" aria-hidden="true" />
+                        {/* A dark plate under the icon, plus a halo like the label text's (3px, rgb(0 0 0 / .55)).
+                            lucide draws in a 24-unit box scaled to 12px (1 unit = .5px); inline styles because
+                            a stylesheet rule on svg strokes would beat the presentation attributes. */}
+                        <rect x={-7.5} y={-7.5} width={15} height={15} rx={3.5} fill="#000" fillOpacity={0.55} />
+                        <SquareTerminal x={-6} y={-6} width={12} height={12} aria-hidden="true" style={{ overflow: 'visible', stroke: '#000', strokeOpacity: 0.55, strokeWidth: 9 }} />
+                        <SquareTerminal x={-6} y={-6} width={12} height={12} aria-hidden="true" style={{ overflow: 'visible', stroke: '#fff', strokeWidth: 3 }} />
                       </g>
                     );
                   })()}
