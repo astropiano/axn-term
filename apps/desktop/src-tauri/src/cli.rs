@@ -77,6 +77,13 @@ const SKILLS: &[EmbeddedSkill] = &[
         name: "axn-term",
         files: &[("SKILL.md", include_str!("../skills/axn-term/SKILL.md"))],
     },
+    EmbeddedSkill {
+        name: "axn-term-architecture",
+        files: &[(
+            "SKILL.md",
+            include_str!("../skills/axn-term-architecture/SKILL.md"),
+        )],
+    },
 ];
 
 const HELP: &str = "\

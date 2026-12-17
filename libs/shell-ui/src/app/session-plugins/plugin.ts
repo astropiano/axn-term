@@ -1039,6 +1039,18 @@ export interface SessionViewPlugin {
     tab: EditorTab,
   ) => ReactNode;
   /**
+   * Render a session sub-view tab this plugin opened via
+   * `ctx.openTab({ kind: 'plugin', label })` — the legacy counterpart of
+   * `renderSessionTab` for tabs without a `view`. The tab stays mounted
+   * while hidden (`isVisible` is false when another tab is in front);
+   * disabled plugins show a placeholder instead.
+   */
+  renderTab?: (ctx: {
+    tab: EditorTab;
+    isVisible: boolean;
+    api: SessionViewContext & PluginApi;
+  }) => ReactNode;
+  /**
    * Local repos this plugin knows about (e.g. axn-dev's configured repos).
    * Results from every enabled provider are added to the forge plugins'
    * `repo-roots` search and deduplicated by checkout path — see
@@ -1229,7 +1241,14 @@ export type SessionTabRequest =
   | {
       kind: 'plugin';
       plugin?: string;
-      view: string;
+      /**
+       * Plugin-internal view name (e.g. 'pipeline') — renders via
+       * `renderSessionTab`. Absent + `label` opens a legacy `renderTab`
+       * tab (e.g. the architecture dashboard).
+       */
+      view?: string;
+      /** Repo/file path the tab works on (legacy `renderTab` tabs read it). */
+      path?: string;
       label?: string;
       /** Default true — pass false to open the tab in the background. */
       activate?: boolean;
