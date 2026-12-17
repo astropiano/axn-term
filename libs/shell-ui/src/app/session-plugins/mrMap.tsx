@@ -409,6 +409,8 @@ export function MrMap<T extends MrMapItem>({
                     }
                     return (
                       <g transform={`translate(${px.toFixed(1)} ${py.toFixed(1)}) rotate(${rot.toFixed(1)})`} className="pointer-events-none">
+                        {/* the label text's dark halo (stroke rgb(0 0 0 / .55), 3px), drawn as a wider stroke underneath */}
+                        <SquareTerminal x={-5.5} y={-5.5} width={11} height={11} strokeWidth={2.2 + 3} stroke="rgb(0 0 0 / 0.55)" aria-hidden="true" />
                         <SquareTerminal x={-5.5} y={-5.5} width={11} height={11} strokeWidth={2.2} stroke="white" aria-hidden="true" />
                       </g>
                     );
