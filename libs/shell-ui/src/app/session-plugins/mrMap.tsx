@@ -1,10 +1,10 @@
 import { t } from '@lingui/core/macro';
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
-import { ChevronDown, ChevronRight, ExternalLink, Orbit, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, ExternalLink, Orbit, SquareTerminal, X } from 'lucide-react';
 import { EmptyState } from '../EmptyState';
 import { Segmented } from './tracker/parts';
 import { NAMED_CHIP_COLORS } from './cardEnrichers';
-import { MrActionColumn } from './MrActionColumn';
+import { MrActionColumn, sessionsForMr } from './MrActionColumn';
 import type { MrRowEnv } from './mrActions';
 import type { MrTone } from './mrStatus';
 import {
@@ -339,7 +339,10 @@ export function MrMap<T extends MrMapItem>({
               const dot = isMr ? arcPoint(C, C, dotTrack, am) : null;
               const todo = node.mr ? todoOf(node.mr) : 0;
               const shareR = Math.max(DOT_R_MIN, Math.min(DOT_R_MAX, ((t1 - t0) * dotTrack) / 2 - 1.5));
-              const dotR = todo > 0 ? Math.max(shareR, 8.5) : shareR;
+              // A session already running on this MR (the list's jump button) — shown on the dot,
+              // left of the count, so it is visible without opening the popover.
+              const hasSession = !!node.mr && sessionsForMr(env.sessions, node.mr.url).length > 0;
+              const dotR = hasSession ? Math.max(shareR, todo > 0 ? 13 : 9.5) : todo > 0 ? Math.max(shareR, 8.5) : shareR;
               return (
                 <g key={node.id}>
                   <path
@@ -398,9 +401,21 @@ export function MrMap<T extends MrMapItem>({
                         onMouseLeave={() => setHover(null)}
                         onClick={(e) => pin(node, e)}
                       />
+                      {hasSession && (
+                        <SquareTerminal
+                          x={dot.x - (todo > 0 ? 11 : 5.5)}
+                          y={dot.y - 5.5}
+                          width={11}
+                          height={11}
+                          strokeWidth={2.2}
+                          stroke="white"
+                          className="pointer-events-none"
+                          aria-hidden="true"
+                        />
+                      )}
                       {todo > 0 && dotR >= 7 && (
                         <text
-                          x={dot.x}
+                          x={dot.x + (hasSession ? 6 : 0)}
                           y={dot.y}
                           dy={3.5}
                           textAnchor="middle"
