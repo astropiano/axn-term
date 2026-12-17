@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   safeGradient,
+  resolveThemeEffect,
   TAG_SLOTS,
   defaultSettings,
   mixHex,
@@ -219,5 +220,17 @@ describe('safeGradient', () => {
     expect(safeGradient('linear-gradient(red, blue); position: fixed')).toBeUndefined();
     expect(safeGradient('red')).toBeUndefined();
     expect(safeGradient(42)).toBeUndefined();
+  });
+});
+
+describe('resolveThemeEffect', () => {
+  it('fills defaults per type and clamps', () => {
+    expect(resolveThemeEffect({ type: 'snow' })).toEqual({ type: 'snow', density: 1.2, color: '#ffffff', opacity: 0.8 });
+    expect(resolveThemeEffect({ type: 'rain', density: 99, opacity: 0 })).toMatchObject({ density: 6, opacity: 0.05 });
+  });
+  it('drops unknown types and bad colours', () => {
+    expect(resolveThemeEffect({ type: 'fire' })).toBeUndefined();
+    expect(resolveThemeEffect('snow')).toBeUndefined();
+    expect(resolveThemeEffect({ type: 'snow', color: 'red; x' })?.color).toBe('#ffffff');
   });
 });

@@ -67,6 +67,49 @@ export interface ThemeUi {
   chromeGradient?: string;
   /** Same, over `bg` — the content pane behind non-terminal views. */
   bgGradient?: string;
+  /** Falling particles over the window — snow or rain. */
+  effect?: ThemeEffectSpec;
+}
+
+export interface ThemeEffectSpec {
+  type: 'snow' | 'rain';
+  /** Particles per 10 000 px² (default 1.2 snow / 1.5 rain; max 6). */
+  density?: number;
+  /** `#rrggbb[aa]` (default white for snow, pale blue for rain). */
+  color?: string;
+  /** 0.05–1 (default 0.8 snow / 0.35 rain). */
+  opacity?: number;
+}
+
+/** Resolved effect — every field set and clamped. */
+export type ThemeEffect = Required<ThemeEffectSpec>;
+
+/** Root attribute `applyTheme` publishes the resolved effect on (JSON). */
+export const THEME_EFFECT_ATTR = 'data-theme-effect';
+
+export function resolveThemeEffect(raw: unknown): ThemeEffect | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const e = raw as Partial<ThemeEffectSpec>;
+  if (e.type !== 'snow' && e.type !== 'rain') return undefined;
+  const rain = e.type === 'rain';
+  const num = (v: unknown, lo: number, hi: number, d: number) =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
+  return {
+    type: e.type,
+    density: num(e.density, 0.1, 6, rain ? 1.5 : 1.2),
+    color:
+      typeof e.color === 'string' && TAG_HEX.test(e.color) ? e.color : rain ? '#aecbfa' : '#ffffff',
+    opacity: num(e.opacity, 0.05, 1, rain ? 0.35 : 0.8),
+  };
+}
+
+export function parseThemeEffect(attr: string | null): ThemeEffect | undefined {
+  if (!attr) return undefined;
+  try {
+    return resolveThemeEffect(JSON.parse(attr));
+  } catch {
+    return undefined;
+  }
 }
 
 /** Named tag colours every theme provides (`themeTagPalette`). */
@@ -886,6 +929,10 @@ export function applyTheme(theme: ThemeDefinition) {
   if (chrome && HEX_COLOR.test(chrome)) {
     shellPlatform()?.setTitlebarColor?.(chrome);
   }
+
+  const effect = resolveThemeEffect(ui.effect);
+  if (effect) root.setAttribute(THEME_EFFECT_ATTR, JSON.stringify(effect));
+  else root.removeAttribute(THEME_EFFECT_ATTR);
 
   root.dataset.theme = theme.mode;
   root.style.colorScheme = theme.mode;
