@@ -296,6 +296,62 @@ export interface MrStatusFacts {
   threadSummary?: MrThreadSummary;
   /** GitHub `reviewDecision === changes_requested`. */
   changesRequested?: boolean;
+  /**
+   * Set for an MR in the "review requested" bucket: the colour is then the
+   * reviewer's (`mrReviewerTone`), not the owner's.
+   */
+  reviewer?: ReviewerFacts;
+}
+
+/** What `mrStatusTone` needs to colour an MR from the reviewer's seat. */
+export interface ReviewerFacts {
+  /** `mrWaitingForMe`: no review from me yet, or a thread of mine was answered. */
+  waiting: boolean;
+  /** I have at least one open thread on it. */
+  pending: boolean;
+}
+
+/** Reviewer facts for an MR that is in `review` and not in `mine` (mine wins), else undefined. */
+export function asReviewer<T extends Pick<GlabMrItem, 'key' | 'approvedBy' | 'discussions'>>(
+  m: T,
+  mine: Pick<GlabMrItem, 'key'>[],
+  review: Pick<GlabMrItem, 'key'>[],
+  me: string,
+): ReviewerFacts | undefined {
+  if (mine.some((x) => x.key === m.key)) return undefined;
+  return review.some((x) => x.key === m.key) ? mrReviewerFacts(m, me) : undefined;
+}
+
+export function mrReviewerFacts(
+  mr: Pick<GlabMrItem, 'approvedBy' | 'discussions'>,
+  me: string,
+): ReviewerFacts {
+  return { waiting: mrWaitingForMe(mr, me), pending: myOpenThreads(mr, me).length > 0 };
+}
+
+/**
+ * The chip colour for a reviewer — a reviewer does not own the merge, so the
+ * owner's "ready to merge", pipeline and conflict reds do not apply:
+ * red = my move (no review from me yet, or a thread of mine was answered);
+ * yellow = the author has something to fix first (failing pipeline, conflicts),
+ * or nothing is left for me and it is not mine to merge (e.g. I approved);
+ * green = I have posted and the open threads wait on the author.
+ */
+export function mrReviewerTone(f: MrStatusFacts & { reviewer: ReviewerFacts }): { tone: MrTone; reasons: string[] } {
+  if (f.reviewer.waiting) {
+    return {
+      tone: 'red',
+      reasons: [f.reviewer.pending ? 'a thread of yours was answered' : 'no review from you yet'],
+    };
+  }
+  // Blocked on the author — not mine to fix, and not "all clear" either.
+  const blocked: string[] = [];
+  if (f.pipeline === 'failed') blocked.push('pipeline failed');
+  if (f.conflicts) blocked.push('merge conflicts');
+  if (blocked.length) return { tone: 'yellow', reasons: blocked };
+  if (f.reviewer.pending) return { tone: 'green', reasons: ['your threads are waiting on the author'] };
+  if (f.draft) return { tone: 'gray', reasons: ['draft'] };
+  return { tone: 'yellow', reasons: ['reviewed — not yours to merge'] };
 }
 
 /** The chip for a branch whose MR/PR already merged (see `mrMerged.ts`). */
@@ -330,6 +386,7 @@ const PIPELINE_RUNNING = ['running', 'pending', 'created', 'preparing', 'schedul
  * explain it in the tooltip.
  */
 export function mrStatusTone(f: MrStatusFacts): { tone: MrTone; reasons: string[] } {
+  if (f.reviewer) return mrReviewerTone({ ...f, reviewer: f.reviewer });
   const red: string[] = [];
   const orange: string[] = [];
   const yellow: string[] = [];
@@ -1717,7 +1774,7 @@ export function MrStatusDot({ facts }: { facts: MrStatusFacts }) {
   );
 }
 
-function MrRow({ mr, badge, env, showDescription = true }: { showDescription?: boolean; mr: GlabMrItem; badge?: string; env: MrRowEnv }) {
+function MrRow({ mr, badge, reviewer, env, showDescription = true }: { showDescription?: boolean; mr: GlabMrItem; badge?: string; reviewer?: ReviewerFacts; env: MrRowEnv }) {
   const threads = openThreads(mr);
   return (
     <div className="flex items-start gap-2 rounded px-3 py-1 transition hover:bg-[var(--surface)]">
@@ -1729,6 +1786,7 @@ function MrRow({ mr, badge, env, showDescription = true }: { showDescription?: b
           mergeStatus: mr.mergeStatus,
           openThreads: threads,
           threadSummary: mr.threadSummary,
+          reviewer,
         }}
       />
       <div className="min-w-0 flex-1 text-xs text-[var(--text-primary)]">
@@ -1792,11 +1850,14 @@ function MrSection({
   count,
   total,
   marker,
+  reviewer,
   env,
   showDescriptions,
 }: {
   showDescriptions: boolean;
   title: string;
+  /** Set for the "review requested" section: rows are coloured from the reviewer's seat. */
+  reviewer?: (mr: GlabMrItem) => ReviewerFacts;
   /** `useCollapsedGroup` key — namespaced per plugin (`glab-mr:mine`, …). */
   collapseKey: string;
   mrs: GlabMrItem[];
@@ -1826,7 +1887,7 @@ function MrSection({
         ) : (
           <div className="border-l border-[var(--border)]" style={{ marginLeft: '14px' }}>
             {mrs.map((mr) => (
-              <MrRow key={mr.key} mr={mr} badge={marker?.(mr) ?? undefined} env={env} showDescription={showDescriptions} />
+              <MrRow key={mr.key} mr={mr} badge={marker?.(mr) ?? undefined} reviewer={reviewer?.(mr)} env={env} showDescription={showDescriptions} />
             ))}
           </div>
         ))}
@@ -2068,6 +2129,7 @@ function GlabMrView({
                 mergeStatus: m.mergeStatus,
                 openThreads: openThreads(m),
                 threadSummary: m.threadSummary,
+                reviewer: asReviewer(m, mine, review, me),
               })
             }
             todoOf={mrTodoCount}
@@ -2095,6 +2157,7 @@ function GlabMrView({
               count={reviewWaiting}
               total={review.length}
               marker={(m) => (mrWaitingForMe(m, me) ? 'waiting' : null)}
+              reviewer={(m) => mrReviewerFacts(m, me)}
               env={env}
               showDescriptions={showDescriptions}
             />

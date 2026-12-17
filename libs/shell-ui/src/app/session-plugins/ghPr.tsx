@@ -82,6 +82,8 @@ import {
   mrStatusTone,
   mrTodoCount,
   mrWaitingForMe,
+  mrReviewerFacts,
+  asReviewer,
   openThreads,
   summarizeOpenThreads,
   SessionMergedChip,
@@ -89,6 +91,7 @@ import {
   ThreadIndicator,
   MrStatusDot,
   type GlabMrItem,
+  type ReviewerFacts,
   type MrDiscussion,
   type MrThreadSummary,
 } from './glabMr';
@@ -1246,7 +1249,7 @@ function PrActions({ pr, env }: { pr: MrRef; env: MrRowEnv }) {
   );
 }
 
-function PrRow({ pr, badge, env, showDescription = true }: { showDescription?: boolean; pr: GhPrItem; badge?: string; env: MrRowEnv }) {
+function PrRow({ pr, badge, reviewer, env, showDescription = true }: { showDescription?: boolean; pr: GhPrItem; badge?: string; reviewer?: ReviewerFacts; env: MrRowEnv }) {
   const threads = openThreads(pr);
   return (
     <div className="flex items-start gap-2 rounded px-3 py-1 transition hover:bg-[var(--surface)]">
@@ -1259,6 +1262,7 @@ function PrRow({ pr, badge, env, showDescription = true }: { showDescription?: b
           openThreads: threads,
           threadSummary: pr.threadSummary,
           changesRequested: pr.reviewDecision === 'changes_requested',
+          reviewer,
         }}
       />
       <div className="min-w-0 flex-1 text-xs text-[var(--text-primary)]">
@@ -1328,11 +1332,14 @@ function PrSection({
   count,
   total,
   marker,
+  reviewer,
   env,
   showDescriptions,
 }: {
   showDescriptions: boolean;
   title: string;
+  /** Set for the "review requested" section: rows are coloured from the reviewer's seat. */
+  reviewer?: (pr: GhPrItem) => ReviewerFacts;
   /** `useCollapsedGroup` key — namespaced per plugin (`gh-pr:mine`, …). */
   collapseKey: string;
   prs: GhPrItem[];
@@ -1362,7 +1369,7 @@ function PrSection({
         ) : (
           <div className="border-l border-[var(--border)]" style={{ marginLeft: '14px' }}>
             {prs.map((pr) => (
-              <PrRow key={pr.key} pr={pr} badge={marker?.(pr) ?? undefined} env={env} showDescription={showDescriptions} />
+              <PrRow key={pr.key} pr={pr} badge={marker?.(pr) ?? undefined} reviewer={reviewer?.(pr)} env={env} showDescription={showDescriptions} />
             ))}
           </div>
         ))}
@@ -1605,6 +1612,7 @@ function GhPrView({
                 openThreads: openThreads(pr),
                 threadSummary: pr.threadSummary,
                 changesRequested: pr.reviewDecision === 'changes_requested',
+                reviewer: asReviewer(pr, mine, review, me),
               })
             }
             todoOf={prTodoCount}
@@ -1643,6 +1651,7 @@ function GhPrView({
               count={reviewWaiting}
               total={review.length}
               marker={(m) => (mrWaitingForMe(m, me) ? 'waiting' : null)}
+              reviewer={(m) => mrReviewerFacts(m, me)}
               env={env}
               showDescriptions={showDescriptions}
             />

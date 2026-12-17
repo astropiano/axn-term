@@ -29,6 +29,7 @@ import {
   mrTodoCount,
   mrWaitingForMe,
   mergeMine,
+  mrStatusTone,
   type GlabMrItem,
   type MrDiscussion,
 } from './glabMr';
@@ -701,5 +702,32 @@ describe('mergedMrListCommand', () => {
   it('lists the branch\'s merged MRs, branch quoted', () => {
     const cmd = mergedMrListCommand('feat/$(x)');
     expect(cmd).toContain("mr list -s 'feat/$(x)' --merged -F json");
+  });
+});
+
+describe('mrReviewerTone', () => {
+  const base = { draft: false, conflicts: false, pipeline: 'success', mergeStatus: 'mergeable' };
+  const tone = (over: Partial<Parameters<typeof mrStatusTone>[0]>, reviewer: { waiting: boolean; pending: boolean }) =>
+    mrStatusTone({ ...base, ...over, reviewer });
+
+  it('red when no review from me yet, or a thread of mine was answered', () => {
+    expect(tone({}, { waiting: true, pending: false })).toMatchObject({ tone: 'red', reasons: ['no review from you yet'] });
+    expect(tone({}, { waiting: true, pending: true }).reasons).toEqual(['a thread of yours was answered']);
+  });
+  it('red beats a failing pipeline', () => {
+    expect(tone({ pipeline: 'failed' }, { waiting: true, pending: false }).tone).toBe('red');
+  });
+  it('green when my threads wait on the author', () => {
+    expect(tone({}, { waiting: false, pending: true }).tone).toBe('green');
+  });
+  it('yellow on a failing pipeline or conflicts, even with my threads pending', () => {
+    expect(tone({ pipeline: 'failed' }, { waiting: false, pending: true })).toMatchObject({ tone: 'yellow', reasons: ['pipeline failed'] });
+    expect(tone({ conflicts: true }, { waiting: false, pending: false }).tone).toBe('yellow');
+  });
+  it('yellow when reviewed and ready — the merge is not mine', () => {
+    expect(tone({}, { waiting: false, pending: false }).tone).toBe('yellow');
+  });
+  it('ignores the owner "ready to merge" red', () => {
+    expect(tone({ mergeStatus: 'mergeable' }, { waiting: false, pending: true }).tone).toBe('green');
   });
 });
