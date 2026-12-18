@@ -225,8 +225,13 @@ describe('safeGradient', () => {
 
 describe('resolveThemeEffect', () => {
   it('fills defaults per type and clamps', () => {
-    expect(resolveThemeEffect({ type: 'snow' })).toEqual({ type: 'snow', density: 1.2, color: '#ffffff', opacity: 0.8 });
+    expect(resolveThemeEffect({ type: 'snow' })).toEqual({ type: 'snow', density: 1.2, color: '#ffffff', opacity: 0.8, ground: 0 });
     expect(resolveThemeEffect({ type: 'rain', density: 99, opacity: 0 })).toMatchObject({ density: 6, opacity: 0.05 });
+  });
+  it('clamps the snow ground and ignores it for rain', () => {
+    expect(resolveThemeEffect({ type: 'snow', ground: 500 })?.ground).toBe(80);
+    expect(resolveThemeEffect({ type: 'snow', ground: 'x' })?.ground).toBe(0);
+    expect(resolveThemeEffect({ type: 'rain', ground: 30 })?.ground).toBe(0);
   });
   it('drops unknown types and bad colours', () => {
     expect(resolveThemeEffect({ type: 'fire' })).toBeUndefined();

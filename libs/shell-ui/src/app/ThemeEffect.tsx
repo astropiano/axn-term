@@ -20,6 +20,33 @@ function spawn(effect: Effect, w: number, h: number, anywhere: boolean): Particl
   };
 }
 
+const STEP = 4; // px per drift column
+
+/** Height of the drift at x, linearly interpolated between columns. */
+function heightAt(pile: Float32Array, x: number): number {
+  const f = Math.max(0, Math.min(pile.length - 1, x / STEP));
+  const i = Math.floor(f);
+  const j = Math.min(pile.length - 1, i + 1);
+  return pile[i] + (pile[j] - pile[i]) * (f - i);
+}
+
+/** A flake lands: raise the columns around x, capped at `max`. */
+function land(pile: Float32Array, x: number, amount: number, max: number) {
+  const c = Math.round(x / STEP);
+  for (let d = -2; d <= 2; d++) {
+    const i = c + d;
+    if (i >= 0 && i < pile.length) pile[i] = Math.min(max, pile[i] + amount / (1 + Math.abs(d)));
+  }
+}
+
+/** Let steep spots slump into their neighbours so the drift stays soft. */
+function settle(pile: Float32Array) {
+  for (let i = 1; i < pile.length - 1; i++) {
+    const avg = (pile[i - 1] + pile[i + 1]) / 2;
+    if (pile[i] > avg + 1.5) pile[i] = avg + 1.5 + (pile[i] - avg - 1.5) * 0.5;
+  }
+}
+
 /**
  * Falling snow or rain painted over the window, driven by the active
  * theme's `ui.effect`. Purely decorative: ignores the pointer, stops under
@@ -49,12 +76,20 @@ export function ThemeEffect() {
     let w = 0;
     let h = 0;
     let parts: Particle[] = [];
+    const max = effect.ground;
+    let pile = new Float32Array(0);
     const resize = () => {
       w = window.innerWidth;
       h = window.innerHeight;
       el.width = w * dpr;
       el.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (max > 0) {
+        // Start with a low, uneven base so the ground shows at once.
+        pile = Float32Array.from({ length: Math.ceil(w / STEP) + 1 }, (_, i) =>
+          max * (0.25 + 0.1 * Math.sin(i / 9) + 0.05 * Math.sin(i / 3.1)),
+        );
+      }
       const count = Math.min(600, Math.round(((w * h) / 10000) * effect.density));
       while (parts.length < count) parts.push(spawn(effect, w, h, true));
       parts.length = Math.min(parts.length, count);
@@ -91,7 +126,20 @@ export function ThemeEffect() {
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
           ctx.fill();
         }
-        if (p.y > h + 20 || p.x > w + 60) parts[i] = spawn(effect, w, h, false);
+        if (!rain && max > 0 && p.y > h - heightAt(pile, p.x)) {
+          land(pile, p.x, p.r * 2, max);
+          parts[i] = spawn(effect, w, h, false);
+        } else if (p.y > h + 20 || p.x > w + 60) parts[i] = spawn(effect, w, h, false);
+      }
+      if (max > 0) {
+        settle(pile);
+        ctx.globalAlpha = Math.min(1, effect.opacity + 0.15);
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        for (let i = 0; i < pile.length; i++) ctx.lineTo(i * STEP, h - pile[i]);
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fill();
       }
     };
     const start = () => {

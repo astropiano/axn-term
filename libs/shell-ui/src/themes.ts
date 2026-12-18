@@ -79,6 +79,8 @@ export interface ThemeEffectSpec {
   color?: string;
   /** 0.05–1 (default 0.8 snow / 0.35 rain). */
   opacity?: number;
+  /** Snow only: max height in px of the drift that builds up along the window's bottom edge (0–80, default 0 = none). */
+  ground?: number;
 }
 
 /** Resolved effect — every field set and clamped. */
@@ -100,6 +102,7 @@ export function resolveThemeEffect(raw: unknown): ThemeEffect | undefined {
     color:
       typeof e.color === 'string' && TAG_HEX.test(e.color) ? e.color : rain ? '#aecbfa' : '#ffffff',
     opacity: num(e.opacity, 0.05, 1, rain ? 0.35 : 0.8),
+    ground: rain ? 0 : num(e.ground, 0, 80, 0),
   };
 }
 
