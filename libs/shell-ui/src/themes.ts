@@ -58,6 +58,61 @@ export interface ThemeUi {
   elevated?: string;
   /** "Needs you" colour (default: the theme's red). */
   attention?: string;
+  /**
+   * Optional CSS gradient (`linear-gradient(...)`, `radial-gradient(...)`,
+   * `conic-gradient(...)`, repeating variants) painted over `chrome` — the
+   * rail, session panel and window base share one window-wide gradient.
+   * `chrome` stays the flat fallback and the source of the derived tokens.
+   */
+  chromeGradient?: string;
+  /** Same, over `bg` — the content pane behind non-terminal views. */
+  bgGradient?: string;
+  /** Falling particles over the window — snow or rain. */
+  effect?: ThemeEffectSpec;
+}
+
+export interface ThemeEffectSpec {
+  type: 'snow' | 'rain';
+  /** Particles per 10 000 px² (default 1.2 snow / 1.5 rain; max 6). */
+  density?: number;
+  /** `#rrggbb[aa]` (default white for snow, pale blue for rain). */
+  color?: string;
+  /** 0.05–1 (default 0.8 snow / 0.35 rain). */
+  opacity?: number;
+  /** Snow only: max height in px of the drift that builds up along the window's bottom edge (0–80, default 0 = none). */
+  ground?: number;
+}
+
+/** Resolved effect — every field set and clamped. */
+export type ThemeEffect = Required<ThemeEffectSpec>;
+
+/** Root attribute `applyTheme` publishes the resolved effect on (JSON). */
+export const THEME_EFFECT_ATTR = 'data-theme-effect';
+
+export function resolveThemeEffect(raw: unknown): ThemeEffect | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const e = raw as Partial<ThemeEffectSpec>;
+  if (e.type !== 'snow' && e.type !== 'rain') return undefined;
+  const rain = e.type === 'rain';
+  const num = (v: unknown, lo: number, hi: number, d: number) =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
+  return {
+    type: e.type,
+    density: num(e.density, 0.1, 6, rain ? 1.5 : 1.2),
+    color:
+      typeof e.color === 'string' && TAG_HEX.test(e.color) ? e.color : rain ? '#aecbfa' : '#ffffff',
+    opacity: num(e.opacity, 0.05, 1, rain ? 0.35 : 0.8),
+    ground: rain ? 0 : num(e.ground, 0, 80, 0),
+  };
+}
+
+export function parseThemeEffect(attr: string | null): ThemeEffect | undefined {
+  if (!attr) return undefined;
+  try {
+    return resolveThemeEffect(JSON.parse(attr));
+  } catch {
+    return undefined;
+  }
 }
 
 /** Named tag colours every theme provides (`themeTagPalette`). */
@@ -788,6 +843,21 @@ export function mixHex(a: string | undefined, b: string | undefined, share: numb
   return `#${mixed.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 }
 
+const GRADIENT = /^(?:repeating-)?(?:linear|radial|conic)-gradient\(/i;
+
+/**
+ * A theme gradient value, or undefined. Only a bare gradient function is
+ * accepted — no `url()`, no extra declarations — since user theme files are
+ * untrusted input that ends up in an inline style.
+ */
+export function safeGradient(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const v = value.trim();
+  if (!GRADIENT.test(v) || !v.endsWith(')') || v.length > 1000) return undefined;
+  if (/url\(|[;{}<>\\]|\/\*|\bimage-set\(/i.test(v)) return undefined;
+  return v;
+}
+
 export function applyTheme(theme: ThemeDefinition) {
   if (typeof document === 'undefined') return;
 
@@ -844,6 +914,16 @@ export function applyTheme(theme: ThemeDefinition) {
     else root.style.removeProperty(key);
   }
 
+  // Optional gradient layers (`.chrome-surface` / `.content-surface`).
+  const gradients: Record<string, string | undefined> = {
+    '--chrome-image': safeGradient(ui.chromeGradient),
+    '--bg-image': safeGradient(ui.bgGradient),
+  };
+  for (const [key, value] of Object.entries(gradients)) {
+    if (value) root.style.setProperty(key, value);
+    else root.style.removeProperty(key);
+  }
+
   // Desktop (macOS): paint the native window background / title bar in the
   // chrome colour, so the title bar row and the rail read as one surface.
   // The native side needs #rrggbb, so the stylesheet's color-mix default is
@@ -852,6 +932,10 @@ export function applyTheme(theme: ThemeDefinition) {
   if (chrome && HEX_COLOR.test(chrome)) {
     shellPlatform()?.setTitlebarColor?.(chrome);
   }
+
+  const effect = resolveThemeEffect(ui.effect);
+  if (effect) root.setAttribute(THEME_EFFECT_ATTR, JSON.stringify(effect));
+  else root.removeAttribute(THEME_EFFECT_ATTR);
 
   root.dataset.theme = theme.mode;
   root.style.colorScheme = theme.mode;

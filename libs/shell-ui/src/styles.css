@@ -19,6 +19,8 @@
 
   /* Axn Dark (the default theme) until applyTheme() runs */
   --bg: #141110;
+  --chrome-image: none; /* optional theme gradients, see ThemeUi */
+  --bg-image: none;
   --terminal-bg: #141110;
   --bg-secondary: #1c1918;
   --surface: #1c1918;
@@ -557,4 +559,18 @@ svg.lucide {
 .axn-tracker-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--hairline-strong) transparent;
+}
+
+/* Chrome / content surfaces: flat token colour, plus the theme's optional
+   gradient. `fixed` anchors the gradient to the window, so the rail, session
+   panel and window base read as one continuous wash. */
+.chrome-surface {
+  background-color: var(--chrome);
+  background-image: var(--chrome-image);
+  background-attachment: fixed;
+}
+.content-surface {
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
 }
