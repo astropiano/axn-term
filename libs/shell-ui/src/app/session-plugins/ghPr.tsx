@@ -1254,6 +1254,7 @@ function PrRow({ pr, badge, reviewer, env, showDescription = true }: { showDescr
   return (
     <div className="flex items-start gap-2 rounded px-3 py-1 transition hover:bg-[var(--surface)]">
       <MrStatusDot
+        todo={prTodoCount(pr)}
         facts={{
           draft: pr.draft,
           conflicts: pr.conflicts,
