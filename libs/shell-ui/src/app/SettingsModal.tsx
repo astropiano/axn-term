@@ -10,7 +10,7 @@ import { useSettings, settingsFromYaml, settingsToYaml } from '../SettingsProvid
 import { usePluginSettings } from './PluginSettingsProvider';
 import type { AppSettings, ThemeMode } from '../themes';
 import type { ShellSession, Workspace } from '../types';
-import { defaultShellLineHeight, subscribeThemes, themeDefinitions, themesVersion } from '../themes';
+import { defaultShellLineHeight, isSeasonNow, subscribeThemes, themeDefinitions, themesVersion } from '../themes';
 import { useSessionBackend, useShellPlatform } from '../services';
 import { availableLocales, localeNames } from '../i18n';
 import { getSessionViewPlugins, isPluginEnabled, pluginDependencies } from './session-plugins';
@@ -88,7 +88,13 @@ function ThemeSelect({
 }) {
   // User themes (~/.axn-term/themes) load after startup and on file changes.
   useSyncExternalStore(subscribeThemes, themesVersion);
-  const themes = themeDefinitions.filter((t) => t.mode === mode);
+  // Seasonal themes only appear while their season is on — but the currently
+  // selected one stays listed (a config.yaml pick is always honored).
+  const themes = themeDefinitions.filter(
+    (t) =>
+      t.mode === mode &&
+      (!t.seasons || t.seasons.some((s) => isSeasonNow(s)) || t.id === value),
+  );
   return (
     <div>
       <label className="mb-1 block text-[13px] text-[var(--text-secondary)]">{label}</label>

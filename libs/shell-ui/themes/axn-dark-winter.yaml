@@ -1,0 +1,56 @@
+# Axn Dark's winter edition: the same warm near-black cooled toward glacial
+# blue, an icy accent, snow falling over the window and piling up along its
+# bottom edge (when the drift fills, the snowplow comes). Only offered by the
+# theme picker during local winter — always selectable via config.yaml.
+id: axn-dark-winter
+name: Axn Dark Winter
+mode: dark
+season: winter
+
+colors:
+  background: '#12161B'
+  foreground: '#E7EBF0'
+  cursor: '#A5D8F0'
+  cursorAccent: '#12161B'
+  selectionBackground: '#2E4153'
+  selectionForeground: '#E7EBF0'
+
+  black: '#232830'
+  red: '#F45B69'
+  green: '#3DBB72'
+  yellow: '#E3B341'
+  blue: '#5FA8DE'
+  magenta: '#C08FD8'
+  cyan: '#6CC9D8'
+  white: '#CFD6DD'
+
+  brightBlack: '#7E8A96'
+  brightRed: '#F0A3AA'
+  brightGreen: '#6FD396'
+  brightYellow: '#F0C869'
+  brightBlue: '#93D0F0'
+  brightMagenta: '#D8B4F0'
+  brightCyan: '#A5DFE8'
+  brightWhite: '#F7F9FB'
+
+  orange: '#F97316'
+  violet: '#C08FD8'
+
+ui:
+  bg: '#12161B'
+  bgSecondary: '#181E26'
+  surface: '#181E26'
+  surfaceHover: '#212933'
+  text: '#E7EBF0'
+  textSecondary: '#9DA9B4'
+  textInverted: '#12161B'
+  border: '#2C3642'
+  accent: '#8FD4F0'
+  accentHover: '#B4E2F5'
+  cursor: '#A5D8F0'
+  chromeGradient: 'linear-gradient(180deg, #0E1420 0%, #14202E 55%, #1B3044 100%)'
+  bgGradient: 'linear-gradient(180deg, #0E1420 0%, #121B26 55%, #16232F 100%)'
+  effect:
+    type: snow
+    density: 1.2
+    ground: 26
