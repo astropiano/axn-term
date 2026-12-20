@@ -336,13 +336,6 @@ export function drawPlow(
     ctx.quadraticCurveTo(bx + 2, gy - hp * 0.32, bx, gy);
     ctx.closePath();
     ctx.fill();
-    // The roll-over: a shaded ridge where the snow curls onto the board.
-    ctx.strokeStyle = 'rgba(30,50,80,0.25)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(bx - wp * 0.55, gy - hp * 0.97);
-    ctx.quadraticCurveTo(bx - wp * 0.2, gy - hp * 0.9, bx - 2, gy - hp * 0.68);
-    ctx.stroke();
     // Churn: clumps riding up the heap and into the roll.
     ctx.fillStyle = snow;
     for (let c = 0; c < 3; c++) {
