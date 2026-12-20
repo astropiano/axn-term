@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  isSeasonNow,
   safeGradient,
   resolveThemeEffect,
   TAG_SLOTS,
@@ -10,6 +11,7 @@ import {
   themeDefinitions,
   themeMap,
   themeTagPalette,
+  timezoneHemisphere,
   type ThemeDefinition,
 } from './themes';
 
@@ -237,5 +239,65 @@ describe('resolveThemeEffect', () => {
     expect(resolveThemeEffect({ type: 'fire' })).toBeUndefined();
     expect(resolveThemeEffect('snow')).toBeUndefined();
     expect(resolveThemeEffect({ type: 'snow', color: 'red; x' })?.color).toBe('#ffffff');
+  });
+});
+
+describe('seasonal themes', () => {
+  it('classifies hemispheres from IANA timezones', () => {
+    expect(timezoneHemisphere('Europe/Berlin')).toBe('north');
+    expect(timezoneHemisphere('America/New_York')).toBe('north');
+    expect(timezoneHemisphere('America/Santiago')).toBe('south');
+    expect(timezoneHemisphere('America/Argentina/Buenos_Aires')).toBe('south');
+    expect(timezoneHemisphere('Africa/Johannesburg')).toBe('south');
+    expect(timezoneHemisphere('Australia/Sydney')).toBe('south');
+    expect(timezoneHemisphere('Pacific/Auckland')).toBe('south');
+    expect(timezoneHemisphere('Asia/Jakarta')).toBe('south');
+  });
+
+  it('winter follows the hemisphere', () => {
+    const jan = new Date(2026, 0, 15);
+    const jul = new Date(2026, 6, 15);
+    expect(isSeasonNow('winter', jan, 'Europe/Berlin')).toBe(true);
+    expect(isSeasonNow('winter', jan, 'Australia/Sydney')).toBe(false);
+    expect(isSeasonNow('winter', jul, 'Australia/Sydney')).toBe(true);
+    expect(isSeasonNow('winter', jul, 'Europe/Berlin')).toBe(false);
+  });
+
+  it('runs fixed-date seasons', () => {
+    expect(isSeasonNow('star-wars', new Date(2026, 4, 4))).toBe(true);
+    expect(isSeasonNow('star-wars', new Date(2026, 4, 5))).toBe(false);
+    expect(isSeasonNow('pi-day', new Date(2026, 2, 14))).toBe(true);
+    expect(isSeasonNow('christmas', new Date(2026, 11, 20))).toBe(true);
+    expect(isSeasonNow('christmas', new Date(2026, 11, 30))).toBe(false);
+    expect(isSeasonNow('new-year', new Date(2027, 0, 1))).toBe(true);
+    expect(isSeasonNow('halloween', new Date(2026, 9, 31))).toBe(true);
+  });
+
+  it('computes easter and day-256', () => {
+    // Easter 2026: Sunday Apr 5 — the window is Good Friday..Easter Monday.
+    expect(isSeasonNow('easter', new Date(2026, 3, 3))).toBe(true);
+    expect(isSeasonNow('easter', new Date(2026, 3, 5))).toBe(true);
+    expect(isSeasonNow('easter', new Date(2026, 3, 6))).toBe(true);
+    expect(isSeasonNow('easter', new Date(2026, 3, 7))).toBe(false);
+    // Programmers' day: Sep 13 common year, Sep 12 in leap years.
+    expect(isSeasonNow('programmers-day', new Date(2026, 8, 13))).toBe(true);
+    expect(isSeasonNow('programmers-day', new Date(2028, 8, 12))).toBe(true);
+    expect(isSeasonNow('programmers-day', new Date(2028, 8, 13))).toBe(false);
+    // Sysadmin day: last Friday of July (2026: Jul 31).
+    expect(isSeasonNow('sysadmin-day', new Date(2026, 6, 31))).toBe(true);
+    expect(isSeasonNow('sysadmin-day', new Date(2026, 6, 24))).toBe(false);
+  });
+
+  it('ships the winter themes with the season + a piling snow effect', () => {
+    for (const id of ['axn-dark-winter', 'axn-light-winter']) {
+      const t = themeMap.get(id);
+      expect(t, id).toBeDefined();
+      expect(t!.seasons).toEqual(['winter']);
+      const e = resolveThemeEffect(t!.ui!.effect);
+      expect(e?.type, `${id} effect`).toBe('snow');
+      expect(e!.ground).toBeGreaterThan(0);
+    }
+    expect(themeMap.get('axn-dark-winter')!.mode).toBe('dark');
+    expect(themeMap.get('axn-light-winter')!.mode).toBe('light');
   });
 });

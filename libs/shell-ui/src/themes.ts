@@ -115,6 +115,166 @@ export function parseThemeEffect(attr: string | null): ThemeEffect | undefined {
   }
 }
 
+/**
+ * Seasons a theme can attach to (`season:` in the theme file). The theme
+ * pickers only offer seasonal themes while one of them is on; `config.yaml`
+ * can always select any theme directly. Dates are local; `winter` is
+ * hemisphere-aware (Dec–Feb north, Jun–Aug south).
+ */
+export const THEME_SEASONS = [
+  'winter', // Dec–Feb north of the equator, Jun–Aug south of it
+  'christmas', // Dec 1–27 (advent through the holidays)
+  'new-year', // Dec 31–Jan 2
+  'easter', // Good Friday through Easter Monday (Gregorian computus)
+  'april-fools', // Apr 1
+  'pi-day', // Mar 14 (3.14)
+  'tau-day', // Jun 28 (6.28)
+  'mario-day', // Mar 10 (MAR10)
+  'earth-day', // Apr 22
+  'star-wars', // May 4 — may the fourth be with you
+  'towel-day', // May 25 — don't panic
+  'sysadmin-day', // last Friday of July
+  'programmers-day', // day 256 of the year (Sep 13, or Sep 12 in leap years)
+  'talk-like-a-pirate', // Sep 19
+  'mole-day', // Oct 23 (6.02×10²³)
+  'halloween', // Oct 31
+  'fibonacci-day', // Nov 23 (1,1,2,3)
+] as const;
+export type ThemeSeason = (typeof THEME_SEASONS)[number];
+
+/**
+ * IANA zones whose territory lies south of the equator — the hemisphere
+ * can't be derived from the UTC offset, so it's looked up by zone name.
+ * Everything unlisted is treated as northern (equatorial misses like Quito
+ * are acceptable: picker visibility only).
+ */
+const SOUTHERN_TIMEZONES = new Set([
+  // Africa
+  'Africa/Blantyre', 'Africa/Brazzaville', 'Africa/Bujumbura', 'Africa/Dar_es_Salaam',
+  'Africa/Dodoma', 'Africa/Gaborone', 'Africa/Harare', 'Africa/Johannesburg',
+  'Africa/Kigali', 'Africa/Kinshasa', 'Africa/Lilongwe', 'Africa/Luanda',
+  'Africa/Lubumbashi', 'Africa/Lusaka', 'Africa/Maputo', 'Africa/Maseru',
+  'Africa/Mbabane', 'Africa/Nairobi', 'Africa/Windhoek',
+  // South America (+ the southern half of Brazil)
+  'America/Araguaina', 'America/Asuncion', 'America/Bahia', 'America/Belem',
+  'America/Campo_Grande', 'America/Coyhaique', 'America/Cuiaba', 'America/Eirunepe',
+  'America/Fortaleza', 'America/La_Paz', 'America/Lima', 'America/Maceio',
+  'America/Montevideo', 'America/Noronha', 'America/Porto_Velho', 'America/Punta_Arenas',
+  'America/Recife', 'America/Rio_Branco', 'America/Santarem', 'America/Santiago',
+  'America/Sao_Paulo',
+  // Argentina — zone plus the well-known backward-link names
+  'America/Argentina/Buenos_Aires', 'America/Argentina/Catamarca', 'America/Argentina/Cordoba',
+  'America/Argentina/Jujuy', 'America/Argentina/La_Rioja', 'America/Argentina/Mendoza',
+  'America/Argentina/Rio_Gallegos', 'America/Argentina/Salta', 'America/Argentina/San_Juan',
+  'America/Argentina/San_Luis', 'America/Argentina/Tucuman', 'America/Argentina/Ushuaia',
+  'America/Buenos_Aires', 'America/Catamarca', 'America/Cordoba', 'America/Jujuy',
+  'America/Mendoza', 'America/Rosario',
+  // Indonesia east + Timor-Leste
+  'Asia/Dili', 'Asia/Jakarta', 'Asia/Jayapura', 'Asia/Makassar', 'Asia/Pontianak',
+  // Indian Ocean
+  'Indian/Antananarivo', 'Indian/Chagos', 'Indian/Christmas', 'Indian/Cocos',
+  'Indian/Comoro', 'Indian/Kerguelen', 'Indian/Mahe', 'Indian/Mauritius',
+  'Indian/Mayotte', 'Indian/Reunion',
+  // Pacific islands south of the equator
+  'Pacific/Apia', 'Pacific/Auckland', 'Pacific/Bougainville', 'Pacific/Chatham',
+  'Pacific/Efate', 'Pacific/Fakaofo', 'Pacific/Fiji', 'Pacific/Funafuti',
+  'Pacific/Gambier', 'Pacific/Guadalcanal', 'Pacific/Honiara', 'Pacific/Kanton',
+  'Pacific/Marquesas', 'Pacific/Nauru', 'Pacific/Niue', 'Pacific/Norfolk',
+  'Pacific/Noumea', 'Pacific/Pago_Pago', 'Pacific/Pitcairn', 'Pacific/Port_Moresby',
+  'Pacific/Rarotonga', 'Pacific/Tahiti', 'Pacific/Tongatapu', 'Pacific/Wallis',
+  // South Atlantic
+  'Atlantic/South_Georgia', 'Atlantic/Stanley',
+]);
+const SOUTHERN_TZ_PREFIXES = ['Australia/', 'Antarctica/'];
+
+/** Which side of the equator the runtime timezone sits on. */
+export function timezoneHemisphere(
+  timeZone: string = Intl.DateTimeFormat().resolvedOptions().timeZone,
+): 'north' | 'south' {
+  if (SOUTHERN_TZ_PREFIXES.some((p) => timeZone.startsWith(p))) return 'south';
+  return SOUTHERN_TIMEZONES.has(timeZone) ? 'south' : 'north';
+}
+
+/** Gregorian Easter Sunday for `year` — Meeus/Jones/Butcher. */
+function easterSunday(year: number): Date {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31) - 1;
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(year, month, day);
+}
+
+const DAY_MS = 86_400_000;
+
+/** Is the named season on right now (or at `now`, for tests)? */
+export function isSeasonNow(
+  season: ThemeSeason,
+  now: Date = new Date(),
+  timeZone?: string,
+): boolean {
+  const m = now.getMonth();
+  const d = now.getDate();
+  const md = (month: number, day: number) => m === month && d === day;
+  switch (season) {
+    case 'winter':
+      return timezoneHemisphere(timeZone) === 'south' ? m >= 5 && m <= 7 : m >= 11 || m <= 1;
+    case 'christmas':
+      return m === 11 && d <= 27;
+    case 'new-year':
+      return (m === 11 && d === 31) || (m === 0 && d <= 2);
+    case 'easter': {
+      // UTC arithmetic — local getTime() diffs break across DST changes.
+      const sun = easterSunday(now.getFullYear());
+      const dayUtc = Date.UTC(now.getFullYear(), m, d);
+      const sunUtc = Date.UTC(sun.getFullYear(), sun.getMonth(), sun.getDate());
+      return dayUtc >= sunUtc - 2 * DAY_MS && dayUtc <= sunUtc + DAY_MS; // Good Friday → Easter Monday
+    }
+    case 'april-fools':
+      return md(3, 1);
+    case 'pi-day':
+      return md(2, 14);
+    case 'tau-day':
+      return md(5, 28);
+    case 'mario-day':
+      return md(2, 10);
+    case 'earth-day':
+      return md(3, 22);
+    case 'star-wars':
+      return md(4, 4);
+    case 'towel-day':
+      return md(4, 25);
+    case 'sysadmin-day': {
+      // Last Friday of July.
+      const last = new Date(now.getFullYear(), 7, 0); // day 0 of Aug = Jul 31
+      const lastFri = new Date(last.getFullYear(), last.getMonth(), last.getDate() - ((last.getDay() + 2) % 7));
+      return md(6, lastFri.getDate());
+    }
+    case 'programmers-day': {
+      const doy =
+        Math.round((Date.UTC(now.getFullYear(), m, d) - Date.UTC(now.getFullYear(), 0, 1)) / DAY_MS) + 1;
+      return doy === 256;
+    }
+    case 'talk-like-a-pirate':
+      return md(8, 19);
+    case 'mole-day':
+      return md(9, 23);
+    case 'halloween':
+      return md(9, 31);
+    case 'fibonacci-day':
+      return md(10, 23);
+  }
+}
+
 /** Named tag colours every theme provides (`themeTagPalette`). */
 export const TAG_SLOTS = ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'violet', 'magenta'] as const;
 export type TagSlot = (typeof TAG_SLOTS)[number];
@@ -131,6 +291,11 @@ export interface ThemeDefinition {
   ui?: ThemeUi;
   /** Optional hex per tag slot; unset slots come from the terminal colours. */
   tagColors?: Partial<Record<TagSlot, string>>;
+  /**
+   * The theme pickers only offer this theme while one of these seasons is
+   * on (`season:` in the file). `config.yaml` can always select it directly.
+   */
+  seasons?: ThemeSeason[];
   /** Loaded from the user's themes folder (`~/.axn-term/themes/`), not built in. */
   user?: boolean;
 }
@@ -386,6 +551,11 @@ function normalizeTheme(raw: unknown): ThemeDefinition | null {
     return null;
   }
 
+  const season = (t as { season?: unknown }).season;
+  const seasons = (Array.isArray(season) ? season : [season]).filter(
+    (s): s is ThemeSeason => typeof s === 'string' && (THEME_SEASONS as readonly string[]).includes(s),
+  );
+
   return {
     id: String(t.id),
     name: String(t.name),
@@ -393,6 +563,7 @@ function normalizeTheme(raw: unknown): ThemeDefinition | null {
     colors: t.colors,
     ui: t.ui,
     tagColors: normalizeTagColors(t.tagColors),
+    seasons: seasons.length ? seasons : undefined,
   };
 }
 
