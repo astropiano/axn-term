@@ -368,8 +368,8 @@ export function drawPlow(
  * Falling snow or rain painted over the window. Purely decorative: ignores
  * the pointer, stops under `prefers-reduced-motion`, and idles while the
  * window is hidden. With `effect.ground` the snow piles up along the bottom
- * edge — and once the drift is completely full, a little snowplow sweeps it
- * down to a thin layer that starts collecting again.
+ * edge — and with `effect.plow`, once the drift is completely full a little
+ * snowplow sweeps it down to a thin layer that starts collecting again.
  *
  * `pileSeed` (0–1, stories only) pre-fills the drift — 1 starts it full so
  * the plow arrives right away.
@@ -472,8 +472,8 @@ export function ThemeEffectCanvas({
         ctx.fill();
 
         // Full drift → the plow sweeps it down to the thin residual layer,
-        // coming in from a random side each time.
-        if (!plow && now - fullCheckAt > 300) {
+        // coming in from a random side each time. Opt-in per theme.
+        if (!plow && effect.plow && now - fullCheckAt > 300) {
           fullCheckAt = now;
           if (pileFull(pile, max)) {
             plowDir = Math.random() < 0.5 ? 1 : -1;

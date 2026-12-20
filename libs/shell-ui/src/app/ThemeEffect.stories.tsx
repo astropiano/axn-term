@@ -3,8 +3,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ThemeEffectCanvas, drawPlow } from './ThemeEffect';
 import type { ThemeEffect } from '../themes';
 
-const snow: ThemeEffect = { type: 'snow', density: 2.2, color: '#ffffff', opacity: 0.8, ground: 30 };
-const rain: ThemeEffect = { type: 'rain', density: 1.5, color: '#aecbfa', opacity: 0.35, ground: 0 };
+const snow: ThemeEffect = { type: 'snow', density: 2.2, color: '#ffffff', opacity: 0.8, ground: 30, plow: false };
+const rain: ThemeEffect = { type: 'rain', density: 1.5, color: '#aecbfa', opacity: 0.35, ground: 0, plow: false };
 
 /**
  * The theme effect layer over a fake window — the canvas is `fixed inset-0`,
@@ -95,14 +95,17 @@ export const SnowPilingUp: StoryObj<typeof meta> = {
 export const SnowPlowPass: StoryObj<typeof meta> = {
   args: {
     caption: 'drift is full — the plow sweeps it down to a thin layer',
-    effect: snow,
+    effect: { ...snow, plow: true },
     pileSeed: 0.97,
   },
 };
 
 /** Snowfall without a drift — no plow ever comes. */
 export const SnowNoGround: StoryObj<typeof meta> = {
-  args: { caption: 'ui.effect.ground: 0 — plain snowfall', effect: { ...snow, ground: 0 } },
+  args: {
+    caption: 'ui.effect.ground: 0 — plain snowfall',
+    effect: { ...snow, ground: 0, plow: true },
+  },
 };
 
 export const Rain: StoryObj<typeof meta> = {
