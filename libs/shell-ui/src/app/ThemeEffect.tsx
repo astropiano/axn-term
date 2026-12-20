@@ -320,22 +320,42 @@ export function drawPlow(
   ctx.arc(213, 56, 10, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.restore();
-
-  // The windrow: snow the blade has collected, piled against the moldboard's
-  // face — in world space, ahead of the contact point.
+  // The windrow: snow the blade has collected, banked up the moldboard's
+  // face and curling over its lip — page space, so it hugs the board.
   if (heapH > 0.5) {
+    const hp = (heapH / PLOW_SCALE) * (1 + 0.05 * Math.sin(plow.t * 7));
+    const wp = Math.min(34, hp * 1.8);
+    const gy = TRUCK_FLOOR;
+    const bx = 10; // where the heap meets the board's face
     ctx.save();
-    ctx.globalAlpha = 0.95;
     ctx.fillStyle = snow;
     ctx.beginPath();
-    ctx.moveTo(plow.x + dir * 4, groundY);
-    ctx.lineTo(plow.x + dir * (4 + heapH * 0.4), groundY - heapH);
-    ctx.lineTo(plow.x + dir * (4 + heapH * 2.2), groundY);
+    ctx.moveTo(bx - wp * 2.1, gy);
+    ctx.quadraticCurveTo(bx - wp * 1.1, gy - hp * 0.85, bx - wp * 0.45, gy - hp);
+    ctx.quadraticCurveTo(bx - wp * 0.12, gy - hp * 1.02, bx - 1, gy - hp * 0.72);
+    ctx.quadraticCurveTo(bx + 2, gy - hp * 0.32, bx, gy);
     ctx.closePath();
     ctx.fill();
+    // The roll-over: a shaded ridge where the snow curls onto the board.
+    ctx.strokeStyle = 'rgba(30,50,80,0.25)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(bx - wp * 0.55, gy - hp * 0.97);
+    ctx.quadraticCurveTo(bx - wp * 0.2, gy - hp * 0.9, bx - 2, gy - hp * 0.68);
+    ctx.stroke();
+    // Churn: clumps riding up the heap and into the roll.
+    ctx.fillStyle = snow;
+    for (let c = 0; c < 3; c++) {
+      const ph = (plow.t * 1.4 + c / 3) % 1;
+      ctx.globalAlpha = 0.55 * Math.sin(Math.PI * ph);
+      ctx.beginPath();
+      ctx.arc(bx - wp * (1.6 - ph * 1.2), gy - hp * (0.12 + ph * 0.8) - Math.sin(ph * Math.PI) * 1.5, 1.1 + ph * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
+
+  ctx.restore();
 }
 
 /**
@@ -478,6 +498,17 @@ export function ThemeEffectCanvas({
               vy: -(45 + Math.random() * 60),
               r: 0.8 + Math.random() * 1.6,
               life: 0.45,
+            });
+          }
+          // The roostertail jetting off the moldboard's top lip.
+          if (to - from > 0.01 && Math.random() < 0.5) {
+            spray.push({
+              x: plow.x + plow.dir * 13.5,
+              y: h - base - 26,
+              vx: plow.dir * (80 + Math.random() * 120),
+              vy: -(80 + Math.random() * 110),
+              r: 0.7 + Math.random() * 1.4,
+              life: 0.55,
             });
           }
           const heapH = Math.min(max * 0.85, plow.carried / 14);

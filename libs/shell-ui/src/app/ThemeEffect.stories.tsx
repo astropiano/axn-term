@@ -65,7 +65,7 @@ function PlowTruck() {
     ctx.save();
     ctx.translate(350, groundY);
     ctx.scale(2.4, 2.4);
-    drawPlow(ctx, { x: 0, dir: 1, t: 0.1 }, 0, 6, '#ffffff');
+    drawPlow(ctx, { x: 0, dir: 1, t: 0.35 }, 0, 16, '#ffffff');
     ctx.restore();
   }, []);
 
