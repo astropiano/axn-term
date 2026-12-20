@@ -81,6 +81,8 @@ export interface ThemeEffectSpec {
   opacity?: number;
   /** Snow only: max height in px of the drift that builds up along the window's bottom edge (0–80, default 0 = none). */
   ground?: number;
+  /** Snow only: a plow truck sweeps the drift to a thin layer once it fills up (default false). */
+  plow?: boolean;
 }
 
 /** Resolved effect — every field set and clamped. */
@@ -103,6 +105,7 @@ export function resolveThemeEffect(raw: unknown): ThemeEffect | undefined {
       typeof e.color === 'string' && TAG_HEX.test(e.color) ? e.color : rain ? '#aecbfa' : '#ffffff',
     opacity: num(e.opacity, 0.05, 1, rain ? 0.35 : 0.8),
     ground: rain ? 0 : num(e.ground, 0, 80, 0),
+    plow: !rain && e.plow === true,
   };
 }
 

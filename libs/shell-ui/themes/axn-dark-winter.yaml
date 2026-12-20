@@ -54,3 +54,4 @@ ui:
     type: snow
     density: 1.2
     ground: 26
+    plow: true
