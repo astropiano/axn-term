@@ -1,0 +1,59 @@
+# Axn Light's winter edition: paper shifted to frosty blue-white, steel-blue
+# accent, blue-grey snow falling over the window and piling along its bottom
+# edge (white flakes would vanish on the light pane). Only offered by the
+# theme picker during local winter — always selectable via config.yaml.
+id: axn-light-winter
+name: Axn Light Winter
+mode: light
+season: winter
+
+colors:
+  background: '#F3F6F9'
+  foreground: '#182028'
+  cursor: '#B8323F'
+  cursorAccent: '#F3F6F9'
+  selectionBackground: '#C7DCEC'
+  selectionForeground: '#182028'
+
+  black: '#242B33'
+  red: '#B8323F'
+  green: '#1E7A46'
+  yellow: '#8A5F00'
+  blue: '#1A6490'
+  magenta: '#8A47A6'
+  cyan: '#1C7475'
+  white: '#707A83'
+
+  brightBlack: '#5F6B75'
+  brightRed: '#D04452'
+  brightGreen: '#26904F'
+  brightYellow: '#A87400'
+  brightBlue: '#2A83B4'
+  brightMagenta: '#A05EBE'
+  brightCyan: '#278C8C'
+  brightWhite: '#96A3AE'
+
+  orange: '#B4500C'
+  violet: '#8A47A6'
+
+ui:
+  bg: '#E8EEF4'
+  bgSecondary: '#F3F6F9'
+  surface: '#F3F6F9'
+  surfaceHover: '#DCE5EC'
+  text: '#141C24'
+  textSecondary: '#4A5560'
+  textInverted: '#F3F6F9'
+  border: '#C2CDD6'
+  accent: '#1A6490'
+  accentHover: '#207BA8'
+  cursor: '#B8323F'
+  chromeGradient: 'linear-gradient(180deg, #DBE6F0 0%, #E8EEF4 55%, #C9D9E6 100%)'
+  bgGradient: 'linear-gradient(180deg, #E2EAF2 0%, #EEF2F7 55%, #E0E9F0 100%)'
+  effect:
+    type: snow
+    density: 1.0
+    color: '#8FB3D1'
+    opacity: 0.7
+    ground: 22
+    plow: true

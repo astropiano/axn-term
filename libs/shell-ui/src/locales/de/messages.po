@@ -34,7 +34,7 @@ msgid "{0} earlier comments — open in browser"
 msgstr "{0} ältere Kommentare – im Browser öffnen"
 
 #. placeholder {0}: found.join(', ')
-#: libs/shell-ui/src/app/ShellApp.tsx:370
+#: libs/shell-ui/src/app/ShellApp.tsx:371
 msgid "{0} found — enable this plugin?"
 msgstr "{0} gefunden — Plugin aktivieren?"
 
@@ -152,7 +152,7 @@ msgid "{n} pull requests"
 msgstr "{n} Pull Requests"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:144
-#: libs/shell-ui/src/app/ShellApp.tsx:4003
+#: libs/shell-ui/src/app/ShellApp.tsx:4005
 msgid "{name} · diagram {n}"
 msgstr "{name} · Diagramm {n}"
 
@@ -168,7 +168,7 @@ msgstr "{procs} Prozesse"
 msgid "{remoteHostName} is still connecting — actions are available once it is up."
 msgstr "{remoteHostName} verbindet noch — Aktionen sind verfügbar, sobald die Verbindung steht."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3884
+#: libs/shell-ui/src/app/ShellApp.tsx:3886
 msgid "{remoteStatusHost} needs sign-in"
 msgstr "{remoteStatusHost} erfordert eine Anmeldung"
 
@@ -221,7 +221,7 @@ msgstr "1 Prozess"
 msgid "1 pull request"
 msgstr "1 Pull Request"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1312
+#: libs/shell-ui/src/app/SettingsModal.tsx:1318
 msgid "A Lucide icon name (e.g. <0>GitFork</0>) or an inline SVG tag, e.g. <1>{SVG_HINT_EXAMPLE}</1>"
 msgstr "Ein Lucide-Icon-Name (z. B. <0>GitFork</0>) oder ein Inline-SVG-Tag, z. B. <1>{SVG_HINT_EXAMPLE}</1>"
 
@@ -260,8 +260,8 @@ msgstr "Als verwandten Ordner hinzufügen"
 msgid "Add host…"
 msgstr "Host hinzufügen…"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1337
-#: libs/shell-ui/src/app/SettingsModal.tsx:1339
+#: libs/shell-ui/src/app/SettingsModal.tsx:1343
+#: libs/shell-ui/src/app/SettingsModal.tsx:1345
 msgid "Add icon"
 msgstr "Icon hinzufügen"
 
@@ -286,7 +286,7 @@ msgstr "Ansicht hinzufügen"
 msgid "Advanced"
 msgstr "Erweitert"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:575
+#: libs/shell-ui/src/app/SettingsModal.tsx:581
 msgid "After a short delay"
 msgstr "Nach kurzer Verzögerung"
 
@@ -316,11 +316,11 @@ msgstr "Alle"
 msgid "All sessions"
 msgstr "Alle Sessions"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1141
+#: libs/shell-ui/src/app/SettingsModal.tsx:1147
 msgid "Also used as the session icon while this process is foreground."
 msgstr "Wird auch als Sitzungssymbol verwendet, solange dieser Prozess im Vordergrund ist."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:800
+#: libs/shell-ui/src/app/SettingsModal.tsx:806
 msgid "Applies immediately to the running app. Logs rotate in the OS log folder (~/Library/Logs/axn-term); LOG_LEVEL env overrides."
 msgstr "Gilt sofort für die laufende App. Logs rotieren im OS-Log-Ordner (~/Library/Logs/axn-term); die Umgebungsvariable LOG_LEVEL hat Vorrang."
 
@@ -380,11 +380,11 @@ msgid "Author — no assignee"
 msgstr "Autor — kein Assignee"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:69
-#: libs/shell-ui/src/app/SettingsModal.tsx:1042
+#: libs/shell-ui/src/app/SettingsModal.tsx:1048
 msgid "Auto"
 msgstr "Auto"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:668
+#: libs/shell-ui/src/app/SettingsModal.tsx:674
 msgid "Auto (WebGL → canvas → DOM)"
 msgstr "Auto (WebGL → Canvas → DOM)"
 
@@ -444,7 +444,7 @@ msgstr "Board"
 msgid "Board order"
 msgstr "Board-Reihenfolge"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:643
+#: libs/shell-ui/src/app/SettingsModal.tsx:649
 msgid "Both"
 msgstr "Beides"
 
@@ -457,7 +457,7 @@ msgstr "Branch"
 msgid "Browse folder"
 msgstr "Ordner durchsuchen"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:505
+#: libs/shell-ui/src/app/SettingsModal.tsx:511
 msgid "Built-in font"
 msgstr "Integrierte Schrift"
 
@@ -476,7 +476,7 @@ msgstr "von {0}"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:193
 #: libs/shell-ui/src/app/SessionPanel.tsx:959
 #: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:68
-#: libs/shell-ui/src/app/SettingsModal.tsx:1323
+#: libs/shell-ui/src/app/SettingsModal.tsx:1329
 #: libs/shell-ui/src/app/TagModal.tsx:185
 #: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:69
 msgid "Cancel"
@@ -495,11 +495,11 @@ msgstr "{host} ist nicht erreichbar"
 msgid "Cannot reach {remoteHostName} — the session returns when it reconnects."
 msgstr "{remoteHostName} ist nicht erreichbar — die Sitzung kehrt zurück, sobald die Verbindung wiederhergestellt ist."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3885
+#: libs/shell-ui/src/app/ShellApp.tsx:3887
 msgid "Cannot reach {remoteStatusHost} — retrying"
 msgstr "{remoteStatusHost} ist nicht erreichbar — neuer Versuch läuft"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:674
+#: libs/shell-ui/src/app/SettingsModal.tsx:680
 msgid "Cell renderer for terminals. Auto uses GPU (WebGL) and falls back automatically. Force canvas/DOM if you hit rendering glitches."
 msgstr "Cell-Renderer für Terminals. Auto nutzt die GPU (WebGL) und fällt automatisch zurück. Canvas/DOM erzwingen bei Darstellungsfehlern."
 
@@ -609,7 +609,7 @@ msgstr "Clients"
 #~ msgid "Clients: {0}"
 #~ msgstr "Clients: {0}"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:683
+#: libs/shell-ui/src/app/SettingsModal.tsx:689
 msgid "Clipboard writes from programs"
 msgstr "Zwischenablage-Schreibzugriffe von Programmen"
 
@@ -632,7 +632,7 @@ msgstr "Zwischenablage-Schreibzugriffe von Programmen"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:246
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:435
 #: libs/shell-ui/src/app/SessionPanel.tsx:969
-#: libs/shell-ui/src/app/SettingsModal.tsx:170
+#: libs/shell-ui/src/app/SettingsModal.tsx:176
 msgid "Close"
 msgstr "Schließen"
 
@@ -641,7 +641,7 @@ msgstr "Schließen"
 msgid "Close {0} sessions"
 msgstr "{0} Sessions schließen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2429
+#: libs/shell-ui/src/app/ShellApp.tsx:2430
 msgid "Close on {host}"
 msgstr "Auf {host} schließen"
 
@@ -653,13 +653,13 @@ msgstr "Session schließen"
 msgid "Close session?"
 msgstr "Session schließen?"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3850
-#: libs/shell-ui/src/app/ShellApp.tsx:4012
-#: libs/shell-ui/src/app/ShellApp.tsx:4013
+#: libs/shell-ui/src/app/ShellApp.tsx:3852
+#: libs/shell-ui/src/app/ShellApp.tsx:4014
+#: libs/shell-ui/src/app/ShellApp.tsx:4015
 msgid "Close tab"
 msgstr "Tab schließen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2427
+#: libs/shell-ui/src/app/ShellApp.tsx:2428
 msgid "Close the session on {host}?"
 msgstr "Sitzung auf {host} schließen?"
 
@@ -697,7 +697,7 @@ msgstr "Kommentieren"
 msgid "Comments"
 msgstr "Kommentare"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:738
+#: libs/shell-ui/src/app/SettingsModal.tsx:744
 msgid "Config file"
 msgstr "Konfigurationsdatei"
 
@@ -735,7 +735,7 @@ msgstr "verbunden"
 msgid "Connecting to {host}…"
 msgstr "Verbinde mit {host}…"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3882
+#: libs/shell-ui/src/app/ShellApp.tsx:3884
 msgid "Connecting to {remoteStatusHost}…"
 msgstr "Verbinde mit {remoteStatusHost}…"
 
@@ -843,7 +843,7 @@ msgstr "URL kopieren"
 msgid "Could not open {0}"
 msgstr "{0} konnte nicht geöffnet werden"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:343
+#: libs/shell-ui/src/app/SettingsModal.tsx:349
 msgid "Could not parse the file as YAML."
 msgstr "Die Datei konnte nicht als YAML gelesen werden."
 
@@ -879,15 +879,15 @@ msgstr "Ausschneiden"
 msgid "Dark"
 msgstr "Dunkel"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:422
+#: libs/shell-ui/src/app/SettingsModal.tsx:428
 msgid "Dark theme"
 msgstr "Dunkles Theme"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:229
+#: libs/shell-ui/src/app/SettingsModal.tsx:235
 msgid "Decrease font size"
 msgstr "Schriftgröße verkleinern"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:288
+#: libs/shell-ui/src/app/SettingsModal.tsx:294
 msgid "Decrease line height"
 msgstr "Zeilenabstand verkleinern"
 
@@ -900,7 +900,7 @@ msgstr "Standardordner"
 msgid "default folder: {0}"
 msgstr "Standardordner: {0}"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:454
+#: libs/shell-ui/src/app/SettingsModal.tsx:460
 msgid "Default shell"
 msgstr "Standard-Shell"
 
@@ -948,13 +948,13 @@ msgstr "Direkt aus"
 msgid "Directory"
 msgstr "Verzeichnis"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:946
+#: libs/shell-ui/src/app/SettingsModal.tsx:952
 msgid "disabled"
 msgstr "deaktiviert"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:585
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:585
-#: libs/shell-ui/src/app/ShellApp.tsx:374
+#: libs/shell-ui/src/app/ShellApp.tsx:375
 msgid "Dismiss"
 msgstr "Verwerfen"
 
@@ -1013,7 +1013,7 @@ msgstr "Jede Ansicht erhält ein eigenes Element in der Leiste. Gib eine URL an 
 msgid "Edit"
 msgstr "Bearbeiten"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1266
+#: libs/shell-ui/src/app/SettingsModal.tsx:1272
 msgid "Edit icon"
 msgstr "Icon bearbeiten"
 
@@ -1021,7 +1021,7 @@ msgstr "Icon bearbeiten"
 msgid "Edit summary…"
 msgstr "Zusammenfassung bearbeiten…"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:564
+#: libs/shell-ui/src/app/SettingsModal.tsx:570
 msgid "Editor autosave"
 msgstr "Editor-Autospeichern"
 
@@ -1033,7 +1033,7 @@ msgstr "leer"
 msgid "Empty"
 msgstr "Leer"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:373
+#: libs/shell-ui/src/app/ShellApp.tsx:374
 msgid "Enable"
 msgstr "Aktivieren"
 
@@ -1041,11 +1041,11 @@ msgstr "Aktivieren"
 #~ msgid "Enable detected plugins?"
 #~ msgstr ""
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:592
+#: libs/shell-ui/src/app/SettingsModal.tsx:598
 msgid "Enable devin task parser"
 msgstr "Devin-Task-Parser aktivieren"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:818
+#: libs/shell-ui/src/app/SettingsModal.tsx:824
 msgid "Enable remote — show the Remote console in the rail"
 msgstr "Remote aktivieren — Remote-Konsole in der Leiste anzeigen"
 
@@ -1053,12 +1053,12 @@ msgstr "Remote aktivieren — Remote-Konsole in der Leiste anzeigen"
 #~ msgid "Enable the worktrees plugin and open a session to start a worktree."
 #~ msgstr "Aktiviere das Worktrees-Plugin und öffne eine Sitzung, um einen Worktree zu starten."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:946
-#: libs/shell-ui/src/app/SettingsModal.tsx:1009
+#: libs/shell-ui/src/app/SettingsModal.tsx:952
+#: libs/shell-ui/src/app/SettingsModal.tsx:1015
 msgid "enabled"
 msgstr "aktiviert"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:644
+#: libs/shell-ui/src/app/SettingsModal.tsx:650
 msgid "End of session list"
 msgstr "Ende der Sitzungsliste"
 
@@ -1100,15 +1100,15 @@ msgstr "läuft ab in {0}"
 msgid "Expires in {remaining}s — one-time use"
 msgstr "Läuft in {remaining}s ab — einmalig verwendbar"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:354
+#: libs/shell-ui/src/app/SettingsModal.tsx:360
 msgid "Export failed."
 msgstr "Export fehlgeschlagen."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:753
+#: libs/shell-ui/src/app/SettingsModal.tsx:759
 msgid "Export…"
 msgstr "Exportieren…"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:352
+#: libs/shell-ui/src/app/SettingsModal.tsx:358
 msgid "Exported."
 msgstr "Exportiert."
 
@@ -1133,11 +1133,11 @@ msgstr "Fehlgeschlagen"
 msgid "Faster: F2 on the selected session, or double-click its name"
 msgstr "Schneller: F2 auf der ausgewählten Session oder Doppelklick auf ihren Namen"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:965
+#: libs/shell-ui/src/app/SettingsModal.tsx:971
 msgid "file preview"
 msgstr "Dateivorschau"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:875
+#: libs/shell-ui/src/app/SettingsModal.tsx:881
 msgid "File previews"
 msgstr "Dateivorschauen"
 
@@ -1169,7 +1169,7 @@ msgstr "Entwürfe filtern…"
 msgid "Filter merge requests…"
 msgstr "Merge-Requests filtern…"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:917
+#: libs/shell-ui/src/app/SettingsModal.tsx:923
 msgid "Filter plugins…"
 msgstr "Plugins filtern…"
 
@@ -1189,7 +1189,7 @@ msgstr "Sessions, Prozesse, Stacks filtern…"
 msgid "Filter sessions…"
 msgstr "Sessions filtern…"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:386
+#: libs/shell-ui/src/app/SettingsModal.tsx:392
 msgid "Filter settings…"
 msgstr "Einstellungen filtern…"
 
@@ -1221,11 +1221,11 @@ msgstr "Breite anpassen"
 msgid "Fix the path or open the session in your home folder."
 msgstr "Korrigiere den Pfad oder öffne die Session im Home-Ordner."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:493
+#: libs/shell-ui/src/app/SettingsModal.tsx:499
 msgid "Font for the rail, session panel, tabs and dialogs. Empty uses the system font."
 msgstr "Schrift für Leiste, Session-Panel, Tabs und Dialoge. Leer verwendet die Systemschrift."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:543
+#: libs/shell-ui/src/app/SettingsModal.tsx:549
 msgid "Font for the session/workspace panel. Size scales it relative to the 12px default."
 msgstr "Schrift für das Session-/Workspace-Panel. Die Größe skaliert relativ zum 12px-Standard."
 
@@ -1233,11 +1233,11 @@ msgstr "Schrift für das Session-/Workspace-Panel. Die Größe skaliert relativ 
 msgid "Font not installed — keeping the previous font."
 msgstr "Schriftart nicht installiert — bisherige Schriftart bleibt."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:223
+#: libs/shell-ui/src/app/SettingsModal.tsx:229
 msgid "Font size (px)"
 msgstr "Schriftgröße (px)"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:623
+#: libs/shell-ui/src/app/SettingsModal.tsx:629
 msgid "For launchers such as the MR dashboard: `axn-term command axn-session create … --command`. Any program running as you can then start a command here, as with agterm."
 msgstr "Für Starter wie das MR-Dashboard: `axn-term command axn-session create … --command`. Jedes Programm, das unter deinem Benutzer läuft, kann dann hier einen Befehl starten – wie bei agterm."
 
@@ -1272,7 +1272,7 @@ msgstr "aus dem Ordner der Session"
 msgid "Full width"
 msgstr "Volle Breite"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:119
+#: libs/shell-ui/src/app/SettingsModal.tsx:125
 msgid "General"
 msgstr "Allgemein"
 
@@ -1331,7 +1331,7 @@ msgstr "Merge-Requests ohne Aktivität seit {staleDays} Tagen ausblenden"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "Pull-Requests ohne Aktivität seit {staleDays} Tagen ausblenden"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3265
+#: libs/shell-ui/src/app/ShellApp.tsx:3266
 msgid "Hide sessions"
 msgstr "Sessions ausblenden"
 
@@ -1367,15 +1367,15 @@ msgstr "Symbol"
 msgid "IDE view"
 msgstr "IDE-Ansicht"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:761
+#: libs/shell-ui/src/app/SettingsModal.tsx:767
 msgid "Import replaces all settings with the picked config.yaml."
 msgstr "Der Import ersetzt alle Einstellungen durch die gewählte config.yaml."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:746
+#: libs/shell-ui/src/app/SettingsModal.tsx:752
 msgid "Import…"
 msgstr "Importieren…"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:341
+#: libs/shell-ui/src/app/SettingsModal.tsx:347
 msgid "Imported."
 msgstr "Importiert."
 
@@ -1412,11 +1412,11 @@ msgstr "Posteingangsfilter"
 msgid "Inbox zero"
 msgstr "Posteingang leer"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:254
+#: libs/shell-ui/src/app/SettingsModal.tsx:260
 msgid "Increase font size"
 msgstr "Schriftgröße vergrößern"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:311
+#: libs/shell-ui/src/app/SettingsModal.tsx:317
 msgid "Increase line height"
 msgstr "Zeilenabstand vergrößern"
 
@@ -1433,8 +1433,8 @@ msgstr "In {0}: innerer Ring Prozesse und Docker-Stacks, äußere Ringe deren Un
 msgid "Install {cli}"
 msgstr "{cli} installieren"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:482
-#: libs/shell-ui/src/app/SettingsModal.tsx:532
+#: libs/shell-ui/src/app/SettingsModal.tsx:488
+#: libs/shell-ui/src/app/SettingsModal.tsx:538
 msgid "Interface font"
 msgstr "Oberflächenschrift"
 
@@ -1475,7 +1475,7 @@ msgstr "Bezeichnung (optional)"
 msgid "Labels"
 msgstr "Labels"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:434
+#: libs/shell-ui/src/app/SettingsModal.tsx:440
 msgid "Language"
 msgstr "Sprache"
 
@@ -1498,7 +1498,7 @@ msgstr "Am längsten nicht aktualisiert"
 msgid "Leave a comment"
 msgstr "Kommentar schreiben"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:477
+#: libs/shell-ui/src/app/SettingsModal.tsx:483
 msgid "Leave empty to use the system $SHELL."
 msgstr "Leer lassen, um die System-$SHELL zu nutzen."
 
@@ -1507,7 +1507,7 @@ msgstr "Leer lassen, um die System-$SHELL zu nutzen."
 msgid "Legend"
 msgstr "Legende"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:619
+#: libs/shell-ui/src/app/SettingsModal.tsx:625
 msgid "Let other programs start commands in new sessions"
 msgstr "Anderen Programmen erlauben, Befehle in neuen Sitzungen zu starten"
 
@@ -1515,11 +1515,11 @@ msgstr "Anderen Programmen erlauben, Befehle in neuen Sitzungen zu starten"
 msgid "Light"
 msgstr "Hell"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:414
+#: libs/shell-ui/src/app/SettingsModal.tsx:420
 msgid "Light theme"
 msgstr "Helles Theme"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:282
+#: libs/shell-ui/src/app/SettingsModal.tsx:288
 msgid "Line height"
 msgstr "Zeilenabstand"
 
@@ -1580,11 +1580,11 @@ msgstr "Lokal"
 msgid "Local shell"
 msgstr "Lokale Shell"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:773
+#: libs/shell-ui/src/app/SettingsModal.tsx:779
 msgid "Log level"
 msgstr "Log-Level"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1121
+#: libs/shell-ui/src/app/SettingsModal.tsx:1127
 msgid "Logo"
 msgstr "Logo"
 
@@ -1606,7 +1606,7 @@ msgstr "Hauptfenster"
 msgid "Map"
 msgstr "Karte"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:729
+#: libs/shell-ui/src/app/SettingsModal.tsx:735
 msgid "Map executable names or plugin ids to a Lucide icon (e.g., Bot, SquareTerminal) or an SVG tag."
 msgstr "Ordne Programmnamen oder Plugin-IDs einem Lucide-Icon (z. B. Bot, SquareTerminal) oder einem SVG-Tag zu."
 
@@ -1725,7 +1725,7 @@ msgstr "Neuer Name für {name}"
 msgid "New session"
 msgstr "Neue Session"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:632
+#: libs/shell-ui/src/app/SettingsModal.tsx:638
 msgid "New session button"
 msgstr "Schaltfläche „Neue Sitzung“"
 
@@ -1810,7 +1810,7 @@ msgstr "Gerade ist kein Gerät verbunden — gekoppelte Geräte stehen unter „
 msgid "No epic"
 msgstr "Kein Epic"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1276
+#: libs/shell-ui/src/app/SettingsModal.tsx:1282
 msgid "No icons configured — every session shows the default terminal icon."
 msgstr "Keine Icons konfiguriert — jede Session zeigt das Standard-Terminal-Icon."
 
@@ -1860,11 +1860,11 @@ msgstr "Kein Server verbunden — unter „Hosts“ unten einen verbinden"
 #~ msgid "No session carries a {0} issue."
 #~ msgstr "Keine Session hat ein {0}-Issue."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3872
+#: libs/shell-ui/src/app/ShellApp.tsx:3874
 msgid "No session selected"
 msgstr "Keine Sitzung ausgewählt"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3872
+#: libs/shell-ui/src/app/ShellApp.tsx:3874
 msgid "No sessions"
 msgstr "Keine Sitzungen"
 
@@ -1919,7 +1919,7 @@ msgstr "keine Workspaces"
 msgid "Nobody"
 msgstr "Niemand"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:337
+#: libs/shell-ui/src/app/SettingsModal.tsx:343
 msgid "Not a valid config.yaml — expected a YAML mapping."
 msgstr "Keine gültige config.yaml — YAML-Mapping erwartet."
 
@@ -1985,8 +1985,8 @@ msgstr "Nummer"
 msgid "off"
 msgstr "aus"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:574
-#: libs/shell-ui/src/app/SettingsModal.tsx:695
+#: libs/shell-ui/src/app/SettingsModal.tsx:580
+#: libs/shell-ui/src/app/SettingsModal.tsx:701
 msgid "Off"
 msgstr "Aus"
 
@@ -2014,7 +2014,7 @@ msgstr "Im selben WLAN findet die axn-term-App diesen Desktop von selbst. Übera
 msgid "On this Wi-Fi"
 msgstr "In diesem WLAN"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:694
+#: libs/shell-ui/src/app/SettingsModal.tsx:700
 msgid "Only from the focused terminal"
 msgstr "Nur aus dem fokussierten Terminal"
 
@@ -2043,7 +2043,7 @@ msgstr "Öffnen"
 msgid "Open {title}"
 msgstr "{title} öffnen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3873
+#: libs/shell-ui/src/app/ShellApp.tsx:3875
 msgid "Open a new session with + in the session list, or pick one."
 msgstr "Öffne eine neue Sitzung mit + in der Sitzungsliste oder wähle eine aus."
 
@@ -2098,7 +2098,7 @@ msgstr "In Workspace öffnen"
 msgid "Open link"
 msgstr "Link öffnen"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:796
+#: libs/shell-ui/src/app/SettingsModal.tsx:802
 msgid "Open log folder…"
 msgstr "Log-Ordner öffnen…"
 
@@ -2107,8 +2107,8 @@ msgid "Open preview in a tab"
 msgstr "Vorschau in einem Tab öffnen"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:116
-#: libs/shell-ui/src/app/ShellApp.tsx:811
-#: libs/shell-ui/src/app/ShellApp.tsx:3901
+#: libs/shell-ui/src/app/ShellApp.tsx:812
+#: libs/shell-ui/src/app/ShellApp.tsx:3903
 msgid "Open Remote"
 msgstr "Remote öffnen"
 
@@ -2153,7 +2153,7 @@ msgstr "Sonstiges"
 msgid "Other apps"
 msgstr "Andere Apps"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:558
+#: libs/shell-ui/src/app/SettingsModal.tsx:564
 msgid "Overall UI scale in percent — panel, tabs, banners, menus. The terminal uses its own font size."
 msgstr "Gesamte UI-Skalierung in Prozent — Panel, Tabs, Banner, Menüs. Das Terminal nutzt seine eigene Schriftgröße."
 
@@ -2169,11 +2169,11 @@ msgstr "Kopplungscode — zum Vergrößern klicken"
 msgid "Pairing code for the axn-term app — click to enlarge"
 msgstr "Kopplungscode für die axn-term-App — zum Vergrößern klicken"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1043
+#: libs/shell-ui/src/app/SettingsModal.tsx:1049
 msgid "Panel accordion"
 msgstr "Panel-Akkordeon"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:525
+#: libs/shell-ui/src/app/SettingsModal.tsx:531
 msgid "Panel font"
 msgstr "Panel-Schrift"
 
@@ -2194,7 +2194,7 @@ msgstr "Viewport pausieren"
 msgid "Permission denied running agent command \"{command}\". Make it executable, or fix the acpAgents command in Settings → plugins."
 msgstr "Keine Berechtigung, den Agent-Befehl \"{command}\" auszuführen. Mache ihn ausführbar oder korrigiere den acpAgents-Befehl unter Einstellungen → Plugins."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:989
+#: libs/shell-ui/src/app/SettingsModal.tsx:995
 msgid "permissions:"
 msgstr "Berechtigungen:"
 
@@ -2211,11 +2211,11 @@ msgid "pid"
 msgstr "pid"
 
 #. placeholder {0}: ed.plugin
-#: libs/shell-ui/src/app/ShellApp.tsx:3383
+#: libs/shell-ui/src/app/ShellApp.tsx:3384
 msgid "Plugin '{0}' does not render this tab"
 msgstr "Plugin '{0}' rendert diesen Tab nicht"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:120
+#: libs/shell-ui/src/app/SettingsModal.tsx:126
 msgid "Plugins"
 msgstr "Plugins"
 
@@ -2247,7 +2247,7 @@ msgid "Priority"
 msgstr "Priorität"
 
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:175
-#: libs/shell-ui/src/app/SettingsModal.tsx:1285
+#: libs/shell-ui/src/app/SettingsModal.tsx:1291
 msgid "Process"
 msgstr "Prozess"
 
@@ -2257,7 +2257,7 @@ msgstr "Prozess"
 msgid "Processes {0} · docker {1}"
 msgstr "Prozesse {0} · Docker {1}"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:698
+#: libs/shell-ui/src/app/SettingsModal.tsx:704
 msgid "Programs such as Claude Code copy text with OSC 52. Writes from a terminal you are not in are ignored, so output you only view cannot replace your clipboard."
 msgstr "Programme wie Claude Code kopieren Text per OSC 52. Schreibzugriffe aus einem Terminal, in dem du gerade nicht bist, werden ignoriert, damit Ausgaben, die du nur ansiehst, deine Zwischenablage nicht ersetzen können."
 
@@ -2309,11 +2309,11 @@ msgstr "Pull Requests"
 msgid "Pull requests by repository"
 msgstr "Pull Requests nach Repository"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1046
+#: libs/shell-ui/src/app/SettingsModal.tsx:1052
 msgid "Rail icon only"
 msgstr "Nur Leistensymbol"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1046
+#: libs/shell-ui/src/app/SettingsModal.tsx:1052
 msgid "Rail item"
 msgstr "Leisteneintrag"
 
@@ -2410,7 +2410,7 @@ msgstr "Remote — dieses Gerät ist der Host"
 msgid "Remote — viewing"
 msgstr "Remote — Ansicht"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:809
+#: libs/shell-ui/src/app/SettingsModal.tsx:815
 msgid "Remote access"
 msgstr "Remote-Zugriff"
 
@@ -2433,7 +2433,7 @@ msgstr "Remote-Einrichtung"
 msgid "Remove"
 msgstr "Entfernen"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1269
+#: libs/shell-ui/src/app/SettingsModal.tsx:1275
 msgid "Remove icon"
 msgstr "Icon entfernen"
 
@@ -2461,7 +2461,7 @@ msgstr "Workspace umbenennen…"
 msgid "Rename…"
 msgstr "Umbenennen…"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:605
+#: libs/shell-ui/src/app/SettingsModal.tsx:611
 msgid "Render session summaries (set via axn-session-summary)"
 msgstr "Session-Zusammenfassungen anzeigen (via axn-session-summary)"
 
@@ -2473,7 +2473,7 @@ msgstr "Repository"
 
 #. placeholder {0}: dep.id
 #. placeholder {1}: dep.version ? ` ${dep.version}` : ''
-#: libs/shell-ui/src/app/SettingsModal.tsx:981
+#: libs/shell-ui/src/app/SettingsModal.tsx:987
 msgid "requires {0}{1}"
 msgstr "benötigt {0}{1}"
 
@@ -2531,7 +2531,7 @@ msgid "Retry"
 msgstr "Erneut versuchen"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:107
-#: libs/shell-ui/src/app/ShellApp.tsx:3892
+#: libs/shell-ui/src/app/ShellApp.tsx:3894
 msgid "Retry now"
 msgstr "Jetzt erneut versuchen"
 
@@ -2596,7 +2596,7 @@ msgstr "Laufende Docker-Compose-Stacks, die nicht aus dem Ordner einer Session g
 msgid "Sandbox container"
 msgstr "Sandbox-Container"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:995
+#: libs/shell-ui/src/app/SettingsModal.tsx:1001
 msgid "sandboxed — no permissions (no shell, files or terminal access)"
 msgstr "sandboxed — keine Berechtigungen (kein Shell-, Datei- oder Terminalzugriff)"
 
@@ -2604,12 +2604,12 @@ msgstr "sandboxed — keine Berechtigungen (kein Shell-, Datei- oder Terminalzug
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:358
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:359
 #: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:75
-#: libs/shell-ui/src/app/SettingsModal.tsx:1331
+#: libs/shell-ui/src/app/SettingsModal.tsx:1337
 #: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:76
 msgid "Save"
 msgstr "Speichern"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:579
+#: libs/shell-ui/src/app/SettingsModal.tsx:585
 msgid "Save edited files automatically. Unsaved text is always kept while you switch views."
 msgstr "Bearbeitete Dateien automatisch speichern. Ungespeicherter Text bleibt beim Wechsel der Ansicht immer erhalten."
 
@@ -2695,7 +2695,7 @@ msgstr "Session"
 msgid "Session actions"
 msgstr "Session-Aktionen"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:708
+#: libs/shell-ui/src/app/SettingsModal.tsx:714
 msgid "Session icons"
 msgstr "Session-Icons"
 
@@ -2706,11 +2706,11 @@ msgstr "Session-Icons"
 #~ msgid "Session name on the hub (optional)"
 #~ msgstr "Sitzungsname auf dem Hub (optional)"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:965
+#: libs/shell-ui/src/app/SettingsModal.tsx:971
 msgid "session plugin"
 msgstr "Session-Plugin"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:869
+#: libs/shell-ui/src/app/SettingsModal.tsx:875
 msgid "Session plugins"
 msgstr "Session-Plugins"
 
@@ -2764,8 +2764,8 @@ msgstr "Trage Jira-URL, Konto-E-Mail, Projektschlüssel und ein API-Token im Abs
 msgid "Set up remote…"
 msgstr "Remote einrichten…"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:150
-#: libs/shell-ui/src/app/ShellApp.tsx:3572
+#: libs/shell-ui/src/app/SettingsModal.tsx:156
+#: libs/shell-ui/src/app/ShellApp.tsx:3574
 msgid "Settings"
 msgstr "Einstellungen"
 
@@ -2782,7 +2782,7 @@ msgstr "Geteilt mit {names} — der kleinste Bildschirm bestimmt die Größe"
 msgid "Shell"
 msgstr "Shell"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:498
+#: libs/shell-ui/src/app/SettingsModal.tsx:504
 msgid "Shell font"
 msgstr "Shell-Schrift"
 
@@ -2834,11 +2834,11 @@ msgstr "Nur Sessions anzeigen, die auf dich warten"
 msgid "Show scenarios from linked worktrees"
 msgstr "Szenarien aus verknüpften Worktrees anzeigen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3265
+#: libs/shell-ui/src/app/ShellApp.tsx:3266
 msgid "Show sessions"
 msgstr "Sessions einblenden"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1038
+#: libs/shell-ui/src/app/SettingsModal.tsx:1044
 msgid "Show this plugin's status as an accordion in the session panel, or keep only its rail icon."
 msgstr "Den Status dieses Plugins als Akkordeon im Sitzungsbereich zeigen oder nur sein Leistensymbol behalten."
 
@@ -2898,7 +2898,7 @@ msgid "Start hosting"
 msgstr "Hosting starten"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1040
-#: libs/shell-ui/src/app/SettingsModal.tsx:832
+#: libs/shell-ui/src/app/SettingsModal.tsx:838
 msgid "Start hosting automatically"
 msgstr "Hosting automatisch starten"
 
@@ -2927,7 +2927,7 @@ msgstr "Status geändert"
 msgid "Status"
 msgstr "Status"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1035
+#: libs/shell-ui/src/app/SettingsModal.tsx:1041
 msgid "Status display"
 msgstr "Statusanzeige"
 
@@ -2943,15 +2943,15 @@ msgstr "Veröffentlichung stoppen"
 msgid "Stop the whole stack"
 msgstr "Gesamten Stack stoppen"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:765
+#: libs/shell-ui/src/app/SettingsModal.tsx:771
 msgid "Stored in ~/.axn-term/config.yaml"
 msgstr "Gespeichert in ~/.axn-term/config.yaml"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1073
+#: libs/shell-ui/src/app/SettingsModal.tsx:1079
 msgid "Stored in ~/.axn-term/plugins.yaml"
 msgstr "Gespeichert in ~/.axn-term/plugins.yaml"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:766
+#: libs/shell-ui/src/app/SettingsModal.tsx:772
 msgid "Stored in browser localStorage"
 msgstr "Im localStorage des Browsers gespeichert"
 
@@ -2966,12 +2966,12 @@ msgid "Switch to {0}"
 msgstr "Zu {0} wechseln"
 
 #: libs/shell-ui/src/app/PanelStatusSection.tsx:257
-#: libs/shell-ui/src/app/SettingsModal.tsx:443
+#: libs/shell-ui/src/app/SettingsModal.tsx:449
 msgid "System"
 msgstr "System"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:488
-#: libs/shell-ui/src/app/SettingsModal.tsx:489
+#: libs/shell-ui/src/app/SettingsModal.tsx:494
+#: libs/shell-ui/src/app/SettingsModal.tsx:495
 msgid "System font"
 msgstr "Systemschrift"
 
@@ -3030,11 +3030,11 @@ msgstr "Tags in diesem Fenster – neu anlegen über Taggen… auf einer Sitzung
 #~ msgid "Terminal font family and size in px. Empty uses the built-in monospace stack at 14px."
 #~ msgstr "Terminal-Schriftfamilie und -größe in px. Leer nutzt den eingebauten Monospace-Stack mit 14px."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:520
+#: libs/shell-ui/src/app/SettingsModal.tsx:526
 msgid "Terminal font family, size in px, and line height. Empty uses the built-in monospace stack at 14px."
 msgstr "Terminal-Schriftart, -größe in px und Zeilenabstand. Leer verwendet den eingebauten Monospace-Stack mit 14px."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:657
+#: libs/shell-ui/src/app/SettingsModal.tsx:663
 msgid "Terminal renderer"
 msgstr "Terminal-Renderer"
 
@@ -3047,7 +3047,7 @@ msgstr "Das Kommandozeilenwerkzeug wurde auf diesem Rechner nicht gefunden. Von 
 msgid "The default folder of “{0}” does not exist:"
 msgstr "Der Standardordner von „{0}“ existiert nicht:"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:872
+#: libs/shell-ui/src/app/ShellApp.tsx:873
 msgid "the remote"
 msgstr "Remote"
 
@@ -3063,7 +3063,7 @@ msgstr "den Remote-Host"
 msgid "The saved server is not answering — connect again"
 msgstr "Der gespeicherte Server antwortet nicht — erneut verbinden"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:848
+#: libs/shell-ui/src/app/ShellApp.tsx:849
 msgid "The server is reachable, but the remote channel failed."
 msgstr "Der Server ist erreichbar, aber der Remote-Kanal ist fehlgeschlagen."
 
@@ -3079,7 +3079,7 @@ msgstr "Die Sitzung macht dort weiter, wo sie aufgehört hat — kein Neustart n
 msgid "The stored credential was rejected — sign in again or pair the host once more."
 msgstr "Die gespeicherte Anmeldung wurde abgelehnt — melde dich erneut an oder kopple den Host noch einmal."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:391
+#: libs/shell-ui/src/app/SettingsModal.tsx:397
 msgid "Theme"
 msgstr "Theme"
 
@@ -3111,7 +3111,7 @@ msgstr "Dieses Gerät"
 msgid "this device is {0} · tokens renew automatically"
 msgstr "dieses Gerät ist {0} · Tokens werden automatisch erneuert"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2428
+#: libs/shell-ui/src/app/ShellApp.tsx:2429
 msgid "This ends the terminal on that device, not only the view here. Anything still running there is stopped."
 msgstr "Damit wird das Terminal auf diesem Gerät beendet, nicht nur die Ansicht hier. Alles, was dort noch läuft, wird gestoppt."
 
@@ -3123,7 +3123,7 @@ msgstr "Diese Liste ist leer — nichts passt zu den aktuellen Filtern."
 msgid "This machine is the host"
 msgstr "Dieser Rechner ist der Host"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1068
+#: libs/shell-ui/src/app/SettingsModal.tsx:1074
 msgid "This plugin declares no settings."
 msgstr "Dieses Plugin deklariert keine Einstellungen."
 
@@ -3200,7 +3200,7 @@ msgstr "Tag eingeben …"
 msgid "Type into session"
 msgstr "In Session eingeben"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:548
+#: libs/shell-ui/src/app/SettingsModal.tsx:554
 msgid "UI zoom"
 msgstr "UI-Zoom"
 
@@ -3218,7 +3218,7 @@ msgstr "Zuweisung aufheben"
 msgid "Unassigned"
 msgstr "Nicht zugewiesen"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:982
+#: libs/shell-ui/src/app/SettingsModal.tsx:988
 msgid "unmet, plugin disabled"
 msgstr "nicht erfüllt, Plugin deaktiviert"
 
@@ -3245,7 +3245,7 @@ msgstr "Aktualisierung"
 msgid "Updated"
 msgstr "Aktualisiert"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:470
+#: libs/shell-ui/src/app/SettingsModal.tsx:476
 msgid "Use system default"
 msgstr "Systemstandard verwenden"
 
@@ -3284,19 +3284,19 @@ msgstr "Betrachter{0}"
 msgid "Weight"
 msgstr "Gewichtung"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:576
+#: libs/shell-ui/src/app/SettingsModal.tsx:582
 msgid "When focus leaves the editor"
 msgstr "Wenn der Fokus den Editor verlässt"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:838
+#: libs/shell-ui/src/app/SettingsModal.tsx:844
 msgid "When hosting was on, restarting the app brings the local share server back up and resumes publishing — pairings survive."
 msgstr "War Hosting aktiv, startet die App den lokalen Freigabeserver neu und setzt die Veröffentlichung fort — Kopplungen bleiben erhalten."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:648
+#: libs/shell-ui/src/app/SettingsModal.tsx:654
 msgid "Where the \"+\" for a new session appears: a ghost row at the end of each workspace's session list, the workspace header, or both."
 msgstr "Wo das \"+\" für eine neue Sitzung erscheint: als Platzhalterzeile am Ende der Sitzungsliste jedes Arbeitsbereichs, in der Kopfzeile des Arbeitsbereichs oder beides."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:1037
+#: libs/shell-ui/src/app/SettingsModal.tsx:1043
 msgid "Where this plugin's status meters appear. Auto uses the rail on touch devices and the session panel otherwise."
 msgstr "Wo die Statusanzeigen dieses Plugins erscheinen. „Auto“ nutzt auf Touch-Geräten die Leiste, sonst das Sitzungspanel."
 
@@ -3314,7 +3314,7 @@ msgstr "Welche Pull Requests darstellen"
 msgid "Window {0}"
 msgstr "Fenster {0}"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:645
+#: libs/shell-ui/src/app/SettingsModal.tsx:651
 msgid "Workspace header"
 msgstr "Kopfzeile des Arbeitsbereichs"
 

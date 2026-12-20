@@ -164,6 +164,7 @@ import { ghostButtonClass } from './chromeStyles';
 import { MobileKeyBar } from './MobileKeyBar';
 import { LONG_PRESS_MS } from '../useContextMenuTrigger';
 import { useCoarsePointer, useVisualViewportSize } from '../useMediaQuery';
+import { ThemeEffect } from './ThemeEffect';
 import { resolveStatusDisplay, type StatusDisplay } from './panelStatus';
 
 const SMALL_SCREEN_QUERY = '(max-width: 639px)';
@@ -3433,7 +3434,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     <ShellServicesProvider services={mergedServices} fileReader={fileReader}>
     <MemoryStatsProvider active={enabledPlugins.some((p) => p.needsMemoryStats)}>
     <div
-      className="relative flex h-screen w-full overflow-hidden bg-[var(--chrome)]"
+      className="relative flex h-screen w-full overflow-hidden chrome-surface"
       style={{
         // On touch devices track the visual viewport so the on-screen
         // keyboard shrinks/translates the app instead of covering it
@@ -3451,6 +3452,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         ['--panel-toggle-w' as string]: isMac ? '2rem' : '0px',
       }}
     >
+      <ThemeEffect />
       {/* Headless status sources: plugins whose meters show in the session
           panel's status stack publish them from here — mounted for as
           long as the plugin is enabled, also while the panel is hidden. */}
@@ -3493,7 +3495,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
           can follow what is actually shown. */}
       <div
         ref={setRailEl}
-        className="flex w-[var(--rail-w)] shrink-0 flex-col items-center gap-1 bg-[var(--chrome)] pb-2.5"
+        className="flex w-[var(--rail-w)] shrink-0 flex-col items-center gap-1 chrome-surface pb-2.5"
         style={{
           zoom: uiScale === 1 ? undefined : uiScale,
           paddingTop: `calc(var(--titlebar-h) / ${uiScale} + 4px)`,
@@ -3658,7 +3660,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         data-sidebar={sidebarOpen ? 'open' : 'closed'}
         data-tauri-drag-region
       >
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[var(--bg)] sm:rounded-[var(--radius-lg)] sm:shadow-[0_0_0_1px_var(--hairline)]">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden content-surface sm:rounded-[var(--radius-lg)] sm:shadow-[0_0_0_1px_var(--hairline)]">
         {stateNotice && (
           <Banner level="warning" message={stateNotice} onDismiss={dismissStateNotice} />
         )}
