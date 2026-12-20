@@ -326,7 +326,7 @@ export function drawPlow(
     const hp = (heapH / PLOW_SCALE) * (1 + 0.05 * Math.sin(plow.t * 7));
     const wp = Math.min(34, hp * 1.8);
     const gy = TRUCK_FLOOR;
-    const bx = 10; // where the heap meets the board's face
+    const bx = 22; // where the heap meets the board's face — mid-moldboard
     ctx.save();
     ctx.fillStyle = snow;
     ctx.beginPath();
@@ -354,6 +354,19 @@ export function drawPlow(
     }
     ctx.restore();
   }
+
+  // Flurry inside the moldboard's scoop — flakes tumbling in the curve.
+  ctx.save();
+  ctx.fillStyle = snow;
+  for (let f = 0; f < 5; f++) {
+    const a = plow.t * 4.2 + (f * Math.PI * 2) / 5;
+    const wob = 1 + 0.25 * Math.sin(plow.t * 3 + f * 2.1);
+    ctx.globalAlpha = 0.65 + 0.3 * Math.sin(a * 2);
+    ctx.beginPath();
+    ctx.arc(16 + Math.cos(a) * 9 * wob, 66 + Math.sin(a) * 7 * wob, 0.7 + (f % 3) * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 
   ctx.restore();
 }
