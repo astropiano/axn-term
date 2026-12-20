@@ -80,6 +80,7 @@ function PlowTruck() {
 }
 
 export const Truck: StoryObj<typeof meta> = {
+  args: { caption: '', effect: snow },
   render: () => <PlowTruck />,
 };
 
