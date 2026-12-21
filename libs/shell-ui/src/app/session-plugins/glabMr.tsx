@@ -1764,27 +1764,19 @@ function MrActions({ mr, env }: { mr: MrRef; env: MrRowEnv }) {
 
 /**
  * The docker-style status dot in front of an MR/PR row — `mrStatusTone`
- * coloured. With a `todo` count it grows into the map's numbered dot: the
- * number counts the things to do on it (threads, pipeline, conflicts).
+ * coloured, the same size on every row so the column lines up. Like the
+ * map's dot it carries the `todo` count (threads, pipeline, conflicts) when
+ * there is something to do, and stays empty otherwise.
  */
 export function MrStatusDot({ facts, todo = 0 }: { facts: MrStatusFacts; todo?: number }) {
   const { tone, reasons } = mrStatusTone(facts);
-  if (todo <= 0) {
-    return (
-      <span
-        className="mt-1 h-2 w-2 shrink-0 rounded-full"
-        style={{ background: NAMED_CHIP_COLORS[tone] }}
-        data-tip={reasons.join(' · ')}
-      />
-    );
-  }
   return (
     <span
       className="mt-px flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold leading-none text-white"
       style={{ background: NAMED_CHIP_COLORS[tone], textShadow: '0 0 2px rgb(0 0 0 / 0.7), 0 0 1px rgb(0 0 0 / 0.7)' }}
       data-tip={reasons.join(' · ')}
     >
-      {todo > 9 ? '9+' : todo}
+      {todo > 0 ? (todo > 9 ? '9+' : todo) : null}
     </span>
   );
 }
