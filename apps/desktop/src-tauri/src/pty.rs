@@ -800,7 +800,7 @@ pub(crate) fn create_session(
     // A sandboxed session wraps the login shell in `sudo -u`/`docker exec`;
     // portable-pty's default-prog login trick can't survive the rewrite, so
     // sandbox::login_shell builds `shell -l` itself.
-    let policy = sandbox::policy();
+    let policy = sandbox::policy()?;
     let mut cmd = match sandbox::login_shell(
         &policy,
         &shell,
@@ -891,7 +891,7 @@ pub(crate) fn create_subshell(
     let sandbox_container = sandbox_container.or(parent_container);
 
     let shell = resolve_shell(shell);
-    let policy = sandbox::policy();
+    let policy = sandbox::policy()?;
     let mut cmd = match command.filter(|c| !c.trim().is_empty()) {
         Some(command) => {
             #[cfg(unix)]

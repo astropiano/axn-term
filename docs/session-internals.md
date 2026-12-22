@@ -332,8 +332,13 @@ same event; 10 s countdown + Enter default to it). `closeNow` kills PTYs
 after the save; exit handlers ignore exits while `closingRef` is set.
 
 No child outlives the process: `RunEvent::Exit`, the watchdogs and remote
-`/close` all call `pty::kill_all_sessions` (SIGHUP, SIGKILL after
-`CLOSE_GRACE`) — `std::process::exit` skips destructors and `destroy()`
-never releases PTY leases. `RunEvent::Exit` also `stop_vite`s the
-axn-term-hmr dev server. On a hard crash the kernel closing PTY master fds
-SIGHUPs each session's foreground group — the OS-level guarantee.
+`/close` all call `shutdown_children` (`lib.rs`) — `std::process::exit`
+skips destructors and `destroy()` never releases PTY leases. It stops the
+"Share this device" host sidecar, kills every ACP agent process
+(`acp::kill_all`), `stop_vite`s the axn-term-hmr dev server and runs
+`pty::kill_all_sessions` (SIGHUP, SIGKILL after `CLOSE_GRACE`). A new exit
+path must call it too. On a hard crash or SIGKILL the kernel closing PTY
+master fds SIGHUPs each session's foreground group, and on Linux the host
+sidecar is spawned with `PR_SET_PDEATHSIG` so it is killed with the app
+(macOS/Windows have no equivalent here — a crashed app can leave the
+sidecar running there).

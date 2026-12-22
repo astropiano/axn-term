@@ -401,7 +401,7 @@ pub fn run() {
                     let _ = handle.emit("os-shutdown", ());
                     std::thread::sleep(Duration::from_secs(15));
                     log::warn!("shutdown watchdog: frontend never closed — exiting");
-                    pty::kill_all_sessions(&handle.state::<AppState>());
+                    shutdown_children(&handle);
                     std::process::exit(0);
                 });
             }
@@ -534,25 +534,35 @@ pub fn run() {
                     std::thread::spawn(move || {
                         std::thread::sleep(Duration::from_secs(15));
                         log::warn!("exit watchdog: windows never closed — exiting");
-                        pty::kill_all_sessions(&app.state::<AppState>());
+                        shutdown_children(&app);
                         std::process::exit(code);
                     });
                 } else {
                     log::info!("last window closed — exiting");
                 }
             }
-            // The event loop is done — the process exits next. No PTY or
-            // spawned helper (the axn-term-hmr vite server) may outlive it:
-            // a webview destroyed without React teardown never released its
-            // sessions, and process::exit skips every destructor.
+            // The event loop is done — the process exits next.
             if let tauri::RunEvent::Exit = event {
-                pty::kill_all_sessions(&app_handle.state::<AppState>());
-                if let Some(state) = app_handle.try_state::<devhmr::DevHmrState>() {
-                    devhmr::stop_vite(&state);
-                }
-                // The host sidecar must not outlive the app either — an
-                // orphaned process would keep serving /ws and /pair.
-                host::host_stop(app_handle.state::<AppState>());
+                shutdown_children(app_handle);
             }
         });
+}
+
+/// End every child process the app started. The one teardown every exit
+/// path runs — `RunEvent::Exit`, the SIGTERM/SIGHUP and quit watchdogs,
+/// remote `/close` — because `std::process::exit` skips every destructor
+/// and nothing here dies with the app on its own: a webview destroyed
+/// without React teardown never released its sessions, and the host
+/// sidecar and the vite server each lead their own session (`setsid`).
+/// Safe to call more than once.
+pub(crate) fn shutdown_children(app: &tauri::AppHandle) {
+    let state = app.state::<AppState>();
+    // First, and quick: an orphaned sidecar would keep serving /ws and
+    // /pair on every interface. The PTY pass below can take `CLOSE_GRACE`.
+    host::stop(&state.host);
+    acp::kill_all();
+    if let Some(dev) = app.try_state::<devhmr::DevHmrState>() {
+        devhmr::stop_vite(&dev);
+    }
+    pty::kill_all_sessions(&state);
 }

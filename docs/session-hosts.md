@@ -125,6 +125,15 @@ both rewrite the spawned command, the PTY/fs layers never know):
   paths stay valid. PTY env crosses as `-e` pairs (a docker exec'd process
   never sees the client's env). Live cwd/foreground-process probes degrade:
   the registered pid is the docker client.
+- `AXN_SANDBOX_MODE=off` (or unset) — no sandbox. On desktop `none`,
+  `false` and `no` mean the same (what a YAML writer may turn a bare `off`
+  into), and the policy fails closed: any other mode value (a typo such as
+  `contaner`) or a `sandbox:` entry the config reader cannot interpret
+  fails every session spawn with the reason shown in the terminal, instead
+  of starting an unconfined shell. `sandbox:` may be an indented mapping or
+  one line (`sandbox: {mode: container, container: sbx}`); non-empty
+  `AXN_SANDBOX_*` env vars win over config.yaml. Each sandboxed spawn logs
+  its effective mode and target.
 - `AXN_SANDBOX_ROOTS=a:b` — extra fs/exec path roots; the broker rejects
   resolved paths outside roots (default: session cwd + state dir) because
   fs-* ops bypass the kernel boundary (they run in the host process).

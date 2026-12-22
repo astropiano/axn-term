@@ -601,7 +601,7 @@ pub(crate) fn handle_remote_control_request(
                 for w in windows.values() {
                     let _ = w.destroy();
                 }
-                crate::pty::kill_all_sessions(&app.state::<crate::AppState>());
+                crate::shutdown_children(&app);
                 std::process::exit(0);
             });
             Response::from_string("ok")
