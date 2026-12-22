@@ -15,7 +15,7 @@ socket, a Vite dev server). Do not expose it. Production uses
 | Docker API | `docker-socket-proxy` (pinned by digest) in front of the socket; only containers + volumes, `DOCKER_HOST=tcp://docker-proxy:2375` |
 | Session hosts | Own `axn-term-sessions` network (egress allowed) shared only with the gateway — one network for all users unless `SESSION_HOST_NETWORK_MODE=per-user`; non-root (`PUID:PGID`) by default, `no-new-privileges`, all capabilities dropped (`SESSION_HOST_HARDENING`); stopped after 24 h without a connection |
 | Audit | Gateway audit trail as JSON lines on stdout; Keycloak login + admin events enabled in the realm template |
-| Edge | Caddy as UID `AXN_RUN_UID`, automatic HTTPS, static web build, Keycloak admin console limited to `AXN_ADMIN_CIDRS` |
+| Edge | Caddy as UID `AXN_RUN_UID`, automatic HTTPS, static web build, Keycloak admin console limited to `AXN_ADMIN_CIDRS`; the gateway takes the client address from Caddy's `X-Forwarded-For` only (`ForwardedHeaders__KnownProxies` = Caddy's fixed edge IP) |
 
 Networks:
 
@@ -69,7 +69,8 @@ and set:
 | `DOCKER_SOCK` | Engine API socket for the proxy (rootless podman/docker recommended) |
 
 Optional: `AXN_ADMIN_CIDRS`, `AXN_IMAGE_TAG`, `AXN_EDGE_SUBNET` +
-`AXN_GATEWAY_EDGE_IP` (change together if the subnet collides),
+`AXN_GATEWAY_EDGE_IP` + `AXN_CADDY_EDGE_IP` (change together if the subnet
+collides),
 `DATA_MOUNT`, `SESSION_HOST_*` limits, `SESSION_HOST_NETWORK_MODE` +
 `AXN_DOCKER_PROXY_NETWORKS` (default `shared` / `0`, see above),
 `SESSION_HOST_GATEWAY_CONTAINER`, `SESSION_HOST_HARDENING` (default `1`),
@@ -119,7 +120,18 @@ Caddy obtains and renews certificates automatically for `AXN_HOSTNAME`
 (HTTP-01 on port 80 / TLS-ALPN on 443). Certificates live in
 `AXN_CADDY_DATA` — keep it across upgrades to avoid rate limits. Behind
 another TLS terminator, replace the site address in `deploy/Caddyfile`
-with `http://` and configure that proxy to send `X-Forwarded-*`.
+with `http://` and configure that proxy to send `X-Forwarded-*`. Caddy
+then has to trust that proxy (`trusted_proxies` in the Caddyfile's global
+`servers` block), or it replaces the client address with the proxy's; the
+gateway keeps trusting Caddy alone.
+
+The gateway believes forwarded headers from one peer only: Caddy, at the
+fixed address `AXN_CADDY_EDGE_IP` (default `172.31.250.11`), passed to it
+as `ForwardedHeaders__KnownProxies`. That address is what the per-client
+rate limit on `/remote` and the `ip` field of the audit trail are built
+on; Caddy overwrites whatever `X-Forwarded-For` a client sends. Session
+hosts are on other networks, are not listed, and cannot reach the
+gateway's port in the first place.
 
 ## Upgrade
 

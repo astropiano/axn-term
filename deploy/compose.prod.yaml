@@ -24,7 +24,7 @@ name: axn-term
 #   - Caddy serves the prebuilt web frontend; no node dev server.
 #
 # Networks:
-#   edge      caddy, keycloak, gateway (fixed IP)  — public-facing tier
+#   edge      caddy + gateway (fixed IPs), keycloak — public-facing tier
 #   kc-db     keycloak, postgres                   — internal
 #   docker    gateway, docker-proxy                — internal
 #   sessions  gateway, session hosts               — egress allowed
@@ -192,6 +192,14 @@ services:
       # Bind to the edge address only: reachable by Caddy, not from the
       # sessions network the gateway shares with user shells.
       ASPNETCORE_URLS: http://${AXN_GATEWAY_EDGE_IP:-172.31.250.10}:8080
+      # Caddy is the only peer whose X-Forwarded-For/Proto/Host/Prefix the
+      # gateway believes (GatewayHardening.ConfigureForwardedHeaders): one
+      # fixed address, not a network. Without it every client appears as
+      # Caddy — one shared rate-limit bucket for all of /remote, and
+      # Caddy's address as the `ip` of every audit event. Session hosts
+      # (sessions and per-user networks) and the other edge containers are
+      # not trusted, and none of them can reach this port anyway.
+      ForwardedHeaders__KnownProxies: ${AXN_CADDY_EDGE_IP:-172.31.250.11}
       DOCKER_HOST: tcp://docker-proxy:2375
       Authentication__Authority: http://keycloak:8080/auth/realms/axn-term
       Authentication__ValidIssuer: https://${AXN_HOSTNAME:?set AXN_HOSTNAME}/auth/realms/axn-term
@@ -316,7 +324,11 @@ services:
       - ${AXN_WEB_DIST:?set AXN_WEB_DIST (built web frontend)}:/srv/web:ro
       # Must exist and be owned by AXN_RUN_UID (docs/deployment.md).
       - ${AXN_CADDY_DATA:?set AXN_CADDY_DATA}:/data
-    networks: [edge]
+    # Fixed address: the gateway trusts forwarded headers from exactly this
+    # peer (ForwardedHeaders__KnownProxies above).
+    networks:
+      edge:
+        ipv4_address: ${AXN_CADDY_EDGE_IP:-172.31.250.11}
     depends_on:
       - gateway
       - keycloak

@@ -300,7 +300,10 @@ Config keys (env form uses `__`, e.g. `Gateway__PublicBaseUrl`):
 - `RemoteAuthority__RateLimit__PermitsPerMinute` — per-client-IP limit on
   `/remote` (hub upgrades and `/remote/*` lookups), default `120`, `0`
   disables; over the limit answers `429`. Behind a reverse proxy the IP is
-  the proxy's unless forwarded headers are honoured.
+  the proxy's — all clients in one bucket — unless forwarded headers are
+  honoured: the production template lists Caddy's fixed address in
+  `ForwardedHeaders__KnownProxies`, the dev scenario trusts the private
+  ranges.
 - `RemoteAuthority__Diagnostics__MaxAccounts` (default `1000`) /
   `RemoteAuthority__Diagnostics__TtlMinutes` (default `1440`) — bounds of
   the in-memory hello history behind `/remote/status` (20 attempts per
