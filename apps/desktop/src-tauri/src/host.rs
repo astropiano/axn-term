@@ -195,6 +195,7 @@ pub(crate) fn host_start(state: State<'_, AppState>, port: Option<u16>) -> Resul
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     crate::devhmr::own_process_group(&mut cmd);
+    die_with_parent(&mut cmd);
 
     let mut child = cmd.spawn().map_err(|e| {
         let msg = format!("host spawn failed: {e}");
@@ -228,16 +229,55 @@ pub(crate) fn host_start(state: State<'_, AppState>, port: Option<u16>) -> Resul
     Ok(snapshot(&state.host))
 }
 
-#[tauri::command]
-pub(crate) fn host_stop(state: State<'_, AppState>) -> HostStatus {
-    let mut guard = state.host.child.lock().unwrap();
+/// Kill the sidecar (and its process group) if it is running. Part of
+/// `crate::shutdown_children`: the sidecar listens on every interface, so
+/// one that outlived the app would keep serving terminals to the LAN with
+/// no UI left to turn it off.
+pub(crate) fn stop(host: &HostChild) {
+    let mut guard = host.child.lock().unwrap();
     if let Some(mut child) = guard.take() {
         crate::devhmr::kill_process_group(&mut child);
     }
-    *state.host.port.lock().unwrap() = None;
-    drop(guard);
+    *host.port.lock().unwrap() = None;
+}
+
+#[tauri::command]
+pub(crate) fn host_stop(state: State<'_, AppState>) -> HostStatus {
+    stop(&state.host);
     snapshot(&state.host)
 }
+
+/// Linux: have the kernel SIGKILL the sidecar when the app dies without
+/// running `stop` — a SIGKILL, a crash, an abort. `setsid` (see
+/// `own_process_group`) otherwise detaches it from everything that would
+/// take it down with the app.
+///
+/// The signal fires when the *thread* that spawned the child exits, so the
+/// spawn must stay on a thread that lives as long as the app: `host_start`
+/// is a synchronous command and runs on the main thread. It only reaches
+/// the direct child — under the `AXN_HOST_PROJECT` dev path that is
+/// `dotnet run`, not the host it launches.
+#[cfg(target_os = "linux")]
+fn die_with_parent(cmd: &mut Command) {
+    use std::os::unix::process::CommandExt;
+    let parent = nix::unistd::getpid();
+    // SAFETY: prctl, getppid and _exit are async-signal-safe and touch no
+    // parent state.
+    unsafe {
+        cmd.pre_exec(move || {
+            nix::sys::prctl::set_pdeathsig(nix::sys::signal::Signal::SIGKILL)
+                .map_err(std::io::Error::from)?;
+            // The app died between fork and prctl: nothing will signal us.
+            if nix::unistd::getppid() != parent {
+                nix::libc::_exit(1);
+            }
+            Ok(())
+        });
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn die_with_parent(_cmd: &mut Command) {}
 
 /// The host's admin credential — the local UI's proof it owns this host.
 /// Read from `<state>/host/admin-token` (mode 0600, same user).
@@ -247,4 +287,30 @@ pub(crate) fn host_admin_token() -> Result<String, String> {
     std::fs::read_to_string(&path)
         .map(|s| s.trim().to_string())
         .map_err(|e| format!("admin token not readable ({path:?}): {e}"))
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod host_tests {
+    use super::*;
+
+    /// The kernel ties the parent-death signal to the spawning thread, so a
+    /// short-lived thread stands in for the app dying without cleanup.
+    #[test]
+    fn the_sidecar_is_killed_when_its_spawner_goes_away() {
+        use nix::sys::signal::kill;
+        use nix::unistd::Pid;
+        let mut child = std::thread::spawn(|| {
+            let mut cmd = Command::new("sleep");
+            cmd.arg("30");
+            crate::devhmr::own_process_group(&mut cmd);
+            die_with_parent(&mut cmd);
+            cmd.spawn().unwrap()
+        })
+        .join()
+        .unwrap();
+        let status = child.wait().unwrap();
+        use std::os::unix::process::ExitStatusExt;
+        assert_eq!(status.signal(), Some(nix::libc::SIGKILL));
+        assert!(kill(Pid::from_raw(child.id() as i32), None).is_err());
+    }
 }
