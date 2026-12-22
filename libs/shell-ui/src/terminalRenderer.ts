@@ -1,6 +1,6 @@
 import type { ITerminalAddon, Terminal } from '@xterm/xterm';
 import { WebglAddon } from '@xterm/addon-webgl';
-import { CanvasAddon } from '@xterm/addon-canvas';
+import type { CanvasAddon } from '@xterm/addon-canvas';
 import { axnLog } from './app/log';
 
 /** `terminalRenderer` config values. */
@@ -29,6 +29,9 @@ export interface RendererFactories {
  * - `canvas`/`webgl`: forced — load failure falls back to DOM only.
  * - `auto`: WebGL → canvas → DOM; a WebGL context loss also degrades to canvas.
  *
+ * The canvas renderer is only a fallback, so its code is fetched on first use:
+ * the terminal draws with the DOM renderer until it arrives.
+ *
  * Returns the renderer that was applied.
  */
 // Chrome keeps ~16 live WebGL contexts and force-loses the OLDEST past
@@ -39,6 +42,21 @@ export interface RendererFactories {
 const MAX_WEBGL_CONTEXTS = 8;
 let liveWebglContexts = 0;
 
+let Canvas: typeof CanvasAddon | undefined;
+let canvasLoad: Promise<void> | undefined;
+/** Fetch the canvas renderer once; a failed fetch is retried next time. */
+export function loadCanvasRenderer(): Promise<void> {
+  return (canvasLoad ??= import('@xterm/addon-canvas').then(
+    (m) => {
+      Canvas = m.CanvasAddon;
+    },
+    (e: unknown) => {
+      canvasLoad = undefined;
+      throw e;
+    },
+  ));
+}
+
 export function applyTerminalRenderer(
   term: Pick<Terminal, 'loadAddon'> & Partial<Pick<Terminal, 'clearTextureAtlas' | 'options'>>,
   mode?: string,
@@ -46,6 +64,7 @@ export function applyTerminalRenderer(
 ): { applied: TerminalRendererApplied; dispose: () => void } {
   const m = normalizeRendererMode(mode);
   let active: ITerminalAddon | null = null;
+  let disposed = false;
   const load = (addon: ITerminalAddon): void => {
     term.loadAddon(addon);
     active = addon;
@@ -58,7 +77,10 @@ export function applyTerminalRenderer(
     }
     active = null;
   };
-  const noop = () => disposeActive();
+  const noop = () => {
+    disposed = true;
+    disposeActive();
+  };
   const finish = (applied: TerminalRendererApplied) => {
     axnLog('debug', 'terminal-renderer', `mode=${m} applied=${applied}`);
     return { applied, dispose: noop };
@@ -66,8 +88,18 @@ export function applyTerminalRenderer(
 
   if (m === 'dom') return finish('dom');
 
-  const createCanvas = factories.canvas ?? (() => new CanvasAddon());
   const tryCanvas = (): TerminalRendererApplied => {
+    const createCanvas = factories.canvas ?? (Canvas && (() => new Canvas!()));
+    if (!createCanvas) {
+      loadCanvasRenderer().then(
+        () => {
+          if (disposed || active) return;
+          axnLog('debug', 'terminal-renderer', `canvas renderer loaded, applied=${tryCanvas()}`);
+        },
+        (e: unknown) => axnLog('warn', 'terminal-renderer', `canvas renderer not loaded: ${e}`),
+      );
+      return 'dom';
+    }
     try {
       load(createCanvas());
       return 'canvas';
@@ -107,6 +139,7 @@ export function applyTerminalRenderer(
     return {
       applied: 'webgl',
       dispose: () => {
+        disposed = true;
         release();
         stopGlyphRefresh();
         disposeActive();

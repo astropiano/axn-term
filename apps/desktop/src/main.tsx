@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import * as ReactDOM from 'react-dom/client';
 import App from './app/App';
-import { SettingsProvider, perfMark } from '@axn-term/shell-ui';
+import { SettingsProvider, languageReady, perfMark } from '@axn-term/shell-ui';
 import { desktopPlatform, loadUserThemes } from './app/platform';
 import { initTitlebar } from './app/titlebar';
 import './styles.css';
@@ -30,10 +30,12 @@ const root = ReactDOM.createRoot(
   document.getElementById('root') as HTMLElement,
 );
 
-root.render(
-  <StrictMode>
-    <SettingsProvider configStore={desktopPlatform.configStore} loadUserThemes={loadUserThemes}>
-      <App />
-    </SettingsProvider>
-  </StrictMode>,
+void languageReady.then(() =>
+  root.render(
+    <StrictMode>
+      <SettingsProvider configStore={desktopPlatform.configStore} loadUserThemes={loadUserThemes}>
+        <App />
+      </SettingsProvider>
+    </StrictMode>,
+  ),
 );
