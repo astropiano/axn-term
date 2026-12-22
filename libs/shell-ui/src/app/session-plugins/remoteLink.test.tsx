@@ -76,7 +76,7 @@ it('viewer mode: renders without remoteAuth — no infinite getSnapshot loop', (
   // a fresh object each call — useSyncExternalStore re-rendered forever and
   // React tore down the whole app. Reproduces the phone crash.
   const el = renderView(viewerPlatform());
-  expect(el.textContent).toContain('Remote — viewing');
+  expect(el.textContent).toContain('Connected to axn-term-host-1');
 });
 
 it('viewer mode: shows where it is connected to', () => {
@@ -140,6 +140,7 @@ const STALE_CONFIG = [
 
 const SIGNED_OUT = { state: 'signedOut' };
 const IDLE_STATUS = { state: 'idle' };
+const FAILED_STATUS = { state: 'failed', error: 'hub said no' };
 
 function hostPlatform(status: (hubUrl: string) => Promise<unknown>): ShellPlatform {
   const hostSnapshot: RemoteConsoleSnapshot = { ...VIEWER_SNAPSHOT, role: 'authority', state: 'idle', viewers: {} };
@@ -156,10 +157,10 @@ function hostPlatform(status: (hubUrl: string) => Promise<unknown>): ShellPlatfo
   } as unknown as ShellPlatform;
 }
 
-/** The setup moved into the "Set up remote…" modal — open it first. */
+/** The setup lives in the "Add host" modal — open it first. */
 function openSetup(el: HTMLElement) {
   const btn = [...el.querySelectorAll('button')].find(
-    (b) => b.textContent?.trim() === 'Set up remote…',
+    (b) => b.textContent?.trim() === 'Add host',
   );
   expect(btn).toBeTruthy();
   act(() => btn!.click());
@@ -225,17 +226,18 @@ it('paired host: card shows the host, its state, and a forget action', async () 
   expect(el.textContent).toContain('This device');
   expect(el.textContent).toContain('Hosts');
   expect(el.textContent).toContain('workstation');
+  expect(el.textContent).toContain('Connected');
+  // Ids and the destructive action wait behind the row's details.
+  expect(el.textContent).not.toContain('axn-AbCdEf0123456789');
+  expect(forgetBtn(el)).toBeUndefined();
+  openDetails(el);
   expect(el.textContent).toContain('axn-AbCdEf0123456789');
-  expect(el.textContent).toContain('connected');
   expect(el.textContent).toContain('dev_1234abcd');
-  expect(el.textContent).toContain('publishing');
-  const forget = [...el.querySelectorAll('button')].find(
-    (b) => b.textContent?.trim() === 'Forget',
-  );
-  expect(forget).toBeTruthy();
+  expect(el.textContent).toContain('Publishing');
+  expect(forgetBtn(el)).toBeTruthy();
 });
 
-it('paired host: Open remote session asks the app for a remote-bound session', async () => {
+it('paired host: Open session asks the app for a remote-bound session', async () => {
   const openSession = vi.fn(() => 'new-id');
   const hostSnapshot: RemoteConsoleSnapshot = { ...VIEWER_SNAPSHOT, role: 'authority', state: 'idle', viewers: {} };
   const el = renderView(
@@ -254,7 +256,7 @@ it('paired host: Open remote session asks the app for a remote-bound session', a
   );
   await act(async () => {});
   const btn = [...el.querySelectorAll('button')].find(
-    (b) => b.textContent?.trim() === 'Open remote session',
+    (b) => b.textContent?.trim() === 'Open session',
   );
   expect(btn).toBeTruthy();
   act(() => btn!.click());
@@ -280,7 +282,13 @@ function pairedPlatform(overrides: Partial<ShellPlatform> = {}): ShellPlatform {
 }
 
 const forgetBtn = (el: HTMLElement) =>
-  [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Forget');
+  [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Forget host');
+
+function openDetails(el: HTMLElement) {
+  const btn = el.querySelector<HTMLButtonElement>('button[aria-label^="Details for"]');
+  expect(btn).toBeTruthy();
+  act(() => btn!.click());
+}
 
 it('paired host: Forget updates settings AND calls the platform forgetDevice', async () => {
   // Regression: the forget ran only one of the two clears — either the
@@ -309,6 +317,7 @@ it('paired host: Forget updates settings AND calls the platform forgetDevice', a
     },
   );
   await act(async () => {});
+  openDetails(el);
   const btn = forgetBtn(el);
   expect(btn).toBeTruthy();
   act(() => btn!.click());
@@ -324,6 +333,7 @@ it('paired host: Forget on a platform without forgetDevice signs out', async () 
   const signOut = vi.fn();
   const el = renderView(pairedPlatform({ signOut }), PAIRED_CONFIG);
   await act(async () => {});
+  openDetails(el);
   act(() => forgetBtn(el)!.click());
   await act(async () => {});
   expect(signOut).toHaveBeenCalledOnce();
@@ -350,6 +360,7 @@ it('paired host: Forget with neither seam falls back to clearing settings', asyn
     },
   );
   await act(async () => {});
+  openDetails(el);
   act(() => forgetBtn(el)!.click());
   await act(async () => {});
   expect(saved.at(-1)).not.toContain('axn-AbCdEf0123456789');
@@ -439,7 +450,7 @@ function remoteContextStore(initial: string | null = null) {
 it('rail: tapping a host entry selects the remote context — it never spawns a session', async () => {
   // UX contract (docs/remote.md): the rail's remote box is a context
   // switcher — a tap chooses which remote's UI you're mirroring. Spawning
-  // is the host card's explicit "Open remote session" button only. The
+  // is the host card's explicit "Open session" button only. The
   // spawn-on-tap regression this guards shipped undetected because only
   // the view was unit-tested.
   const selectedRemote = remoteContextStore();
@@ -478,4 +489,127 @@ it('rail: Local selects the local context; the selected remote carries the accen
   act(() => railBtn(el, 'Local')!.click());
   expect(selectedRemote.select).toHaveBeenCalledWith(null);
   expect(openSession).not.toHaveBeenCalled();
+});
+
+const button = (el: HTMLElement, label: string) =>
+  [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
+
+const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
+
+/** A desktop with the embedded host; `state` is what the sidecar reports. */
+function sharingPlatform(state: 'running' | 'stopped', overrides: Partial<ShellPlatform['host']> = {}) {
+  const host = {
+    status: vi.fn(async () => ({ state, url: 'http://192.168.1.10:7683', logTail: [] })),
+    start: vi.fn(async () => ({ state: 'running', url: 'http://192.168.1.10:7683', logTail: [] })),
+    stop: vi.fn(async () => ({ state: 'stopped', logTail: [] })),
+    issuePairLink: vi.fn(async () => ({
+      key: 'k',
+      link: 'axn-term://pair#once',
+      expiresAt: new Date(Date.now() + 300_000).toISOString(),
+      fingerprint: 'aa',
+    })),
+    listDevices: vi.fn(async () => []),
+    listDeviceHistory: vi.fn(async () => []),
+    revokeDevice: vi.fn(async () => {}),
+    ...overrides,
+  };
+  const platform = pairedPlatform({
+    host: host as unknown as ShellPlatform['host'],
+    remoteAuthorityStatus: { get: () => IDLE_STATUS, subscribe: () => () => {} } as never,
+  });
+  return { host, platform };
+}
+
+it('sharing: the Direct switch starts and stops hosting, and the headline follows', async () => {
+  const { host: sidecar, platform } = sharingPlatform('stopped');
+  const el = renderView(platform, 'remoteEnabled: true');
+  await act(async () => {});
+  const direct = () => el.querySelector<HTMLButtonElement>('[role="switch"][aria-label="Direct hosting"]')!;
+  expect(direct().getAttribute('aria-checked')).toBe('false');
+  expect(el.textContent).toContain('This device is private');
+  expect(el.querySelector('[data-host]')?.getAttribute('data-host')).toBe('off');
+
+  await act(async () => direct().click());
+  expect(sidecar.start).toHaveBeenCalledOnce();
+  expect(direct().getAttribute('aria-checked')).toBe('true');
+  expect(el.textContent).toContain('This device is shared');
+  expect(el.querySelector('[data-host]')?.getAttribute('data-host')).toBe('running');
+
+  await act(async () => direct().click());
+  expect(sidecar.stop).toHaveBeenCalledOnce();
+  expect(el.textContent).toContain('This device is private');
+});
+
+it('sharing: Pair a device shows a one-time link that can be hidden again', async () => {
+  const { host: sidecar, platform } = sharingPlatform('running');
+  const el = renderView(platform, 'remoteEnabled: true');
+  await act(async () => {});
+  expect(el.textContent).not.toContain('axn-term://pair#once');
+  await act(async () => button(el, 'Pair a device')!.click());
+  expect(sidecar.issuePairLink).toHaveBeenCalledOnce();
+  expect(el.textContent).toContain('axn-term://pair#once');
+  expect(el.textContent).toMatch(/Expires in (5:00|4:5\d)/);
+  act(() => button(el, 'Hide code')!.click());
+  expect(el.textContent).not.toContain('axn-term://pair#once');
+});
+
+it('sharing: every paired device is listed, those in use first, past ones under History', async () => {
+  const { host: sidecar, platform } = sharingPlatform('running', {
+    listDevices: vi.fn(async () => [
+      { id: 'd-old', name: 'old-laptop', createdAt: minutesAgo(9000), lastSeenAt: minutesAgo(300) },
+      { id: 'd-new', name: 'Pixel', createdAt: minutesAgo(9000), lastSeenAt: minutesAgo(2) },
+    ]),
+    listDeviceHistory: vi.fn(async () => [
+      { id: 'd-gone', name: 'lost-phone', createdAt: minutesAgo(9000), lastSeenAt: minutesAgo(5000), removedAt: minutesAgo(4000), reason: 'revoked' },
+    ]),
+  });
+  const el = renderView(platform, 'remoteEnabled: true');
+  await act(async () => {});
+  const text = el.textContent!;
+  expect(text.indexOf('Pixel')).toBeGreaterThan(-1);
+  expect(text.indexOf('Pixel')).toBeLessThan(text.indexOf('old-laptop'));
+  expect(text).not.toContain('lost-phone');
+
+  const history = el.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')!;
+  act(() => history.click());
+  expect(el.textContent).toContain('lost-phone');
+
+  await act(async () => button(el, 'Revoke')!.click());
+  expect(sidecar.revokeDevice).toHaveBeenCalledWith('d-new');
+});
+
+it('sharing: a failed publish shows its reason on the server row', async () => {
+  const { platform } = sharingPlatform('stopped');
+  const el = renderView(
+    {
+      ...platform,
+      remoteAuthorityStatus: {
+        get: () => FAILED_STATUS,
+        subscribe: () => () => {},
+      },
+    } as unknown as ShellPlatform,
+    "remoteEnabled: true\nremoteAuthorityUrl: 'wss://hub.example/remote'",
+  );
+  await act(async () => {});
+  expect(el.querySelector('[data-publish]')?.getAttribute('data-publish')).toBe('failed');
+  expect(el.querySelector('[role="alert"]')?.textContent).toBe('hub said no');
+});
+
+it('sharing: a hand-configured hub is named by its address, not called this device', async () => {
+  const { platform } = sharingPlatform('running');
+  const el = renderView(platform, "remoteEnabled: true\nremoteAuthorityUrl: 'wss://hub.example:18094/remote'");
+  await act(async () => {});
+  expect(el.textContent).toContain('hub.example:18094 relays your sessions');
+});
+
+it('mobile pairing: controls carry their labels', async () => {
+  // Regression: `t` handed down as a prop is not a macro binding — the
+  // labels rendered empty.
+  const el = renderView({
+    localShell: true,
+    mobilePairing: { discover: vi.fn(async () => []), pair: vi.fn(async () => {}) },
+  } as unknown as ShellPlatform);
+  await act(async () => {});
+  expect(button(el, 'Look again')).toBeTruthy();
+  expect(el.querySelector('input[inputmode="url"]')?.getAttribute('aria-label')).toBe('Server address or pairing link');
 });

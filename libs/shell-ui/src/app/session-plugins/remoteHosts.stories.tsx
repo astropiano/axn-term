@@ -23,7 +23,9 @@ const paired: NonNullable<AppSettings['remoteDevices']> = [
 
 type Auth = ReturnType<NonNullable<ShellPlatform['remoteAuth']>['get']>;
 type Publish = { state: 'idle' | 'connecting' | 'connected' | 'failed'; error?: string };
-type Args = { settings: Partial<AppSettings>; auth: Auth; publish: Publish; status?: RemoteStatus };
+type Args = { settings: Partial<AppSettings>; auth: Auth; publish: Publish; status?: RemoteStatus; hosting?: boolean; wide?: boolean };
+
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
 function hostSnapshot(publishing: boolean): RemoteConsoleSnapshot {
   return {
@@ -32,12 +34,12 @@ function hostSnapshot(publishing: boolean): RemoteConsoleSnapshot {
     hostName: 'fedora',
     hostDevice: 'desktop',
     ptys: publishing ? [{ id: 'local-1', name: 'zsh' }] : [],
-    claims: {},
+    claims: publishing ? { 'local-1': { 'phone-1': { cols: 48, rows: 60 } } } : {},
     viewers: publishing ? { 'phone-1': { name: 'Pixel', platform: 'android' } } : {},
   };
 }
 
-function platform(opts: { auth: Auth; publish: Publish; status?: RemoteStatus }): ShellPlatform {
+function platform(opts: { auth: Auth; publish: Publish; status?: RemoteStatus; hosting?: boolean }): ShellPlatform {
   const snapshot = hostSnapshot(opts.publish.state === 'connected');
   return {
     remoteConsole: { get: () => snapshot, subscribe: () => () => {} },
@@ -58,7 +60,7 @@ function platform(opts: { auth: Auth; publish: Publish; status?: RemoteStatus })
     // The embedded host — a real desktop has this; it turns "This device"
     // into the ShareDeviceSection (hosting controls + paired roster).
     host: {
-      status: async () => ({ state: 'running', port: 7683, url: 'http://192.168.1.10:7683', logTail: [] }),
+      status: async () => ({ state: opts.hosting === false ? 'stopped' : 'running', port: 7683, url: 'http://192.168.1.10:7683', logTail: [] }),
       start: async () => ({ state: 'running', port: 7683, logTail: [] }),
       stop: async () => ({ state: 'stopped', logTail: [] }),
       issuePairLink: async () => ({
@@ -68,9 +70,12 @@ function platform(opts: { auth: Auth; publish: Publish; status?: RemoteStatus })
         fingerprint: 'aa:bb:cc',
       }),
       listDevices: async () => [
-        { id: 'dev_pixel01', name: 'Pixel', createdAt: '2026-01-10T10:00:00Z', lastSeenAt: '2026-01-12T09:00:00Z' },
+        { id: 'dev_laptop1', name: 'work-laptop', createdAt: ago(9000), lastSeenAt: ago(190), expiresAt: ago(-38_000) },
+        { id: 'dev_pixel01', name: 'Pixel', createdAt: ago(9000), lastSeenAt: ago(2) },
       ],
-      listDeviceHistory: async () => [],
+      listDeviceHistory: async () => [
+        { id: 'dev_tablet1', name: 'old-tablet', createdAt: ago(90_000), lastSeenAt: ago(30_000), removedAt: ago(20_000), reason: 'revoked' },
+      ],
       revokeDevice: async () => {},
     },
   } as unknown as ShellPlatform;
@@ -88,7 +93,7 @@ function Wrap({ settings, platform: p, children }: { settings: Partial<AppSettin
 
 /** The plugin the way the app mounts it: the rail column beside the view,
  *  the globe toggling it. Host entries announce the session they'd spawn. */
-function RemotePlugin({ settings, viewOpen = true, ...opts }: Args & { viewOpen?: boolean }) {
+function RemotePlugin({ settings, viewOpen = true, wide, ...opts }: Args & { viewOpen?: boolean }) {
   const p = platform(opts);
   const [open, setOpen] = useState(viewOpen);
   const [opened, setOpened] = useState<string | null>(null);
@@ -102,12 +107,12 @@ function RemotePlugin({ settings, viewOpen = true, ...opts }: Args & { viewOpen?
   } as never);
   return (
     <Wrap settings={settings} platform={p}>
-      <div className="flex h-[560px] w-[640px] overflow-hidden rounded border border-[var(--border)] bg-[var(--bg)]">
+      <div className={`flex ${wide ? 'h-[1080px] w-[980px]' : 'h-[560px] w-[640px]'} overflow-hidden rounded border border-[var(--border)] bg-[var(--bg)]`}>
         <div className="flex w-[52px] shrink-0 flex-col items-center gap-1 border-r border-[var(--hairline)] bg-[var(--chrome)] px-1 py-2">
           {rail}
           {opened && <div className="mt-auto text-center text-[9px] text-[var(--accent)]">{opened}</div>}
         </div>
-        <div className="min-w-0 flex-1">{open ? remoteLinkPlugin.renderView?.({} as never) : null}</div>
+        <div className="min-w-0 flex-1">{open ? remoteLinkPlugin.renderView?.({ openSession: () => 's-1' } as never) : null}</div>
       </div>
     </Wrap>
   );
@@ -168,6 +173,19 @@ const signedIn: Args = {
 /** The whole plugin with two paired hosts — globe inside the shell-target
  *  box, Hosts section listing both cards. */
 export const TwoHosts: Story = { args: signedIn };
+
+/** The full page at a desktop width: both ways in open, a phone viewing. */
+export const Sharing: Story = { args: { ...signedIn, wide: true } };
+
+/** Nothing shared, nothing paired — where everyone starts. */
+export const Private: Story = {
+  args: { ...signedIn, settings: { remoteEnabled: true }, publish: { state: 'idle' }, hosting: false, wide: true },
+};
+
+/** The server turned this desktop away — its reason sits on the row. */
+export const PublishFailed: Story = {
+  args: { ...signedIn, publish: { state: 'failed', error: 'The server does not accept this account' }, wide: true },
+};
 
 /** One paired host — box with globe, Local, and the host entry. */
 export const OneHost: Story = {

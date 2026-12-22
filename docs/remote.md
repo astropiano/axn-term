@@ -148,13 +148,22 @@ Two hub deployments, same protocol:
   sessions routed to a non-selected host). Selecting a row attaches
   the terminal over the pty stream; the choice stays device-local (the
   desktop keeps whatever session it had).
-- **Remote view** (`RemoteConsoleView`): the remote console /
-  management surface — host name/state, authority sessions (when
-  several desktops publish), "This device" (publish state on the host
-  / viewer role on clients), paired host cards (per-host auth, forget,
-  **Open remote session**), connected viewers, mobile pairing,
-  pause-viewport control. Long-press a session row shows the remote
-  host chip.
+- **Remote view** (`RemoteConsoleView`, parts in `remoteParts.tsx`): the
+  management surface, read top to bottom — a headline that says whether
+  this device is shared, then *who can reach it* and *what it can reach*:
+  - **This device** (desktop): one row per way in, each with a switch —
+    **Direct** (hosting: address, **Pair a device** with QR, link and
+    expiry, auto-start) and **Through a server** (publishing: state,
+    sign-in, the server's error, setup). `data-publish` / `data-host` on
+    the card carry the state for flow tests.
+  - **Viewing now**: live viewers and how many sessions each has open.
+    A viewer id is not a paired-device id, so the two lists stay apart.
+  - **Paired devices**: the roster, those in use first, each with
+    Revoke; past authorizations fold under History.
+  - **Hosts**: paired hosts with state and **Open session**; address,
+    ids, publish state and Forget sit behind the row's chevron.
+  - Clients (web/phone) get where they are attached, pause-viewport in
+    the header, and on mobile **Add a computer** (Wi-Fi, QR, address).
 - **Session rows**: `remote`-stamped sessions render `⇄ <host>` in the
   meta line and route to that host's backend — visible only where the
   shared model doesn't already *be* the UI (e.g. rows attached to a
