@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { surfaceRef } from '../motion';
+import { useConfirmKeys } from './useConfirmKeys';
 
 const AUTO_CLOSE_SECONDS = 10;
 
@@ -46,18 +47,12 @@ export function CloseConfirmModal({
     if (secondsLeft <= 0) onConfirm();
   }, [secondsLeft, onConfirm]);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
-      if (e.key === 'Enter') onConfirm();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onCancel, onConfirm]);
+  const panel = useRef<HTMLDivElement>(null);
+  useConfirmKeys(panel, onCancel, onConfirm);
 
   return (
     <div ref={surfaceRef('dialog')} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="w-80 max-w-[90vw] rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]">
+      <div ref={panel} className="w-80 max-w-[90vw] rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]">
         <h2 className="mb-3 text-sm font-semibold text-[var(--text-primary)]">
           Close window?
         </h2>
