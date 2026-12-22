@@ -32,5 +32,19 @@ public static class SessionHostSecret
     }
 }
 
+/// <summary>What the gateway had to do to hand out a running session host.</summary>
+public enum SessionHostOutcome
+{
+    /// <summary>It was already running.</summary>
+    Reused,
+    /// <summary>It existed but was stopped (idle-reaped, engine restart) and was started.</summary>
+    Started,
+    /// <summary>There was none; a new container was created.</summary>
+    Created,
+    /// <summary>An unusable one (other network, no secret) was removed and replaced.</summary>
+    Recreated,
+}
+
 /// <summary>A running session host: its container name and shared secret.</summary>
-public sealed record SessionHostEndpoint(string Host, int Port, string Secret);
+public sealed record SessionHostEndpoint(
+    string Host, int Port, string Secret, SessionHostOutcome Outcome = SessionHostOutcome.Reused);

@@ -21,6 +21,17 @@ var builder = WebApplication.CreateBuilder(args);
 // URLs carrying the deprecated `?access_token=`. Keep framework logs to warnings.
 builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 
+// Audit trail (AuditLog): its own category, pinned to Information whatever
+// the other log levels say, printed as one JSON object per line by its own
+// provider instead of the console formatter. Audit:Enabled=false turns it off.
+var auditEnabled = AuditLog.Enabled(builder.Configuration);
+builder.Logging.AddFilter(AuditLog.Category, auditEnabled ? LogLevel.Information : LogLevel.None);
+if (auditEnabled)
+{
+    builder.Logging.AddFilter<Microsoft.Extensions.Logging.Console.ConsoleLoggerProvider>(AuditLog.Category, LogLevel.None);
+    builder.Logging.AddProvider(new AuditJsonLoggerProvider());
+}
+
 // JWT setup is hoisted into locals so the /remote hub's hello-level auth
 // can validate viewer/controller tokens against the same JWKS.
 var authAuthority = builder.Configuration["Authentication:Authority"];
@@ -123,7 +134,26 @@ builder.Services.AddAuthentication(options =>
 
 builder.Services.AddAuthorization();
 builder.Services.AddCors();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<ConnectionRegistry>();
+builder.Services.AddSingleton<AuditLog>();
+builder.Services.AddSingleton<UserLocks>();
 builder.Services.AddSingleton<SessionHostContainerService>();
+builder.Services.AddSingleton<ISessionHostContainers>(sp => sp.GetRequiredService<SessionHostContainerService>());
+// Stops session hosts nobody has been connected to for
+// SESSION_HOST_IDLE_TIMEOUT_MINUTES (0 = never) — see IdleReaper.
+var idleTimeout = IdleReaper.ParseIdleTimeout(builder.Configuration[IdleReaper.TimeoutSetting]);
+builder.Services.AddSingleton(sp => new IdleReaper(
+    sp.GetRequiredService<ISessionHostContainers>(),
+    sp.GetRequiredService<ConnectionRegistry>(),
+    sp.GetRequiredService<UserLocks>(),
+    sp.GetRequiredService<AuditLog>(),
+    sp.GetRequiredService<ILogger<IdleReaper>>(),
+    idleTimeout));
+builder.Services.AddHostedService<IdleReaperService>();
+// Lets the /remote hello callback (no HttpContext of its own) name the
+// client address in its audit event.
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton(sp => new UserCapabilities(
     builder.Configuration["AXN_STATE_DIR"] ?? "/tmp/axn-term"));
 
@@ -165,6 +195,8 @@ builder.Services.AddRateLimiter(o =>
 builder.Services.AddSingleton(diagnostics);
 // Set after Build() — the hello callback runs long after startup.
 ILogger? remoteLog = null;
+AuditLog? remoteAudit = null;
+IHttpContextAccessor? remoteHttp = null;
 // Keep claim names verbatim — the default inbound mapping renames "sub" to
 // NameIdentifier, which would make the <sub>/<session> namespace check below
 // resolve to preferred_username instead and always reject valid hellos.
@@ -183,6 +215,7 @@ builder.Services.AddRamphastos(
                 role, hello.Session, remoteAllowAnonymous);
             if (remoteAllowAnonymous)
             {
+                AuditRemoteHello(null, role, true, "anonymous hellos allowed");
                 return true;
             }
             var check = CheckRemoteToken(hello.Auth);
@@ -194,6 +227,7 @@ builder.Services.AddRamphastos(
             {
                 remoteLog?.LogWarning("[remote] hello denied role={Role}: {Reason}", role, check.Reason);
                 diagnostics.Record(account, role, hello.Session, false, check.Reason);
+                AuditRemoteHello(account, role, false, check.Reason);
                 return false;
             }
             // Tenant isolation is structural: every session id lives in the
@@ -208,18 +242,24 @@ builder.Services.AddRamphastos(
                 remoteLog?.LogWarning("[remote] hello denied role={Role}: {Reason}", role, reason);
             }
             diagnostics.Record(account, role, hello.Session, owned, reason);
+            AuditRemoteHello(check.Sub, role, owned, reason);
             return owned;
         };
     });
 
 var app = builder.Build();
 remoteLog = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("AxnTerm.Gateway.Remote");
+remoteAudit = app.Services.GetRequiredService<AuditLog>();
+remoteHttp = app.Services.GetRequiredService<IHttpContextAccessor>();
 
 // Resolve eagerly so misconfiguration (JWT validation, session-host
 // isolation policy, resource limits) fails the gateway at startup, not on
 // the first connect — options and singletons are otherwise built lazily.
 app.Services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>().Get(JwtBearerDefaults.AuthenticationScheme);
 app.Services.GetRequiredService<SessionHostContainerService>();
+// The registry's start time is the "last activity" of every user it has
+// not seen yet — pin it to process start, not to the first connect.
+app.Services.GetRequiredService<ConnectionRegistry>();
 
 // X-Forwarded-* only from ForwardedHeaders:KnownProxies/KnownNetworks.
 app.UseForwardedHeaders();
@@ -384,14 +424,21 @@ capsGroup.MapGet("/users/{userId}/capabilities", [Microsoft.AspNetCore.Authoriza
         IsAdmin(user) ? Results.Json(caps.Get(userId)) : Results.Forbid());
 
 capsGroup.MapPut("/users/{userId}/capabilities", [Microsoft.AspNetCore.Authorization.Authorize] async (
-    string userId, HttpRequest req, ClaimsPrincipal user, UserCapabilities caps) =>
+    string userId, HttpRequest req, ClaimsPrincipal user, UserCapabilities caps, AuditLog audit) =>
 {
     if (!IsAdmin(user)) return Results.Forbid();
     var body = await JsonNode.ParseAsync(req.Body) as JsonObject;
     if (body is null) return Results.BadRequest();
     if (body["nixManaged"] is not null)
     {
-        caps.SetNixManaged(userId, body["nixManaged"]!.GetValue<bool>());
+        var nixManaged = body["nixManaged"]!.GetValue<bool>();
+        caps.SetNixManaged(userId, nixManaged);
+        audit.Write(new AuditEvent(AuditLog.AdminCapabilitiesChanged)
+        {
+            Endpoint = "/admin/users/{userId}/capabilities",
+            Target = userId,
+            Detail = $"nixManaged={(nixManaged ? "true" : "false")}",
+        }.By(AuditActor.From(req.HttpContext)));
     }
     return Results.Json(caps.Get(userId));
 });
@@ -402,8 +449,11 @@ capsGroup.MapPut("/users/{userId}/capabilities", [Microsoft.AspNetCore.Authoriza
 static async Task ProxySessionHostWebSocket(
     HttpContext context,
     SessionHostContainerService hosts,
+    ConnectionRegistry registry,
+    AuditLog audit,
     ILogger<Program> logger,
     CancellationToken cancellationToken,
+    string endpoint,
     string hostPath,
     string? queryString)
 {
@@ -420,17 +470,67 @@ static async Task ProxySessionHostWebSocket(
         return;
     }
 
+    var actor = AuditActor.From(context);
+    // Audit events of this connection share who/where; the query string
+    // (token, sub-shell command) is never part of them.
+    var about = new AuditEvent("")
+    {
+        UserId = userId,
+        Endpoint = endpoint,
+        Container = hosts.ContainerName(userId),
+    }.By(actor);
+    // Registered before the container is ensured, so the idle reaper —
+    // which re-checks under the same per-user lock — never stops a host a
+    // connect is waiting for.
+    var connection = registry.Open(userId, endpoint, actor.Sub, actor.User, actor.Ip);
+    about = about with { ConnectionId = connection.Id };
+    var accepted = false;
+    ProxyClose? close = null;
+    string? error = null;
     try
     {
         var agentHost = await hosts.EnsureSessionHostAsync(userId, cancellationToken);
+        var containerEvent = agentHost.Outcome switch
+        {
+            SessionHostOutcome.Created => AuditLog.ContainerSpawned,
+            SessionHostOutcome.Started => AuditLog.ContainerStarted,
+            SessionHostOutcome.Recreated => AuditLog.ContainerRecreated,
+            _ => null,
+        };
+        if (containerEvent is not null)
+        {
+            audit.Write(about with
+            {
+                Event = containerEvent,
+                Detail = agentHost.Outcome == SessionHostOutcome.Recreated ? "replaced an unusable container" : null,
+            });
+        }
 
         using var serverSocket = await context.WebSockets.AcceptWebSocketAsync();
-        await WebSocketProxy.RunAsync(serverSocket, agentHost, hostPath, queryString, cancellationToken);
+        accepted = true;
+        audit.Write(about with { Event = AuditLog.SessionOpened, Connections = registry.Count(userId) });
+        close = await WebSocketProxy.RunAsync(serverSocket, agentHost, hostPath, queryString, cancellationToken);
     }
     catch (Exception ex)
     {
+        // The type only: messages can quote the upstream URL and its query.
+        error = ex.GetType().Name;
         logger.LogError(ex, "WebSocket {HostPath} failed for user {UserId}", hostPath, userId);
         context.Abort();
+    }
+    finally
+    {
+        var duration = registry.Close(connection);
+        audit.Write(about with
+        {
+            Event = accepted ? AuditLog.SessionClosed : AuditLog.SessionFailed,
+            Connections = registry.Count(userId),
+            DurationMs = (long)(duration ?? TimeSpan.Zero).TotalMilliseconds,
+            CloseCode = close?.Status is { } status ? (int)status : null,
+            CloseReason = close?.Description,
+            ClosedBy = close?.ClosedBy ?? "error",
+            Detail = error,
+        });
     }
 }
 
@@ -444,11 +544,13 @@ if (builder.Configuration.GetValue("Hub:CloudEnabled", true))
 app.Map("/ws", [Microsoft.AspNetCore.Authorization.Authorize] (
     HttpContext context,
     SessionHostContainerService hosts,
+    ConnectionRegistry registry,
+    AuditLog audit,
     ILogger<Program> logger,
     CancellationToken cancellationToken) =>
     ProxySessionHostWebSocket(
-        context, hosts, logger, cancellationToken,
-        "/ws", WebSocketProxy.ForwardedQuery(context.Request.Query)));
+        context, hosts, registry, audit, logger, cancellationToken,
+        "/ws", "/ws", WebSocketProxy.ForwardedQuery(context.Request.Query)));
 
 // The proxy forwards raw WebSocket frames only, so clients must connect
 // with the SignalR WebSockets transport and skipNegotiation. /ramphastos
@@ -457,11 +559,13 @@ app.Map("/ws", [Microsoft.AspNetCore.Authorization.Authorize] (
     app.Map(cloudPath, [Microsoft.AspNetCore.Authorization.Authorize] (
     HttpContext context,
     SessionHostContainerService hosts,
+    ConnectionRegistry registry,
+    AuditLog audit,
     ILogger<Program> logger,
     CancellationToken cancellationToken) =>
     ProxySessionHostWebSocket(
-        context, hosts, logger, cancellationToken,
-        "/ramphastos", WebSocketProxy.QueryWithoutToken(context.Request.Query)));
+        context, hosts, registry, audit, logger, cancellationToken,
+        cloudPath, "/ramphastos", WebSocketProxy.QueryWithoutToken(context.Request.Query)));
 
 // Recreate my session host: drops the container; the next /ws connect
 // spawns a fresh one. Persistent volumes (home, nix store) are kept —
@@ -469,6 +573,7 @@ app.Map("/ws", [Microsoft.AspNetCore.Authorization.Authorize] (
 app.MapPost("/session/recreate", [Microsoft.AspNetCore.Authorization.Authorize] async (
     HttpContext context,
     SessionHostContainerService hosts,
+    AuditLog audit,
     CancellationToken cancellationToken) =>
 {
     var userId = UserIdentity.Resolve(context.User);
@@ -477,18 +582,27 @@ app.MapPost("/session/recreate", [Microsoft.AspNetCore.Authorization.Authorize] 
         return Results.Unauthorized();
     }
 
-    await hosts.RecreateSessionHostAsync(userId, cancellationToken);
+    var removed = await hosts.RecreateSessionHostAsync(userId, cancellationToken);
+    audit.Write(new AuditEvent(AuditLog.ContainerRecreated)
+    {
+        UserId = userId,
+        Endpoint = "/session/recreate",
+        Container = hosts.ContainerName(userId),
+        Detail = removed ? "removed on request; the next connect spawns it" : "requested; there was no container",
+    }.By(AuditActor.From(context)));
     return Results.NoContent();
 });
 
 app.Map("/tasks", [Microsoft.AspNetCore.Authorization.Authorize] (
     HttpContext context,
     SessionHostContainerService hosts,
+    ConnectionRegistry registry,
+    AuditLog audit,
     ILogger<Program> logger,
     CancellationToken cancellationToken) =>
     ProxySessionHostWebSocket(
-        context, hosts, logger, cancellationToken,
-        "/tasks", null));
+        context, hosts, registry, audit, logger, cancellationToken,
+        "/tasks", "/tasks", null));
 }
 
 app.Run();
@@ -544,6 +658,33 @@ string? SignedRemoteSubject(string? token)
     {
         return null;
     }
+}
+
+/// <summary>
+/// Audit record of a /remote hub hello. The hub's connections themselves
+/// are opened and closed inside Ramphastos.Server, so the hello — the only
+/// point where the gateway learns who is on the other end — is what gets
+/// recorded. The session id is left out: it embeds a client-chosen name.
+/// </summary>
+void AuditRemoteHello(string? sub, string role, bool accepted, string? reason)
+{
+    string? ip = null;
+    try
+    {
+        // Best effort: set when the hello is dispatched inside its request.
+        ip = AuditActor.FormatIp(remoteHttp?.HttpContext?.Connection.RemoteIpAddress);
+    }
+    catch
+    {
+        // request already gone
+    }
+    remoteAudit?.Write(new AuditEvent(AuditLog.RemoteHello)
+    {
+        Sub = sub,
+        Ip = ip,
+        Endpoint = "/remote",
+        Detail = $"role={role} {(accepted ? "accepted" : "denied")}{(reason is null ? "" : ": " + reason)}",
+    });
 }
 
 string? BearerToken(HttpRequest request) =>

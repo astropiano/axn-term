@@ -116,13 +116,24 @@ services:
         condition: service_healthy
 
   # Docker API filter: the gateway's only path to the engine. Allowed
-  # (docker-socket-proxy sections): CONTAINERS (create / inspect / start /
-  # wait / delete) and VOLUMES (inspect / create) — exactly what
-  # apps/gateway/SessionHostContainerService.cs calls — plus POST/DELETE
-  # for the writes among them. Everything else (images, networks, exec,
-  # build, swarm, system, …) answers 403. The proxy itself needs the
-  # socket, so it keeps root inside its container; it has no published
-  # port, a read-only root fs and sits on an internal network.
+  # (docker-socket-proxy sections): CONTAINERS (create / inspect / list /
+  # start / stop / wait / delete) and VOLUMES (inspect / create) — exactly
+  # what apps/gateway/SessionHostContainerService.cs calls — plus
+  # POST/DELETE for the writes among them. Everything else (images,
+  # networks, exec, build, swarm, system, …) answers 403. The proxy itself
+  # needs the socket, so it keeps root inside its container; it has no
+  # published port, a read-only root fs and sits on an internal network.
+  #
+  # The idle reaper (SESSION_HOST_IDLE_TIMEOUT_MINUTES) adds two calls:
+  #   GET  /containers/json        — find running session hosts (CONTAINERS)
+  #   POST /containers/<name>/stop — stop an idle one (ALLOW_STOP)
+  # It never removes a container or a volume. Note on the proxy's rules
+  # (haproxy.cfg of v0.4.2): CONTAINERS=1 with POST=1 already admits every
+  # /containers/* request, stop, kill and restart included — ALLOW_STOP /
+  # ALLOW_RESTARTS only matter where CONTAINERS is 0. ALLOW_STOP is set to
+  # 1 so the file states what the gateway uses and keeps working if the
+  # container section is ever narrowed; ALLOW_RESTARTS stays 0 (the
+  # gateway never restarts or kills).
   docker-proxy:
     image: docker.io/tecnativa/docker-socket-proxy:v0.4.2@sha256:1f3a6f303320723d199d2316a3e82b2e2685d86c275d5e3deeaf182573b47476
     restart: unless-stopped
@@ -142,7 +153,7 @@ services:
       SYSTEM: 0
       INFO: 0
       ALLOW_START: 1
-      ALLOW_STOP: 0
+      ALLOW_STOP: 1
       ALLOW_RESTARTS: 0
     volumes:
       - ${DOCKER_SOCK:?set DOCKER_SOCK (the docker/podman API socket)}:/var/run/docker.sock:ro
@@ -192,6 +203,13 @@ services:
       SESSION_HOST_MEMORY: ${SESSION_HOST_MEMORY:-}
       SESSION_HOST_PIDS: ${SESSION_HOST_PIDS:-}
       SESSION_HOST_CPUS: ${SESSION_HOST_CPUS:-}
+      # Minutes without any connection before a user's session host is
+      # stopped (kept, with its volumes; the next connect starts it).
+      # Empty = 1440 (24 h), 0 = never stop.
+      SESSION_HOST_IDLE_TIMEOUT_MINUTES: ${SESSION_HOST_IDLE_TIMEOUT_MINUTES:-}
+      # Audit trail on stdout, one JSON object per line ("log":"audit");
+      # false turns it off. docs/session-hosts.md lists the events.
+      Audit__Enabled: ${AXN_AUDIT_ENABLED:-true}
       DATA_MOUNT: ${DATA_MOUNT:-}
       PTY_CWD: ${DATA_MOUNT:-/tmp}
       SESSION_HOST_HOME: ${DATA_MOUNT:-/tmp}

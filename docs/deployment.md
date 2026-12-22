@@ -13,7 +13,8 @@ socket, a Vite dev server). Do not expose it. Production uses
 | Secrets | No defaults: every secret is `${VAR:?}`; compose refuses to start while one is unset |
 | Gateway | Image user `app` (UID 1654), `ASPNETCORE_ENVIRONMENT=Production`, read-only root fs, all caps dropped, no curl in the image |
 | Docker API | `docker-socket-proxy` (pinned by digest) in front of the socket; only containers + volumes, `DOCKER_HOST=tcp://docker-proxy:2375` |
-| Session hosts | Own `axn-term-sessions` network (egress allowed) shared only with the gateway; non-root (`PUID:PGID`) by default |
+| Session hosts | Own `axn-term-sessions` network (egress allowed) shared only with the gateway; non-root (`PUID:PGID`) by default; stopped after 24 h without a connection |
+| Audit | Gateway audit trail as JSON lines on stdout; Keycloak login + admin events enabled in the realm template |
 | Edge | Caddy as UID `AXN_RUN_UID`, automatic HTTPS, static web build, Keycloak admin console limited to `AXN_ADMIN_CIDRS` |
 
 Networks:
@@ -48,7 +49,9 @@ and set:
 
 Optional: `AXN_ADMIN_CIDRS`, `AXN_IMAGE_TAG`, `AXN_EDGE_SUBNET` +
 `AXN_GATEWAY_EDGE_IP` (change together if the subnet collides),
-`DATA_MOUNT`, `SESSION_HOST_*` limits (see
+`DATA_MOUNT`, `SESSION_HOST_*` limits, `SESSION_HOST_IDLE_TIMEOUT_MINUTES`
+(default 1440, `0` = never stop idle session hosts), `AXN_AUDIT_ENABLED`
+(default `true`; passed to the gateway as `Audit__Enabled`) (see
 [session-hosts.md](session-hosts.md)). Secrets can come from a secrets
 manager that writes `deploy/.env` or exports the variables before `compose`.
 
@@ -106,11 +109,42 @@ the old image until they are recreated (users reconnecting after a
 Keycloak, change `KEYCLOAK_IMAGE`, back up the `postgres-data` volume first
 (`docker compose … exec postgres pg_dump -U keycloak keycloak > kc.sql`).
 
+## Audit logs
+
+Two sources, both on container stdout:
+
+- **Gateway** (`docker compose … logs gateway`): one JSON object per line
+  with `"log":"audit"` for every session connect/disconnect, session-host
+  spawn/start/recreate/reap and admin capability change — event list and
+  fields in [session-hosts.md](session-hosts.md#audit-trail). The other
+  gateway log lines are plain text; have the collector keep the lines that
+  parse as JSON with `log == "audit"`. Size the logging driver's rotation
+  (`max-size`/`max-file`) for the retention you need, or ship the stream.
+- **Keycloak**: the realm template sets `eventsEnabled` (login events —
+  logins, failures, logouts, token errors — kept 90 days in its database,
+  and logged through the `jboss-logging` listener) and
+  `adminEventsEnabled` (who changed which user/client/role; without the
+  request bodies). View them under *Realm → Events*. `--import-realm`
+  never touches an existing realm: on a deployment that already has the
+  `axn-term` realm, switch both on under *Realm settings → Events*.
+
+## Idle session hosts
+
+The gateway stops a session host after
+`SESSION_HOST_IDLE_TIMEOUT_MINUTES` (default 1440) without any connection
+from its user and starts it again on the next connect; home and nix
+volumes are untouched, running processes are not preserved
+([session-hosts.md](session-hosts.md#idle-session-hosts)). For this the
+socket proxy allows listing and stopping containers (`ALLOW_STOP: 1`).
+
 ## Known limits
 
 - **The socket proxy filters endpoints, not request bodies.** A
   compromised gateway can still `POST /containers/create` with
-  `Privileged` or host bind mounts. Run the engine rootless (podman or
+  `Privileged` or host bind mounts. It also filters by section, not by
+  verb: with `CONTAINERS` and `POST` on, every `/containers/*` call is
+  admitted (stop, kill, restart included), whatever
+  `ALLOW_STOP`/`ALLOW_RESTARTS` say. Run the engine rootless (podman or
   rootless docker) or put session hosts under kata
   (`SESSION_HOST_RUNTIME=kata`) so that container creation is not host
   root.

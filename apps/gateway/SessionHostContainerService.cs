@@ -4,7 +4,7 @@ using System.Net;
 
 namespace AxnTerm.Gateway;
 
-public sealed class SessionHostContainerService : IDisposable
+public sealed class SessionHostContainerService : ISessionHostContainers, IDisposable
 {
     private readonly DockerClient _docker;
     private readonly ILogger<SessionHostContainerService> _logger;
@@ -31,12 +31,19 @@ public sealed class SessionHostContainerService : IDisposable
     private readonly long _memory;
     private readonly long? _pidsLimit;
     private readonly long _nanoCpus;
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> _spawnLocks = new();
+    private readonly UserLocks _spawnLocks;
+
+    /// <summary>Label naming the owner on session hosts, helpers and volumes.</summary>
+    private const string UserLabel = "axn-term-user";
+
+    /// <summary>Seconds between SIGTERM and SIGKILL when an idle host is stopped.</summary>
+    private const uint StopGraceSeconds = 10;
 
     public SessionHostContainerService(
-        UserCapabilities caps,IConfiguration configuration, ILogger<SessionHostContainerService> logger)
+        UserCapabilities caps, UserLocks spawnLocks, IConfiguration configuration, ILogger<SessionHostContainerService> logger)
     {
         _logger = logger;
+        _spawnLocks = spawnLocks;
         _image = configuration["SESSION_HOST_IMAGE"] ?? "axn-term-host";
         _network = configuration["SESSION_HOST_NETWORK"] ?? "axn-term_default";
         _prefix = configuration["SESSION_HOST_PREFIX"] ?? "axn-term-host";
@@ -130,61 +137,117 @@ public sealed class SessionHostContainerService : IDisposable
         // Serialize spawn per user: concurrent /ws connects (e.g. React
         // StrictMode double-mount, browser retry) must not race docker
         // create — the second caller waits and attaches to the host the
-        // first one spawned.
-        var gate = _spawnLocks.GetOrAdd(userId, _ => new SemaphoreSlim(1, 1));
-        await gate.WaitAsync(cancellationToken);
-        try
-        {
-            var containerName = $"{_prefix}-{userId}";
-            _logger.LogInformation("Ensuring session host container {ContainerName} for user {UserId}", containerName, userId);
+        // first one spawned. The idle reaper takes the same lock to stop a
+        // container, so a host handed out here is never stopped mid-connect.
+        using var gate = await _spawnLocks.AcquireAsync(userId, cancellationToken);
+        var containerName = ContainerName(userId);
+        _logger.LogInformation("Ensuring session host container {ContainerName} for user {UserId}", containerName, userId);
 
-            var secret = await TryStartExistingAsync(containerName, cancellationToken);
-            if (secret is not null)
-            {
-                _logger.LogDebug("Session host container {ContainerName} already exists and is running", containerName);
-            }
-            else
-            {
-                secret = SessionHostSecret.Generate();
-                await CreateAndStartAsync(containerName, userId, secret, cancellationToken);
-            }
-
-            var endpoint = new SessionHostEndpoint(containerName, _hostPort, secret);
-            await WaitForAgentReadyAsync(endpoint, cancellationToken);
-            return endpoint;
-        }
-        finally
+        var existing = await TryStartExistingAsync(containerName, cancellationToken);
+        var secret = existing.Secret;
+        SessionHostOutcome outcome;
+        if (secret is not null)
         {
-            gate.Release();
+            outcome = existing.Started ? SessionHostOutcome.Started : SessionHostOutcome.Reused;
+            _logger.LogDebug("Session host container {ContainerName} already exists and is running", containerName);
         }
+        else
+        {
+            outcome = existing.Removed ? SessionHostOutcome.Recreated : SessionHostOutcome.Created;
+            secret = SessionHostSecret.Generate();
+            await CreateAndStartAsync(containerName, userId, secret, cancellationToken);
+        }
+
+        var endpoint = new SessionHostEndpoint(containerName, _hostPort, secret, outcome);
+        await WaitForAgentReadyAsync(endpoint, cancellationToken);
+        return endpoint;
     }
+
+    /// <summary>The container that hosts <paramref name="userId"/>'s sessions.</summary>
+    public string ContainerName(string userId) => $"{_prefix}-{userId}";
 
     /// Removes the user's session host so the next /ws connect spawns a
     /// fresh one — "recreate my environment" (home/nix volumes persist).
-    public async Task RecreateSessionHostAsync(string userId, CancellationToken cancellationToken = default)
+    /// Returns false when there was no container to remove.
+    public async Task<bool> RecreateSessionHostAsync(string userId, CancellationToken cancellationToken = default)
     {
         // Share the spawn gate so a recreate never races an in-flight spawn.
-        var gate = _spawnLocks.GetOrAdd(userId, _ => new SemaphoreSlim(1, 1));
-        await gate.WaitAsync(cancellationToken);
+        using var gate = await _spawnLocks.AcquireAsync(userId, cancellationToken);
+        var containerName = ContainerName(userId);
         try
         {
-            var containerName = $"{_prefix}-{userId}";
-            try
+            await _docker.Containers.RemoveContainerAsync(
+                containerName,
+                new ContainerRemoveParameters { Force = true },
+                cancellationToken);
+            _logger.LogInformation("Removed session host {ContainerName} on recreate request", containerName);
+            return true;
+        }
+        catch (DockerApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            // Nothing to remove — the next connect will spawn anyway.
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Running session hosts of this gateway: containers on its session
+    /// network that carry the owner label and the name this gateway would
+    /// give that owner. The data-dir helper containers share the label but
+    /// have no network; another stack's hosts are on another network.
+    /// </summary>
+    public async Task<IReadOnlyList<RunningSessionHost>> ListRunningAsync(CancellationToken cancellationToken)
+    {
+        var containers = await _docker.Containers.ListContainersAsync(
+            new ContainersListParameters
             {
-                await _docker.Containers.RemoveContainerAsync(
-                    containerName,
-                    new ContainerRemoveParameters { Force = true },
-                    cancellationToken);
-                _logger.LogInformation("Removed session host {ContainerName} on recreate request", containerName);
+                // All = false (the default): running containers only.
+                Filters = new Dictionary<string, IDictionary<string, bool>>
+                {
+                    ["label"] = new Dictionary<string, bool> { [UserLabel] = true },
+                    ["network"] = new Dictionary<string, bool> { [_network] = true },
+                },
+            },
+            cancellationToken);
+
+        var hosts = new List<RunningSessionHost>();
+        foreach (var container in containers)
+        {
+            if (container.Labels is null
+                || !container.Labels.TryGetValue(UserLabel, out var userId)
+                || string.IsNullOrEmpty(userId))
+            {
+                continue;
             }
-            catch (DockerApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+            var name = ContainerName(userId);
+            if (container.Names?.Any(n => n.TrimStart('/') == name) == true)
             {
-                // Nothing to remove — the next connect will spawn anyway.
+                hosts.Add(new RunningSessionHost(userId, name));
             }
         }
-        finally
+        return hosts;
+    }
+
+    /// <summary>
+    /// Stops a session host and leaves the container and its volumes in
+    /// place: with restart policy unless-stopped an explicitly stopped
+    /// container stays down (also across engine restarts) until
+    /// <see cref="TryStartExistingAsync"/> starts it on the next connect.
+    /// The caller holds the user's spawn lock.
+    /// </summary>
+    public async Task<bool> StopAsync(string containerName, CancellationToken cancellationToken)
+    {
+        try
         {
-            gate.Release();
+            // false = it was already stopped (304).
+            return await _docker.Containers.StopContainerAsync(
+                containerName,
+                new ContainerStopParameters { WaitBeforeKillSeconds = StopGraceSeconds },
+                cancellationToken);
+        }
+        catch (DockerApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            return false;
         }
     }
 
@@ -195,7 +258,8 @@ public sealed class SessionHostContainerService : IDisposable
     /// existed: those accept unauthenticated connections, so they are
     /// removed here and the caller recreates them (volumes persist).
     /// </summary>
-    private async Task<string?> TryStartExistingAsync(string containerName, CancellationToken cancellationToken)
+    private async Task<(string? Secret, bool Started, bool Removed)> TryStartExistingAsync(
+        string containerName, CancellationToken cancellationToken)
     {
         ContainerInspectResponse inspect;
         try
@@ -204,7 +268,7 @@ public sealed class SessionHostContainerService : IDisposable
         }
         catch (DockerApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
-            return null;
+            return (null, false, false);
         }
 
         // A host with the same name but on another network belongs to a
@@ -221,7 +285,7 @@ public sealed class SessionHostContainerService : IDisposable
                 containerName,
                 new ContainerRemoveParameters { Force = true },
                 cancellationToken);
-            return null;
+            return (null, false, true);
         }
 
         var secret = SessionHostSecret.FromEnv(inspect.Config?.Env);
@@ -232,18 +296,21 @@ public sealed class SessionHostContainerService : IDisposable
                 containerName,
                 new ContainerRemoveParameters { Force = true },
                 cancellationToken);
-            return null;
+            return (null, false, true);
         }
 
-        if (!inspect.State.Running)
+        // Stopped: reaped for idleness, or down since an engine restart.
+        var started = !inspect.State.Running;
+        if (started)
         {
             await _docker.Containers.StartContainerAsync(
                 containerName,
                 new ContainerStartParameters(),
                 cancellationToken);
+            _logger.LogInformation("Started stopped session host {ContainerName}", containerName);
         }
 
-        return secret;
+        return (secret, started, false);
     }
 
     private async Task CreateAndStartAsync(string containerName, string userId, string secret, CancellationToken cancellationToken)
@@ -350,7 +417,7 @@ public sealed class SessionHostContainerService : IDisposable
             Name = containerName,
             Hostname = _hostname,
             User = _user,
-            Labels = new Dictionary<string, string> { ["axn-term-user"] = userId },
+            Labels = new Dictionary<string, string> { [UserLabel] = userId },
             ExposedPorts = new Dictionary<string, EmptyStruct>
             {
                 [$"{_hostPort}/tcp"] = default,
@@ -443,7 +510,7 @@ public sealed class SessionHostContainerService : IDisposable
                     Image = _image,
                     User = "0:0",
                     Entrypoint = new List<string> { "/bin/sh", "-c", script, "sh", userId, owner, withNix ? "1" : "0" },
-                    Labels = new Dictionary<string, string> { ["axn-term-user"] = userId },
+                    Labels = new Dictionary<string, string> { [UserLabel] = userId },
                     HostConfig = new HostConfig
                     {
                         NetworkMode = "none",
@@ -516,7 +583,7 @@ public sealed class SessionHostContainerService : IDisposable
             new VolumesCreateParameters
             {
                 Name = name,
-                Labels = new Dictionary<string, string> { ["axn-term-user"] = userId },
+                Labels = new Dictionary<string, string> { [UserLabel] = userId },
             },
             cancellationToken);
     }

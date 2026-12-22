@@ -84,7 +84,10 @@ public class WebSocketProxyTests
         await proxy.Browser.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, CancellationToken.None);
         var echo = await proxy.Host.ReceiveAsync(new byte[16], CancellationToken.None).WaitAsync(Timeout);
         Assert.Equal(WebSocketMessageType.Close, echo.MessageType);
-        await proxy.Bridge.WaitAsync(Timeout);
+        // …and the bridge reports who closed, for the audit trail.
+        Assert.Equal(
+            new ProxyClose("host", (WebSocketCloseStatus)4001, "pty-exited"),
+            await proxy.Bridge.WaitAsync(Timeout));
     }
 
     [Fact]
@@ -99,7 +102,9 @@ public class WebSocketProxyTests
         Assert.Equal("tab closed", close.CloseStatusDescription);
 
         await proxy.Host.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, CancellationToken.None);
-        await proxy.Bridge.WaitAsync(Timeout);
+        Assert.Equal(
+            new ProxyClose("client", WebSocketCloseStatus.NormalClosure, "tab closed"),
+            await proxy.Bridge.WaitAsync(Timeout));
     }
 
     [Fact]
@@ -113,6 +118,10 @@ public class WebSocketProxyTests
         var close = await proxy.Browser.ReceiveAsync(new byte[16], CancellationToken.None).WaitAsync(Timeout);
         Assert.Equal(WebSocketMessageType.Close, close.MessageType);
         Assert.Equal(WebSocketCloseStatus.EndpointUnavailable, close.CloseStatus);
+
+        // No close frame from the host: the audit record has no close code.
+        await proxy.Browser.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, CancellationToken.None);
+        Assert.Equal(new ProxyClose("host", null, null), await proxy.Bridge.WaitAsync(Timeout));
     }
 
     private static Task SendTextAsync(WebSocket socket, string text) =>
@@ -134,7 +143,7 @@ public class WebSocketProxyTests
         public WebSocket Browser { get; private set; } = null!;
         public WebSocket Host { get; private set; } = null!;
         public TcpClient HostTcp { get; private set; } = null!;
-        public Task Bridge { get; private set; } = null!;
+        public Task<ProxyClose> Bridge { get; private set; } = null!;
 
         public static async Task<Proxy> StartAsync()
         {

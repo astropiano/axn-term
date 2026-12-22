@@ -251,6 +251,17 @@ services:
       - SESSION_HOST_MEMORY=${SESSION_HOST_MEMORY:-}
       - SESSION_HOST_PIDS=${SESSION_HOST_PIDS:-}
       - SESSION_HOST_CPUS=${SESSION_HOST_CPUS:-}
+      # Idle reaper: minutes without any connection before a user's session
+      # host is stopped (container and volumes are kept; the next connect
+      # starts it). Empty = gateway default 1440 (24 h), 0 = never.
+      # Engine permissions: it lists containers (GET /containers/json) and
+      # stops one (POST /containers/<name>/stop). This dev stack mounts the
+      # raw socket below, so there is nothing to grant here; production
+      # goes through docker-socket-proxy — see ALLOW_STOP in
+      # deploy/compose.prod.yaml.
+      - SESSION_HOST_IDLE_TIMEOUT_MINUTES=${SESSION_HOST_IDLE_TIMEOUT_MINUTES:-}
+      # Audit trail (JSON lines on stdout, "log":"audit"); false = off.
+      - Audit__Enabled=${AXN_AUDIT_ENABLED:-true}
       # SESSION_HOST_PREFIX overrides the session-host container name prefix
       # (default <compose project>-host, so each stack's hosts are unique —
       # container names are global). A single line only: a second

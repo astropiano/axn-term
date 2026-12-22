@@ -24,6 +24,93 @@ user. Env knobs (passed through `scenarios/axn-term-online/compose.yaml`
   DIND under runc is effectively host root).
 - `AXN_EXEC_TIMEOUT_SECONDS` — session-host `exec` timeout (default 120;
   the process tree is killed on timeout or cancel).
+- `SESSION_HOST_IDLE_TIMEOUT_MINUTES` — minutes without any connection
+  before a user's session host is stopped (default `1440` = 24 h; `0`
+  never stops one). See [Idle session hosts](#idle-session-hosts).
+- `Audit__Enabled` — the gateway's audit trail (default `true`). See
+  [Audit trail](#audit-trail).
+
+## Idle session hosts
+
+Session hosts are created with restart policy `unless-stopped`, so without
+this every account that ever connected would keep a container (default
+4 GB / 2 CPUs) running forever. The gateway keeps a registry of open
+proxied connections per user (`ConnectionRegistry`: `/ws`, `/cloud`,
+`/ramphastos`, `/tasks`); the idle reaper (`IdleReaper`) stops a user's
+container once that user has had **zero** open connections for
+`SESSION_HOST_IDLE_TIMEOUT_MINUTES`.
+
+- **Stopped, not removed.** The container, its home/nix volumes and the
+  per-user data dir stay; the next connect starts the same container
+  again (`container.started` in the audit trail) and waits for it to
+  answer. Everything that was *running* in it is gone — shells, builds,
+  agents, an inner dockerd — exactly as after a host reboot. That is why
+  the default is a full day: a job left in a closed tab overnight
+  survives. Lower it where memory matters more; set `0` to keep the old
+  behaviour.
+- **Only connections count.** A busy shell nobody is connected to is idle;
+  an open browser tab with nothing running is not. `/remote` (mirrored
+  desktops) does not involve session hosts and does not count.
+- **Gateway restarts do not reap.** The registry is in memory; after a
+  restart a user who has not reconnected counts as active at gateway start,
+  so their container gets a full timeout from then.
+- **No race with a connect.** A connection is registered before its
+  container is ensured, and the reaper stops a container only while
+  holding the same per-user lock as spawn/recreate, re-checking under it.
+  A connect that arrives during a stop waits for it and starts the
+  container again.
+- The reaper looks every tenth of the timeout (between 30 s and 5 min) at
+  the running containers on `SESSION_HOST_NETWORK` that carry the
+  `axn-term-user` label and this gateway's name for that user; containers
+  of another stack are left alone. A stop sends SIGTERM, then SIGKILL
+  after 10 s.
+- Engine API used: `GET /containers/json` and `POST /containers/<name>/stop`
+  (see the socket-proxy notes in `deploy/compose.prod.yaml`).
+
+## Audit trail
+
+The gateway writes one JSON object per line to stdout for every event
+below — logger category `AxnTerm.Audit`, level Information, pinned so the
+`Warning` filter on framework logs and `Logging__LogLevel__*` settings do
+not silence it. Every line has `"log":"audit"`, so a collector can split
+the trail from the ordinary (plain-text) gateway log on the same stream.
+`Audit__Enabled=false` turns it off.
+
+```json
+{"log":"audit","ts":"2026-12-22T07:30:15.250Z","event":"session.closed","sub":"0b1c…","user":"alice","userId":"alice","ip":"203.0.113.7","endpoint":"/ws","container":"axn-term-host-alice","connectionId":7,"connections":0,"durationMs":61500,"closeCode":4001,"closeReason":"pty-exited","closedBy":"host"}
+```
+
+| Event | When | Extra fields |
+| --- | --- | --- |
+| `session.opened` | A WebSocket on `/ws`, `/cloud`, `/ramphastos` or `/tasks` was accepted | `connectionId`, `connections` |
+| `session.closed` | That WebSocket ended | `connectionId`, `connections`, `durationMs`, `closedBy` (`client`, `host`, `aborted`, `error`), `closeCode` + `closeReason` when the closing side sent a close frame, `detail` (exception type) on `error` |
+| `session.failed` | An authenticated connect never reached its session host (spawn failed, client gone) | `connectionId`, `durationMs`, `detail` |
+| `container.spawned` | A new session host was created for the connect | |
+| `container.started` | A stopped session host (idle-reaped, engine restart) was started for the connect | |
+| `container.recreated` | `POST /session/recreate` removed the caller's host, or a connect replaced an unusable one (other network, no secret) | `detail` |
+| `container.reaped` | The idle reaper stopped a host | `idleSeconds`; no `sub`/`user`/`ip` — nobody asked |
+| `admin.capabilities.changed` | `PUT /admin/users/{userId}/capabilities` changed a capability | `target` (the user changed), `detail` (`nixManaged=true`) |
+| `remote.hello` | A `/remote` hub hello was accepted or denied | `detail` (`role=… accepted\|denied: reason`) |
+
+Common fields: `ts` (UTC), `event`, `sub` (token subject), `user` (token
+`preferred_username`), `userId` (the derived id that names container and
+volumes), `ip`, `endpoint`, `container`. Unset fields are omitted. `ip` is
+the connection's address after the forwarded-headers handling above: the
+real client only when the reverse proxy is listed in
+`ForwardedHeaders:KnownProxies`/`KnownNetworks`, otherwise the proxy.
+
+Never written: tokens, session-host secrets, query strings (`cmd`, `cwd`,
+`access_token`), terminal input or output. Free text (`closeReason`, user
+names) is JSON-escaped and cut at 256 characters, so an event is always
+one line.
+
+`/remote` connections are opened and closed inside the Ramphastos hub, not
+in gateway code; the hello — where the gateway checks the token — is the
+audited point. Its `ip` is best effort and its session id is not logged.
+
+Sign-ins, failed logins and admin-console changes are recorded by Keycloak,
+not the gateway: the production realm template enables login events
+(90 days) and admin events — see [deployment.md](deployment.md#audit-logs).
 
 ## Gateway origin and token validation
 
@@ -104,9 +191,9 @@ Applied on every spawn, in the background (see
 Setup output lands in `~/.local/state/axn-term/{nix-setup,bootstrap}.log`.
 `POST /session/recreate` (gateway, authenticated) force-removes the
 caller's session host; the next `/ws` connect respawns it with volumes
-reattached — the user-facing "re-apply my environment" trigger. Spawns are
-serialized per user in the gateway (StrictMode double-mounts race
-otherwise).
+reattached — the user-facing "re-apply my environment" trigger. Spawns,
+recreates and idle stops are serialized per user in the gateway
+(StrictMode double-mounts race otherwise).
 
 ## Session sandboxing
 
