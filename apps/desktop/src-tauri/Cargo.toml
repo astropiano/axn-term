@@ -26,7 +26,7 @@ tauri-plugin-opener = "2"
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }
 tauri-plugin-fs = "2"
 arboard = "3"
-tauri-plugin-notification = "2.5"
+tauri-plugin-notification = "~2.7"
 portable-pty = "0.9"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -34,7 +34,7 @@ dirs = "6"
 log = { version = "0.4", features = ["std"] }
 tauri-plugin-dialog = "2"
 tiny_http = "0.12"
-mdns-sd = "0.13"
+mdns-sd = "0.23"
 reqwest = { version = "0.13.5", default-features = false, features = ["native-tls"] }
 
 [dev-dependencies]
@@ -43,10 +43,10 @@ tauri = { version = "2", features = ["test"] }
 
 [target.'cfg(unix)'.dependencies]
 # termios (VERASE) and process-group kill — Unix only.
-nix = { version = "0.28", features = ["term", "signal", "process"] }
+nix = { version = "0.32", features = ["term", "signal", "process"] }
 # Async-signal-safe SIGTERM/SIGHUP flag — session teardown (logout, restart,
 # shutdown) terminates the app with SIGTERM.
-signal-hook = "0.3"
+signal-hook = "0.4"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # sysctl(KERN_PROCARGS2) / proc_pidinfo — foreground argv and cwd without
@@ -62,7 +62,7 @@ gtk = "0.18"
 [target.'cfg(windows)'.dependencies]
 # NtQueryInformationProcess + ReadProcessMemory — remote PEB read for a
 # session's cwd (procinfo.rs); same major version the tree already links.
-windows-sys = { version = "0.59", features = [
+windows-sys = { version = "0.61", features = [
   "Wdk_System_Threading",
   "Win32_Foundation",
   "Win32_System_Diagnostics_Debug",
