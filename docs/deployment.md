@@ -13,7 +13,7 @@ socket, a Vite dev server). Do not expose it. Production uses
 | Secrets | No defaults: every secret is `${VAR:?}`; compose refuses to start while one is unset |
 | Gateway | Image user `app` (UID 1654), `ASPNETCORE_ENVIRONMENT=Production`, read-only root fs, all caps dropped, no curl in the image |
 | Docker API | `docker-socket-proxy` (pinned by digest) in front of the socket; only containers + volumes, `DOCKER_HOST=tcp://docker-proxy:2375` |
-| Session hosts | Own `axn-term-sessions` network (egress allowed) shared only with the gateway; non-root (`PUID:PGID`) by default; stopped after 24 h without a connection |
+| Session hosts | Own `axn-term-sessions` network (egress allowed) shared only with the gateway — one network for all users unless `SESSION_HOST_NETWORK_MODE=per-user`; non-root (`PUID:PGID`) by default; stopped after 24 h without a connection |
 | Audit | Gateway audit trail as JSON lines on stdout; Keycloak login + admin events enabled in the realm template |
 | Edge | Caddy as UID `AXN_RUN_UID`, automatic HTTPS, static web build, Keycloak admin console limited to `AXN_ADMIN_CIDRS` |
 
@@ -32,6 +32,27 @@ hosts cannot reach Keycloak (nor its management port 9000), PostgreSQL, the
 socket proxy, or the gateway's port, because the gateway binds only
 `AXN_GATEWAY_EDGE_IP`.
 
+### Keeping users apart on the network
+
+By default all session hosts share `axn-term-sessions`, so users can reach
+each other's containers (see [Known limits](#known-limits)). To give every
+user a network of their own, with only the gateway attached, set in
+`deploy/.env`:
+
+```
+SESSION_HOST_NETWORK_MODE=per-user
+AXN_DOCKER_PROXY_NETWORKS=1
+```
+
+The second line opens the socket proxy's `NETWORKS` section, which the
+gateway needs to create, join and remove those networks. Before you do,
+read [session-hosts.md](session-hosts.md#session-host-networks): Docker's
+default address pools stop at about 30 networks (one per account with a
+container) until `default-address-pools` is extended, and on podman the
+mode needs the gateway on the engine socket directly, not behind this
+proxy. Existing session hosts move to their own network on their user's
+next connect (the container is recreated; home volumes are kept).
+
 ## Required settings
 
 Copy `deploy/.env.example` to `deploy/.env` (`chmod 600`; it is gitignored)
@@ -49,7 +70,9 @@ and set:
 
 Optional: `AXN_ADMIN_CIDRS`, `AXN_IMAGE_TAG`, `AXN_EDGE_SUBNET` +
 `AXN_GATEWAY_EDGE_IP` (change together if the subnet collides),
-`DATA_MOUNT`, `SESSION_HOST_*` limits, `SESSION_HOST_IDLE_TIMEOUT_MINUTES`
+`DATA_MOUNT`, `SESSION_HOST_*` limits, `SESSION_HOST_NETWORK_MODE` +
+`AXN_DOCKER_PROXY_NETWORKS` (default `shared` / `0`, see above),
+`SESSION_HOST_GATEWAY_CONTAINER`, `SESSION_HOST_IDLE_TIMEOUT_MINUTES`
 (default 1440, `0` = never stop idle session hosts), `AXN_AUDIT_ENABLED`
 (default `true`; passed to the gateway as `Audit__Enabled`) (see
 [session-hosts.md](session-hosts.md)). Secrets can come from a secrets
@@ -139,6 +162,19 @@ socket proxy allows listing and stopping containers (`ALLOW_STOP: 1`).
 
 ## Known limits
 
+- **Users can reach each other's ports unless per-user networks are on.**
+  With the default `SESSION_HOST_NETWORK_MODE=shared`, every session host
+  is on `axn-term-sessions`: whatever one user binds to a port in their
+  shell is reachable from every other user's container, and the hosts
+  share a layer-2 segment. The per-container secret covers only the
+  session-host port. Set `SESSION_HOST_NETWORK_MODE=per-user`
+  ([above](#keeping-users-apart-on-the-network)) for any deployment whose
+  users do not trust each other.
+- **Per-user networks widen what the socket proxy admits.** They need the
+  proxy's whole `NETWORKS` section; a compromised gateway could then
+  attach any container to any network on the engine (the Keycloak
+  database's included). That is no more than it can already do through
+  `POST /containers/create`, see the next point.
 - **The socket proxy filters endpoints, not request bodies.** A
   compromised gateway can still `POST /containers/create` with
   `Privileged` or host bind mounts. It also filters by section, not by
@@ -152,6 +188,7 @@ socket proxy allows listing and stopping containers (`ALLOW_STOP: 1`).
   has no published port, a read-only fs and sits on an internal network.
 - Session hosts have unrestricted egress, including to the host's public
   address (they see Caddy like any internet client) and to other services
-  on the host. Firewall the `axn-term-sessions` bridge if that matters.
+  on the host. Firewall the `axn-term-sessions` bridge (in per-user mode:
+  the `…-net` bridges) if that matters.
 - PostgreSQL's entrypoint starts as root to fix data-dir ownership, then
   drops to `postgres`.

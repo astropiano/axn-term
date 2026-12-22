@@ -256,7 +256,14 @@ remoteHttp = app.Services.GetRequiredService<IHttpContextAccessor>();
 // isolation policy, resource limits) fails the gateway at startup, not on
 // the first connect — options and singletons are otherwise built lazily.
 app.Services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>().Get(JwtBearerDefaults.AuthenticationScheme);
-app.Services.GetRequiredService<SessionHostContainerService>();
+var sessionHosts = app.Services.GetRequiredService<SessionHostContainerService>();
+// SESSION_HOST_NETWORK_MODE=per-user: the gateway must find its own
+// container to attach it to the users' networks — refuse to start when it
+// cannot. Skipped when no route can spawn a session host.
+if (builder.Configuration.GetValue("Hub:CloudEnabled", true))
+{
+    await sessionHosts.InitializeAsync();
+}
 // The registry's start time is the "last activity" of every user it has
 // not seen yet — pin it to process start, not to the first connect.
 app.Services.GetRequiredService<ConnectionRegistry>();

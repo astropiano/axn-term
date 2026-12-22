@@ -1,6 +1,8 @@
 using Docker.DotNet;
 using Docker.DotNet.Models;
+using System.Collections.Concurrent;
 using System.Net;
+using System.Text;
 
 namespace AxnTerm.Gateway;
 
@@ -32,6 +34,16 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
     private readonly long? _pidsLimit;
     private readonly long _nanoCpus;
     private readonly UserLocks _spawnLocks;
+    private readonly SessionHostNetworkMode _networkMode;
+    private readonly string? _dockerHost;
+    private readonly string? _gatewayContainerRef;
+    /// <summary>Per-user networks this process has attached the gateway to.</summary>
+    private readonly ConcurrentDictionary<string, bool> _attachedNetworks = new(StringComparer.Ordinal);
+    /// <summary>Full id of the gateway's own container (per-user mode, set by InitializeAsync).</summary>
+    private volatile string? _gatewayContainerId;
+    private bool _podman;
+    private string? _engineVersion;
+    private HttpClient? _engineHttp;
 
     /// <summary>Label naming the owner on session hosts, helpers and volumes.</summary>
     private const string UserLabel = "axn-term-user";
@@ -47,6 +59,17 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
         _image = configuration["SESSION_HOST_IMAGE"] ?? "axn-term-host";
         _network = configuration["SESSION_HOST_NETWORK"] ?? "axn-term_default";
         _prefix = configuration["SESSION_HOST_PREFIX"] ?? "axn-term-host";
+        // SESSION_HOST_NETWORK_MODE=per-user gives every user's session host
+        // a network of its own, shared only with the gateway — see
+        // SessionHostNetworking. The gateway has to attach itself to each of
+        // them, so it must know its own container.
+        _networkMode = SessionHostNetworking.ParseMode(configuration[SessionHostNetworking.ModeSetting]);
+        if (_networkMode == SessionHostNetworkMode.PerUser)
+        {
+            _gatewayContainerRef = SessionHostNetworking.GatewayContainerRef(
+                configuration[SessionHostNetworking.GatewayContainerSetting],
+                configuration["HOSTNAME"] ?? Environment.MachineName);
+        }
         _hostPort = int.TryParse(configuration["SESSION_HOST_PORT"], out var p) ? p : 7682;
         _dataMount = configuration["DATA_MOUNT"];
         _puid = configuration["PUID"] ?? "1000";
@@ -127,9 +150,80 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
         _nanoCpus = SessionHostResources.ParseNanoCpus(configuration["SESSION_HOST_CPUS"]);
 
         var dockerHost = configuration["DOCKER_HOST"];
+        _dockerHost = dockerHost;
         _docker = string.IsNullOrWhiteSpace(dockerHost)
             ? new DockerClientConfiguration().CreateClient()
             : new DockerClientConfiguration(new Uri(dockerHost)).CreateClient();
+    }
+
+    public SessionHostNetworkMode NetworkMode => _networkMode;
+
+    /// <summary>The network <paramref name="userId"/>'s session host is created on.</summary>
+    public string NetworkName(string userId) =>
+        SessionHostNetworking.NetworkFor(_networkMode, _network, ContainerName(userId));
+
+    /// <summary>
+    /// Startup check for per-user networks (a no-op in shared mode): finds
+    /// the gateway's own container and what engine it is talking to. Throws
+    /// with the reason when either fails, so the gateway refuses to start
+    /// instead of failing every connect later.
+    /// </summary>
+    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    {
+        if (_networkMode != SessionHostNetworkMode.PerUser || _gatewayContainerId is not null)
+        {
+            return;
+        }
+
+        var self = _gatewayContainerRef!;
+        ContainerInspectResponse inspect;
+        // The engine (or the socket proxy in front of it) may come up a
+        // moment after the gateway: retry connection failures briefly.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                inspect = await _docker.Containers.InspectContainerAsync(self, cancellationToken);
+                break;
+            }
+            catch (DockerApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+            {
+                throw new InvalidOperationException(
+                    $"{SessionHostNetworking.ModeSetting}=per-user: the engine has no container '{self}', so the gateway cannot attach itself to the per-user networks. "
+                    + $"Set {SessionHostNetworking.GatewayContainerSetting} to the gateway's container name or id "
+                    + "(the default is the container hostname, which is the container id unless `hostname:` is overridden).");
+            }
+            catch (Exception ex) when (ex is not DockerApiException && ex is not OperationCanceledException && attempt < 10)
+            {
+                _logger.LogInformation("Container engine not reachable yet ({Error}); retrying", ex.Message);
+                await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                throw new InvalidOperationException(
+                    $"{SessionHostNetworking.ModeSetting}=per-user: could not look up the gateway's own container '{self}' ({ex.Message})", ex);
+            }
+        }
+
+        try
+        {
+            var version = await _docker.System.GetVersionAsync(cancellationToken);
+            _podman = SessionHostNetworking.IsPodman(version);
+            _engineVersion = version.Version;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Docker and podman need different create calls to end up with
+            // networks that are closed to each other — never guess.
+            throw new InvalidOperationException(
+                $"{SessionHostNetworking.ModeSetting}=per-user: could not read the engine version (GET /version: {ex.Message}); "
+                + "it decides how the per-user networks are created. Allow VERSION on the socket proxy.", ex);
+        }
+
+        _gatewayContainerId = inspect.ID;
+        _logger.LogInformation(
+            "Per-user session networks: gateway container {GatewayContainer}, engine {Engine} {EngineVersion}",
+            inspect.Name?.TrimStart('/') ?? self, _podman ? "podman" : "docker", _engineVersion);
     }
 
     public async Task<SessionHostEndpoint> EnsureSessionHostAsync(string userId, CancellationToken cancellationToken = default)
@@ -143,7 +237,14 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
         var containerName = ContainerName(userId);
         _logger.LogInformation("Ensuring session host container {ContainerName} for user {UserId}", containerName, userId);
 
-        var existing = await TryStartExistingAsync(containerName, cancellationToken);
+        var perUser = _networkMode == SessionHostNetworkMode.PerUser;
+        var network = NetworkName(userId);
+        // A network that had to be created now cannot be the one an
+        // existing container was created on (containers reference networks
+        // by id) — that container is replaced below.
+        var networkCreated = perUser && await EnsureUserNetworkAsync(network, userId, cancellationToken);
+
+        var existing = await TryStartExistingAsync(containerName, network, networkCreated, cancellationToken);
         var secret = existing.Secret;
         SessionHostOutcome outcome;
         if (secret is not null)
@@ -155,11 +256,22 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
         {
             outcome = existing.Removed ? SessionHostOutcome.Recreated : SessionHostOutcome.Created;
             secret = SessionHostSecret.Generate();
-            await CreateAndStartAsync(containerName, userId, secret, cancellationToken);
+            await CreateAndStartAsync(containerName, userId, network, secret, cancellationToken);
         }
 
-        var endpoint = new SessionHostEndpoint(containerName, _hostPort, secret, outcome);
-        await WaitForAgentReadyAsync(endpoint, cancellationToken);
+        // Shared network: the container name resolves there. Per-user: the
+        // gateway joins the user's network and uses the host's address on
+        // it — name resolution on a network joined at runtime differs
+        // between engines.
+        var address = containerName;
+        if (perUser)
+        {
+            await AttachGatewayAsync(network, cancellationToken);
+            address = await AddressOnNetworkAsync(containerName, network, cancellationToken) ?? containerName;
+        }
+
+        var endpoint = new SessionHostEndpoint(address, _hostPort, secret, outcome);
+        await WaitForAgentReadyAsync(endpoint, containerName, cancellationToken);
         return endpoint;
     }
 
@@ -168,12 +280,14 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
 
     /// Removes the user's session host so the next /ws connect spawns a
     /// fresh one — "recreate my environment" (home/nix volumes persist).
+    /// In per-user network mode the user's network goes with it.
     /// Returns false when there was no container to remove.
     public async Task<bool> RecreateSessionHostAsync(string userId, CancellationToken cancellationToken = default)
     {
         // Share the spawn gate so a recreate never races an in-flight spawn.
         using var gate = await _spawnLocks.AcquireAsync(userId, cancellationToken);
         var containerName = ContainerName(userId);
+        bool removed;
         try
         {
             await _docker.Containers.RemoveContainerAsync(
@@ -181,33 +295,157 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
                 new ContainerRemoveParameters { Force = true },
                 cancellationToken);
             _logger.LogInformation("Removed session host {ContainerName} on recreate request", containerName);
-            return true;
+            removed = true;
         }
         catch (DockerApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
             // Nothing to remove — the next connect will spawn anyway.
+            removed = false;
+        }
+
+        if (_networkMode == SessionHostNetworkMode.PerUser)
+        {
+            await RemoveUserNetworkAsync(NetworkName(userId), cancellationToken);
+        }
+
+        return removed;
+    }
+
+    /// <summary>
+    /// Creates the user's network when the engine does not have it. True
+    /// when it was created by this call.
+    /// </summary>
+    private async Task<bool> EnsureUserNetworkAsync(string network, string userId, CancellationToken cancellationToken)
+    {
+        await InitializeAsync(cancellationToken);
+        try
+        {
+            await _docker.Networks.InspectNetworkAsync(network, cancellationToken);
             return false;
+        }
+        catch (DockerApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            // fall through — create it
+        }
+
+        _logger.LogInformation("Creating network {Network} for user {UserId}", network, userId);
+        // Whatever this process attached to under that name is gone.
+        _attachedNetworks.TryRemove(network, out _);
+        if (_podman)
+        {
+            var (path, body) = SessionHostNetworking.PodmanCreateRequest(_engineVersion, network, UserLabel, userId);
+            _engineHttp ??= SessionHostNetworking.CreateEngineHttpClient(_dockerHost);
+            using var content = new StringContent(body, Encoding.UTF8, "application/json");
+            using var response = await _engineHttp.PostAsync(path, content, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                var detail = await response.Content.ReadAsStringAsync(cancellationToken);
+                throw new InvalidOperationException(
+                    $"podman refused to create network {network} (POST {path}: {(int)response.StatusCode} {detail}). "
+                    + "Per-user networks on podman need its own API (libpod) to set the isolate option; "
+                    + "a docker socket proxy in front of podman does not pass it.");
+            }
+        }
+        else
+        {
+            await _docker.Networks.CreateNetworkAsync(
+                SessionHostNetworking.DockerCreateParameters(network, UserLabel, userId), cancellationToken);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Attaches the gateway's own container to a user's network, once per
+    /// process and network: a recreated gateway container starts without
+    /// any of them, a restarted one keeps what it had.
+    /// </summary>
+    private async Task AttachGatewayAsync(string network, CancellationToken cancellationToken)
+    {
+        if (_attachedNetworks.ContainsKey(network))
+        {
+            return;
+        }
+
+        var gateway = _gatewayContainerId!;
+        var self = await _docker.Containers.InspectContainerAsync(gateway, cancellationToken);
+        if (self.NetworkSettings?.Networks?.ContainsKey(network) != true)
+        {
+            await _docker.Networks.ConnectNetworkAsync(
+                network, new NetworkConnectParameters { Container = gateway }, cancellationToken);
+            _logger.LogInformation("Attached the gateway to network {Network}", network);
+        }
+
+        _attachedNetworks[network] = true;
+    }
+
+    /// <summary>The session host's address on <paramref name="network"/>; null when the engine reports none.</summary>
+    private async Task<string?> AddressOnNetworkAsync(string containerName, string network, CancellationToken cancellationToken)
+    {
+        var inspect = await _docker.Containers.InspectContainerAsync(containerName, cancellationToken);
+        if (inspect.NetworkSettings?.Networks is { } networks
+            && networks.TryGetValue(network, out var endpoint)
+            && !string.IsNullOrWhiteSpace(endpoint?.IPAddress))
+        {
+            return endpoint.IPAddress;
+        }
+
+        _logger.LogWarning(
+            "Session host {ContainerName} has no address on {Network}; falling back to its name", containerName, network);
+        return null;
+    }
+
+    /// <summary>
+    /// Detaches the gateway from a user's network and removes it. Best
+    /// effort: the container is already gone, and a network that stays is
+    /// reused by the next spawn.
+    /// </summary>
+    private async Task RemoveUserNetworkAsync(string network, CancellationToken cancellationToken)
+    {
+        _attachedNetworks.TryRemove(network, out _);
+        try
+        {
+            await InitializeAsync(cancellationToken);
+            try
+            {
+                await _docker.Networks.DisconnectNetworkAsync(
+                    network,
+                    new NetworkDisconnectParameters { Container = _gatewayContainerId, Force = true },
+                    cancellationToken);
+            }
+            catch (DockerApiException ex)
+            {
+                // Not attached, or no such network — the delete below tells.
+                _logger.LogDebug("Detaching the gateway from {Network}: {Error}", network, ex.Message);
+            }
+
+            await _docker.Networks.DeleteNetworkAsync(network, cancellationToken);
+            _logger.LogInformation("Removed network {Network}", network);
+        }
+        catch (DockerApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            // never created, or removed already
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not remove network {Network}", network);
         }
     }
 
     /// <summary>
-    /// Running session hosts of this gateway: containers on its session
-    /// network that carry the owner label and the name this gateway would
-    /// give that owner. The data-dir helper containers share the label but
-    /// have no network; another stack's hosts are on another network.
+    /// Running session hosts of this gateway: containers that carry the
+    /// owner label and the name this gateway would give that owner — and,
+    /// in shared network mode, are on its session network (another stack's
+    /// hosts are on another network). In per-user mode there is no common
+    /// network; the name (prefix + user id, which the network name is
+    /// derived from as well) is what tells this stack's hosts apart. The
+    /// data-dir helper containers share the label but have an engine-chosen
+    /// name and no network.
     /// </summary>
     public async Task<IReadOnlyList<RunningSessionHost>> ListRunningAsync(CancellationToken cancellationToken)
     {
         var containers = await _docker.Containers.ListContainersAsync(
-            new ContainersListParameters
-            {
-                // All = false (the default): running containers only.
-                Filters = new Dictionary<string, IDictionary<string, bool>>
-                {
-                    ["label"] = new Dictionary<string, bool> { [UserLabel] = true },
-                    ["network"] = new Dictionary<string, bool> { [_network] = true },
-                },
-            },
+            SessionHostNetworking.RunningHostsQuery(_networkMode, _network, UserLabel),
             cancellationToken);
 
         var hosts = new List<RunningSessionHost>();
@@ -259,7 +497,7 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
     /// removed here and the caller recreates them (volumes persist).
     /// </summary>
     private async Task<(string? Secret, bool Started, bool Removed)> TryStartExistingAsync(
-        string containerName, CancellationToken cancellationToken)
+        string containerName, string network, bool networkCreated, CancellationToken cancellationToken)
     {
         ContainerInspectResponse inspect;
         try
@@ -274,13 +512,17 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
         // A host with the same name but on another network belongs to a
         // different stack (container names are global, networks are
         // project-scoped): it would stay unreachable from here while
-        // hello-ing the old gateway forever — recreate it on ours.
-        if (inspect.NetworkSettings?.Networks is null ||
-            !inspect.NetworkSettings.Networks.ContainsKey(_network))
+        // hello-ing the old gateway forever — recreate it on ours. The same
+        // happens after SESSION_HOST_NETWORK_MODE changed (the host is on
+        // the shared network but belongs on its own, or the reverse) and
+        // when a per-user network had to be created anew.
+        if (networkCreated ||
+            inspect.NetworkSettings?.Networks is null ||
+            !inspect.NetworkSettings.Networks.ContainsKey(network))
         {
             _logger.LogWarning(
                 "Session host {ContainerName} is not on network {Network}; recreating it",
-                containerName, _network);
+                containerName, network);
             await _docker.Containers.RemoveContainerAsync(
                 containerName,
                 new ContainerRemoveParameters { Force = true },
@@ -313,7 +555,7 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
         return (secret, started, false);
     }
 
-    private async Task CreateAndStartAsync(string containerName, string userId, string secret, CancellationToken cancellationToken)
+    private async Task CreateAndStartAsync(string containerName, string userId, string network, string secret, CancellationToken cancellationToken)
     {
         var binds = new List<string>();
         var nixManaged = false;
@@ -411,43 +653,7 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
             env.Add($"AXN_NIX_FLAKE={_nixFlake}");
         }
 
-        var createParams = new CreateContainerParameters
-        {
-            Image = _image,
-            Name = containerName,
-            Hostname = _hostname,
-            User = _user,
-            Labels = new Dictionary<string, string> { [UserLabel] = userId },
-            ExposedPorts = new Dictionary<string, EmptyStruct>
-            {
-                [$"{_hostPort}/tcp"] = default,
-            },
-            Env = env,
-            WorkingDir = "/app",
-            HostConfig = new HostConfig
-            {
-                NetworkMode = _network,
-                RestartPolicy = new RestartPolicy { Name = RestartPolicyKind.UnlessStopped },
-                Binds = binds,
-                Runtime = _runtime,
-                Privileged = _privileged,
-                // tini as PID 1: reaps zombies left by PTY shells and exec
-                // children and forwards signals.
-                Init = true,
-                Memory = _memory,
-                PidsLimit = _pidsLimit,
-                NanoCPUs = _nanoCpus,
-                // SYS_PTRACE lets the root-owned host resolve the PTY user's
-                // /proc/<pid>/cwd — cwd/exec/fs-* all resolve through it.
-                CapAdd = _dind
-                    ? new List<string> { "ALL" }
-                    : new List<string> { "SYS_PTRACE" },
-                SecurityOpt = _dind ? new List<string> { "seccomp=unconfined" } : null,
-                Sysctls = _dind
-                    ? new Dictionary<string, string> { ["net.ipv4.ip_forward"] = "1" }
-                    : null,
-            },
-        };
+        var createParams = BuildCreateParameters(containerName, userId, network, env, binds);
 
         _logger.LogInformation("Creating session host container {ContainerName} from image {Image}", containerName, _image);
         CreateContainerResponse response;
@@ -475,6 +681,54 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
             _logger.LogError(ex, "Docker start failed for {ContainerName}: {StatusCode} {ResponseBody}", containerName, ex.StatusCode, ex.Message);
             throw;
         }
+    }
+
+    /// <summary>
+    /// What the engine is asked to create for a session host: the image,
+    /// identity, limits and isolation settings from the gateway env, on
+    /// <paramref name="network"/> (the shared network, or the user's own).
+    /// No engine call — the unit tests assert on the result.
+    /// </summary>
+    public CreateContainerParameters BuildCreateParameters(
+        string containerName, string userId, string network, IList<string> env, IList<string> binds)
+    {
+        return new CreateContainerParameters
+        {
+            Image = _image,
+            Name = containerName,
+            Hostname = _hostname,
+            User = _user,
+            Labels = new Dictionary<string, string> { [UserLabel] = userId },
+            ExposedPorts = new Dictionary<string, EmptyStruct>
+            {
+                [$"{_hostPort}/tcp"] = default,
+            },
+            Env = env,
+            WorkingDir = "/app",
+            HostConfig = new HostConfig
+            {
+                NetworkMode = network,
+                RestartPolicy = new RestartPolicy { Name = RestartPolicyKind.UnlessStopped },
+                Binds = binds,
+                Runtime = _runtime,
+                Privileged = _privileged,
+                // tini as PID 1: reaps zombies left by PTY shells and exec
+                // children and forwards signals.
+                Init = true,
+                Memory = _memory,
+                PidsLimit = _pidsLimit,
+                NanoCPUs = _nanoCpus,
+                // SYS_PTRACE lets the root-owned host resolve the PTY user's
+                // /proc/<pid>/cwd — cwd/exec/fs-* all resolve through it.
+                CapAdd = _dind
+                    ? new List<string> { "ALL" }
+                    : new List<string> { "SYS_PTRACE" },
+                SecurityOpt = _dind ? new List<string> { "seccomp=unconfined" } : null,
+                Sysctls = _dind
+                    ? new Dictionary<string, string> { ["net.ipv4.ip_forward"] = "1" }
+                    : null,
+            },
+        };
     }
 
     /// <summary>
@@ -588,7 +842,7 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
             cancellationToken);
     }
 
-    private async Task WaitForAgentReadyAsync(SessionHostEndpoint endpoint, CancellationToken cancellationToken)
+    private async Task WaitForAgentReadyAsync(SessionHostEndpoint endpoint, string containerName, CancellationToken cancellationToken)
     {
         // Generous bound: a kata VM cold boot plus entrypoint work (nix seed
         // copy on first spawn) can take tens of seconds.
@@ -612,18 +866,19 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
             }
             catch (Exception ex)
             {
-                _logger.LogTrace(ex, "Agent {ContainerName} not ready yet", endpoint.Host);
+                _logger.LogTrace(ex, "Agent {ContainerName} not ready yet", containerName);
             }
 
             await Task.Delay(poll, cancellationToken);
         }
 
-        throw new InvalidOperationException($"Session host container {endpoint.Host} did not become ready in time");
+        throw new InvalidOperationException($"Session host container {containerName} did not become ready in time");
     }
 
     public void Dispose()
     {
         _docker.Dispose();
+        _engineHttp?.Dispose();
     }
 
     /// <summary>

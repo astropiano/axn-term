@@ -14,6 +14,11 @@ user. Env knobs (passed through `scenarios/axn-term-online/compose.yaml`
   install). Entrypoint writes `/etc/nix/nix.conf` (unsandboxed builds,
   flakes) and puts the nix profiles on PATH via `/etc/profile.d/nix.sh` +
   `/etc/bash.bashrc`.
+- `SESSION_HOST_NETWORK` — the network session hosts join (compose sets
+  it). `SESSION_HOST_NETWORK_MODE` — `shared` (default: all of them on
+  that one network) or `per-user` (one network per user, shared only with
+  the gateway); `SESSION_HOST_GATEWAY_CONTAINER` — the gateway's own
+  container for `per-user`. See [Session-host networks](#session-host-networks).
 - `SESSION_HOST_PREFIX` — container name prefix (default `axn-term-host`);
   `SESSION_HOST_HOSTNAME` — in-guest hostname (default `axn-machine`).
 - `AXN_NIX_FLAKE` — deployment-wide default home-manager flake ref.
@@ -29,6 +34,82 @@ user. Env knobs (passed through `scenarios/axn-term-online/compose.yaml`
   never stops one). See [Idle session hosts](#idle-session-hosts).
 - `Audit__Enabled` — the gateway's audit trail (default `true`). See
   [Audit trail](#audit-trail).
+
+## Session-host networks
+
+`SESSION_HOST_NETWORK_MODE` decides what a session host can reach besides
+the internet:
+
+- **`shared`** (default — what every deployment had before the setting
+  existed). All session hosts join `SESSION_HOST_NETWORK`. The per-container
+  secret protects the session-host port only: **anything a user starts in
+  their shell and binds to a port (a dev server, a database, a debugger)
+  is reachable from every other user's container**, and so are the hosts
+  themselves on layer 2.
+- **`per-user`**. Each user's container gets a network of its own,
+  `<container name>-net` (e.g. `axn-term-host-alice-net`, labelled
+  `axn-term-user=<id>`), that only that container and the gateway are
+  attached to. On every connect the gateway creates the network when it
+  is missing, attaches its own container to it (once per gateway process
+  and network — a recreated gateway container re-attaches as users
+  reconnect) and reaches the session host at its address on that
+  network. `POST /session/recreate` removes the network together with the
+  container; the idle reaper only stops containers, so the network stays
+  with a stopped host.
+
+Switching the mode needs no migration: a host that is on the wrong network
+for the current mode is replaced on its user's next connect (audit event
+`container.recreated`; volumes are kept, running processes are not). After
+switching back to `shared`, the leftover `…-net` networks are removed with
+`docker network rm` (list them with
+`docker network ls --filter label=axn-term-user`).
+
+What `per-user` needs:
+
+- **The gateway's own container.** It attaches itself, so it must know
+  which container it is: `SESSION_HOST_GATEWAY_CONTAINER` (name or id),
+  else its hostname — docker and podman set that to the container id
+  unless compose overrides `hostname:`. The gateway looks the container up
+  at startup and **refuses to start** when the engine does not know it.
+- **Engine permissions**: network inspect / create / connect / disconnect /
+  remove and `GET /version`. Behind docker-socket-proxy that is the
+  `NETWORKS` section — `AXN_DOCKER_PROXY_NETWORKS=1` in
+  `deploy/compose.prod.yaml`, which lists the calls.
+- **Enough address space.** Every account that has a container holds one
+  bridge network (stopped hosts included), plus the compose networks.
+  Docker's default address pools (`172.17.0.0/12` in /16s and
+  `192.168.0.0/16` in /20s) give about **30 bridge networks per engine**;
+  the next create fails with *"all predefined address pools have been
+  fully subnetted"* and that user cannot connect. Add a pool of small
+  subnets in `/etc/docker/daemon.json` and restart the engine before
+  turning the mode on for more than a handful of users — a session
+  network holds three addresses, so /28 is plenty:
+
+  ```json
+  { "default-address-pools": [
+      { "base": "172.17.0.0/12", "size": 16 },
+      { "base": "192.168.0.0/16", "size": 20 },
+      { "base": "10.200.0.0/16", "size": 28 } ] }
+  ```
+
+  (4096 more networks.) Podman's default pools (`10.89.0.0/16` …
+  `10.255.0.0/16` in /24s) already hold tens of thousands. The gateway's
+  container also gets one interface per attached network.
+- **Podman: direct API access.** Docker never forwards between two
+  user-defined bridges. Podman (netavark) does unless the networks carry
+  the `isolate` option, and its docker-compatible create call drops that
+  option — so on podman the gateway creates the network through podman's
+  own API (`POST /libpod/networks/create`, `isolate=true`). A
+  docker-socket-proxy in front of podman blocks that path; `per-user` on
+  podman therefore works only with the socket mounted into the gateway
+  (as the dev scenario does). The gateway tells the engines apart by
+  `GET /version` and refuses to start when it cannot read it.
+
+The gateway is attached to every user network, so a session host can open
+connections to the gateway's address on its network. The production
+template binds the gateway to its `edge` address only, which keeps its
+port unreachable from there; the dev scenario binds all interfaces, as it
+did on the shared network.
 
 ## Idle session hosts
 
@@ -60,10 +141,12 @@ container once that user has had **zero** open connections for
   A connect that arrives during a stop waits for it and starts the
   container again.
 - The reaper looks every tenth of the timeout (between 30 s and 5 min) at
-  the running containers on `SESSION_HOST_NETWORK` that carry the
-  `axn-term-user` label and this gateway's name for that user; containers
-  of another stack are left alone. A stop sends SIGTERM, then SIGKILL
-  after 10 s.
+  the running containers that carry the `axn-term-user` label and this
+  gateway's name for that user (`SESSION_HOST_PREFIX` + id) — in `shared`
+  network mode only those on `SESSION_HOST_NETWORK`; in `per-user` mode
+  there is no common network and the name alone decides. Containers of
+  another stack are left alone. A stop sends SIGTERM, then SIGKILL after
+  10 s.
 - Engine API used: `GET /containers/json` and `POST /containers/<name>/stop`
   (see the socket-proxy notes in `deploy/compose.prod.yaml`).
 

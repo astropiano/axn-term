@@ -187,6 +187,15 @@ services:
       # axn-dev namespaces the compose project (repo-branch-port), so the
       # session-host network is derived from COMPOSE_PROJECT_NAME.
       - SESSION_HOST_NETWORK=${COMPOSE_PROJECT_NAME:-axn-term-online}_default
+      # shared (default): all session hosts on the network above — users
+      # can reach each other's ports. per-user: the gateway creates one
+      # network per user (<container>-net) and attaches only itself and
+      # that user's host (docs/session-hosts.md#session-host-networks).
+      # It finds its own container by hostname (= container id);
+      # SESSION_HOST_GATEWAY_CONTAINER overrides that. This dev stack
+      # mounts the raw socket, so there is no engine permission to grant.
+      - SESSION_HOST_NETWORK_MODE=${SESSION_HOST_NETWORK_MODE:-shared}
+      - SESSION_HOST_GATEWAY_CONTAINER=${SESSION_HOST_GATEWAY_CONTAINER:-}
       - SESSION_HOST_PORT=7682
       # /remote auth: hellos carry a user JWT; mirrored sessions are bound
       # to the account that published them (authority JWT sub = owner, the

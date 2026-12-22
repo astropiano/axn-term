@@ -28,6 +28,10 @@ name: axn-term
 #   kc-db     keycloak, postgres                   — internal
 #   docker    gateway, docker-proxy                — internal
 #   sessions  gateway, session hosts               — egress allowed
+#
+# With SESSION_HOST_NETWORK_MODE=per-user the session hosts leave
+# `sessions`: the gateway creates one network per user (named
+# <container>-net) and attaches only itself and that user's host to it.
 
 x-hardening: &hardening
   security_opt:
@@ -134,6 +138,21 @@ services:
   # 1 so the file states what the gateway uses and keeps working if the
   # container section is ever narrowed; ALLOW_RESTARTS stays 0 (the
   # gateway never restarts or kills).
+  #
+  # Per-user session networks (SESSION_HOST_NETWORK_MODE=per-user) need the
+  # NETWORKS section, off by default — set AXN_DOCKER_PROXY_NETWORKS=1
+  # together with the mode:
+  #   GET    /networks/<name>            — does the user's network exist
+  #   POST   /networks/create            — create it
+  #   POST   /networks/<name>/connect    — attach the gateway to it
+  #   POST   /networks/<name>/disconnect — detach the gateway on recreate
+  #   DELETE /networks/<name>            — remove it on recreate
+  #   GET    /version                    — docker or podman (VERSION, already
+  #                                        on by the image's default)
+  # The proxy cannot allow these five alone: NETWORKS=1 (with POST/DELETE)
+  # admits every /networks/* call, so a compromised gateway could attach
+  # any container to any network, the Keycloak database's included. Leave
+  # it at 0 unless the mode is on.
   docker-proxy:
     image: docker.io/tecnativa/docker-socket-proxy:v0.4.2@sha256:1f3a6f303320723d199d2316a3e82b2e2685d86c275d5e3deeaf182573b47476
     restart: unless-stopped
@@ -147,7 +166,8 @@ services:
       DELETE: 1
       # Explicitly off (defaults of the image, restated for review).
       IMAGES: 0
-      NETWORKS: 0
+      NETWORKS: ${AXN_DOCKER_PROXY_NETWORKS:-0}
+      VERSION: 1
       EXEC: 0
       BUILD: 0
       SYSTEM: 0
@@ -190,6 +210,16 @@ services:
       Discovery__Clients__Mobile: axn-term-mobile
       SESSION_HOST_IMAGE: axn-term-host:${AXN_IMAGE_TAG:-latest}
       SESSION_HOST_NETWORK: axn-term-sessions
+      # shared (default): every session host joins SESSION_HOST_NETWORK, so
+      # users can reach each other's ports. per-user: one network per user
+      # with only the gateway attached — also set
+      # AXN_DOCKER_PROXY_NETWORKS=1 (see docker-proxy above) and read
+      # "Session-host networks" in docs/session-hosts.md first (address
+      # pools, podman).
+      SESSION_HOST_NETWORK_MODE: ${SESSION_HOST_NETWORK_MODE:-shared}
+      # Per-user mode only: this container's name or id, when the default
+      # (its hostname = the container id) does not identify it.
+      SESSION_HOST_GATEWAY_CONTAINER: ${SESSION_HOST_GATEWAY_CONTAINER:-}
       SESSION_HOST_PORT: "7682"
       SESSION_HOST_PREFIX: axn-term-host
       # Session hosts run as PUID:PGID (non-root) by default. DIND /
@@ -289,7 +319,8 @@ networks:
   docker:
     name: axn-term-docker
     internal: true
-  # Session hosts + gateway. Not internal: shells need egress.
+  # Session hosts + gateway. Not internal: shells need egress. Unused by
+  # session hosts in per-user network mode (the gateway creates theirs).
   sessions:
     name: axn-term-sessions
 
