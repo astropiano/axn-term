@@ -174,7 +174,7 @@ msgid "{n} pull requests"
 msgstr "{n} pull requests"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:145
-#: libs/shell-ui/src/app/ShellApp.tsx:4129
+#: libs/shell-ui/src/app/ShellApp.tsx:4123
 msgid "{name} · diagram {n}"
 msgstr "{name} · diagram {n}"
 
@@ -202,7 +202,7 @@ msgstr "{procs} processen"
 msgid "{remoteHostName} is still connecting — actions are available once it is up."
 msgstr "{remoteHostName} maakt nog verbinding — acties zijn beschikbaar zodra de verbinding staat."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4004
+#: libs/shell-ui/src/app/ShellApp.tsx:3998
 msgid "{remoteStatusHost} needs sign-in"
 msgstr "{remoteStatusHost} vereist aanmelding"
 
@@ -287,7 +287,7 @@ msgstr "Een Lucide-iconaam (bijv. <0>GitFork</0>) of een inline SVG-tag, bijv. <
 msgid "A Lucide icon name or an SVG tag."
 msgstr "Een Lucide-pictogramnaam of een SVG-tag."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3956
+#: libs/shell-ui/src/app/ShellApp.tsx:3950
 msgid "A session is a terminal of its own, with tabs for sub-shells, files and tools. Start one here, or with + in the session list."
 msgstr "Een sessie is een eigen terminal, met tabbladen voor subshells, bestanden en hulpmiddelen. Start er hier een, of met + in de sessielijst."
 
@@ -396,7 +396,7 @@ msgstr "Agents"
 msgid "All"
 msgstr "Alle"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3991
+#: libs/shell-ui/src/app/ShellApp.tsx:3985
 msgid "All commands"
 msgstr "Alle commando's"
 
@@ -636,7 +636,7 @@ msgstr "{host} is onbereikbaar"
 msgid "Cannot reach {remoteHostName} — the session returns when it reconnects."
 msgstr "{remoteHostName} is onbereikbaar — de sessie keert terug zodra de verbinding hersteld is."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4005
+#: libs/shell-ui/src/app/ShellApp.tsx:3999
 msgid "Cannot reach {remoteStatusHost} — retrying"
 msgstr "{remoteStatusHost} is onbereikbaar — opnieuw proberen"
 
@@ -832,9 +832,9 @@ msgstr "Sessie sluiten"
 msgid "Close session?"
 msgstr "Sessie sluiten?"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3931
-#: libs/shell-ui/src/app/ShellApp.tsx:4138
-#: libs/shell-ui/src/app/ShellApp.tsx:4139
+#: libs/shell-ui/src/app/ShellApp.tsx:3925
+#: libs/shell-ui/src/app/ShellApp.tsx:4132
+#: libs/shell-ui/src/app/ShellApp.tsx:4133
 #: libs/shell-ui/src/app/shortcuts.ts:389
 msgid "Close tab"
 msgstr "Tabblad sluiten"
@@ -868,7 +868,7 @@ msgstr "Wordt over {secondsLeft} s automatisch gesloten — met ‘Annuleren’ 
 msgid "Closing this window ends its sessions for good. Closing all windows saves every window’s sessions for the next launch."
 msgstr "Als je dit venster sluit, worden de sessies ervan definitief beëindigd. Als je alle vensters sluit, worden de sessies van elk venster bewaard voor de volgende start."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4406
+#: libs/shell-ui/src/app/ShellApp.tsx:4400
 msgid "Closing…"
 msgstr "Sluiten…"
 
@@ -884,7 +884,7 @@ msgstr "Inklappen"
 msgid "Collapse {0}"
 msgstr "{0} inklappen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4409
+#: libs/shell-ui/src/app/ShellApp.tsx:4403
 msgid "Collecting session state from plugins before closing."
 msgstr "Sessiestatus van plugins wordt verzameld voor het sluiten."
 
@@ -897,7 +897,7 @@ msgid "Colour of {tag}"
 msgstr "Kleur van {tag}"
 
 #: libs/shell-ui/src/app/CommandPalette.tsx:170
-#: libs/shell-ui/src/app/ShellApp.tsx:3646
+#: libs/shell-ui/src/app/ShellApp.tsx:3640
 msgid "Command palette"
 msgstr "Commandopalet"
 
@@ -975,7 +975,7 @@ msgstr "Verbinden met {busyName}…"
 msgid "Connecting to {host}…"
 msgstr "Verbinden met {host}…"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4002
+#: libs/shell-ui/src/app/ShellApp.tsx:3996
 msgid "Connecting to {remoteStatusHost}…"
 msgstr "Verbinden met {remoteStatusHost}…"
 
@@ -1015,8 +1015,8 @@ msgstr "Container"
 msgid "Continue"
 msgstr "Doorgaan"
 
-#: libs/shell-ui/src/app/pageParts.tsx:221
-#: libs/shell-ui/src/app/pageParts.tsx:226
+#: libs/shell-ui/src/app/pageParts.tsx:229
+#: libs/shell-ui/src/app/pageParts.tsx:234
 msgid "Copied"
 msgstr "Gekopieerd"
 
@@ -1393,7 +1393,7 @@ msgstr "Einde van de sessielijst"
 msgid "Estimate"
 msgstr "Schatting"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3962
+#: libs/shell-ui/src/app/ShellApp.tsx:3956
 msgid "Every action is in the command palette: press <0>{keys}</0>."
 msgstr "Elke actie staat in het commandopalet: druk op <0>{keys}</0>."
 
@@ -1711,7 +1711,7 @@ msgstr "Merge requests zonder activiteit gedurende {staleDays} dagen verbergen"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "Pull requests zonder activiteit gedurende {staleDays} dagen verbergen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3330
+#: libs/shell-ui/src/app/ShellApp.tsx:3324
 msgid "Hide sessions"
 msgstr "Sessies verbergen"
 
@@ -2231,7 +2231,7 @@ msgid "New name for the workspace"
 msgstr "Nieuwe naam voor de workspace"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:2806
-#: libs/shell-ui/src/app/ShellApp.tsx:3977
+#: libs/shell-ui/src/app/ShellApp.tsx:3971
 #: libs/shell-ui/src/app/shortcuts.ts:330
 msgid "New session"
 msgstr "Nieuwe sessie"
@@ -2416,7 +2416,7 @@ msgstr "Geen sessie komt overeen met “{name}”."
 msgid "No session open"
 msgstr "Geen sessie open"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3953
+#: libs/shell-ui/src/app/ShellApp.tsx:3947
 msgid "No session selected"
 msgstr "Geen sessie geselecteerd"
 
@@ -2432,7 +2432,7 @@ msgstr "Geen sessies aanwezig."
 msgid "No sessions to measure"
 msgstr "Geen sessies om te meten"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3953
+#: libs/shell-ui/src/app/ShellApp.tsx:3947
 msgid "No sessions yet"
 msgstr "Nog geen sessies"
 
@@ -2700,7 +2700,7 @@ msgstr "Voorbeeld in een tabblad openen"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:118
 #: libs/shell-ui/src/app/ShellApp.tsx:826
-#: libs/shell-ui/src/app/ShellApp.tsx:4021
+#: libs/shell-ui/src/app/ShellApp.tsx:4015
 msgid "Open Remote"
 msgstr "Remote openen"
 
@@ -2842,7 +2842,7 @@ msgstr "Telefoons en computers die je koppelt, verschijnen hier. Je kunt ze alle
 msgid "Pick a folder — the new session starts in it"
 msgstr "Kies een map — de nieuwe sessie start daarin"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3957
+#: libs/shell-ui/src/app/ShellApp.tsx:3951
 msgid "Pick a session in the list, find one by name, or start a new one."
 msgstr "Kies een sessie in de lijst, zoek er een op naam, of start een nieuwe."
 
@@ -2851,7 +2851,7 @@ msgid "pid"
 msgstr "pid"
 
 #. placeholder {0}: ed.plugin
-#: libs/shell-ui/src/app/ShellApp.tsx:3449
+#: libs/shell-ui/src/app/ShellApp.tsx:3443
 msgid "Plugin '{0}' does not render this tab"
 msgstr "Plugin '{0}' rendert deze tab niet"
 
@@ -3246,7 +3246,7 @@ msgid "Retry"
 msgstr "Opnieuw proberen"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:109
-#: libs/shell-ui/src/app/ShellApp.tsx:4012
+#: libs/shell-ui/src/app/ShellApp.tsx:4006
 msgid "Retry now"
 msgstr "Nu opnieuw proberen"
 
@@ -3378,7 +3378,7 @@ msgstr "Tabs naar rechts scrollen"
 msgid "Search {0}"
 msgstr "{0} zoeken"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3987
+#: libs/shell-ui/src/app/ShellApp.tsx:3981
 #: libs/shell-ui/src/app/shortcuts.ts:288
 msgid "Search sessions"
 msgstr "Sessies zoeken"
@@ -3512,6 +3512,10 @@ msgstr "Sessies"
 #~ msgid "Sessions ({0})"
 #~ msgstr "Sessies ({0})"
 
+#: libs/shell-ui/src/app/useShellSessions.ts:381
+msgid "Sessions and layout could not be saved. Changes will be lost if the app closes — check that the disk is not full."
+msgstr "Sessies en indeling konden niet worden opgeslagen. Wijzigingen gaan verloren als de app wordt gesloten — controleer of de schijf niet vol is."
+
 #: libs/shell-ui/src/app/shortcuts.ts:228
 msgid "Sessions and workspaces"
 msgstr "Sessies en workspaces"
@@ -3558,7 +3562,7 @@ msgstr "Stel de Jira-URL, het account-e-mailadres, de projectsleutels en een API
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1156
 #: libs/shell-ui/src/app/SettingsModal.tsx:57
 #: libs/shell-ui/src/app/SettingsModal.tsx:158
-#: libs/shell-ui/src/app/ShellApp.tsx:3651
+#: libs/shell-ui/src/app/ShellApp.tsx:3645
 msgid "Settings"
 msgstr "Instellingen"
 
@@ -3641,7 +3645,7 @@ msgstr "Sessiepaneel tonen of verbergen"
 msgid "Show scenarios from linked worktrees"
 msgstr "Scenario's uit gekoppelde worktrees tonen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3330
+#: libs/shell-ui/src/app/ShellApp.tsx:3324
 msgid "Show sessions"
 msgstr "Sessies tonen"
 
