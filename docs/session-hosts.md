@@ -34,6 +34,14 @@ user. Env knobs (passed through `scenarios/axn-term-online/compose.yaml`
   session hosts are created with `no-new-privileges` and a reduced
   capability set; `0` restores the engine's default set. See
   [Container hardening](#container-hardening).
+- `Discovery__StateDir` — the gateway's own state directory (falls back
+  to `AXN_STATE_DIR`, then `/tmp/axn-term`): the server id and
+  `user-capabilities.json`, the per-user grants set through
+  `PUT /admin/users/{id}/capabilities`. It must be writable and
+  persistent — both compose files mount a volume there. A grant is
+  written to a temp file and renamed into place before it takes effect;
+  when that fails the request answers `500`, the gateway logs the error
+  with the path, and nothing changes.
 - `AXN_EXEC_TIMEOUT_SECONDS` — session-host `exec` timeout (default 120;
   the process tree is killed on timeout or cancel).
 - `SESSION_HOST_IDLE_TIMEOUT_MINUTES` — minutes without any connection

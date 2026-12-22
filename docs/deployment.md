@@ -11,7 +11,7 @@ socket, a Vite dev server). Do not expose it. Production uses
 | --- | --- |
 | Keycloak | `start` (prod mode) on PostgreSQL, `KC_HOSTNAME=https://<host>/auth`, `KC_PROXY_HEADERS=xforwarded`, realm imported without users |
 | Secrets | No defaults: every secret is `${VAR:?}`; compose refuses to start while one is unset |
-| Gateway | Image user `app` (UID 1654), `ASPNETCORE_ENVIRONMENT=Production`, read-only root fs, all caps dropped, no curl in the image |
+| Gateway | Image user `app` (UID 1654), `ASPNETCORE_ENVIRONMENT=Production`, read-only root fs, all caps dropped, no curl in the image; its state (server id, admin capability grants) on the `gateway-data` volume |
 | Docker API | `docker-socket-proxy` (pinned by digest) in front of the socket; only containers + volumes, `DOCKER_HOST=tcp://docker-proxy:2375` |
 | Session hosts | Own `axn-term-sessions` network (egress allowed) shared only with the gateway — one network for all users unless `SESSION_HOST_NETWORK_MODE=per-user`; non-root (`PUID:PGID`) by default, `no-new-privileges`, all capabilities dropped (`SESSION_HOST_HARDENING`); stopped after 24 h without a connection |
 | Audit | Gateway audit trail as JSON lines on stdout; Keycloak login + admin events enabled in the realm template |
@@ -147,6 +147,13 @@ the old image until they are recreated (users reconnecting after a
 `docker rm -f` of `axn-term-host-*`, or the in-app recreate). To bump
 Keycloak, change `KEYCLOAK_IMAGE`, back up the `postgres-data` volume first
 (`docker compose … exec postgres pg_dump -U keycloak keycloak > kc.sql`).
+
+Capability grants made through `PUT /admin/users/{id}/capabilities` were
+kept in memory only before this template stored them on `gateway-data`
+(the gateway looked for them under `AXN_STATE_DIR`, which in its
+container is a tmpfs or a path it cannot write, and reported success
+either way). Grants made on an
+older gateway are gone after its restart: set them again once.
 
 ## Audit logs
 

@@ -210,6 +210,10 @@ services:
       Hub__RemoteEnabled: ${HUB_REMOTE_ENABLED:-true}
       Hub__CloudEnabled: ${HUB_CLOUD_ENABLED:-true}
       Discovery__Name: ${AXN_HOSTNAME:?set AXN_HOSTNAME}
+      # The gateway's own state dir, on the gateway-data volume below: the
+      # server id and the admin capability grants (user-capabilities.json).
+      # It is the only writable, persistent path in this read-only
+      # container.
       Discovery__StateDir: /var/lib/axn-term-gateway
       Discovery__Endpoints__0__Label: public
       Discovery__Endpoints__0__Gateway: https://${AXN_HOSTNAME:?set AXN_HOSTNAME}/gw
@@ -265,6 +269,9 @@ services:
       DATA_MOUNT: ${DATA_MOUNT:-}
       PTY_CWD: ${DATA_MOUNT:-/tmp}
       SESSION_HOST_HOME: ${DATA_MOUNT:-/tmp}
+      # For the session hosts (the gateway passes it on, moved into the
+      # user's data dir) — not where the gateway keeps its own state, see
+      # Discovery__StateDir.
       AXN_STATE_DIR: ${DATA_MOUNT:-/tmp}/.axn-term
     volumes:
       - gateway-data:/var/lib/axn-term-gateway

@@ -158,8 +158,12 @@ builder.Services.AddHostedService<IdleReaperService>();
 // Lets the /remote hello callback (no HttpContext of its own) name the
 // client address in its audit event.
 builder.Services.AddHttpContextAccessor();
+// The gateway's own state (capability grants, server id) lives in
+// Discovery:StateDir — a mounted volume in the compose stacks. AXN_STATE_DIR
+// is the session hosts' path and only the fallback here.
+var gatewayStateDir = UserCapabilities.StateDir(builder.Configuration);
 builder.Services.AddSingleton(sp => new UserCapabilities(
-    builder.Configuration["AXN_STATE_DIR"] ?? "/tmp/axn-term"));
+    gatewayStateDir, sp.GetRequiredService<ILogger<UserCapabilities>>()));
 
 // Ramphastos hub for client-authoritative sessions (/remote): a desktop
 // axn-term connects outbound with role "authority" and owns the model —
@@ -406,9 +410,7 @@ if (builder.Configuration.GetValue("Hub:RemoteEnabled", true))
 // Server discovery: clients are configured with nothing but this server's
 // address and read gateway/issuer/client ids from here. Public by design —
 // it holds no secrets, only what a login page would reveal anyway.
-var serverId = ServerDiscovery.ResolveServerId(
-    app.Configuration,
-    app.Configuration["Discovery:StateDir"] ?? app.Configuration["AXN_STATE_DIR"] ?? "/tmp/axn-term");
+var serverId = ServerDiscovery.ResolveServerId(app.Configuration, gatewayStateDir);
 app.MapGet(ServerDiscovery.Path, (HttpRequest request) =>
     Results.Json(
         ServerDiscovery.Build(app.Configuration, serverId, ServerDiscovery.RequestOrigin(request, publicBaseUrl)),
@@ -443,18 +445,8 @@ capsGroup.MapPut("/users/{userId}/capabilities", [Microsoft.AspNetCore.Authoriza
     if (!IsAdmin(user)) return Results.Forbid();
     var body = await JsonNode.ParseAsync(req.Body) as JsonObject;
     if (body is null) return Results.BadRequest();
-    if (body["nixManaged"] is not null)
-    {
-        var nixManaged = body["nixManaged"]!.GetValue<bool>();
-        caps.SetNixManaged(userId, nixManaged);
-        audit.Write(new AuditEvent(AuditLog.AdminCapabilitiesChanged)
-        {
-            Endpoint = "/admin/users/{userId}/capabilities",
-            Target = userId,
-            Detail = $"nixManaged={(nixManaged ? "true" : "false")}",
-        }.By(AuditActor.From(req.HttpContext)));
-    }
-    return Results.Json(caps.Get(userId));
+    // 500 when the change could not be written to the state dir.
+    return CapabilityEndpoints.Put(userId, body, caps, audit, AuditActor.From(req.HttpContext));
 });
 
 // The three session-host proxy endpoints share one body: WS check →

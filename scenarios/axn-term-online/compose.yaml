@@ -306,8 +306,9 @@ services:
     volumes:
       # Rootless podman: point DOCKER_SOCK at the user socket (see .env.example).
       - ${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock:ro
-      # Server identity (discovery id) — must survive container recreation,
-      # or every paired phone sees a new server.
+      # Server identity (discovery id) and the admin capability grants
+      # (user-capabilities.json) — must survive container recreation, or
+      # every paired phone sees a new server and grants are lost.
       - axn-term-online-gateway-data:/var/lib/axn-term-gateway
     # SELinux denies container_t access to the docker/podman socket.
     security_opt:
