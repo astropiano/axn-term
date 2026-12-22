@@ -1,15 +1,36 @@
-import { useCallback, useEffect, useMemo, useReducer, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useReducer, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { renderSVG } from 'uqr';
 
 import { shellPlatform, type HostDevice, type HostHistoryEntry, type HostStatus, type PairIssue, type ShellPlatform } from '../../platform';
 import { useShellPlatform } from '../../services';
 import { useSettings } from '../../SettingsProvider';
-import { Trans, useLingui } from '@lingui/react/macro';
-import { ChevronRight, Circle, CircleCheck, CircleX, LoaderCircle, Monitor, MonitorSmartphone, QrCode, RefreshCw, Server } from 'lucide-react';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
+import { ChevronDown, ChevronRight, Circle, CircleCheck, CircleX, Cloud, Globe, LoaderCircle, Monitor, MonitorSmartphone, Plus, QrCode, RefreshCw, Server, Smartphone, Wifi } from 'lucide-react';
+import { secondaryButtonClass } from '../chromeStyles';
+import { PanelHeader, PanelHeaderSpacer } from '../PanelHeader';
 import { RailItem } from '../RailItem';
 import { StatusChip } from '../StatusChip';
 import { PublishPanelStatus } from '../PanelStatusSection';
 import { RemoteIcon } from './remoteIcon';
+import {
+  Card,
+  CardNote,
+  CopyButton,
+  ErrorText,
+  Fact,
+  ghostBtn,
+  Lead,
+  Mono,
+  primaryBtn,
+  quietBtn,
+  Row,
+  secondaryBtn,
+  Section,
+  StateText,
+  Switch,
+  textField,
+  type Tone,
+} from './remoteParts';
 import type { AnnouncedDesktop, RemoteConsoleSnapshot } from '@axn-term/session-backend';
 import type { SessionViewPlugin } from './plugin';
 import { pairedDevices, type AppSettings, type RemoteDeviceRef } from '../../themes';
@@ -116,9 +137,6 @@ type RemoteAuthActions = {
   signOut(): Promise<void>;
 };
 
-const authBtnCls =
-  'rounded border border-[var(--border)] px-2 py-1 text-[13px] hover:bg-[var(--surface-hover)] disabled:opacity-50';
-
 /** Sign-in/out controls — one actionable button per auth state, so a
  *  failed browser hop (expired code, untrusted cert, closed tab) can
  *  never strand the user in a state with no way forward or back. */
@@ -148,13 +166,13 @@ export function RemoteAuthRow({
   };
   if (auth.state === 'signedIn') {
     return (
-      <div className="flex items-center gap-2">
-        <span className="text-[13px] text-[var(--text-secondary)]">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-[var(--text-secondary)]">
           <Trans>Signed in as {auth.user ?? ''}</Trans>
         </span>
         <button
           type="button"
-          className={authBtnCls}
+          className={secondaryBtn}
           onClick={() => void onSignOut()}
         >
           <Trans>Sign out</Trans>
@@ -164,11 +182,11 @@ export function RemoteAuthRow({
   }
   if (auth.state === 'pending') {
     return (
-      <div className="flex flex-col gap-1">
-        <span className="text-[13px] text-[var(--text-secondary)]">
+      <div className="flex flex-col gap-2">
+        <span className="text-xs text-[var(--text-secondary)]">
           <Trans>Confirm this code in the browser to finish signing in:</Trans>
         </span>
-        <code className="self-start select-all rounded border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-mono text-base tracking-widest text-[var(--text-primary)]">
+        <code className="self-start select-all rounded-[var(--radius-md)] bg-[var(--fill-1)] px-3 py-1.5 font-mono text-base tracking-widest text-[var(--text-primary)]">
           {auth.userCode ?? ''}
         </code>
         {auth.verificationUri ? (
@@ -176,10 +194,10 @@ export function RemoteAuthRow({
             {auth.verificationUri}
           </span>
         ) : null}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            className={authBtnCls}
+            className={secondaryBtn}
             disabled={!canSignIn}
             onClick={() => void remoteAuth.signIn()}
           >
@@ -187,7 +205,7 @@ export function RemoteAuthRow({
           </button>
           <button
             type="button"
-            className={authBtnCls}
+            className={secondaryBtn}
             onClick={() => void onSignOut()}
           >
             <Trans>Cancel</Trans>
@@ -197,19 +215,19 @@ export function RemoteAuthRow({
     );
   }
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <button
         type="button"
-        className={authBtnCls}
+        className={secondaryBtn}
         disabled={!canSignIn}
         onClick={() => void remoteAuth.signIn()}
       >
         <Trans>Sign in…</Trans>
       </button>
       {auth.state === 'error' ? (
-        <span className="text-[13px] text-[var(--error,#e05)]">{auth.error}</span>
+        <span className="text-xs text-[var(--red)]">{auth.error}</span>
       ) : canSignIn ? (
-        <span className="text-[13px] text-[var(--text-secondary)]"><Trans>Not signed in</Trans></span>
+        <span className="text-xs text-[var(--text-secondary)]"><Trans>Not signed in</Trans></span>
       ) : null}
     </div>
   );
@@ -306,7 +324,7 @@ function RemoteRailItem({
         // switcher: each entry selects which remote's UI you're mirroring
         // — Local = this machine's model, a host = that host's shared
         // model (attach-on-select, docs/remote.md). Spawning is the
-        // explicit "Open remote session" button on the host card inside.
+        // explicit "Open session" button on the host card inside.
         <div className="flex flex-col items-center gap-0.5 rounded-[var(--radius-lg,10px)] border border-[var(--hairline)] bg-[var(--chrome)] py-1">
           {globe}
           <RailHostEntry
@@ -409,13 +427,13 @@ function RemoteModal({
         className="flex max-h-[85vh] w-[30rem] max-w-[92vw] flex-col overflow-hidden rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">{title}</h2>
-          <button type="button" className={authBtnCls} onClick={onClose}>
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">{title}</h2>
+          <button type="button" className={secondaryBtn} onClick={onClose}>
             <Trans>Close</Trans>
           </button>
         </div>
-        <div className="min-h-0 overflow-y-auto">{children}</div>
+        <div className="-mx-1 min-h-0 overflow-y-auto px-1 pb-1">{children}</div>
       </div>
     </div>
   );
@@ -459,7 +477,7 @@ function RailHostEntry({
         {dot === 'down' ? (
           <CircleX
             aria-label={t`Connection to this host is broken`}
-            className="absolute -right-1.5 -top-1.5 h-3.5 w-3.5 rounded-full bg-[var(--chrome)] text-[var(--error,#e5534b)]"
+            className="absolute -right-1.5 -top-1.5 h-3.5 w-3.5 rounded-full bg-[var(--chrome)] text-[var(--red)]"
           />
         ) : dot ? (
           <span
@@ -485,7 +503,7 @@ type StepState = 'done' | 'busy' | 'failed' | 'todo';
 function StepIcon({ state }: { state: StepState }) {
   const cls = 'h-4 w-4 shrink-0';
   if (state === 'done') return <CircleCheck aria-hidden className={`${cls} text-[var(--accent)]`} />;
-  if (state === 'failed') return <CircleX aria-hidden className={`${cls} text-[var(--error,#e5534b)]`} />;
+  if (state === 'failed') return <CircleX aria-hidden className={`${cls} text-[var(--red)]`} />;
   if (state === 'busy')
     return <LoaderCircle aria-hidden className={`${cls} animate-spin text-[var(--text-secondary)]`} />;
   return <Circle aria-hidden className={`${cls} text-[var(--text-secondary)] opacity-60`} />;
@@ -516,8 +534,8 @@ function Step({
         <StepIcon state={state} />
         {last ? null : <span aria-hidden className="mt-1 w-px flex-1 bg-[var(--border)]" />}
       </div>
-      <div className={`flex min-w-0 flex-1 flex-col gap-1.5 ${last ? '' : 'pb-4'}`}>
-        <span className="text-xs font-medium text-[var(--text-primary)]">
+      <div className={`flex min-w-0 flex-1 flex-col gap-1.5 ${last ? '' : 'pb-5'}`}>
+        <span className="text-[13px] font-semibold leading-4 text-[var(--text-primary)]">
           {title}
           <span className="sr-only"> — {stateText}</span>
         </span>
@@ -534,10 +552,8 @@ function Step({
  */
 function ServerConnectRow({
   connect,
-  inputCls,
 }: {
   connect: (input: string, current?: AppSettings) => Promise<Partial<AppSettings>>;
-  inputCls: string;
 }) {
   const { t } = useLingui();
   const { settings, updateSettings } = useSettings();
@@ -575,15 +591,15 @@ function ServerConnectRow({
           placeholder="server or axn-term://pair#…"
           spellCheck={false}
           autoCapitalize="none"
-          className={`${inputCls} min-w-0`}
+          className={textField}
           aria-label={t`Server address or pairing link`}
         />
-        <button type="submit" className={`${authBtnCls} shrink-0`} disabled={!draft.trim() || busy}>
+        <button type="submit" className={secondaryBtn} disabled={!draft.trim() || busy}>
           {busy ? <Trans>Connecting…</Trans> : <Trans>Connect</Trans>}
         </button>
       </form>
       {error ? (
-        <p role="alert" className="text-xs text-[var(--error,#e5534b)]">{error}</p>
+        <p role="alert" className="break-words text-xs text-[var(--red)]">{error}</p>
       ) : server ? (
         <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 text-xs text-[var(--text-secondary)]">
           <span className="min-w-0 break-words">
@@ -618,11 +634,9 @@ function ServerConnectRow({
 function SetupSteps({
   auth,
   remoteAuth,
-  inputCls,
 }: {
   auth: RemoteAuthSnap;
   remoteAuth?: RemoteAuthActions;
-  inputCls: string;
 }) {
   const { t } = useLingui();
   const { settings } = useSettings();
@@ -717,14 +731,14 @@ function SetupSteps({
     <ol className="flex flex-col">
       <Step state={serverState} title={t`Server`}>
         {connect ? (
-          <ServerConnectRow connect={connect} inputCls={inputCls} />
+          <ServerConnectRow connect={connect} />
         ) : (
           <p className="break-all text-xs text-[var(--text-secondary)]">
             {hub ?? t`not connected`}
           </p>
         )}
         {hubReachable === false ? (
-          <p role="alert" className="text-xs text-[var(--error,#e5534b)]">
+          <p role="alert" className="break-words text-xs text-[var(--red)]">
             <Trans>The saved server is not answering — connect again</Trans>
           </p>
         ) : null}
@@ -742,7 +756,7 @@ function SetupSteps({
         {/* The server's reason replaces the client's generic error. */}
         {lastDenied ? null : <p className="break-words text-xs text-[var(--text-secondary)]">{publishDetail}</p>}
         {lastDenied ? (
-          <p role="alert" className="break-words text-xs text-[var(--error,#e5534b)]">
+          <p role="alert" className="break-words text-xs text-[var(--red)]">
             <Trans>The server refused this desktop: {lastDenied}</Trans>
           </p>
         ) : null}
@@ -809,7 +823,6 @@ function QrZoomModal({ svg, onClose }: { svg: string; onClose: () => void }) {
  */
 function PhonePairing({ link }: { link: string | null }) {
   const { t } = useLingui();
-  const [copied, setCopied] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const svg = useMemo(() => {
     if (!link) return null;
@@ -819,20 +832,10 @@ function PhonePairing({ link }: { link: string | null }) {
       return null;
     }
   }, [link]);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), 1500);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
   if (!link) return null;
-  const copy = () =>
-    void navigator.clipboard?.writeText(link).then(
-      () => setCopied(true),
-      () => {},
-    );
   return (
     <div className="mt-6">
-      <div className="mb-3 text-xs font-medium text-[var(--text-secondary)]">
+      <div className="mb-3 text-[13px] font-semibold text-[var(--text-primary)]">
         <Trans>Connect a phone</Trans>
       </div>
       <div className="flex flex-wrap items-start gap-4">
@@ -865,9 +868,7 @@ function PhonePairing({ link }: { link: string | null }) {
             <code data-tip={link} className="min-w-0 flex-1 truncate text-[11px] opacity-70">
               {link}
             </code>
-            <button type="button" className={`${authBtnCls} shrink-0`} onClick={copy}>
-              {copied ? <Trans>Copied</Trans> : <Trans>Copy link</Trans>}
-            </button>
+            <CopyButton text={link} label={t`Copy link`} name={t`Copy link`} />
           </div>
         </div>
       </div>
@@ -881,7 +882,20 @@ function PhonePairing({ link }: { link: string | null }) {
  * device roster. Renders for both roles — a device can host and be a
  * viewer elsewhere at the same time.
  */
-function ShareDeviceSection() {
+function ShareDeviceSection({
+  deviceName,
+  viewerCount,
+  viewing,
+  onServerSetup,
+}: {
+  deviceName?: string;
+  /** Devices viewing this one's sessions right now, for the headline. */
+  viewerCount: number;
+  /** The live-viewer section — sits between the ways in and the roster. */
+  viewing: ReactNode;
+  /** Opens the server setup; absent on platforms that can't connect. */
+  onServerSetup?: () => void;
+}) {
   const { t } = useLingui();
   const platform = useShellPlatform();
   const host = platform.host;
@@ -890,9 +904,8 @@ function ShareDeviceSection() {
   const [issue, setIssue] = useState<PairIssue | null>(null);
   const [devices, setDevices] = useState<HostDevice[]>([]);
   const [history, setHistory] = useState<HostHistoryEntry[]>([]);
-  const [connTab, setConnTab] = useState<'active' | 'all' | 'history'>('active');
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const [qrZoomed, setQrZoomed] = useState(false);
@@ -939,19 +952,23 @@ function ShareDeviceSection() {
     remoteAuth?.subscribe ?? NO_SUBSCRIBE,
     remoteAuth?.get ?? (() => SIGNED_OUT_AUTH),
   );
-  const connect = platform.remoteServer?.connect;
   const hubConfigured = Boolean(settings.remoteAuthorityUrl);
   // The publish axis can be this device's own sidecar — "publish while
   // hosting" writes it via the self-pairing. Calling the machine a
   // server reads like an external host got connected.
   const selfHostId = pairedDevices(settings).find((d) => d.self)?.hostId;
   const selfDeviceId = pairedDevices(settings).find((d) => d.self)?.deviceId;
-  const activeDevices = devices.filter((d) => isDeviceActive(d, now));
-  const shownDevices = connTab === 'active' ? activeDevices : devices;
+  // Devices in use first; the sort is stable, so each half keeps its order.
+  const roster = [...devices].sort(
+    (a, b) => Number(isDeviceActive(b, now)) - Number(isDeviceActive(a, now)),
+  );
+  // Both ids are absent on a hand-configured hub — that is not "self".
+  const ownHub = selfHostId !== undefined && settings.remoteServer?.id === selfHostId;
   const serverLabel =
-    settings.remoteServer?.id === selfHostId
-      ? t`this device`
-      : (settings.remoteServer?.name ?? settings.remoteAuthorityUrl);
+    settings.remoteServer?.name ??
+    urlHost(settings.remoteAuthorityUrl ?? '') ??
+    settings.remoteAuthorityUrl ??
+    '';
   const publishOn = settings.remoteEnabled !== false && hubConfigured;
   const publishState = publishOn ? publish.state : 'idle';
   const needSignIn = publishOn && Boolean(settings.remoteAuthIssuer) && auth.state !== 'signedIn';
@@ -978,259 +995,277 @@ function ShareDeviceSection() {
     setBusy(true);
     setError(null);
     host.issuePairLink()
-      .then(setIssue)
+      .then((next) => {
+        // The clock only ticks slowly until a link is up — start it fresh.
+        setNow(Date.now());
+        setIssue(next);
+      })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setBusy(false));
-  };
-  const copy = () => {
-    if (!issue) return;
-    void navigator.clipboard.writeText(issue.link).then(() => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    });
   };
   const revoke = (id: string) =>
     host.revokeDevice(id).then(refresh).catch(() => refresh());
 
-  const issueBlock = issue && remaining > 0 && (
-    <div className="flex flex-wrap items-center gap-3">
-      {qr && (
-        // uqr returns a self-contained <svg>; the link is the only input.
-        // Big enough to scan — the panel is the place people point phones at.
-        <button
-          type="button"
-          aria-label={t`Pairing code — click to enlarge`}
-          data-tip={t`Click to enlarge for scanning`}
-          onClick={() => setQrZoomed(true)}
-          className="inline-block cursor-zoom-in overflow-hidden rounded bg-white p-2 [&_svg]:block [&_svg]:h-48 [&_svg]:w-48"
-          dangerouslySetInnerHTML={{ __html: qr }}
-        />
-      )}
-      {qrZoomed && qr ? <QrZoomModal svg={qr} onClose={() => setQrZoomed(false)} /> : null}
-      <div className="flex min-w-0 flex-col gap-1">
-        <span className="select-all break-all text-[11px]">{issue.link}</span>
-        <span className="text-[11px]">
-          <Trans>Expires in {remaining}s — one-time use</Trans>
-        </span>
-        <button type="button" className={`${authBtnCls} self-start`} onClick={copy}>
-          {copied ? <Trans>Copied</Trans> : <Trans>Copy link</Trans>}
-        </button>
-      </div>
-    </div>
-  );
-
-  const shareBody = (
-    <div className="flex flex-col gap-1.5 text-[13px] text-[var(--text-secondary)]">
-        {/* ── Direct — the sidecar hosts on this machine ── */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span>
-            {running
-              ? t`Hosting — others can pair and open a shell here`
-              : t`Direct — devices on your network pair straight to this machine`}
-          </span>
-          <button type="button" className={authBtnCls} disabled={busy} onClick={toggle}>
-            {running ? <Trans>Stop hosting</Trans> : <Trans>Start hosting</Trans>}
-          </button>
-          <label className="flex items-center gap-1.5 text-xs">
-            <input
-              type="checkbox"
-              checked={Boolean(settings.hostAutoStart)}
-              onChange={(e) => updateSettings({ hostAutoStart: e.target.checked || undefined })}
-            />
-            <Trans>Start hosting automatically</Trans>
-          </label>
-          {running && (
-            <button type="button" className={authBtnCls} disabled={busy} onClick={mint}>
-              <Trans>New share link</Trans>
-            </button>
-          )}
-        </div>
-        {running && status?.url && (
-          <div className="select-all break-all text-[11px] text-[var(--text-secondary)]">{status.url}</div>
-        )}
-        {error && <p role="alert" className="text-xs text-[var(--error,#e5534b)]">{error}</p>}
-
-        {issueBlock}
-
-        {devices.length > 0 || history.length > 0 ? (
-          <div className="mt-1 flex flex-col gap-1">
-            <div className="flex items-center gap-1 text-[11px] font-medium">
-              {(
-                [
-                  ['active', t`Active`],
-                  ['all', t`All`],
-                  ['history', t`History`],
-                ] as const
-              ).map(([tab, label]) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setConnTab(tab)}
-                  className={`rounded px-2 py-0.5 ${
-                    connTab === tab
-                      ? 'bg-[var(--fill-accent)] text-[var(--accent)]'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {label} {tab === 'active' ? `(${activeDevices.length})` : tab === 'all' ? `(${devices.length})` : `(${history.length})`}
-                </button>
-              ))}
-            </div>
-            {connTab !== 'history' ? (
-              shownDevices.length === 0 ? (
-                <span className="text-[11px] opacity-60">
-                  {connTab === 'active'
-                    ? t`No device connected right now — paired devices appear under "All"`
-                    : t`No paired devices`}
-                </span>
-              ) : (
-                shownDevices.map((d) => (
-                  <div key={d.id} className="flex items-center gap-2">
-                    <span
-                      aria-hidden
-                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                        isDeviceActive(d, now) ? 'bg-[var(--ok,#4ec98f)]' : 'bg-[var(--text-tertiary)] opacity-40'
-                      }`}
-                    />
-                    <span className="min-w-0 flex-1 truncate">
-                      {d.name}
-                      {d.id === selfDeviceId ? (
-                        <span className="text-[var(--accent)]"> · {t`this device`}</span>
-                      ) : null}
-                      <span className="opacity-60">
-                        {' '}
-                        · {t`last seen ${relTime(d.lastSeenAt)}`}
-                        {!isDeviceActive(d, now) && d.expiresAt
-                          ? ` · ${t`expires ${relTime(d.expiresAt)}`}`
-                          : ''}
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      className={authBtnCls}
-                      onClick={() => void revoke(d.id)}
-                    >
-                      <Trans>Revoke</Trans>
-                    </button>
-                  </div>
-                ))
-              )
-            ) : history.length === 0 ? (
-              <span className="text-[11px] opacity-60"><Trans>No past connections</Trans></span>
-            ) : (
-              history.map((h) => (
-                <div key={`${h.id}-${h.removedAt}`} className="flex items-center gap-2 opacity-70">
-                  <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--text-tertiary)] opacity-40" />
-                  <span className="min-w-0 flex-1 truncate">
-                    {h.name}
-                    <span className="opacity-60">
-                      {' '}
-                      · {t`last seen ${relTime(h.lastSeenAt)}`} · {h.reason === 'revoked' ? t`revoked` : t`expired`}{' '}
-                      {relTime(h.removedAt)}
-                    </span>
-                  </span>
-                </div>
-              ))
-            )}
-          </div>
-        ) : null}
-
-        {/* ── Through a server — publish to the connected hub ── */}
-        <div className="mt-2 flex flex-col gap-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span>
-              {serverLabel
-                ? t`Through a server — ${serverLabel} relays your sessions`
-                : t`Through a server — a remote hub relays your sessions`}
-            </span>
-            {hubConfigured && (
-              <>
-                <StatusChip
-                  tone={
-                    publishState === 'connected'
-                      ? 'done'
-                      : publishState === 'connecting'
-                        ? 'progress'
-                        : publishState === 'failed'
-                          ? 'warn'
-                          : 'neutral'
-                  }
-                >
-                  {publishState === 'connected'
-                    ? t`publishing`
-                    : publishState === 'connecting'
-                      ? t`connecting…`
-                      : publishState === 'failed'
-                        ? t`publish failed`
-                        : t`off`}
-                </StatusChip>
-                <button
-                  type="button"
-                  className={authBtnCls}
-                  disabled={busy}
-                  onClick={() => updateSettings({ remoteEnabled: !publishOn })}
-                >
-                  {publishOn ? <Trans>Stop publishing</Trans> : <Trans>Publish</Trans>}
-                </button>
-              </>
-            )}
-          </div>
-          {needSignIn && remoteAuth && (
-            <RemoteAuthRow auth={auth} remoteAuth={remoteAuth} canSignIn={Boolean(settings.remoteAuthIssuer)} />
-          )}
-          {publishState === 'failed' && publish.error && (
-            <p role="alert" className="text-xs text-[var(--error,#e5534b)]">{publish.error}</p>
-          )}
-          {!hubConfigured && connect && (
-            <details>
-              <summary className="cursor-pointer select-none text-xs text-[var(--text-secondary)]">
-                <Trans>Choose a server</Trans>
-              </summary>
-              <div className="mt-1.5">
-                <ServerConnectRow connect={connect} inputCls="flex-1 rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none" />
-              </div>
-            </details>
-          )}
-          {!hubConfigured && !connect && (
-            <p className="text-xs"><Trans>No server connected — connect one under Hosts below</Trans></p>
-          )}
-        </div>
-      </div>
-  );
+  const pairing = issue !== null && remaining > 0;
+  const live = publishState === 'connected';
+  const publishError =
+    publishOn && !needSignIn && publishState !== 'connected' && publishState !== 'connecting'
+      ? publish.error
+      : undefined;
+  const publishTone: Tone = live
+    ? 'ok'
+    : publishState === 'connecting'
+      ? 'busy'
+      : publishState === 'failed' || needSignIn
+        ? 'bad'
+        : 'off';
+  const publishText = live
+    ? t`Publishing`
+    : publishState === 'connecting'
+      ? t`Connecting…`
+      : needSignIn
+        ? t`Sign-in needed`
+        : publishState === 'failed'
+          ? t`Failed`
+          : t`Waiting`;
 
   return (
-    <div className="flex flex-col gap-2">
-      {/* Status — one chip per share mode; the controls live inline below. */}
-      <div
-        className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--text-secondary)]"
-        data-publish={publishState}
-        data-host={running ? 'running' : 'off'}
-      >
-        <StatusChip tone={running ? 'done' : 'neutral'}>
-          {running ? t`hosting` : t`direct off`}
-        </StatusChip>
-        <StatusChip
-          tone={
-            publishState === 'connected'
-              ? 'done'
-              : publishState === 'connecting'
-                ? 'progress'
-                : publishState === 'failed'
-                  ? 'warn'
-                  : 'neutral'
-          }
-        >
-          {publishState === 'connected'
-            ? t`publishing`
-            : publishState === 'connecting'
-              ? t`connecting…`
-              : publishState === 'failed'
-                ? t`publish failed`
-                : t`server share off`}
-        </StatusChip>
-      </div>
-      {shareBody}
-    </div>
+    <>
+      <Lead title={running || live ? t`This device is shared` : t`This device is private`}>
+        {running && live && !ownHub ? (
+          <Trans>On your network and through a server.</Trans>
+        ) : running ? (
+          <Trans>On your network.</Trans>
+        ) : live && !ownHub ? (
+          <Trans>Through a server.</Trans>
+        ) : live ? null : (
+          <Trans>Turn on a way in to open your sessions from a phone or another computer.</Trans>
+        )}
+        {viewerCount > 0 ? (
+          <>
+            {' '}
+            <Plural value={viewerCount} one="# device is viewing." other="# devices are viewing." />
+          </>
+        ) : null}
+      </Lead>
+
+      <Section title={<Trans>This device</Trans>} note={deviceName}>
+        {/* The state of both ways in, for tests that must not read copy. */}
+        <div data-publish={publishState} data-host={running ? 'running' : 'off'}>
+          <Card>
+            <Row
+              icon={<Wifi />}
+              on={running}
+              title={<Trans>Direct</Trans>}
+              detail={<Trans>Devices on your network pair straight to this machine</Trans>}
+              trailing={
+                <>
+                  {running ? <StateText tone="ok">{t`Hosting`}</StateText> : null}
+                  <Switch checked={running} disabled={busy} label={t`Direct hosting`} onChange={toggle} />
+                </>
+              }
+            >
+              {running && status?.url ? (
+                <div className="-my-1.5 flex min-w-0 items-center gap-1">
+                  <Mono>{status.url}</Mono>
+                  <CopyButton text={status.url} name={t`Copy address`} />
+                </div>
+              ) : null}
+              {/* Auto-start stays reachable while it is set, so a host that
+                  failed to come up can still be told not to try again. */}
+              {running || settings.hostAutoStart ? (
+                <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
+                  {running ? (
+                    pairing ? (
+                      <button type="button" className={secondaryBtn} onClick={() => setIssue(null)}>
+                        <Trans>Hide code</Trans>
+                      </button>
+                    ) : (
+                      <button type="button" className={primaryBtn} disabled={busy} onClick={mint}>
+                        <QrCode aria-hidden className="h-3.5 w-3.5" />
+                        <Trans>Pair a device</Trans>
+                      </button>
+                    )
+                  ) : null}
+                  <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] pointer-coarse:min-h-10">
+                    <input
+                      type="checkbox"
+                      className="accent-[var(--accent)]"
+                      checked={Boolean(settings.hostAutoStart)}
+                      onChange={(e) => updateSettings({ hostAutoStart: e.target.checked || undefined })}
+                    />
+                    <Trans>Start when axn-term opens</Trans>
+                  </label>
+                </div>
+              ) : null}
+              {error ? <ErrorText>{error}</ErrorText> : null}
+              {pairing ? (
+                <div className="flex flex-wrap items-start gap-4 rounded-[var(--radius-lg)] bg-[var(--bg)] p-3.5 shadow-[inset_0_0_0_1px_var(--hairline)]">
+                  {qr ? (
+                    <button
+                      type="button"
+                      aria-label={t`Pairing code — click to enlarge`}
+                      data-tip={t`Click to enlarge for scanning`}
+                      onClick={() => setQrZoomed(true)}
+                      className="shrink-0 cursor-zoom-in overflow-hidden rounded-[var(--radius-md)] bg-white p-1 [&_svg]:block [&_svg]:h-40 [&_svg]:w-40"
+                      // uqr returns a self-contained <svg>; the link is the only input.
+                      dangerouslySetInnerHTML={{ __html: qr }}
+                    />
+                  ) : null}
+                  <div className="flex min-w-0 flex-[1_1_13rem] flex-col gap-2">
+                    <div className="text-[13px] font-semibold">
+                      <Trans>Scan with the axn-term app</Trans>
+                    </div>
+                    <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                      <Trans>Or paste the link into Remote on another computer. It works once.</Trans>
+                    </p>
+                    <Mono>{issue.link}</Mono>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <CopyButton text={issue.link} label={t`Copy link`} name={t`Copy link`} />
+                      <span className="text-xs tabular-nums text-[var(--text-secondary)]">
+                        <Trans>Expires in {countdown(remaining)}</Trans>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+              {pairing && qrZoomed && qr ? <QrZoomModal svg={qr} onClose={() => setQrZoomed(false)} /> : null}
+            </Row>
+
+            <Row
+              icon={ownHub ? <MonitorSmartphone /> : <Cloud />}
+              on={live}
+              title={ownHub ? <Trans>Shared sessions</Trans> : <Trans>Through a server</Trans>}
+              detail={
+                ownHub
+                  ? t`Paired devices see the same sessions as this screen`
+                  : hubConfigured
+                    ? t`${serverLabel} relays your sessions when you are away`
+                    : onServerSetup
+                      ? t`Reach this device from anywhere through a server you run`
+                      : t`No server connected — set one up under Hosts below`
+              }
+              trailing={
+                hubConfigured ? (
+                  <>
+                    {onServerSetup ? (
+                      <button type="button" className={quietBtn} aria-label={t`Server settings`} onClick={onServerSetup}>
+                        <Trans>Settings</Trans>
+                      </button>
+                    ) : null}
+                    {publishOn ? <StateText tone={publishTone}>{publishText}</StateText> : null}
+                    <Switch
+                      checked={publishOn}
+                      disabled={busy}
+                      label={ownHub ? t`Shared sessions` : t`Publish through a server`}
+                      onChange={() => updateSettings({ remoteEnabled: !publishOn })}
+                    />
+                  </>
+                ) : onServerSetup ? (
+                  <button type="button" className={secondaryBtn} onClick={onServerSetup}>
+                    <Trans>Choose a server</Trans>
+                  </button>
+                ) : null
+              }
+            >
+              {needSignIn && remoteAuth ? (
+                <RemoteAuthRow auth={auth} remoteAuth={remoteAuth} canSignIn={Boolean(settings.remoteAuthIssuer)} />
+              ) : null}
+              {publishError ? <ErrorText>{publishError}</ErrorText> : null}
+            </Row>
+          </Card>
+        </div>
+      </Section>
+
+      {viewing}
+
+      {running || devices.length > 0 || history.length > 0 ? (
+        <Section title={<Trans>Paired devices</Trans>}>
+          <Card>
+            {roster.length === 0 ? (
+              <CardNote>
+                <Trans>Phones and computers you pair appear here. You can revoke any of them.</Trans>
+              </CardNote>
+            ) : (
+              roster.map((d) => {
+                const active = isDeviceActive(d, now);
+                const seen = t`Last seen ${relTime(d.lastSeenAt)}`;
+                return (
+                  <Row
+                    key={d.id}
+                    icon={<DeviceIcon name={d.name} />}
+                    title={
+                      <>
+                        {d.name}
+                        {d.id === selfDeviceId ? (
+                          <span className="font-normal text-[var(--text-secondary)]"> · {t`this device`}</span>
+                        ) : null}
+                      </>
+                    }
+                    detail={
+                      active || !d.expiresAt ? seen : `${seen} · ${t`expires ${relTime(d.expiresAt)}`}`
+                    }
+                    trailing={
+                      <>
+                        {active ? <StateText tone="ok">{t`Active`}</StateText> : null}
+                        <button type="button" className={quietBtn} onClick={() => void revoke(d.id)}>
+                          <Trans>Revoke</Trans>
+                        </button>
+                      </>
+                    }
+                  />
+                );
+              })
+            )}
+            {history.length > 0 ? (
+              <div className="p-1.5">
+                <button
+                  type="button"
+                  className={quietBtn}
+                  aria-expanded={historyOpen}
+                  onClick={() => setHistoryOpen((o) => !o)}
+                >
+                  <ChevronRight
+                    aria-hidden
+                    className={`h-3.5 w-3.5 transition-transform duration-[var(--dur-1)] ${historyOpen ? 'rotate-90' : ''}`}
+                  />
+                  <Trans>History</Trans>
+                  <span className="tabular-nums">{history.length}</span>
+                </button>
+                {historyOpen ? (
+                  <ul className="flex flex-col gap-1.5 px-2.5 pb-2 pt-1.5 text-xs text-[var(--text-secondary)]">
+                    {history.map((h) => (
+                      <li key={`${h.id}-${h.removedAt}`} className="break-words">
+                        <span className="text-[var(--text-primary)]">{h.name}</span>
+                        {' · '}
+                        {t`last seen ${relTime(h.lastSeenAt)}`}
+                        {' · '}
+                        {h.reason === 'revoked' ? t`revoked` : t`expired`} {relTime(h.removedAt)}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
+          </Card>
+        </Section>
+      ) : null}
+    </>
+  );
+}
+
+/** `4:05` — how long a pairing link still works. */
+const countdown = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+const PLATFORM_NAMES: Record<string, string> = { android: 'Android', ios: 'iOS' };
+
+/** Phone or computer, guessed from what the device calls itself. */
+function DeviceIcon({ name, platform }: { name?: string; platform?: string }) {
+  return /android|ios|iphone|ipad|phone|pixel|galaxy|mobile/i.test(`${platform ?? ''} ${name ?? ''}`) ? (
+    <Smartphone />
+  ) : (
+    <Monitor />
   );
 }
 
@@ -1330,91 +1365,103 @@ function PairedHostCard({
     ),
     useCallback(() => channels?.get(device.hostId), [channels, device.hostId]),
   );
+  const [open, setOpen] = useState(false);
+  const detailsId = useId();
+  const name = device.name || device.url;
+  const failed = hostAuth === 'error' || (hostAuth === null && auth.state === 'error');
+  const connected = hostAuth === 'connected' || (hostAuth === null && auth.state === 'signedIn');
+  const channelText = conn
+    ? [
+        conn.open.length ? t`${conn.open.length} live` : null,
+        conn.connecting.length ? t`opening…` : null,
+        conn.lost.length ? t`${conn.lost.length} lost` : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
   return (
-    <div className="flex flex-col gap-1.5 rounded border border-[var(--border)] p-2.5 text-[13px]">
-      <div className="flex flex-wrap items-center gap-x-2">
-        <span className="font-medium text-[var(--text-primary)]">{device.name || device.url}</span>
-        <span className="text-xs text-[var(--text-secondary)]">{device.hostId}</span>
-        <span className="ml-auto flex items-center gap-2">
-          <StatusChip
-            tone={
-              hostAuth === 'connected' || (hostAuth === null && auth.state === 'signedIn')
-                ? 'done'
-                : hostAuth === 'error' || (hostAuth === null && auth.state === 'error')
-                  ? 'warn'
-                  : 'neutral'
-            }
-          >
-            {hostAuth
-              ? hostAuth === 'connected'
-                ? t`connected`
-                : hostAuth === 'error'
-                  ? t`unreachable`
-                  : t`checking…`
-              : auth.state === 'signedIn'
-                ? t`connected`
-                : auth.state === 'error'
-                  ? (auth.error ?? auth.state)
-                  : auth.state}
-          </StatusChip>
+    <Row
+      icon={<Server />}
+      title={name}
+      detail={
+        <>
+          <Mono>{urlHost(device.url) ?? device.url}</Mono>
+          {channelText ? (
+            <span className={conn?.lost.length ? 'text-[var(--red)]' : undefined}> · {channelText}</span>
+          ) : null}
+        </>
+      }
+      trailing={
+        <>
+          <StateText tone={connected ? 'ok' : failed ? 'bad' : hostAuth === 'checking' ? 'busy' : 'off'}>
+            {connected
+              ? t`Connected`
+              : hostAuth === 'error'
+                ? t`Unreachable`
+                : hostAuth === 'checking'
+                  ? t`Checking…`
+                  : failed
+                    ? (auth.error ?? t`Failed`)
+                    : t`Not signed in`}
+          </StateText>
+          {onOpenRemoteSession ? (
+            <button
+              type="button"
+              data-remote-open={device.hostId}
+              className={secondaryBtn}
+              onClick={onOpenRemoteSession}
+            >
+              <Trans>Open session</Trans>
+            </button>
+          ) : null}
           <button
             type="button"
-            className="underline decoration-dotted underline-offset-2 hover:text-[var(--text-primary)] hover:decoration-solid"
-            onClick={forget}
+            className={ghostBtn}
+            aria-label={t`Details for ${name}`}
+            aria-expanded={open}
+            aria-controls={open ? detailsId : undefined}
+            onClick={() => setOpen((o) => !o)}
           >
-            <Trans>Forget</Trans>
+            <ChevronDown
+              aria-hidden
+              className={`h-4 w-4 transition-transform duration-[var(--dur-1)] ${open ? 'rotate-180' : ''}`}
+            />
           </button>
-        </span>
-      </div>
-      <div className="select-all break-all text-xs text-[var(--text-secondary)]">{device.url}</div>
-      <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-        <span>
-          {t`this device is ${device.deviceId} · tokens renew automatically`}
-        </span>
-        {isAuthority && publish.state !== 'idle' && (
-          <StatusChip
-            tone={
-              publish.state === 'connected'
-                ? 'done'
-                : publish.state === 'connecting'
-                  ? 'progress'
-                  : 'warn'
-            }
-          >
-            {publish.state === 'connected'
-              ? t`publishing`
-              : publish.state === 'connecting'
-                ? t`connecting…`
-                : t`publish failed`}
-          </StatusChip>
-        )}
-        {conn && (conn.open.length + conn.connecting.length + conn.lost.length) > 0 && (
-          <StatusChip
-            tone={conn.lost.length ? 'warn' : conn.connecting.length ? 'progress' : 'done'}
-          >
-            {[
-              conn.open.length ? t`${conn.open.length} live` : null,
-              conn.connecting.length ? t`opening…` : null,
-              conn.lost.length ? t`${conn.lost.length} lost` : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </StatusChip>
-        )}
-      </div>
-      {onOpenRemoteSession && (
-        <div>
-          <button
-            type="button"
-            data-remote-open={device.hostId}
-            className="rounded border border-[var(--border)] px-2 py-1 text-xs text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
-            onClick={onOpenRemoteSession}
-          >
-            <Trans>Open remote session</Trans>
+        </>
+      }
+    >
+      {open ? (
+        <div id={detailsId} className="flex flex-wrap items-end justify-between gap-3">
+          <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1.5">
+            <Fact label={t`Address`}>
+              <Mono>{device.url}</Mono>
+            </Fact>
+            <Fact label={t`Host ID`}>
+              <Mono>{device.hostId}</Mono>
+            </Fact>
+            <Fact label={t`This device`}>
+              <Mono>{device.deviceId}</Mono>
+            </Fact>
+            {isAuthority && publish.state !== 'idle' ? (
+              <Fact label={t`Your sessions`}>
+                <StateText
+                  tone={publish.state === 'connected' ? 'ok' : publish.state === 'connecting' ? 'busy' : 'bad'}
+                >
+                  {publish.state === 'connected'
+                    ? t`Publishing`
+                    : publish.state === 'connecting'
+                      ? t`Connecting…`
+                      : t`Failed`}
+                </StateText>
+              </Fact>
+            ) : null}
+          </dl>
+          <button type="button" className={secondaryBtn} onClick={forget}>
+            <Trans>Forget host</Trans>
           </button>
         </div>
-      )}
-    </div>
+      ) : null}
+    </Row>
   );
 }
 
@@ -1422,18 +1469,16 @@ function PairedHostCard({
  *  camera QR scan, and pair-link/address field. Absent entirely when the
  *  platform offers no `mobilePairing` (desktop, browser). */
 function MobilePairingSection() {
-  const { t } = useLingui();
   const pairing = shellPlatform()?.mobilePairing;
-  return pairing ? <MobilePairingInner pairing={pairing} t={t} /> : null;
+  return pairing ? <MobilePairingInner pairing={pairing} /> : null;
 }
 
 function MobilePairingInner({
   pairing,
-  t,
 }: {
   pairing: NonNullable<ShellPlatform['mobilePairing']>;
-  t: ReturnType<typeof useLingui>['t'];
 }) {
+  const { t } = useLingui();
   const { settings } = useSettings();
   const [desktops, setDesktops] = useState<AnnouncedDesktop[]>([]);
   const [scanning, setScanning] = useState(false);
@@ -1487,118 +1532,102 @@ function MobilePairingInner({
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3" aria-busy={busy !== null}>
-      {busy !== null && (
-        <div className="flex items-center gap-2 rounded border border-[var(--hairline)] bg-[var(--fill-1)] px-2.5 py-2" role="status">
-          <LoaderCircle aria-hidden className="h-4 w-4 shrink-0 animate-spin text-[var(--accent)]" />
-          <span className="text-[13px] font-medium text-[var(--text-primary)]">
+    <Section
+      title={<Trans>Add a computer</Trans>}
+      action={
+        pairing.discover ? (
+          <button type="button" onClick={scanWifi} disabled={scanning} className={quietBtn}>
+            <RefreshCw aria-hidden className={`h-3.5 w-3.5 ${scanning ? 'motion-safe:animate-spin' : ''}`} />
+            {scanning ? t`Looking…` : t`Look again`}
+          </button>
+        ) : undefined
+      }
+    >
+      <div className="flex flex-col gap-2.5" aria-busy={busy !== null}>
+        <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+          <Trans>Turn on Remote in axn-term on your computer, then pick it here.</Trans>
+        </p>
+        {busy !== null ? (
+          <div className="flex items-center gap-2 text-[13px] font-medium" role="status">
+            <LoaderCircle aria-hidden className="h-4 w-4 shrink-0 text-[var(--accent)] motion-safe:animate-spin" />
             {busyName ? t`Connecting to ${busyName}…` : t`Connecting…`}
-          </span>
-        </div>
-      )}
-      <span className={`text-[13px] text-[var(--text-secondary)] ${busy ? 'opacity-50' : ''}`}>
-        <Trans>Turn on Remote in axn-term on your computer, then pick it here.</Trans>
-      </span>
-      {pairing.discover && (
-        <div className={`flex flex-col gap-1.5 ${busy ? 'opacity-50' : ''}`}>
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-              <Trans>On this Wi-Fi</Trans>
-            </span>
-            <button
-              type="button"
-              onClick={scanWifi}
-              disabled={scanning}
-              className="flex items-center gap-1 text-[11px] text-[var(--accent)] disabled:opacity-60"
-            >
-              <RefreshCw aria-hidden className={`h-3 w-3 ${scanning ? 'motion-safe:animate-spin' : ''}`} />
-              {scanning ? t`Looking…` : t`Look again`}
-            </button>
           </div>
-          {discovered.length ? (
-            <ul className="flex flex-col gap-1.5">
-              {discovered.map((d) => (
-                <li key={d.desktopId ?? d.server}>
-                  <button
-                    type="button"
-                    disabled={busy !== null}
-                    onClick={() => pair(d.server, d.desktopId ?? d.server)}
-                    className="flex w-full items-center gap-2.5 rounded border border-[var(--border)] px-2.5 py-2 text-left hover:bg-[var(--surface-hover)] disabled:opacity-60"
-                  >
-                    <Monitor aria-hidden strokeWidth={1.5} className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-[13px] font-medium">{d.name ?? 'Desktop'}</span>
-                      <span className="truncate text-[11px] text-[var(--text-secondary)]">
-                        {new URL(d.server).host}
+        ) : null}
+        {pairing.discover ? (
+          <Card>
+            {discovered.length ? (
+              <ul className="divide-y divide-[var(--hairline)]">
+                {discovered.map((d) => (
+                  <li key={d.desktopId ?? d.server}>
+                    <button
+                      type="button"
+                      disabled={busy !== null}
+                      onClick={() => pair(d.server, d.desktopId ?? d.server)}
+                      className="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors duration-[var(--dur-1)] hover:bg-[var(--fill-1)] disabled:opacity-60"
+                    >
+                      <Monitor aria-hidden className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate text-[13px] font-semibold">{d.name ?? 'Desktop'}</span>
+                        <span className="truncate font-mono text-[11px] text-[var(--text-secondary)]">
+                          {new URL(d.server).host}
+                        </span>
                       </span>
-                    </span>
-                    {busy === (d.desktopId ?? d.server) ? (
-                      <span className="text-[11px] text-[var(--text-secondary)]"><Trans>Connecting…</Trans></span>
-                    ) : (
-                      <ChevronRight aria-hidden className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-[13px] text-[var(--text-secondary)]">
-              {scanning ? (
-                <Trans>Looking for desktops…</Trans>
-              ) : desktops.length ? (
-                <Trans>Every desktop found here is already paired.</Trans>
-              ) : (
-                <Trans>No desktop found on this Wi-Fi. Check that Remote is on and both devices use the same network.</Trans>
-              )}
-            </p>
-          )}
-        </div>
-      )}
-      {pairing.scanCode && (
-        <button
-          type="button"
-          onClick={scanCode}
-          disabled={busy !== null}
-          className={`flex items-center justify-center gap-2 rounded px-3 py-2 text-[13px] font-medium disabled:opacity-60 ${
-            discovered.length
-              ? 'border border-[var(--border)] hover:bg-[var(--surface-hover)]'
-              : 'bg-[var(--accent)] text-[var(--text-inverted)] hover:opacity-90'
-          }`}
+                      <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <CardNote>
+                {scanning ? (
+                  <Trans>Looking for desktops…</Trans>
+                ) : desktops.length ? (
+                  <Trans>Every desktop found here is already paired.</Trans>
+                ) : (
+                  <Trans>No desktop found on this Wi-Fi. Check that Remote is on and both devices use the same network.</Trans>
+                )}
+              </CardNote>
+            )}
+          </Card>
+        ) : null}
+        {pairing.scanCode ? (
+          <button
+            type="button"
+            onClick={scanCode}
+            disabled={busy !== null}
+            // The code is the way in when Wi-Fi finds nothing; a found
+            // computer above is the easier tap.
+            className={`${discovered.length ? secondaryBtn : primaryBtn} justify-center`}
+          >
+            <QrCode aria-hidden className="h-4 w-4" />
+            <Trans>Scan QR code</Trans>
+          </button>
+        ) : null}
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (address.trim() && !busy) pair(address, 'address');
+          }}
         >
-          <QrCode aria-hidden className="h-4 w-4" />
-          {busy === 'qr' ? t`Connecting…` : t`Scan QR code`}
-        </button>
-      )}
-      <form
-        className={`flex gap-2 ${busy ? 'opacity-50' : ''}`}
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (address.trim() && !busy) pair(address, 'address');
-        }}
-      >
-        <input
-          type="text"
-          inputMode="url"
-          autoCapitalize="none"
-          autoCorrect="off"
-          value={address}
-          onChange={(e) => setAddress(e.currentTarget.value)}
-          placeholder="https://term.example.com or axn-term://pair#…"
-          aria-label={t`Server address or pairing link`}
-          className="min-w-0 flex-1 rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
-        />
-        <button
-          type="submit"
-          disabled={!address.trim() || busy !== null}
-          className={authBtnCls}
-        >
-          {busy === 'address' ? '…' : <Trans>Connect</Trans>}
-        </button>
-      </form>
-      {error ? (
-        <p role="alert" className="text-xs text-[var(--error,#e5534b)]">{error}</p>
-      ) : null}
-    </div>
+          <input
+            type="text"
+            inputMode="url"
+            autoCapitalize="none"
+            autoCorrect="off"
+            value={address}
+            onChange={(e) => setAddress(e.currentTarget.value)}
+            placeholder={t`Address or pairing link`}
+            aria-label={t`Server address or pairing link`}
+            className={textField}
+          />
+          <button type="submit" disabled={!address.trim() || busy !== null} className={secondaryBtn}>
+            <Trans>Connect</Trans>
+          </button>
+        </form>
+        {error ? <ErrorText>{error}</ErrorText> : null}
+      </div>
+    </Section>
   );
 }
 
@@ -1624,10 +1653,8 @@ function RemoteConsoleView({
     remoteAuth?.get ?? (() => SIGNED_OUT_AUTH),
   );
 
-  const inputCls =
-    'min-w-0 flex-1 rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none';
-  const rowCls = 'flex items-center gap-2';
-  const labelCls = 'w-28 shrink-0 text-[13px] text-[var(--text-secondary)]';
+  const rowCls = 'flex flex-wrap items-center gap-x-2 gap-y-1';
+  const labelCls = 'w-24 shrink-0 text-xs text-[var(--text-secondary)]';
 
   const remoteServer = platform.remoteServer;
   const connect = platform.remoteServer?.connect;
@@ -1635,7 +1662,7 @@ function RemoteConsoleView({
   const [setupOpen, setSetupOpen] = useState(false);
   const configSection = (
     <div>
-      <SetupSteps auth={auth} remoteAuth={remoteAuth} inputCls={inputCls} />
+      <SetupSteps auth={auth} remoteAuth={remoteAuth} />
       <div className="mt-4 flex flex-col gap-1.5">
         <details
           className="mt-1"
@@ -1656,7 +1683,7 @@ function RemoteConsoleView({
                   updateSettings({ remoteAuthorityUrl: e.currentTarget.value || undefined })
                 }
                 placeholder="ws://<gateway>:<port>/remote"
-                className={inputCls}
+                className={textField}
               />
             </div>
             <div className={rowCls}>
@@ -1668,7 +1695,7 @@ function RemoteConsoleView({
                   updateSettings({ remoteAuthorityToken: e.currentTarget.value || undefined })
                 }
                 placeholder="optional"
-                className={inputCls}
+                className={textField}
               />
             </div>
             <div className={rowCls}>
@@ -1680,7 +1707,7 @@ function RemoteConsoleView({
                   updateSettings({ remoteAuthIssuer: e.currentTarget.value || undefined })
                 }
                 placeholder="https://<host>:<port>/realms/axn-term"
-                className={inputCls}
+                className={textField}
               />
             </div>
             <div className={rowCls}>
@@ -1692,7 +1719,7 @@ function RemoteConsoleView({
                   updateSettings({ remoteAuthClientId: e.currentTarget.value || undefined })
                 }
                 placeholder="axn-term-desktop (default)"
-                className={inputCls}
+                className={textField}
               />
             </div>
           </div>
@@ -1704,190 +1731,220 @@ function RemoteConsoleView({
     </div>
   );
 
+  const viewer = snap.role === 'viewer';
+  const hostName = snap.hostName ?? devices[0]?.name;
+  const connecting =
+    !live && (snap.retrying || snap.state === 'connecting' || snap.state === 'reconnecting');
+  const shortSession = (id: string) => (id.includes('/') ? id.slice(id.indexOf('/') + 1) : id);
+  // An unpaired phone has no hosts to list — pairing one is the page.
+  const onlyPairing = Boolean(platform.mobilePairing) && !viewer && devices.length === 0 && !connect;
+  const openSetup = connect ? () => setSetupOpen(true) : undefined;
+
+  // Who is looking at the shared sessions. The host itself isn't an
+  // audience; a viewer sees itself in the list, marked as such.
+  const audience = viewer ? viewers : viewers.filter((id) => id !== snap.selfViewerId);
+  const viewingSection =
+    audience.length > 0 ? (
+      <Section title={<Trans>Viewing now</Trans>}>
+        <Card>
+          {audience.map((id) => {
+            const count = Object.values(snap.claims).filter((c) => c[id]).length;
+            const kind = snap.viewers?.[id]?.platform;
+            return (
+              <Row
+                key={id}
+                icon={<DeviceIcon name={snap.viewers?.[id]?.name} platform={kind} />}
+                on={id === snap.selfViewerId}
+                title={viewerLabel(id, snap, t)}
+                detail={kind && (PLATFORM_NAMES[kind.toLowerCase()] ?? kind)}
+                trailing={
+                  <span className="text-xs text-[var(--text-secondary)]">
+                    {count > 0 ? (
+                      <Plural value={count} one="# session" other="# sessions" />
+                    ) : (
+                      <Trans>No session open</Trans>
+                    )}
+                  </span>
+                }
+              />
+            );
+          })}
+        </Card>
+      </Section>
+    ) : null;
+
   return (
-    <div className="flex h-full flex-col overflow-y-auto bg-[var(--bg)] p-4 text-[var(--text-primary)]">
-      <div className="mb-4 flex items-center justify-between">
-        <div>
-          <div className="text-sm font-semibold">
-            {devices.length === 1
-              ? t`Remote — paired with ${devices[0].name ?? devices[0].url}`
-              : devices.length > 1
-                ? t`Remote — ${devices.length} paired hosts`
-                : snap.role === 'authority' && live
-                  ? t`Remote — this machine is the host`
-                  : snap.role === 'viewer'
-                    ? t`Remote — viewing`
-                    : t`Remote`}
-          </div>
-          <div className="text-[13px] text-[var(--text-secondary)]">
-            {snap.hostName && <span>{snap.hostDevice ? `${snap.hostDevice} · ` : ''}{snap.hostName} · </span>}
-            {stateLabel(snap)}
-            {snap.error && <span className="text-[var(--error,#e5534b)]"> — {snap.error}</span>}
-          </div>
-        </div>
-        {snap.role === 'viewer' && console_?.setViewportPaused && (
+    <div className="flex h-full min-h-0 flex-col bg-[var(--bg)] text-[var(--text-primary)]">
+      <PanelHeader icon={<Globe />} title={<Trans>Remote</Trans>}>
+        <PanelHeaderSpacer />
+        {viewer && console_?.setViewportPaused ? (
           <button
             type="button"
+            className={secondaryButtonClass}
+            aria-pressed={paused}
+            data-tip={t`While paused, this screen no longer limits the size of shared terminals`}
             onClick={() => console_?.setViewportPaused?.(!paused)}
-            className="rounded border border-[var(--border)] px-2 py-1 text-[13px] hover:bg-[var(--surface-hover)]"
           >
             {paused ? <Trans>Resume viewport</Trans> : <Trans>Pause viewport</Trans>}
           </button>
-        )}
-      </div>
-
-      {/* Mirrored sessions this account owns — pick one when several
-          desktops publish (viewer only). */}
-      {snap.role === 'viewer' && snap.sessions && snap.sessions.length > 1 && (
-        <>
-          <div className="mb-3 text-[13px] font-medium text-[var(--text-secondary)]">
-            <Trans>Sessions ({snap.sessions.length})</Trans>
-          </div>
-          <div className="mb-5 flex flex-wrap gap-1.5">
-            {snap.sessions.map(({ id, online }) => (
-              <button
-                key={id}
-                type="button"
-                disabled={!online}
-                data-tip={online ? undefined : t`Offline — the desktop went away`}
-                onClick={() => console_?.chooseSession?.(id)}
-                className={`rounded border px-2 py-0.5 text-[13px] ${
-                  id === snap.sessionId
-                    ? 'border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)]'
-                    : 'border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                } ${online ? '' : 'cursor-not-allowed opacity-40'}`}
-              >
-                {id.includes('/') ? id.slice(id.indexOf('/') + 1) : id}
-                {!online ? ` · ${t`offline`}` : ''}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-
-      {/* ── This device ── host controls on desktop; role line on
-          web/phone (viewer or local shell) ─── */}
-      <div className="mb-2 text-[13px] font-medium text-[var(--text-secondary)]">
-        <Trans>This device</Trans>
-      </div>
-      {platform.host ? (
-        <ShareDeviceSection />
-      ) : (
-        <div className="mb-2 text-[13px] text-[var(--text-secondary)]">
-          {snap.role === 'viewer' ? (
-            <Trans>Viewer{snap.selfViewerId ? ` · ${snap.selfViewerId}` : ''}</Trans>
-          ) : platform.localShell ? (
-            <Trans>Local shell</Trans>
-          ) : (
-            <Trans>Client — this device connects out only</Trans>
-          )}
-        </div>
-      )}
-
-      {/* ── Hosts ── this machine's outbound connections ─────────── */}
-      <div className="mb-2 mt-5 flex items-center justify-between text-[13px] font-medium text-[var(--text-secondary)]">
-        <Trans>Hosts</Trans>
-        {connect && (
-          <button type="button" className={authBtnCls} onClick={() => setSetupOpen(true)}>
-            {devices.length > 0 ? <Trans>Add host…</Trans> : <Trans>Set up remote…</Trans>}
-          </button>
-        )}
-      </div>
-      {devices.length > 0 ? (
-        <div className="flex flex-col gap-1.5">
-          {devices.map((device, i) => (
-            <PairedHostCard
-              key={device.hostId}
-              device={device}
-              auth={auth}
-              isAuthority={i === 0}
-              onOpenRemoteSession={
-                // openSession routes by host: the attached mirror goes
-                // through the shared model (/vm/openSession), hosted
-                // servers get a routed remote-stamped session.
-                openSession
-                  ? () => openSession({ remote: device.hostId, name: device.name })
-                  : undefined
-              }
+        ) : null}
+      </PanelHeader>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-[720px] flex-col gap-7 px-4 py-6 sm:px-6">
+          {platform.host ? (
+            <ShareDeviceSection
+              deviceName={snap.hostName}
+              viewerCount={audience.length}
+              viewing={viewingSection}
+              onServerSetup={openSetup}
             />
-          ))}
+          ) : (
+            <>
+              <div className="flex flex-col gap-2">
+                <Lead
+                  title={
+                    viewer
+                      ? live
+                        ? t`Connected to ${hostName ?? t`the remote host`}`
+                        : connecting
+                          ? t`Connecting to ${hostName ?? t`the remote host`}…`
+                          : t`Disconnected from ${hostName ?? t`the remote host`}`
+                      : live
+                        ? t`This device is shared`
+                        : platform.localShell
+                          ? t`Working on this device`
+                          : t`This device is private`
+                  }
+                >
+                  {viewer ? (
+                    <Trans>You are working on that computer from this device.</Trans>
+                  ) : platform.localShell ? (
+                    devices.length > 0 ? (
+                      <Trans>Sessions run here. Pick a host in the rail to work on it instead.</Trans>
+                    ) : (
+                      <Trans>Sessions run here. Pair a computer to work on it from this device.</Trans>
+                    )
+                  ) : live ? (
+                    <Trans>Through a server.</Trans>
+                  ) : (
+                    <Trans>It connects to other machines, and nothing connects to it.</Trans>
+                  )}
+                </Lead>
+                {snap.error ? <ErrorText>{snap.error}</ErrorText> : null}
+              </div>
+
+              {/* Several desktops publish under this account — pick one. */}
+              {viewer && snap.sessions && snap.sessions.length > 1 ? (
+                <Section title={<Trans>Computers sharing with you</Trans>}>
+                  <div className="flex flex-wrap gap-1.5">
+                    {snap.sessions.map(({ id, online }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        disabled={!online}
+                        aria-pressed={id === snap.sessionId}
+                        data-tip={online ? undefined : t`Offline — the desktop went away`}
+                        onClick={() => console_?.chooseSession?.(id)}
+                        className={`${secondaryBtn} ${
+                          id === snap.sessionId ? 'bg-[var(--fill-accent)] text-[var(--accent)]' : ''
+                        }`}
+                      >
+                        {shortSession(id)}
+                        {!online ? ` · ${t`offline`}` : ''}
+                      </button>
+                    ))}
+                  </div>
+                </Section>
+              ) : null}
+            </>
+          )}
+
+          {/* ── Hosts ── this machine's outbound connections ─────────── */}
+          {onlyPairing ? null : (
+            <Section
+              title={<Trans>Hosts</Trans>}
+              note={<Trans>Machines you connect to</Trans>}
+              action={
+                openSetup ? (
+                  <button type="button" className={secondaryBtn} onClick={openSetup}>
+                    <Plus aria-hidden className="h-3.5 w-3.5" />
+                    <Trans>Add host</Trans>
+                  </button>
+                ) : undefined
+              }
+            >
+              {devices.length > 0 ? (
+                <Card>
+                  {devices.map((device, i) => (
+                    <PairedHostCard
+                      key={device.hostId}
+                      device={device}
+                      auth={auth}
+                      isAuthority={i === 0}
+                      onOpenRemoteSession={
+                        // openSession routes by host: the attached mirror goes
+                        // through the shared model (/vm/openSession), hosted
+                        // servers get a routed remote-stamped session.
+                        openSession
+                          ? () => openSession({ remote: device.hostId, name: device.name })
+                          : undefined
+                      }
+                    />
+                  ))}
+                </Card>
+              ) : viewer ? (
+                // Client view: where this device is attached to + account sign-out.
+                // The host config form is meaningless here (it configures publishing).
+                <Card>
+                  <Row
+                    icon={<Server />}
+                    title={hostName ?? t`the remote host`}
+                    detail={
+                      <>
+                        {snap.authorityUrl ? <Mono>{snap.authorityUrl}</Mono> : null}
+                        {snap.sessionId ? (
+                          <span className="block">
+                            <Trans>Session: {shortSession(snap.sessionId)}</Trans>
+                          </span>
+                        ) : null}
+                      </>
+                    }
+                    trailing={
+                      <>
+                        <StateText tone={live ? 'ok' : connecting ? 'busy' : 'bad'}>
+                          {live ? t`Connected` : connecting ? t`Connecting…` : t`Disconnected`}
+                        </StateText>
+                        {platform.signOut ? (
+                          <button type="button" className={secondaryBtn} onClick={() => platform.signOut?.()}>
+                            <Trans>Sign out</Trans>
+                          </button>
+                        ) : null}
+                      </>
+                    }
+                  />
+                </Card>
+              ) : connect ? (
+                <Card>
+                  <CardNote>
+                    <Trans>No hosts yet. Add one to open its sessions from here.</Trans>
+                  </CardNote>
+                </Card>
+              ) : (
+                // No `connect` (web/hand-configured) — the setup stays inline.
+                configSection
+              )}
+            </Section>
+          )}
+
+          {platform.mobilePairing ? <MobilePairingSection /> : null}
+          {platform.host ? null : viewingSection}
         </div>
-      ) : snap.role === 'viewer' ? (
-        // Client view: where this device is attached to + account sign-out.
-        // The host config form is meaningless here (it configures publishing).
-        <div className="flex flex-col gap-1.5 text-[13px] text-[var(--text-secondary)]">
-          {snap.authorityUrl && (
-            <div className="select-all break-all">{snap.authorityUrl}</div>
-          )}
-          {snap.hostName && (
-            <div>
-              {snap.hostDevice ? `${snap.hostDevice} · ` : ''}{snap.hostName}
-            </div>
-          )}
-          {snap.sessionId && (
-            <div>
-              <Trans>Session: {snap.sessionId.includes('/') ? snap.sessionId.slice(snap.sessionId.indexOf('/') + 1) : snap.sessionId}</Trans>
-            </div>
-          )}
-          {platform.signOut && (
-            <div className="mt-1">
-              <button
-                type="button"
-                className={authBtnCls}
-                onClick={() => platform.signOut?.()}
-              >
-                <Trans>Sign out</Trans>
-              </button>
-            </div>
-          )}
-        </div>
-      ) : connect ? (
-        <p className="text-[13px] text-[var(--text-secondary)]">
-          <Trans>No remote hosts — pair one or connect a server.</Trans>
-        </p>
-      ) : (
-        // No `connect` (web/hand-configured) — the setup stays inline.
-        configSection
-      )}
-      {platform.mobilePairing && (
-        <div className="mt-3">
-          <MobilePairingSection />
-        </div>
-      )}
-      {setupOpen && connect && (
+      </div>
+      {setupOpen && connect ? (
         <RemoteModal title={t`Remote setup`} onClose={() => setSetupOpen(false)}>
           {configSection}
         </RemoteModal>
-      )}
-
-      {/* ── Devices ── live viewers on this account's sessions ────── */}
-      <div className="mb-3 mt-5 text-[13px] font-medium text-[var(--text-secondary)]">
-        <Trans>Devices: {viewers.length}</Trans>
-      </div>
-      <div className="mb-5 flex flex-wrap gap-1.5">
-        {console_ && snap.role === 'authority' && live && (
-          <span className="rounded border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-2 py-0.5 text-[13px] text-[var(--accent)]">
-            <Trans>This machine is the host</Trans>
-          </span>
-        )}
-        {viewers.map((id) => (
-          <span
-            key={id}
-            className={`rounded border px-2 py-0.5 text-[13px] ${
-              id === snap.selfViewerId
-                ? 'border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)]'
-                : 'border-[var(--border)] text-[var(--text-secondary)]'
-            }`}
-          >
-            {viewerLabel(id, snap, t)}
-          </span>
-        ))}
-        {viewers.length === 0 && snap.role === 'viewer' && (
-          <span className="text-[13px] text-[var(--text-secondary)]">
-            {live ? <Trans>only this device, not viewing a session</Trans> : <Trans>no clients</Trans>}
-          </span>
-        )}
-      </div>
+      ) : null}
     </div>
   );
 }

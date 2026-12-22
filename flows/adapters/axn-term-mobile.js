@@ -428,7 +428,7 @@ export async function run(step, env) {
     case "hostSpawn": {
       const page = await appPage(env);
       // The globe opens the Remote view (management surface); its host
-      // card carries the explicit "Open remote session" button.
+      // card carries the explicit "Open session" button.
       const globe = page.locator('button[data-tip^="Remote"]').first();
       await globe.waitFor({ timeout: 30_000 });
       await globe.click();
@@ -448,7 +448,7 @@ export async function run(step, env) {
         await sleep(500);
       }
       if ((await drawerRowCount()) <= before) {
-        throw new Error(`'Open remote session' grew no session row in 30s — stuck at ${before}`);
+        throw new Error(`'Open session' grew no session row in 30s — stuck at ${before}`);
       }
       // Decisive proof the spawn went through the shared model: the
       // authority logged the /vm/openSession invoke. A local spawn under
