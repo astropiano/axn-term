@@ -126,13 +126,13 @@ export function withAuthorityReflect(
     publishSharedState: (key, data) => authority.setSharedState(key, data),
     stateStore: {
       ...inner,
-      save: async (windowId, state) => {
+      save: async (windowId, state, outputs) => {
         try {
           authority.reflectPtys(ptysFromWindowState(state), workspacesFromWindowState(state));
         } catch {
           // model reflection must never block a save
         }
-        return inner.save(windowId, state);
+        return inner.save(windowId, state, outputs);
       },
     },
   };

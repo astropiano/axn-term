@@ -86,7 +86,8 @@ The Rust side owns everything a browser can't do:
   allowlist (`is_app_navigation` keeps windows inside the app;
   `is_dev_hmr_navigation` adds the vite origin `127.0.0.1:5914` for hmr).
 - `persist.rs` — `~/.axn-term/state.json`: atomic `tmp`+rename writes,
-  `.bak` rotation, `.failed` quarantine; in hmr mode the state dir is
+  `.bak` rotation, `.failed` quarantine; session output in
+  `scrollback/<session id>.txt`, written only when handed over; in hmr mode the state dir is
   `~/.axn-term-hmr` and state is memory-only.
 - `control.rs` / `cli.rs` — the `control.sock` local socket and the
   `axn-term` CLI subcommands (`session …`, `install --skills`, …) that
@@ -143,6 +144,7 @@ The Rust side owns everything a browser can't do:
 ## State, config, and identity
 
 - `~/.axn-term/` — `state.json` (windows/workspaces/sessions/tabs),
+  `scrollback/` (each session's retained output),
   `config.yaml` (settings, live-reloaded), `plugins.yaml`, `kv.json`.
   Desktop file/config access goes through dedicated Tauri commands, not
   the fs plugin; fs-plugin writes are limited to the app's own dirs plus

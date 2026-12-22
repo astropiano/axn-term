@@ -52,7 +52,8 @@ runs the same UI against remote session hosts through a WebSocket gateway.
 - **Errors** are contained by `ErrorBoundary` — one per session sub-view
   tab, one root in `ShellApp`.
 - **Persisted state**: structural changes save eagerly (`saveNow`);
-  runtime churn stays on the ~2 s dirty flush. See
+  runtime churn stays on the ~2 s dirty flush; session output is saved
+  apart, in `scrollback/`, never with an ordinary save. See
   [docs/state-and-config.md](docs/state-and-config.md).
 - **Hidden commands**: new `axn-*` built-ins go in `BUILTIN_COMMANDS`
   (`app/builtinCommands.ts`); plugins declare `commands` — see

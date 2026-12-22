@@ -28,7 +28,20 @@ export type LogLevel = 'error' | 'warn' | 'info' | 'debug' | 'trace';
  */
 export interface ShellStateStore {
   load(windowId: string): Promise<unknown>;
-  save(windowId: string, state: unknown): Promise<void>;
+  /**
+   * `outputs` is only passed to a `splitOutput` store: session id → retained
+   * output, for the sessions whose output is to be written with this save.
+   */
+  save(windowId: string, state: unknown, outputs?: Record<string, string>): Promise<void>;
+  /**
+   * The store keeps each session's retained output (up to 200,000 characters)
+   * apart from the window state, so a save need not rewrite it. `save` then
+   * gets every session with an empty `output` and, only when output is to be
+   * written, `outputs` for the sessions whose output changed; a session not
+   * named there keeps what the store has. `load` still returns each session
+   * with its `output`. Unset: output travels inline with every save.
+   */
+  splitOutput?: boolean;
   /** Drop the stored window state (used by "close & remove" flows). */
   delete?(windowId: string): Promise<void>;
   /**
