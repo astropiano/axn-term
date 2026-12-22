@@ -21,15 +21,6 @@
 		-Server
 	}
 
-	# Keycloak admin console + master realm: only from AXN_ADMIN_CIDRS.
-	# The default (TEST-NET-1, never routable) blocks it for everyone —
-	# set your admin/VPN range, or use an SSH tunnel (docs/deployment.md).
-	@kcadmin {
-		path /auth/admin /auth/admin/* /auth/realms/master /auth/realms/master/*
-		not remote_ip {$AXN_ADMIN_CIDRS:192.0.2.1/32}
-	}
-	respond @kcadmin 403
-
 	# Discovery document (also under /gw/.well-known/…).
 	handle /.well-known/axn-term {
 		reverse_proxy {$AXN_GATEWAY_UPSTREAM} {
@@ -42,6 +33,17 @@
 		}
 	}
 	handle /auth/* {
+		# Keycloak admin console + master realm: only from AXN_ADMIN_CIDRS.
+		# The default (TEST-NET-1, never routable) blocks it for everyone —
+		# set your admin/VPN range, or use an SSH tunnel (docs/deployment.md).
+		# The check has to sit inside this handle: Caddy runs `handle` before
+		# a site-level `respond`, so outside it the proxy below answered first
+		# and the block never applied.
+		@kcadmin {
+			path /auth/admin /auth/admin/* /auth/realms/master /auth/realms/master/*
+			not remote_ip {$AXN_ADMIN_CIDRS:192.0.2.1/32}
+		}
+		respond @kcadmin 403
 		reverse_proxy keycloak:8080
 	}
 	handle {
