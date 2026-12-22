@@ -87,7 +87,7 @@ msgstr "{attentionCount} 个等待中"
 msgid "{cli} is installed"
 msgstr "已安装 {cli}"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:349
+#: libs/shell-ui/src/app/SettingsModal.tsx:351
 msgid "{count, plural, one {# result} other {# results}}"
 msgstr "{count, plural, other {# 个结果}}"
 
@@ -350,8 +350,8 @@ msgstr "代理"
 msgid "All"
 msgstr "全部"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:260
-#: libs/shell-ui/src/app/SettingsModal.tsx:261
+#: libs/shell-ui/src/app/SettingsModal.tsx:262
+#: libs/shell-ui/src/app/SettingsModal.tsx:263
 msgid "All plugins"
 msgstr "所有插件"
 
@@ -359,8 +359,8 @@ msgstr "所有插件"
 msgid "All sessions"
 msgstr "所有会话"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:260
-#: libs/shell-ui/src/app/SettingsModal.tsx:261
+#: libs/shell-ui/src/app/SettingsModal.tsx:262
+#: libs/shell-ui/src/app/SettingsModal.tsx:263
 msgid "All settings"
 msgstr "所有设置"
 
@@ -1328,7 +1328,7 @@ msgstr "更快：在所选会话上按 F2，或双击其名称"
 msgid "File preview"
 msgstr "文件预览"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:300
+#: libs/shell-ui/src/app/SettingsModal.tsx:302
 msgid "File previews"
 msgstr "文件预览"
 
@@ -1420,7 +1420,7 @@ msgstr "修正路径，或在主文件夹中打开会话。"
 #~ msgid "Font for the session/workspace panel. Size scales it relative to the 12px default."
 #~ msgstr "会话/工作区面板的字体。字号相对于默认 12px 缩放。"
 
-#: libs/shell-ui/src/app/FontPicker.tsx:272
+#: libs/shell-ui/src/app/FontPicker.tsx:273
 msgid "Font not installed — keeping the previous font."
 msgstr "字体未安装 — 保留之前的字体。"
 
@@ -2114,7 +2114,7 @@ msgstr "无匹配"
 msgid "No matches."
 msgstr "无匹配项。"
 
-#: libs/shell-ui/src/app/FontPicker.tsx:249
+#: libs/shell-ui/src/app/FontPicker.tsx:250
 msgid "No matching font"
 msgstr "没有匹配的字体"
 
@@ -2260,7 +2260,7 @@ msgstr "没有进行中的事项，也没有会话在处理待办。"
 msgid "Nothing is published yet — this fills in when the host comes online."
 msgstr "尚未发布任何内容 — 主机上线后将显示在此处。"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:363
+#: libs/shell-ui/src/app/SettingsModal.tsx:365
 msgid "Nothing matches “{query}”. Try another word, or browse the pages."
 msgstr "没有与“{query}”匹配的内容。请换个词，或浏览各页面。"
 
@@ -2557,7 +2557,7 @@ msgid "Plugin '{0}' does not render this tab"
 msgstr "插件 '{0}' 不渲染此标签页"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:50
-#: libs/shell-ui/src/app/SettingsModal.tsx:360
+#: libs/shell-ui/src/app/SettingsModal.tsx:362
 msgid "Plugins"
 msgstr "插件"
 
@@ -2569,7 +2569,7 @@ msgstr "将手机摄像头对准此代码 — 点击任意处关闭"
 msgid "Press / to focus. Qualifiers: assignee:@me, label:, repo:, type:, status:, is:open|closed|pr|issue — prefix - to exclude."
 msgstr "按 / 聚焦。限定符：assignee:@me、label:、repo:、type:、status:、is:open|closed|pr|issue — 前缀 - 表示排除。"
 
-#: libs/shell-ui/src/app/FontPicker.tsx:265
+#: libs/shell-ui/src/app/FontPicker.tsx:266
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:451
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:452
 #: libs/shell-ui/src/PathActionMenu.tsx:298
@@ -2871,7 +2871,7 @@ msgstr "重置为进程名"
 msgid "Restart the whole stack"
 msgstr "重启整个堆栈"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:273
+#: libs/shell-ui/src/app/SettingsModal.tsx:275
 msgid "Results for “{q}”"
 msgstr "“{q}”的搜索结果"
 
@@ -3028,8 +3028,8 @@ msgstr "向右滚动标签页"
 msgid "Search {0}"
 msgstr "搜索{0}"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:220
-#: libs/shell-ui/src/app/SettingsModal.tsx:220
+#: libs/shell-ui/src/app/SettingsModal.tsx:222
+#: libs/shell-ui/src/app/SettingsModal.tsx:222
 msgid "Search settings"
 msgstr "搜索设置"
 
@@ -3116,7 +3116,7 @@ msgstr "会话面板"
 msgid "Session plugin"
 msgstr "会话插件"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:295
+#: libs/shell-ui/src/app/SettingsModal.tsx:297
 msgid "Session plugins"
 msgstr "会话插件"
 
@@ -3185,12 +3185,12 @@ msgstr "在 设置 → 插件 的 jira 部分填写 Jira URL、账户邮箱、�
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1153
 #: libs/shell-ui/src/app/SettingsModal.tsx:81
-#: libs/shell-ui/src/app/SettingsModal.tsx:209
+#: libs/shell-ui/src/app/SettingsModal.tsx:211
 #: libs/shell-ui/src/app/ShellApp.tsx:3574
 msgid "Settings"
 msgstr "设置"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:223
+#: libs/shell-ui/src/app/SettingsModal.tsx:225
 msgid "Settings pages"
 msgstr "设置页面"
 

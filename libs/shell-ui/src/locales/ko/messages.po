@@ -87,7 +87,7 @@ msgstr "{attentionCount}개 대기 중"
 msgid "{cli} is installed"
 msgstr "{cli} 설치됨"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:349
+#: libs/shell-ui/src/app/SettingsModal.tsx:351
 msgid "{count, plural, one {# result} other {# results}}"
 msgstr "{count, plural, other {결과 #개}}"
 
@@ -350,8 +350,8 @@ msgstr "에이전트"
 msgid "All"
 msgstr "전체"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:260
-#: libs/shell-ui/src/app/SettingsModal.tsx:261
+#: libs/shell-ui/src/app/SettingsModal.tsx:262
+#: libs/shell-ui/src/app/SettingsModal.tsx:263
 msgid "All plugins"
 msgstr "모든 플러그인"
 
@@ -359,8 +359,8 @@ msgstr "모든 플러그인"
 msgid "All sessions"
 msgstr "모든 세션"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:260
-#: libs/shell-ui/src/app/SettingsModal.tsx:261
+#: libs/shell-ui/src/app/SettingsModal.tsx:262
+#: libs/shell-ui/src/app/SettingsModal.tsx:263
 msgid "All settings"
 msgstr "모든 설정"
 
@@ -1328,7 +1328,7 @@ msgstr "더 빠르게: 선택한 세션에서 F2 또는 이름을 두 번 클릭
 msgid "File preview"
 msgstr "파일 미리보기"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:300
+#: libs/shell-ui/src/app/SettingsModal.tsx:302
 msgid "File previews"
 msgstr "파일 미리보기"
 
@@ -1420,7 +1420,7 @@ msgstr "경로를 수정하거나 홈 폴더에서 세션을 여세요."
 #~ msgid "Font for the session/workspace panel. Size scales it relative to the 12px default."
 #~ msgstr "세션/워크스페이스 패널의 글꼴입니다. 크기는 기본 12px 기준으로 배율이 적용됩니다."
 
-#: libs/shell-ui/src/app/FontPicker.tsx:272
+#: libs/shell-ui/src/app/FontPicker.tsx:273
 msgid "Font not installed — keeping the previous font."
 msgstr "글꼴이 설치되어 있지 않습니다 — 이전 글꼴을 유지합니다."
 
@@ -2115,7 +2115,7 @@ msgstr "일치 항목 없음"
 msgid "No matches."
 msgstr "일치하는 항목이 없습니다."
 
-#: libs/shell-ui/src/app/FontPicker.tsx:249
+#: libs/shell-ui/src/app/FontPicker.tsx:250
 msgid "No matching font"
 msgstr "일치하는 글꼴 없음"
 
@@ -2262,7 +2262,7 @@ msgstr "진행 중인 항목이 없고 작업 중인 세션도 없습니다."
 msgid "Nothing is published yet — this fills in when the host comes online."
 msgstr "아직 게시된 것이 없습니다 — 호스트가 온라인이 되면 여기에 표시됩니다."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:363
+#: libs/shell-ui/src/app/SettingsModal.tsx:365
 msgid "Nothing matches “{query}”. Try another word, or browse the pages."
 msgstr "“{query}”와 일치하는 항목이 없습니다. 다른 단어를 입력하거나 페이지를 둘러보세요."
 
@@ -2559,7 +2559,7 @@ msgid "Plugin '{0}' does not render this tab"
 msgstr "플러그인 '{0}'이 이 탭을 렌더링하지 않습니다"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:50
-#: libs/shell-ui/src/app/SettingsModal.tsx:360
+#: libs/shell-ui/src/app/SettingsModal.tsx:362
 msgid "Plugins"
 msgstr "플러그인"
 
@@ -2571,7 +2571,7 @@ msgstr "휴대폰 카메라로 이 코드를 비추세요 — 아무 곳이나 �
 msgid "Press / to focus. Qualifiers: assignee:@me, label:, repo:, type:, status:, is:open|closed|pr|issue — prefix - to exclude."
 msgstr "/ 로 포커스. 한정자: assignee:@me, label:, repo:, type:, status:, is:open|closed|pr|issue — 앞에 - 를 붙이면 제외."
 
-#: libs/shell-ui/src/app/FontPicker.tsx:265
+#: libs/shell-ui/src/app/FontPicker.tsx:266
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:451
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:452
 #: libs/shell-ui/src/PathActionMenu.tsx:298
@@ -2873,7 +2873,7 @@ msgstr "프로세스 이름으로 재설정"
 msgid "Restart the whole stack"
 msgstr "전체 스택 다시 시작"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:273
+#: libs/shell-ui/src/app/SettingsModal.tsx:275
 msgid "Results for “{q}”"
 msgstr "“{q}” 검색 결과"
 
@@ -3030,8 +3030,8 @@ msgstr "탭을 오른쪽으로 스크롤"
 msgid "Search {0}"
 msgstr "{0} 검색"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:220
-#: libs/shell-ui/src/app/SettingsModal.tsx:220
+#: libs/shell-ui/src/app/SettingsModal.tsx:222
+#: libs/shell-ui/src/app/SettingsModal.tsx:222
 msgid "Search settings"
 msgstr "설정 검색"
 
@@ -3118,7 +3118,7 @@ msgstr "세션 패널"
 msgid "Session plugin"
 msgstr "세션 플러그인"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:295
+#: libs/shell-ui/src/app/SettingsModal.tsx:297
 msgid "Session plugins"
 msgstr "세션 플러그인"
 
@@ -3187,12 +3187,12 @@ msgstr "설정 → 플러그인의 jira 섹션에서 Jira URL, 계정 이메일,
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1153
 #: libs/shell-ui/src/app/SettingsModal.tsx:81
-#: libs/shell-ui/src/app/SettingsModal.tsx:209
+#: libs/shell-ui/src/app/SettingsModal.tsx:211
 #: libs/shell-ui/src/app/ShellApp.tsx:3574
 msgid "Settings"
 msgstr "설정"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:223
+#: libs/shell-ui/src/app/SettingsModal.tsx:225
 msgid "Settings pages"
 msgstr "설정 페이지"
 

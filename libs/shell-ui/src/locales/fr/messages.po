@@ -87,7 +87,7 @@ msgstr "{attentionCount} en attente"
 msgid "{cli} is installed"
 msgstr "{cli} est installé"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:349
+#: libs/shell-ui/src/app/SettingsModal.tsx:351
 msgid "{count, plural, one {# result} other {# results}}"
 msgstr "{count, plural, one {# résultat} other {# résultats}}"
 
@@ -350,8 +350,8 @@ msgstr "Agents"
 msgid "All"
 msgstr "Tous"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:260
-#: libs/shell-ui/src/app/SettingsModal.tsx:261
+#: libs/shell-ui/src/app/SettingsModal.tsx:262
+#: libs/shell-ui/src/app/SettingsModal.tsx:263
 msgid "All plugins"
 msgstr "Tous les plugins"
 
@@ -359,8 +359,8 @@ msgstr "Tous les plugins"
 msgid "All sessions"
 msgstr "Toutes les sessions"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:260
-#: libs/shell-ui/src/app/SettingsModal.tsx:261
+#: libs/shell-ui/src/app/SettingsModal.tsx:262
+#: libs/shell-ui/src/app/SettingsModal.tsx:263
 msgid "All settings"
 msgstr "Tous les réglages"
 
@@ -1328,7 +1328,7 @@ msgstr "Plus rapide : F2 sur la session sélectionnée ou double-clic sur son no
 msgid "File preview"
 msgstr "Aperçu de fichier"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:300
+#: libs/shell-ui/src/app/SettingsModal.tsx:302
 msgid "File previews"
 msgstr "Aperçus de fichiers"
 
@@ -1420,7 +1420,7 @@ msgstr "Corrigez le chemin ou ouvrez la session dans votre dossier personnel."
 #~ msgid "Font for the session/workspace panel. Size scales it relative to the 12px default."
 #~ msgstr "Police du panneau sessions/workspaces. La taille est relative au 12px par défaut."
 
-#: libs/shell-ui/src/app/FontPicker.tsx:272
+#: libs/shell-ui/src/app/FontPicker.tsx:273
 msgid "Font not installed — keeping the previous font."
 msgstr "Police non installée — la police précédente est conservée."
 
@@ -2114,7 +2114,7 @@ msgstr "Aucun résultat"
 msgid "No matches."
 msgstr "Aucun résultat."
 
-#: libs/shell-ui/src/app/FontPicker.tsx:249
+#: libs/shell-ui/src/app/FontPicker.tsx:250
 msgid "No matching font"
 msgstr "Aucune police correspondante"
 
@@ -2260,7 +2260,7 @@ msgstr "Rien n’est en cours et aucune session ne travaille sur une tâche."
 msgid "Nothing is published yet — this fills in when the host comes online."
 msgstr "Rien n'est encore publié — le contenu apparaîtra ici quand l'hôte sera en ligne."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:363
+#: libs/shell-ui/src/app/SettingsModal.tsx:365
 msgid "Nothing matches “{query}”. Try another word, or browse the pages."
 msgstr "Aucun résultat pour « {query} ». Essayez un autre mot ou parcourez les pages."
 
@@ -2557,7 +2557,7 @@ msgid "Plugin '{0}' does not render this tab"
 msgstr "Le plugin '{0}' ne rend pas cet onglet"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:50
-#: libs/shell-ui/src/app/SettingsModal.tsx:360
+#: libs/shell-ui/src/app/SettingsModal.tsx:362
 msgid "Plugins"
 msgstr "Plugins"
 
@@ -2569,7 +2569,7 @@ msgstr "Pointez la caméra du téléphone vers ce code — cliquez n'importe où
 msgid "Press / to focus. Qualifiers: assignee:@me, label:, repo:, type:, status:, is:open|closed|pr|issue — prefix - to exclude."
 msgstr "/ pour activer. Qualificatifs : assignee:@me, label:, repo:, type:, status:, is:open|closed|pr|issue — préfixe - pour exclure."
 
-#: libs/shell-ui/src/app/FontPicker.tsx:265
+#: libs/shell-ui/src/app/FontPicker.tsx:266
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:451
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:452
 #: libs/shell-ui/src/PathActionMenu.tsx:298
@@ -2871,7 +2871,7 @@ msgstr "Rétablir le nom du processus"
 msgid "Restart the whole stack"
 msgstr "Redémarrer toute la pile"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:273
+#: libs/shell-ui/src/app/SettingsModal.tsx:275
 msgid "Results for “{q}”"
 msgstr "Résultats pour « {q} »"
 
@@ -3028,8 +3028,8 @@ msgstr "Faire défiler les onglets vers la droite"
 msgid "Search {0}"
 msgstr "Rechercher {0}"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:220
-#: libs/shell-ui/src/app/SettingsModal.tsx:220
+#: libs/shell-ui/src/app/SettingsModal.tsx:222
+#: libs/shell-ui/src/app/SettingsModal.tsx:222
 msgid "Search settings"
 msgstr "Rechercher un réglage"
 
@@ -3116,7 +3116,7 @@ msgstr "Panneau de session"
 msgid "Session plugin"
 msgstr "Plugin de session"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:295
+#: libs/shell-ui/src/app/SettingsModal.tsx:297
 msgid "Session plugins"
 msgstr "Plugins de session"
 
@@ -3185,12 +3185,12 @@ msgstr "Renseignez l'URL Jira, l'e-mail du compte, les clés de projet et un jet
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1153
 #: libs/shell-ui/src/app/SettingsModal.tsx:81
-#: libs/shell-ui/src/app/SettingsModal.tsx:209
+#: libs/shell-ui/src/app/SettingsModal.tsx:211
 #: libs/shell-ui/src/app/ShellApp.tsx:3574
 msgid "Settings"
 msgstr "Réglages"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:223
+#: libs/shell-ui/src/app/SettingsModal.tsx:225
 msgid "Settings pages"
 msgstr "Pages de réglages"
 

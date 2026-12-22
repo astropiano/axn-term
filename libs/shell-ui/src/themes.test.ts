@@ -101,11 +101,16 @@ describe('derived chrome tokens', () => {
   for (const t of themeDefinitions) {
     it(`${t.id}: text stays readable on the derived chrome`, () => {
       const ui = t.ui!;
-      // Same shares as styles.css: --chrome, --text-tertiary.
+      // Same shares as styles.css: --chrome, --raised, --text-detail, --text-tertiary.
       const chrome = ui.chrome ?? mixHex(ui.bg, ui.text, 0.94)!;
       const tertiary = mixHex(ui.textSecondary, ui.bg, 0.86)!;
+      const detail = mixHex(ui.textSecondary, ui.text, 0.5)!;
+      const raised = ui.raised ?? mixHex(ui.bg, ui.text, 0.955)!;
       expect(contrast(ui.text!, chrome), `${t.id} text on chrome`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(ui.textSecondary!, chrome), `${t.id} secondary on chrome`).toBeGreaterThanOrEqual(3.9);
+      // Explanations (Settings) are small text that has to be read.
+      expect(contrast(detail, chrome), `${t.id} detail on chrome`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(detail, raised), `${t.id} detail on raised`).toBeGreaterThanOrEqual(4.5);
       // Tertiary only carries decoration (counts, placeholders) — large-text floor.
       expect(contrast(tertiary, chrome), `${t.id} tertiary on chrome`).toBeGreaterThanOrEqual(3);
       expect(contrast(ui.accent!, chrome), `${t.id} accent on chrome`).toBeGreaterThanOrEqual(3.5);

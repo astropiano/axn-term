@@ -197,7 +197,9 @@ function SettingsPanel({
   return (
     <div
       ref={panel}
-      className="flex h-full w-full flex-col bg-[var(--bg)] text-[var(--text-primary)] @2xl:flex-row"
+      // Settings explain themselves in small secondary text, on cards. Many
+      // themes keep that colour too faint for reading, so it is stronger here.
+      className="flex h-full w-full flex-col bg-[var(--bg)] text-[var(--text-primary)] [--text-secondary:var(--text-detail)] @2xl:flex-row"
     >
       <div
         className={`min-h-0 flex-col gap-3 px-2.5 pb-2.5 pt-3 @2xl:flex @2xl:w-52 @2xl:shrink-0 @2xl:bg-[var(--chrome)] @2xl:shadow-[inset_-1px_0_0_var(--hairline)] ${

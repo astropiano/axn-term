@@ -75,6 +75,7 @@
   --fill-accent: color-mix(in srgb, var(--accent) 17%, transparent); /* selection */
   --fill-attention: color-mix(in srgb, var(--attention) 16%, transparent);
   /* Text and state */
+  --text-detail: color-mix(in srgb, var(--text-secondary) 50%, var(--text-primary)); /* small explanations that must be read */
   --text-tertiary: color-mix(in srgb, var(--text-secondary) 86%, var(--bg)); /* counts, placeholders — never required information */
   --attention: var(--red); /* "needs you" */
   --ring: color-mix(in srgb, var(--accent) 55%, transparent); /* focus ring */
