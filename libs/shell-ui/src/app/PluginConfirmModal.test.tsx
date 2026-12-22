@@ -41,22 +41,39 @@ it('shows the plugin’s text and resolves true on the confirm button, false on 
   expect(onResolve).toHaveBeenLastCalledWith(false);
 });
 
+const press = (key: string) => {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+  act(() => void document.activeElement!.dispatchEvent(event));
+  return event;
+};
+
 it('Enter confirms and Escape cancels', () => {
   const onResolve = vi.fn();
   mount(onResolve);
-  act(() => void document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })));
+  const [, confirm] = [...host!.querySelectorAll('button')];
+  // The focus starts on the confirm button: Enter is its own click.
+  expect(document.activeElement).toBe(confirm);
+  host!.querySelector<HTMLElement>('[role="alertdialog"]')!.focus();
+  press('Enter');
   expect(onResolve).toHaveBeenLastCalledWith(true);
-  act(() => void document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+  press('Escape');
   expect(onResolve).toHaveBeenLastCalledWith(false);
 });
 
-it('Enter on a focused button is left to that button', () => {
-  // Regression: Enter on the focused Cancel button resolved true.
+it('Enter on Cancel does not confirm', () => {
   const onResolve = vi.fn();
   mount(onResolve);
-  const [cancel, confirm] = [...host!.querySelectorAll('button')];
-  const enter = () => new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
-  act(() => void cancel.dispatchEvent(enter()));
-  act(() => void confirm.dispatchEvent(enter()));
+  const [cancel] = [...host!.querySelectorAll('button')];
+  cancel.focus();
+  expect(press('Enter').defaultPrevented).toBe(false);
   expect(onResolve).not.toHaveBeenCalled();
+});
+
+it('is an alertdialog named by the plugin’s title and described by its message', () => {
+  mount(vi.fn());
+  const dialog = host!.querySelector('[role="alertdialog"]')!;
+  expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)!.textContent).toBe('Review !1 on its head?');
+  expect(document.getElementById(dialog.getAttribute('aria-describedby')!)!.textContent).toBe(
+    'Branch is checked out elsewhere.',
+  );
 });

@@ -2,6 +2,11 @@ msgid ""
 msgstr ""
 "Language: zh\n"
 
+#. placeholder {0}: running.length
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:58
+msgid "{0, plural, one {# running process will be terminated} other {# running processes will be terminated}}"
+msgstr "{0, plural, other {# 个正在运行的进程将被终止}}"
+
 #. placeholder {0}: hiddenRunning.length
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:845
 msgid "{0, plural, one {# running scenario is hidden by the worktree filter — show worktrees} other {# running scenarios are hidden by the worktree filter — show worktrees}}"
@@ -11,6 +16,11 @@ msgstr "{0, plural, other {# 个正在运行的场景被工作树过滤器隐藏
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:452
 msgid "{0, plural, one {# work item} other {# work items}}"
 msgstr "{0, plural, other {# 个工作项}}"
+
+#. placeholder {0}: sessions.length
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:49
+msgid "{0, plural, one {This closes # session inside it.} other {This closes # sessions inside it.}}"
+msgstr "{0, plural, other {其中的 # 个会话将被关闭。}}"
 
 #. placeholder {0}: server.name
 #. placeholder {1}: endpoint.label
@@ -34,7 +44,7 @@ msgid "{0} earlier comments — open in browser"
 msgstr "{0} 条更早的评论 — 在浏览器中打开"
 
 #. placeholder {0}: found.join(', ')
-#: libs/shell-ui/src/app/ShellApp.tsx:373
+#: libs/shell-ui/src/app/ShellApp.tsx:374
 msgid "{0} found — enable this plugin?"
 msgstr "检测到 {0} — 要启用此插件吗？"
 
@@ -66,9 +76,9 @@ msgstr "{0} "
 
 #. placeholder {0}: running.length
 #. placeholder {1}: running.length === 1 ? 'process' : 'processes'
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:55
-msgid "{0} running {1} will be terminated"
-msgstr "将终止 {0} 个运行中的{1}"
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:60
+#~ msgid "{0} running {1} will be terminated"
+#~ msgstr "将终止 {0} 个运行中的{1}"
 
 #. placeholder {0}: bulkIds!.length
 #: libs/shell-ui/src/app/SessionPanel.tsx:1004
@@ -87,7 +97,11 @@ msgstr "{attentionCount} 个等待中"
 msgid "{cli} is installed"
 msgstr "已安装 {cli}"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:364
+#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:73
+msgid "{count, plural, one {# draft older than {ageLabel} in {scope} will be moved to the trash.} other {# drafts older than {ageLabel} in {scope} will be moved to the trash.}}"
+msgstr "{count, plural, other {{scope} 中早于 {ageLabel} 的 # 个草稿将被移到废纸篓。}}"
+
+#: libs/shell-ui/src/app/SettingsModal.tsx:318
 msgid "{count, plural, one {# result} other {# results}}"
 msgstr "{count, plural, other {# 个结果}}"
 
@@ -160,13 +174,17 @@ msgid "{n} pull requests"
 msgstr "{n} 个拉取请求"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:145
-#: libs/shell-ui/src/app/ShellApp.tsx:4009
+#: libs/shell-ui/src/app/ShellApp.tsx:4010
 msgid "{name} · diagram {n}"
 msgstr "{name} · 图 {n}"
 
 #: libs/shell-ui/src/app/settings/PluginSettings.tsx:93
 msgid "{on} of {total} on"
 msgstr "已开启 {on}/{total}"
+
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:85
+msgid "{otherWindowCount, plural, one {# other window open} other {# other windows open}}"
+msgstr "{otherWindowCount, plural, other {另有 # 个窗口已打开}}"
 
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:79
 msgid "{path} no longer exists"
@@ -180,13 +198,29 @@ msgstr "{procs} 个进程"
 msgid "{remoteHostName} is still connecting — actions are available once it is up."
 msgstr "{remoteHostName} 仍在连接中，连接成功后可执行操作。"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3884
+#: libs/shell-ui/src/app/ShellApp.tsx:3885
 msgid "{remoteStatusHost} needs sign-in"
 msgstr "{remoteStatusHost} 需要登录"
+
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:90
+msgid "{runningCount, plural, one {# session has a running process} other {# sessions have a running process}}"
+msgstr "{runningCount, plural, other {# 个会话有正在运行的进程}}"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1146
 msgid "{serverLabel} relays your sessions when you are away"
 msgstr "你外出时由 {serverLabel} 转发你的会话"
+
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:74
+msgid "{sessionCount, plural, one {# open session in this window} other {# open sessions in this window}}"
+msgstr "{sessionCount, plural, other {此窗口中有 # 个打开的会话}}"
+
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:80
+msgid "{sessionCount, plural, one {# open session} other {# open sessions}}"
+msgstr "{sessionCount, plural, other {# 个打开的会话}}"
+
+#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:82
+msgid "{unknown, plural, one {# draft of unknown age is kept.} other {# drafts of unknown age are kept.}}"
+msgstr "{unknown, plural, other {# 个时间未知的草稿将保留。}}"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/plugin.tsx:58
 msgid "{unread} unread to-dos"
@@ -300,7 +334,7 @@ msgstr "添加图标"
 msgid "Add related folder…"
 msgstr "添加相关文件夹…"
 
-#: libs/shell-ui/src/app/TagModal.tsx:180
+#: libs/shell-ui/src/app/TagModal.tsx:171
 msgid "Add tag “{typed}”"
 msgstr "添加标签“{typed}”"
 
@@ -350,8 +384,8 @@ msgstr "代理"
 msgid "All"
 msgstr "全部"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:271
-#: libs/shell-ui/src/app/SettingsModal.tsx:272
+#: libs/shell-ui/src/app/SettingsModal.tsx:225
+#: libs/shell-ui/src/app/SettingsModal.tsx:226
 msgid "All plugins"
 msgstr "所有插件"
 
@@ -359,8 +393,12 @@ msgstr "所有插件"
 msgid "All sessions"
 msgstr "所有会话"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:271
-#: libs/shell-ui/src/app/SettingsModal.tsx:272
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:96
+msgid "All sessions are idle"
+msgstr "所有会话均处于空闲状态"
+
+#: libs/shell-ui/src/app/SettingsModal.tsx:225
+#: libs/shell-ui/src/app/SettingsModal.tsx:226
 msgid "All settings"
 msgstr "所有设置"
 
@@ -372,7 +410,7 @@ msgstr "此进程位于前台时也用作会话图标。"
 msgid "App"
 msgstr "应用"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:48
+#: libs/shell-ui/src/app/SettingsModal.tsx:49
 msgid "Appearance"
 msgstr "外观"
 
@@ -384,7 +422,7 @@ msgstr "立即生效。环境变量 LOG_LEVEL 优先。"
 #~ msgid "Applies immediately to the running app. Logs rotate in the OS log folder (~/Library/Logs/axn-term); LOG_LEVEL env overrides."
 #~ msgstr "立即应用于正在运行的应用。日志在系统日志文件夹 (~/Library/Logs/axn-term) 中轮转；LOG_LEVEL 环境变量优先生效。"
 
-#: libs/shell-ui/src/app/TagModal.tsx:194
+#: libs/shell-ui/src/app/TagModal.tsx:181
 msgid "Apply"
 msgstr "应用"
 
@@ -543,19 +581,23 @@ msgstr "内置字体"
 msgid "by {0}"
 msgstr "作者：{0}"
 
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:73
-#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:117
-#: libs/shell-ui/src/app/FilePickerModal.tsx:233
-#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:53
-#: libs/shell-ui/src/app/PluginConfirmModal.tsx:35
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:142
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:148
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:74
+#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:109
+#: libs/shell-ui/src/app/FilePickerModal.tsx:219
+#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:42
+#: libs/shell-ui/src/app/PluginConfirmModal.tsx:33
+#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:96
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:368
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:369
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:212
 #: libs/shell-ui/src/app/SessionPanel.tsx:966
-#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:69
+#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:59
 #: libs/shell-ui/src/app/settings/SessionIconEditor.tsx:99
-#: libs/shell-ui/src/app/TagModal.tsx:187
-#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:70
+#: libs/shell-ui/src/app/TagModal.tsx:178
+#: libs/shell-ui/src/app/useEditorClose.tsx:82
+#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:60
 msgid "Cancel"
 msgstr "取消"
 
@@ -572,7 +614,7 @@ msgstr "无法连接到 {host}"
 msgid "Cannot reach {remoteHostName} — the session returns when it reconnects."
 msgstr "无法连接到 {remoteHostName}，重新连接后会话将恢复。"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3885
+#: libs/shell-ui/src/app/ShellApp.tsx:3886
 msgid "Cannot reach {remoteStatusHost} — retrying"
 msgstr "无法连接到 {remoteStatusHost}，正在重试"
 
@@ -584,11 +626,11 @@ msgstr "无法连接到 {remoteStatusHost}，正在重试"
 msgid "Change"
 msgstr "更改"
 
-#: libs/shell-ui/src/app/TagModal.tsx:121
+#: libs/shell-ui/src/app/TagModal.tsx:112
 msgid "Change colour"
 msgstr "更改颜色"
 
-#: libs/shell-ui/src/app/TagModal.tsx:120
+#: libs/shell-ui/src/app/TagModal.tsx:111
 msgid "Change colour of {name}"
 msgstr "更改 {name} 的颜色"
 
@@ -641,6 +683,10 @@ msgstr "选择 {forgeName} 主机"
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:60
 msgid "CI activity"
 msgstr "CI 动态"
+
+#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:54
+msgid "Clean up drafts"
+msgstr "清理草稿"
 
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:258
 msgid "Clean up old drafts…"
@@ -702,6 +748,8 @@ msgstr "客户端"
 msgid "Clipboard writes from programs"
 msgstr "程序写入剪贴板"
 
+#: libs/shell-ui/src/app/AttentionModal.tsx:40
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:151
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:496
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:497
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:829
@@ -721,17 +769,29 @@ msgstr "程序写入剪贴板"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:247
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:436
 #: libs/shell-ui/src/app/SessionPanel.tsx:976
-#: libs/shell-ui/src/app/SettingsModal.tsx:198
-#: libs/shell-ui/src/app/SettingsModal.tsx:198
+#: libs/shell-ui/src/app/SettingsModal.tsx:151
+#: libs/shell-ui/src/app/SettingsModal.tsx:151
 msgid "Close"
 msgstr "关闭"
+
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:151
+msgid "Close ({secondsLeft}s)"
+msgstr "关闭（{secondsLeft} 秒）"
 
 #. placeholder {0}: bulkIds!.length
 #: libs/shell-ui/src/app/SessionPanel.tsx:1032
 msgid "Close {0} sessions"
 msgstr "关闭 {0} 个会话"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2431
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:135
+msgid "Close all windows & save"
+msgstr "关闭所有窗口并保存"
+
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:133
+msgid "Close all windows & save ({secondsLeft}s)"
+msgstr "关闭所有窗口并保存（{secondsLeft} 秒）"
+
+#: libs/shell-ui/src/app/ShellApp.tsx:2432
 msgid "Close on {host}"
 msgstr "在 {host} 上关闭"
 
@@ -743,13 +803,13 @@ msgstr "关闭会话"
 msgid "Close session?"
 msgstr "关闭会话？"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3850
-#: libs/shell-ui/src/app/ShellApp.tsx:4018
+#: libs/shell-ui/src/app/ShellApp.tsx:3851
 #: libs/shell-ui/src/app/ShellApp.tsx:4019
+#: libs/shell-ui/src/app/ShellApp.tsx:4020
 msgid "Close tab"
 msgstr "关闭标签页"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2429
+#: libs/shell-ui/src/app/ShellApp.tsx:2430
 msgid "Close the session on {host}?"
 msgstr "关闭 {host} 上的会话？"
 
@@ -757,6 +817,30 @@ msgstr "关闭 {host} 上的会话？"
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:183
 msgid "Close this view"
 msgstr "关闭此视图"
+
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:139
+msgid "Close this window only"
+msgstr "仅关闭此窗口"
+
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:69
+msgid "Close window?"
+msgstr "关闭窗口？"
+
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:116
+msgid "Closing all windows automatically in {secondsLeft}s — Cancel keeps the windows open."
+msgstr "所有窗口将在 {secondsLeft} 秒后自动关闭 — 点击“取消”可保持窗口打开。"
+
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:120
+msgid "Closing automatically in {secondsLeft}s — Cancel keeps the window open."
+msgstr "将在 {secondsLeft} 秒后自动关闭 — 点击“取消”可保持窗口打开。"
+
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:106
+msgid "Closing this window ends its sessions for good. Closing all windows saves every window’s sessions for the next launch."
+msgstr "关闭此窗口会永久结束其中的会话。关闭所有窗口则会保存每个窗口的会话，供下次启动时使用。"
+
+#: libs/shell-ui/src/app/ShellApp.tsx:4282
+msgid "Closing…"
+msgstr "正在关闭…"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:259
 #: libs/shell-ui/src/app/SessionPanel.tsx:687
@@ -770,7 +854,11 @@ msgstr "折叠"
 msgid "Collapse {0}"
 msgstr "折叠 {0}"
 
-#: libs/shell-ui/src/app/TagModal.tsx:130
+#: libs/shell-ui/src/app/ShellApp.tsx:4285
+msgid "Collecting session state from plugins before closing."
+msgstr "正在关闭前从插件收集会话状态。"
+
+#: libs/shell-ui/src/app/TagModal.tsx:121
 msgid "Colour of {name}"
 msgstr "{name} 的颜色"
 
@@ -791,7 +879,7 @@ msgstr "评论"
 msgid "Computers sharing with you"
 msgstr "与你共享的电脑"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:52
+#: libs/shell-ui/src/app/SettingsModal.tsx:53
 msgid "Config and logs"
 msgstr "配置与日志"
 
@@ -852,7 +940,7 @@ msgstr "正在连接 {busyName}…"
 msgid "Connecting to {host}…"
 msgstr "正在连接 {host}…"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3882
+#: libs/shell-ui/src/app/ShellApp.tsx:3883
 msgid "Connecting to {remoteStatusHost}…"
 msgstr "正在连接到 {remoteStatusHost}…"
 
@@ -888,7 +976,7 @@ msgstr "与此主机的连接已断开"
 msgid "Container"
 msgstr "容器"
 
-#: libs/shell-ui/src/app/PluginConfirmModal.tsx:43
+#: libs/shell-ui/src/app/PluginConfirmModal.tsx:36
 msgid "Continue"
 msgstr "继续"
 
@@ -1018,7 +1106,8 @@ msgstr "减小{title}"
 #~ msgid "Decrease line height"
 #~ msgstr "减小行高"
 
-#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:44
+#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:39
+#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:51
 msgid "Default folder"
 msgstr "默认文件夹"
 
@@ -1036,17 +1125,17 @@ msgstr "默认 Shell"
 msgid "Delete {0}"
 msgstr "删除 {0}"
 
-#: libs/shell-ui/src/app/TagModal.tsx:163
+#: libs/shell-ui/src/app/TagModal.tsx:154
 msgid "Delete {name}"
 msgstr "删除 {name}"
 
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:80
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:77
 #: libs/shell-ui/src/app/SessionPanel.tsx:730
 msgid "Delete workspace"
 msgstr "删除工作区"
 
 #. placeholder {0}: workspace.name
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:41
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:42
 msgid "Delete workspace “{0}”?"
 msgstr "删除工作区“{0}”？"
 
@@ -1095,9 +1184,17 @@ msgstr "直接托管"
 msgid "Directory"
 msgstr "目录"
 
+#: libs/shell-ui/src/app/FilePickerModal.tsx:72
+msgid "Directory listing is not available on this backend."
+msgstr "此后端不支持列出目录。"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:952
 #~ msgid "disabled"
 #~ msgstr "已禁用"
+
+#: libs/shell-ui/src/app/useEditorClose.tsx:94
+msgid "Discard"
+msgstr "放弃"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1916
 msgid "Disconnected"
@@ -1110,7 +1207,7 @@ msgstr "已与 {0} 断开"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:586
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:586
-#: libs/shell-ui/src/app/ShellApp.tsx:377
+#: libs/shell-ui/src/app/ShellApp.tsx:378
 msgid "Dismiss"
 msgstr "忽略"
 
@@ -1197,7 +1294,7 @@ msgstr "编辑器"
 msgid "Editor autosave"
 msgstr "编辑器自动保存"
 
-#: libs/shell-ui/src/app/FilePickerModal.tsx:179
+#: libs/shell-ui/src/app/FilePickerModal.tsx:169
 msgid "empty"
 msgstr "空"
 
@@ -1205,7 +1302,7 @@ msgstr "空"
 msgid "Empty"
 msgstr "空"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:376
+#: libs/shell-ui/src/app/ShellApp.tsx:377
 msgid "Enable"
 msgstr "启用"
 
@@ -1328,7 +1425,7 @@ msgstr "更快：在所选会话上按 F2，或双击其名称"
 msgid "File preview"
 msgstr "文件预览"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:315
+#: libs/shell-ui/src/app/SettingsModal.tsx:269
 msgid "File previews"
 msgstr "文件预览"
 
@@ -1408,7 +1505,7 @@ msgstr "适应视图 (0)"
 msgid "Fit width"
 msgstr "适应宽度"
 
-#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:45
+#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:37
 msgid "Fix the path or open the session in your home folder."
 msgstr "修正路径，或在主文件夹中打开会话。"
 
@@ -1478,7 +1575,7 @@ msgstr "来自会话的文件夹"
 msgid "Full width"
 msgstr "全宽"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:47
+#: libs/shell-ui/src/app/SettingsModal.tsx:48
 msgid "General"
 msgstr "常规"
 
@@ -1490,11 +1587,17 @@ msgstr "GitHub 使用你的 gh 登录。运行 gh auth login，项目看板还�
 msgid "GitLab uses your glab login. Run glab auth login."
 msgstr "GitLab 使用你的 glab 登录。运行 glab auth login。"
 
+#. placeholder {0}: flag.sessionName
+#: libs/shell-ui/src/app/AttentionModal.tsx:72
+msgid "Go to {0}"
+msgstr "前往 {0}"
+
 #: libs/shell-ui/src/app/preview-plugins/pdf.tsx:331
 #: libs/shell-ui/src/app/preview-plugins/pdf.tsx:332
 msgid "Go to page"
 msgstr "跳转到页面"
 
+#: libs/shell-ui/src/app/AttentionModal.tsx:72
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:253
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:410
 msgid "Go to session"
@@ -1541,7 +1644,7 @@ msgstr "隐藏 {staleDays} 天无活动的合并请求"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "隐藏 {staleDays} 天无活动的拉取请求"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3261
+#: libs/shell-ui/src/app/ShellApp.tsx:3262
 msgid "Hide sessions"
 msgstr "隐藏会话"
 
@@ -1682,7 +1785,7 @@ msgstr "界面"
 msgid "Interface font"
 msgstr "界面字体"
 
-#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:36
+#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:27
 msgid "Invalid default folder"
 msgstr "无效的默认文件夹"
 
@@ -1817,7 +1920,7 @@ msgstr "正在加载 {0} / {1}"
 msgid "Loading {0}…"
 msgstr "正在加载 {0}…"
 
-#: libs/shell-ui/src/app/FilePickerModal.tsx:174
+#: libs/shell-ui/src/app/FilePickerModal.tsx:164
 msgid "loading…"
 msgstr "加载中…"
 
@@ -1948,6 +2051,10 @@ msgstr "模式"
 msgid "Move “{sessionName}” to workspace"
 msgstr "将“{sessionName}”移到工作区"
 
+#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:104
+msgid "Move {count} to trash"
+msgstr "将 {count} 个移到废纸篓"
+
 #: libs/shell-ui/src/app/SessionPanel.tsx:545
 msgid "Move down"
 msgstr "下移"
@@ -1964,6 +2071,10 @@ msgstr "移动到"
 msgid "Move to new window"
 msgstr "移到新窗口"
 
+#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:104
+msgid "Move to trash"
+msgstr "移到废纸篓"
+
 #: libs/shell-ui/src/app/SessionPanel.tsx:1179
 msgid "Move to workspace…"
 msgstr "移到工作区…"
@@ -1972,6 +2083,10 @@ msgstr "移到工作区…"
 msgid "Move up"
 msgstr "上移"
 
+#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:104
+msgid "Moving…"
+msgstr "正在移动…"
+
 #: libs/shell-ui/src/app/settings/PluginSettings.tsx:114
 msgid "Needs {needs}"
 msgstr "需要 {needs}"
@@ -1979,6 +2094,10 @@ msgstr "需要 {needs}"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:532
 msgid "needs attention"
 msgstr "需要处理"
+
+#: libs/shell-ui/src/app/AttentionModal.tsx:36
+msgid "Needs attention"
+msgstr "需要关注"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:1857
 msgid "Needs you"
@@ -2000,7 +2119,7 @@ msgstr "新建文件"
 msgid "New folder"
 msgstr "新建文件夹"
 
-#: libs/shell-ui/src/app/TagModal.tsx:138
+#: libs/shell-ui/src/app/TagModal.tsx:129
 msgid "New name for {name}"
 msgstr "{name} 的新名称"
 
@@ -2026,7 +2145,7 @@ msgid "New session with agent…"
 msgstr "新建代理会话…"
 
 #. placeholder {0}: workspace.name
-#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:47
+#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:42
 msgid "New sessions in “{0}” start in this folder. Leave empty for your home directory."
 msgstr "“{0}”中的新会话将在此文件夹中启动。留空则使用主目录。"
 
@@ -2089,6 +2208,10 @@ msgstr " Wi-Fi 。 Remote 。"
 #~ msgid "No device connected right now — paired devices appear under \"All\""
 #~ msgstr "当前没有已连接的设备 — 已配对的设备显示在“全部”中"
 
+#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:69
+msgid "No drafts older than {ageLabel} in {scope}."
+msgstr "{scope} 中没有早于 {ageLabel} 的草稿。"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:314
 msgid "No epic"
 msgstr "无史诗"
@@ -2110,7 +2233,7 @@ msgstr "无标签"
 msgid "No matches"
 msgstr "无匹配"
 
-#: libs/shell-ui/src/app/SearchPickerModal.tsx:122
+#: libs/shell-ui/src/app/SearchPickerModal.tsx:118
 msgid "No matches."
 msgstr "无匹配项。"
 
@@ -2155,15 +2278,15 @@ msgstr "未连接服务器 — 请在下方“主机”中设置"
 msgid "No session open"
 msgstr "未打开会话"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3872
+#: libs/shell-ui/src/app/ShellApp.tsx:3873
 msgid "No session selected"
 msgstr "未选择会话"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3872
+#: libs/shell-ui/src/app/ShellApp.tsx:3873
 msgid "No sessions"
 msgstr "没有会话"
 
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:45
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:47
 msgid "No sessions inside."
 msgstr "其中没有会话。"
 
@@ -2175,7 +2298,7 @@ msgstr "没有可测量的会话"
 msgid "No shells found"
 msgstr "未找到 Shell。"
 
-#: libs/shell-ui/src/app/FilePickerModal.tsx:138
+#: libs/shell-ui/src/app/FilePickerModal.tsx:128
 msgid "No such path: {path}"
 msgstr "路径不存在：{path}"
 
@@ -2183,7 +2306,7 @@ msgstr "路径不存在：{path}"
 msgid "No tags yet — right-click a session or workspace and choose Tag…."
 msgstr "还没有标签 — 右键点击会话或工作区并选择“标签…”。"
 
-#: libs/shell-ui/src/app/TagModal.tsx:102
+#: libs/shell-ui/src/app/TagModal.tsx:93
 msgid "No tags yet — type one above."
 msgstr "还没有标签 — 请在上方输入。"
 
@@ -2260,7 +2383,7 @@ msgstr "没有进行中的事项，也没有会话在处理待办。"
 msgid "Nothing is published yet — this fills in when the host comes online."
 msgstr "尚未发布任何内容 — 主机上线后将显示在此处。"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:378
+#: libs/shell-ui/src/app/SettingsModal.tsx:332
 msgid "Nothing matches “{query}”. Try another word, or browse the pages."
 msgstr "没有与“{query}”匹配的内容。请换个词，或浏览各页面。"
 
@@ -2307,6 +2430,11 @@ msgstr "OIDC 客户端"
 msgid "OIDC issuer"
 msgstr "OIDC "
 
+#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:57
+#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:59
+msgid "Older than"
+msgstr "早于"
+
 #: libs/shell-ui/src/app/settings/PluginSettings.tsx:198
 msgid "On"
 msgstr "开启"
@@ -2344,7 +2472,8 @@ msgstr "仅显示运行中的场景"
 #~ msgstr "，"
 
 #: libs/shell-ui/src/app/AppContextMenu.tsx:148
-#: libs/shell-ui/src/app/FilePickerModal.tsx:251
+#: libs/shell-ui/src/app/AttentionModal.tsx:85
+#: libs/shell-ui/src/app/FilePickerModal.tsx:237
 #: libs/shell-ui/src/app/session-plugins/mrMap.tsx:178
 #: libs/shell-ui/src/PathActionMenu.tsx:264
 #: libs/shell-ui/src/PathActionMenu.tsx:277
@@ -2356,7 +2485,7 @@ msgstr "打开"
 msgid "Open {title}"
 msgstr "打开{title}"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3873
+#: libs/shell-ui/src/app/ShellApp.tsx:3874
 msgid "Open a new session with + in the session list, or pick one."
 msgstr "在会话列表中点 + 新建会话，或选择一个会话。"
 
@@ -2373,7 +2502,7 @@ msgstr "打开一个会话，其进程及各自的占用会显示在这里。"
 msgid "Open diagram in its own tab"
 msgstr "在单独的标签页中打开图"
 
-#: libs/shell-ui/src/app/FilePickerModal.tsx:147
+#: libs/shell-ui/src/app/FilePickerModal.tsx:136
 msgid "Open file"
 msgstr "打开文件"
 
@@ -2398,7 +2527,7 @@ msgstr "在 {0} 中打开"
 msgid "Open in browser"
 msgstr "在浏览器中打开"
 
-#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:67
+#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:48
 msgid "Open in home folder"
 msgstr "在主文件夹中打开"
 
@@ -2420,8 +2549,8 @@ msgid "Open preview in a tab"
 msgstr "在标签页中打开预览"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:118
-#: libs/shell-ui/src/app/ShellApp.tsx:814
-#: libs/shell-ui/src/app/ShellApp.tsx:3901
+#: libs/shell-ui/src/app/ShellApp.tsx:815
+#: libs/shell-ui/src/app/ShellApp.tsx:3902
 msgid "Open Remote"
 msgstr "打开 Remote"
 
@@ -2523,6 +2652,10 @@ msgstr "通过"
 msgid "Paste"
 msgstr "粘贴"
 
+#: libs/shell-ui/src/app/FilePickerModal.tsx:151
+msgid "Path"
+msgstr "路径"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1789
 msgid "Pause viewport"
 msgstr "暂停视口"
@@ -2552,12 +2685,12 @@ msgid "pid"
 msgstr "pid"
 
 #. placeholder {0}: ed.plugin
-#: libs/shell-ui/src/app/ShellApp.tsx:3380
+#: libs/shell-ui/src/app/ShellApp.tsx:3381
 msgid "Plugin '{0}' does not render this tab"
 msgstr "插件 '{0}' 不渲染此标签页"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:51
-#: libs/shell-ui/src/app/SettingsModal.tsx:375
+#: libs/shell-ui/src/app/SettingsModal.tsx:52
+#: libs/shell-ui/src/app/SettingsModal.tsx:329
 msgid "Plugins"
 msgstr "插件"
 
@@ -2746,7 +2879,7 @@ msgid "Reload window"
 msgstr "重新加载窗口"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1779
-#: libs/shell-ui/src/app/SettingsModal.tsx:50
+#: libs/shell-ui/src/app/SettingsModal.tsx:51
 msgid "Remote"
 msgstr "远程"
 
@@ -2813,7 +2946,7 @@ msgstr "移除相关文件夹"
 msgid "Remove worktree"
 msgstr "移除 worktree"
 
-#: libs/shell-ui/src/app/TagModal.tsx:155
+#: libs/shell-ui/src/app/TagModal.tsx:146
 msgid "Rename {name}"
 msgstr "重命名 {name}"
 
@@ -2871,7 +3004,7 @@ msgstr "重置为进程名"
 msgid "Restart the whole stack"
 msgstr "重启整个堆栈"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:284
+#: libs/shell-ui/src/app/SettingsModal.tsx:238
 msgid "Results for “{q}”"
 msgstr "“{q}”的搜索结果"
 
@@ -2911,7 +3044,7 @@ msgid "Retry"
 msgstr "重试"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:109
-#: libs/shell-ui/src/app/ShellApp.tsx:3892
+#: libs/shell-ui/src/app/ShellApp.tsx:3893
 msgid "Retry now"
 msgstr "立即重试"
 
@@ -2972,7 +3105,12 @@ msgstr "运行中"
 msgid "Running docker compose stacks that were not started from any session's folders"
 msgstr "未从任何会话文件夹启动的正在运行的 Docker Compose 堆栈"
 
-#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:45
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:101
+msgid "Running processes will be terminated."
+msgstr "正在运行的进程将被终止。"
+
+#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:40
+#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:52
 msgid "Sandbox container"
 msgstr "沙箱容器"
 
@@ -2980,14 +3118,19 @@ msgstr "沙箱容器"
 msgid "sandboxed — no permissions (no shell, files or terminal access)"
 msgstr "已沙箱化 — 无权限（无 shell、文件或终端访问）"
 
-#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:124
+#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:112
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:359
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:360
-#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:76
+#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:62
 #: libs/shell-ui/src/app/settings/SessionIconEditor.tsx:102
-#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:77
+#: libs/shell-ui/src/app/useEditorClose.tsx:97
+#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:63
 msgid "Save"
 msgstr "保存"
+
+#: libs/shell-ui/src/app/useEditorClose.tsx:70
+msgid "Save changes before closing?"
+msgstr "关闭前保存更改？"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:585
 #~ msgid "Save edited files automatically. Unsaved text is always kept while you switch views."
@@ -3000,6 +3143,10 @@ msgstr "保存工作区集"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:515
 msgid "Saved copy · refreshing"
 msgstr "已保存的副本 · 正在刷新"
+
+#: libs/shell-ui/src/app/useEditorClose.tsx:97
+msgid "Saving…"
+msgstr "正在保存…"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1604
 msgid "Scan QR code"
@@ -3028,8 +3175,8 @@ msgstr "向右滚动标签页"
 msgid "Search {0}"
 msgstr "搜索{0}"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:231
-#: libs/shell-ui/src/app/SettingsModal.tsx:231
+#: libs/shell-ui/src/app/SettingsModal.tsx:185
+#: libs/shell-ui/src/app/SettingsModal.tsx:185
 msgid "Search settings"
 msgstr "搜索设置"
 
@@ -3037,7 +3184,8 @@ msgstr "搜索设置"
 msgid "Search workspaces or windows…"
 msgstr "搜索工作区或窗口…"
 
-#: libs/shell-ui/src/app/SearchPickerModal.tsx:113
+#: libs/shell-ui/src/app/SearchPickerModal.tsx:106
+#: libs/shell-ui/src/app/SearchPickerModal.tsx:109
 msgid "Search…"
 msgstr "搜索…"
 
@@ -3046,11 +3194,11 @@ msgstr "搜索…"
 msgid "Select all"
 msgstr "全选"
 
-#: libs/shell-ui/src/app/FilePickerModal.tsx:147
+#: libs/shell-ui/src/app/FilePickerModal.tsx:136
 msgid "Select folder"
 msgstr "选择文件夹"
 
-#: libs/shell-ui/src/app/FilePickerModal.tsx:242
+#: libs/shell-ui/src/app/FilePickerModal.tsx:228
 msgid "Select this folder"
 msgstr "选择此文件夹"
 
@@ -3116,7 +3264,7 @@ msgstr "会话面板"
 msgid "Session plugin"
 msgstr "会话插件"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:310
+#: libs/shell-ui/src/app/SettingsModal.tsx:264
 msgid "Session plugins"
 msgstr "会话插件"
 
@@ -3124,7 +3272,8 @@ msgstr "会话插件"
 msgid "Session summaries"
 msgstr "会话摘要"
 
-#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:74
+#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:71
+#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:77
 msgid "Session summary"
 msgstr "会话摘要"
 
@@ -3150,7 +3299,7 @@ msgid "Sessions and layout could not be saved. Changes will be lost if the app c
 msgstr "无法保存会话和布局。如果关闭应用，更改将会丢失——请检查磁盘是否已满。"
 
 #. placeholder {0}: workspace.name
-#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:48
+#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:43
 msgid "Sessions in “{0}” run inside this docker container. Leave empty for the host’s configured default."
 msgstr "“{0}”中的会话会在此 docker 容器内运行。留空则使用主机配置的默认值。"
 
@@ -3174,7 +3323,7 @@ msgstr "正在处理它的会话 — 选择一个"
 msgid "Set default folder to session dir"
 msgstr "将会话目录设为默认文件夹"
 
-#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:60
+#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:45
 #: libs/shell-ui/src/app/SessionPanel.tsx:424
 msgid "Set default folder…"
 msgstr "设置默认文件夹…"
@@ -3188,13 +3337,13 @@ msgstr "在 设置 → 插件 的 jira 部分填写 Jira URL、账户邮箱、�
 #~ msgstr "设置远程…"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1156
-#: libs/shell-ui/src/app/SettingsModal.tsx:86
-#: libs/shell-ui/src/app/SettingsModal.tsx:220
-#: libs/shell-ui/src/app/ShellApp.tsx:3570
+#: libs/shell-ui/src/app/SettingsModal.tsx:74
+#: libs/shell-ui/src/app/SettingsModal.tsx:173
+#: libs/shell-ui/src/app/ShellApp.tsx:3571
 msgid "Settings"
 msgstr "设置"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:234
+#: libs/shell-ui/src/app/SettingsModal.tsx:188
 msgid "Settings pages"
 msgstr "设置页面"
 
@@ -3269,7 +3418,7 @@ msgstr "仅显示需要处理的会话"
 msgid "Show scenarios from linked worktrees"
 msgstr "显示链接工作树的场景"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3261
+#: libs/shell-ui/src/app/ShellApp.tsx:3262
 msgid "Show sessions"
 msgstr "显示会话"
 
@@ -3477,7 +3626,7 @@ msgstr "此窗口中使用的标签 — 在会话或工作区上选择“标签�
 #~ msgid "Tags without an entry here get a colour derived from their name."
 #~ msgstr "此处没有条目的标签将使用根据名称推导的颜色。"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:49
+#: libs/shell-ui/src/app/SettingsModal.tsx:50
 msgid "Terminal"
 msgstr "终端"
 
@@ -3510,15 +3659,19 @@ msgid "The command line tool was not found on this machine. Install it from <0>{
 msgstr "在这台电脑上找不到该命令行工具。请从 <0>{installUrl}</0> 安装，然后重新检查。"
 
 #. placeholder {0}: workspace.name
-#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:39
+#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:31
 msgid "The default folder of “{0}” does not exist:"
 msgstr "“{0}”的默认文件夹不存在："
+
+#: libs/shell-ui/src/app/useEditorClose.tsx:51
+msgid "The file has unsaved changes. Check the editor for a save error and try again."
+msgstr "文件有未保存的更改。请检查编辑器中的保存错误，然后重试。"
 
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx:290
 msgid "The icon a session shows while a program runs in it."
 msgstr "程序运行时会话显示的图标。"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:875
+#: libs/shell-ui/src/app/ShellApp.tsx:876
 msgid "the remote"
 msgstr "远程主机"
 
@@ -3538,7 +3691,7 @@ msgstr "远程主机"
 msgid "The saved server is not answering — connect again"
 msgstr "已保存的服务器无响应 — 请重新连接"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:851
+#: libs/shell-ui/src/app/ShellApp.tsx:852
 msgid "The server is reachable, but the remote channel failed."
 msgstr "，。"
 
@@ -3568,9 +3721,9 @@ msgstr "此看板在其列之外没有待办事项列表。"
 
 #. placeholder {0}: sessions.length
 #. placeholder {1}: sessions.length === 1 ? 'session' : 'sessions'
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:47
-msgid "This closes {0} {1} inside it."
-msgstr "将关闭其中的 {0} 个{1}。"
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:52
+#~ msgid "This closes {0} {1} inside it."
+#~ msgstr "将关闭其中的 {0} 个{1}。"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1204
 msgid "this device"
@@ -3596,7 +3749,11 @@ msgstr "本设备未共享"
 msgid "This device is shared"
 msgstr "本设备已共享"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2430
+#: libs/shell-ui/src/app/useEditorClose.tsx:40
+msgid "This editor is unavailable. Cancel to return to the file, or discard its changes."
+msgstr "此编辑器不可用。取消以返回文件，或放弃其更改。"
+
+#: libs/shell-ui/src/app/ShellApp.tsx:2431
 msgid "This ends the terminal on that device, not only the view here. Anything still running there is stopped."
 msgstr "这会结束该设备上的终端，不仅仅是这里的视图。那里仍在运行的所有内容都会停止。"
 
@@ -3616,7 +3773,7 @@ msgstr "此插件未声明任何设置。"
 msgid "This session's remote was forgotten — pair it again or close the session."
 msgstr "此会话的远程主机已被移除 — 请重新配对或关闭会话。"
 
-#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:91
+#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:87
 msgid "This text is longer than three lines — it will be shortened in the session list."
 msgstr "此文本超过三行——在会话列表中将被截短显示。"
 
@@ -3690,7 +3847,8 @@ msgstr " axn-term  Remote，。"
 msgid "Type"
 msgstr "类型"
 
-#: libs/shell-ui/src/app/TagModal.tsx:94
+#: libs/shell-ui/src/app/TagModal.tsx:76
+#: libs/shell-ui/src/app/TagModal.tsx:85
 msgid "Type a tag…"
 msgstr "输入标签…"
 
@@ -3739,6 +3897,10 @@ msgstr "切换视图时始终保留未保存的文本。"
 #: libs/shell-ui/src/app/session-plugins/tracker/ListView.tsx:50
 msgid "Untitled"
 msgstr "无标题"
+
+#: libs/shell-ui/src/app/FilePickerModal.tsx:143
+msgid "Up"
+msgstr "上一级"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:66
 msgid "Update"

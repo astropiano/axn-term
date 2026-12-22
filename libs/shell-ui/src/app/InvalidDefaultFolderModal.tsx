@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
 import { Trans } from '@lingui/react/macro';
 import type { Workspace } from '../types';
-import { surfaceRef } from '../motion';
+import { dialogButtonClass, dialogPanelClass, dialogPrimaryButtonClass } from './chromeStyles';
+import { Dialog, DialogDescription, DialogTitle } from './Dialog';
 
 /**
  * Shown when a session is opened in a workspace whose defaultFolder does not
@@ -21,20 +21,12 @@ export function InvalidDefaultFolderModal({
   /** Opens the session without a cwd — the shell's home directory. */
   onOpenHome: () => void;
 }) {
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onCancel]);
-
   return (
-    <div ref={surfaceRef('dialog')} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="w-96 max-w-[90vw] rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]">
-        <h2 className="mb-3 text-sm font-semibold text-[var(--text-primary)]">
-          <Trans>Invalid default folder</Trans>
-        </h2>
+    <Dialog role="alertdialog" onClose={onCancel} className={`${dialogPanelClass} w-96`}>
+      <DialogTitle>
+        <Trans>Invalid default folder</Trans>
+      </DialogTitle>
+      <DialogDescription>
         <p className="mb-1 text-[13px] text-[var(--text-primary)]">
           <Trans>The default folder of “{workspace.name}” does not exist:</Trans>
         </p>
@@ -44,30 +36,18 @@ export function InvalidDefaultFolderModal({
         <p className="mb-3 text-[13px] text-[var(--text-secondary)]">
           <Trans>Fix the path or open the session in your home folder.</Trans>
         </p>
-        <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-[13px] text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
-          >
-            <Trans>Cancel</Trans>
-          </button>
-          <button
-            type="button"
-            onClick={onFix}
-            className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-[13px] text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
-          >
-            <Trans>Set default folder…</Trans>
-          </button>
-          <button
-            type="button"
-            onClick={onOpenHome}
-            className="rounded bg-[var(--accent)] px-3 py-1.5 text-[13px] text-[var(--text-inverted)] hover:opacity-90"
-          >
-            <Trans>Open in home folder</Trans>
-          </button>
-        </div>
+      </DialogDescription>
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={onCancel} className={dialogButtonClass}>
+          <Trans>Cancel</Trans>
+        </button>
+        <button type="button" onClick={onFix} className={dialogButtonClass}>
+          <Trans>Set default folder…</Trans>
+        </button>
+        <button type="button" onClick={onOpenHome} className={dialogPrimaryButtonClass}>
+          <Trans>Open in home folder</Trans>
+        </button>
       </div>
-    </div>
+    </Dialog>
   );
 }

@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import type { Workspace } from '../types';
-import { surfaceRef } from '../motion';
+import {
+  dialogButtonClass,
+  dialogFieldClass,
+  dialogPanelClass,
+  dialogPrimaryButtonClass,
+} from './chromeStyles';
+import { Dialog, DialogDescription, DialogTitle } from './Dialog';
 
 /**
  * "Set default folder…" from the workspace context menu: a plain path input
@@ -19,64 +25,43 @@ export function SetDefaultFolderModal({
   onSave: (path: string) => void;
   onCancel: () => void;
 }) {
+  const { t } = useLingui();
   const [path, setPath] = useState(workspace.defaultFolder ?? '');
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    inputRef.current?.focus();
-    inputRef.current?.select();
-  }, []);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onCancel]);
+  useEffect(() => inputRef.current?.select(), []);
 
   const save = () => onSave(path.trim());
 
   return (
-    <div ref={surfaceRef('dialog')} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="w-96 max-w-[90vw] rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]">
-        <h2 className="mb-3 text-sm font-semibold text-[var(--text-primary)]">
-          <Trans>Default folder</Trans>
-        </h2>
-        <p className="mb-3 text-[13px] text-[var(--text-secondary)]">
-          <Trans>
-            New sessions in “{workspace.name}” start in this folder. Leave empty for your home
-            directory.
-          </Trans>
-        </p>
-        <input
-          ref={inputRef}
-          type="text"
-          value={path}
-          onChange={(e) => setPath(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') save();
-          }}
-          placeholder="~/projects"
-          className="mb-3 w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 font-mono text-[13px] text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
-        />
-        <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-[13px] text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
-          >
-            <Trans>Cancel</Trans>
-          </button>
-          <button
-            type="button"
-            onClick={save}
-            className="rounded bg-[var(--accent)] px-3 py-1.5 text-[13px] text-[var(--text-inverted)] hover:opacity-90"
-          >
-            <Trans>Save</Trans>
-          </button>
-        </div>
+    <Dialog onClose={onCancel} onDefaultAction={save} className={`${dialogPanelClass} w-96`}>
+      <DialogTitle>
+        <Trans>Default folder</Trans>
+      </DialogTitle>
+      <DialogDescription className="mb-3 text-[13px] text-[var(--text-secondary)]">
+        <Trans>
+          New sessions in “{workspace.name}” start in this folder. Leave empty for your home
+          directory.
+        </Trans>
+      </DialogDescription>
+      <input
+        ref={inputRef}
+        data-autofocus
+        type="text"
+        aria-label={t`Default folder`}
+        value={path}
+        onChange={(e) => setPath(e.target.value)}
+        placeholder="~/projects"
+        className={`${dialogFieldClass} mb-3 font-mono`}
+      />
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={onCancel} className={dialogButtonClass}>
+          <Trans>Cancel</Trans>
+        </button>
+        <button type="button" onClick={save} className={dialogPrimaryButtonClass}>
+          <Trans>Save</Trans>
+        </button>
       </div>
-    </div>
+    </Dialog>
   );
 }

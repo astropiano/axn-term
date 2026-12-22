@@ -1,6 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
-import { surfaceRef } from '../motion';
-import { useConfirmKeys } from './useConfirmKeys';
+import { useEffect, useState } from 'react';
+import { Plural, Trans } from '@lingui/react/macro';
+import {
+  dialogButtonClass,
+  dialogDangerButtonClass,
+  dialogPanelClass,
+  dialogQuietButtonClass,
+} from './chromeStyles';
+import { Dialog, DialogDescription, DialogTitle } from './Dialog';
 
 const AUTO_CLOSE_SECONDS = 10;
 
@@ -17,8 +23,8 @@ interface CloseConfirmModalProps {
   onCloseThisWindow?: () => void;
   /**
    * Save the session state in every window and close them all (with a
-   * single window that is just this one). Timed default of the countdown
-   * and Enter.
+   * single window that is just this one). The default of Enter, and of the
+   * countdown — which runs only while no session has a running process.
    */
   onConfirm: () => void;
 }
@@ -33,107 +39,119 @@ export function CloseConfirmModal({
 }: CloseConfirmModalProps) {
   const [secondsLeft, setSecondsLeft] = useState(AUTO_CLOSE_SECONDS);
   const multiWindow = otherWindowCount > 0 && onCloseThisWindow != null;
+  // Closing ends running processes: that needs a person's yes, not a timer.
+  const timed = runningCount === 0;
 
   useEffect(() => {
+    if (!timed) return;
     // Clamped at 0: the modal can stay mounted while the real close runs.
     const timer = setInterval(
       () => setSecondsLeft((s) => Math.max(0, s - 1)),
       1000,
     );
     return () => clearInterval(timer);
-  }, []);
+  }, [timed]);
 
   useEffect(() => {
-    if (secondsLeft <= 0) onConfirm();
-  }, [secondsLeft, onConfirm]);
+    if (timed && secondsLeft <= 0) onConfirm();
+  }, [timed, secondsLeft, onConfirm]);
 
-  const panel = useRef<HTMLDivElement>(null);
-  useConfirmKeys(panel, onCancel, onConfirm);
+  const line = 'mb-3 text-[13px] text-[var(--text-secondary)]';
 
   return (
-    <div ref={surfaceRef('dialog')} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div ref={panel} className="w-80 max-w-[90vw] rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]">
-        <h2 className="mb-3 text-sm font-semibold text-[var(--text-primary)]">
-          Close window?
-        </h2>
+    <Dialog
+      role="alertdialog"
+      onClose={onCancel}
+      onDefaultAction={onConfirm}
+      className={`${dialogPanelClass} w-80`}
+    >
+      <DialogTitle>
+        <Trans>Close window?</Trans>
+      </DialogTitle>
+      <DialogDescription>
         <p className="mb-1 text-[13px] text-[var(--text-primary)]">
-          {sessionCount} open session{sessionCount === 1 ? '' : 's'}
-          {multiWindow ? ' in this window' : ''}
+          {multiWindow ? (
+            <Plural
+              value={sessionCount}
+              one="# open session in this window"
+              other="# open sessions in this window"
+            />
+          ) : (
+            <Plural value={sessionCount} one="# open session" other="# open sessions" />
+          )}
         </p>
         {multiWindow && (
           <p className="mb-1 text-[13px] text-[var(--text-primary)]">
-            {otherWindowCount} other window{otherWindowCount === 1 ? '' : 's'} open
+            <Plural value={otherWindowCount} one="# other window open" other="# other windows open" />
           </p>
         )}
-        <p className="mb-3 text-[13px] text-[var(--text-secondary)]">
-          {runningCount > 0
-            ? `${runningCount} ${runningCount === 1 ? 'session has' : 'sessions have'} a running process`
-            : 'All sessions are idle'}
+        <p className={line}>
+          {runningCount > 0 ? (
+            <Plural
+              value={runningCount}
+              one="# session has a running process"
+              other="# sessions have a running process"
+            />
+          ) : (
+            <Trans>All sessions are idle</Trans>
+          )}
         </p>
         {runningCount > 0 && (
           <p className="mb-3 text-[13px] text-[var(--orange)]">
-            Running processes will be terminated.
+            <Trans>Running processes will be terminated.</Trans>
           </p>
         )}
-        {multiWindow ? (
-          <>
-            <p className="mb-3 text-[13px] text-[var(--text-secondary)]">
-              Closing this window ends its sessions for good. Closing all
-              windows saves every window's sessions for the next launch.
-            </p>
-            <p className="mb-3 text-[13px] text-[var(--text-secondary)]">
-              Closing all windows automatically in {secondsLeft}s — Cancel
-              keeps the windows open.
-            </p>
-          </>
-        ) : (
-          <p className="mb-3 text-[13px] text-[var(--text-secondary)]">
-            Closing automatically in {secondsLeft}s — Cancel keeps the window open.
+        {multiWindow && (
+          <p className={line}>
+            <Trans>
+              Closing this window ends its sessions for good. Closing all windows saves every
+              window’s sessions for the next launch.
+            </Trans>
           </p>
         )}
-        {multiWindow ? (
-          <div className="flex flex-col gap-2">
-            <button
-              type="button"
-              onClick={onConfirm}
-              className="w-full rounded bg-[var(--red)] px-3 py-1.5 text-[13px] text-[var(--text-inverted)] hover:opacity-90"
-            >
-              Close all windows &amp; save ({secondsLeft}s)
-            </button>
-            <button
-              type="button"
-              onClick={onCloseThisWindow}
-              className="w-full rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-[13px] text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
-            >
-              Close this window only
-            </button>
-            <button
-              type="button"
-              onClick={onCancel}
-              className="w-full rounded px-3 py-1 text-[13px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            >
-              Cancel
-            </button>
-          </div>
-        ) : (
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={onCancel}
-              className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-[13px] text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={onConfirm}
-              className="rounded bg-[var(--red)] px-3 py-1.5 text-[13px] text-[var(--text-inverted)] hover:opacity-90"
-            >
-              Close ({secondsLeft}s)
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
+      </DialogDescription>
+      {timed && (
+        <p className={line}>
+          {multiWindow ? (
+            <Trans>
+              Closing all windows automatically in {secondsLeft}s — Cancel keeps the windows open.
+            </Trans>
+          ) : (
+            <Trans>Closing automatically in {secondsLeft}s — Cancel keeps the window open.</Trans>
+          )}
+        </p>
+      )}
+      {multiWindow ? (
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            data-autofocus
+            onClick={onConfirm}
+            className={`${dialogDangerButtonClass} w-full`}
+          >
+            {timed ? (
+              <Trans>Close all windows &amp; save ({secondsLeft}s)</Trans>
+            ) : (
+              <Trans>Close all windows &amp; save</Trans>
+            )}
+          </button>
+          <button type="button" onClick={onCloseThisWindow} className={`${dialogButtonClass} w-full`}>
+            <Trans>Close this window only</Trans>
+          </button>
+          <button type="button" onClick={onCancel} className={`${dialogQuietButtonClass} w-full`}>
+            <Trans>Cancel</Trans>
+          </button>
+        </div>
+      ) : (
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onCancel} className={dialogButtonClass}>
+            <Trans>Cancel</Trans>
+          </button>
+          <button type="button" data-autofocus onClick={onConfirm} className={dialogDangerButtonClass}>
+            {timed ? <Trans>Close ({secondsLeft}s)</Trans> : <Trans>Close</Trans>}
+          </button>
+        </div>
+      )}
+    </Dialog>
   );
 }

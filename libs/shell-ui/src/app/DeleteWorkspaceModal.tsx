@@ -1,8 +1,7 @@
-import { useRef } from 'react';
-import { Trans } from '@lingui/react/macro';
+import { Plural, Trans } from '@lingui/react/macro';
 import type { ShellSession, Workspace } from '../types';
-import { surfaceRef } from '../motion';
-import { useConfirmKeys } from './useConfirmKeys';
+import { dialogButtonClass, dialogDangerButtonClass, dialogPanelClass } from './chromeStyles';
+import { Dialog, DialogDescription, DialogTitle } from './Dialog';
 
 const MAX_LISTED_PROCESSES = 5;
 
@@ -10,7 +9,8 @@ const MAX_LISTED_PROCESSES = 5;
  * "Delete workspace" confirmation — deleting kills every session the
  * workspace hosts, so the dialog says how many close and how many still
  * have a running process (same predicate as the window-close confirm:
- * `status === 'running' || process`). Escape cancels, Enter confirms.
+ * `status === 'running' || process`). Escape cancels; Enter deletes, except
+ * on Cancel.
  */
 export function DeleteWorkspaceModal({
   workspace,
@@ -24,9 +24,6 @@ export function DeleteWorkspaceModal({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
-  const panel = useRef<HTMLDivElement>(null);
-  useConfirmKeys(panel, onCancel, onConfirm);
-
   const running = sessions.filter((s) => s.status === 'running' || !!s.process);
   const processNames = [
     ...new Set(running.map((s) => s.process).filter((p): p is string => !!p)),
@@ -35,27 +32,34 @@ export function DeleteWorkspaceModal({
   const overflow = processNames.length - listed.length;
 
   return (
-    <div ref={surfaceRef('dialog')} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div ref={panel} className="w-80 max-w-[90vw] rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]">
-        <h2 className="mb-3 text-sm font-semibold text-[var(--text-primary)]">
-          <Trans>Delete workspace “{workspace.name}”?</Trans>
-        </h2>
+    <Dialog
+      role="alertdialog"
+      onClose={onCancel}
+      onDefaultAction={onConfirm}
+      className={`${dialogPanelClass} w-80`}
+    >
+      <DialogTitle>
+        <Trans>Delete workspace “{workspace.name}”?</Trans>
+      </DialogTitle>
+      <DialogDescription>
         <p className="mb-3 text-[13px] text-[var(--text-secondary)]">
           {sessions.length === 0 ? (
             <Trans>No sessions inside.</Trans>
           ) : (
-            <Trans>
-              This closes {sessions.length}{' '}
-              {sessions.length === 1 ? 'session' : 'sessions'} inside it.
-            </Trans>
+            <Plural
+              value={sessions.length}
+              one="This closes # session inside it."
+              other="This closes # sessions inside it."
+            />
           )}
         </p>
         {running.length > 0 && (
           <p className="mb-3 text-[13px] text-[var(--orange)]">
-            <Trans>
-              {running.length} running {running.length === 1 ? 'process' : 'processes'} will be
-              terminated
-            </Trans>
+            <Plural
+              value={running.length}
+              one="# running process will be terminated"
+              other="# running processes will be terminated"
+            />
             {listed.length > 0 && (
               <>
                 : {listed.join(', ')}
@@ -64,23 +68,15 @@ export function DeleteWorkspaceModal({
             )}
           </p>
         )}
-        <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-[13px] text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
-          >
-            <Trans>Cancel</Trans>
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            className="rounded bg-[var(--red)] px-3 py-1.5 text-[13px] text-[var(--text-inverted)] hover:opacity-90"
-          >
-            <Trans>Delete workspace</Trans>
-          </button>
-        </div>
+      </DialogDescription>
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={onCancel} className={dialogButtonClass}>
+          <Trans>Cancel</Trans>
+        </button>
+        <button type="button" data-autofocus onClick={onConfirm} className={dialogDangerButtonClass}>
+          <Trans>Delete workspace</Trans>
+        </button>
       </div>
-    </div>
+    </Dialog>
   );
 }
