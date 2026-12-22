@@ -302,3 +302,127 @@ describe('WsBackend auth', () => {
     expect(ws.protocols).toBeUndefined();
   });
 });
+
+describe('WsBackend output flow control', () => {
+  beforeEach(() => {
+    FakeWebSocket.instances = [];
+    vi.stubGlobal('WebSocket', FakeWebSocket);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const hello = (ws: FakeWebSocket, features?: unknown) =>
+    ws.onmessage?.({ data: JSON.stringify({ type: 'session', sessionId: 'srv', features }) });
+  /** Control messages sent after the resize the open handler sends. */
+  const controls = (ws: FakeWebSocket) =>
+    ws.sent
+      .filter((m): m is string => typeof m === 'string')
+      .map((m) => JSON.parse(m).type as string)
+      .filter((type) => type !== 'resize');
+
+  it('sends pause and resume to a host that announced flow control', async () => {
+    const { backend } = setup();
+    const ws = await connect(backend);
+    hello(ws, ['flow-control']);
+
+    backend.pause('s1');
+    backend.resume('s1');
+
+    expect(controls(ws)).toEqual(['pause', 'resume']);
+    expect(ws.sent.at(-1)).toBe('{"type":"resume"}');
+  });
+
+  it('sends nothing to a host that did not announce it', async () => {
+    const { backend } = setup();
+    const ws = await connect(backend);
+    hello(ws);
+
+    backend.pause('s1');
+    backend.resume('s1');
+
+    // An old host would type an unknown control message into the shell.
+    expect(controls(ws)).toEqual([]);
+    expect(backend.serverSessionId('s1')).toBe('srv');
+  });
+
+  it('ignores a hello whose features are not a list', async () => {
+    const { backend } = setup();
+    const ws = await connect(backend);
+    hello(ws, 'flow-control-ish');
+
+    backend.pause('s1');
+
+    expect(controls(ws)).toEqual([]);
+  });
+
+  it('a pause asked for before the hello is sent once the host announces it', async () => {
+    const { backend } = setup();
+    const ws = await connect(backend);
+
+    backend.pause('s1');
+    expect(controls(ws)).toEqual([]);
+    hello(ws, ['flow-control']);
+
+    expect(controls(ws)).toEqual(['pause']);
+  });
+
+  it('a pause lifted before the hello sends nothing', async () => {
+    const { backend } = setup();
+    const ws = await connect(backend);
+
+    backend.pause('s1');
+    backend.resume('s1');
+    hello(ws, ['flow-control']);
+
+    expect(controls(ws)).toEqual([]);
+  });
+
+  it('does not repeat a pause or a resume', async () => {
+    const { backend } = setup();
+    const ws = await connect(backend);
+    hello(ws, ['flow-control']);
+
+    backend.resume('s1');
+    backend.pause('s1');
+    backend.pause('s1');
+    backend.resume('s1');
+    backend.resume('s1');
+
+    expect(controls(ws)).toEqual(['pause', 'resume']);
+  });
+
+  it('keeps sending input while paused', async () => {
+    const { backend } = setup();
+    const ws = await connect(backend);
+    hello(ws, ['flow-control']);
+
+    backend.pause('s1');
+    backend.write('s1', '\x03');
+
+    expect(decoder.decode(ws.sent.at(-1) as Uint8Array)).toBe('\x03');
+  });
+
+  it('a new connection starts unpaused', async () => {
+    const { backend } = setup();
+    const first = await connect(backend);
+    hello(first, ['flow-control']);
+    backend.pause('s1');
+    first.serverClose(1006);
+
+    const second = await connect(backend);
+    hello(second, ['flow-control']);
+    // The scheduler's resume for the dead connection's pause is a no-op.
+    backend.resume('s1');
+
+    expect(controls(second)).toEqual([]);
+  });
+
+  it('pause and resume for an unknown session do nothing', () => {
+    const { backend } = setup();
+    expect(() => {
+      backend.pause('nope');
+      backend.resume('nope');
+    }).not.toThrow();
+  });
+});

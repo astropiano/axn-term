@@ -81,123 +81,30 @@ public sealed class PtySession
         }
     }
 
-    // ---- output fan-out ----
-    // A PTY read hands each chunk to exactly one reader, so the PTY has a
-    // single pump (started by the first subscriber) that feeds the tail and
-    // every subscriber: the /ws socket and each Ramphastos session.
+    // ---- output fan-out (PtyOutputHub) ----
 
-    private readonly object _subscribersLock = new();
-    private readonly List<OutputSubscription> _subscribers = new();
-    private bool _pumpStarted;
-    private bool _outputEnded;
-    private int? _endExitCode;
+    /// <summary>Batch, frame and queue sizes of the fan-out; read when the
+    /// first subscriber arrives.</summary>
+    public PtyOutputOptions OutputOptions { get; init; } = PtyOutputOptions.Default;
+
+    private PtyOutputHub? _output;
     private int _disposed;
 
     /// <summary>
-    /// Receive every output chunk from now on. <paramref name="onData"/> is
-    /// awaited before the next read (back-pressure) and must copy the data
-    /// if it keeps it; if it throws, the subscription is dropped. <paramref
-    /// name="onEnd"/> runs once when the shell exits (with its exit code if
-    /// known) — immediately if it already has. Dispose to unsubscribe.
+    /// Receive the PTY's output from now on, in order, in chunks of up to
+    /// <see cref="PtyOutputOptions.MaxFrameBytes"/>. Each subscriber has its
+    /// own bounded queue and delivery loop: <paramref name="onData"/> is
+    /// awaited before this subscriber's next chunk and holds back nobody
+    /// else. The memory may be shared with other subscribers — copy it to
+    /// keep it, never write to it. If <paramref name="onData"/> throws, the
+    /// subscription is dropped. <paramref name="onEnd"/> runs once when the
+    /// shell exits (with its exit code if known), after the last chunk —
+    /// immediately if it already has. See <see cref="PtyOutputHub"/> for
+    /// pausing and what happens to a subscriber that falls behind.
     /// </summary>
-    public IDisposable SubscribeOutput(Func<ReadOnlyMemory<byte>, ValueTask> onData, Action<int?> onEnd)
-    {
-        var subscription = new OutputSubscription(this, onData, onEnd);
-        bool ended;
-        int? code;
-        var start = false;
-        lock (_subscribersLock)
-        {
-            ended = _outputEnded;
-            code = _endExitCode;
-            if (!ended)
-            {
-                _subscribers.Add(subscription);
-                start = !_pumpStarted;
-                _pumpStarted = true;
-            }
-        }
-
-        if (ended)
-        {
-            onEnd(code);
-        }
-        else if (start)
-        {
-            _ = Task.Run(PumpOutputAsync);
-        }
-
-        return subscription;
-    }
-
-    private async Task PumpOutputAsync()
-    {
-        var buffer = new byte[8192];
-        while (true)
-        {
-            int read;
-            try
-            {
-                read = await Pty.ReaderStream.ReadAsync(buffer.AsMemory());
-            }
-            // On Linux the master read fails with EIO once the shell is gone
-            // instead of returning 0 — that is EOF too.
-            catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException)
-            {
-                break;
-            }
-            if (read <= 0)
-            {
-                break;
-            }
-
-            var chunk = buffer.AsMemory(0, read);
-            AppendTail(chunk.Span);
-            OutputSubscription[] targets;
-            lock (_subscribersLock)
-            {
-                targets = _subscribers.ToArray();
-            }
-            foreach (var target in targets)
-            {
-                try
-                {
-                    await target.OnData(chunk);
-                }
-                catch (Exception)
-                {
-                    target.Dispose();
-                }
-            }
-        }
-
-        int? exitCode = null;
-        try
-        {
-            exitCode = Pty.ExitCode;
-        }
-        catch { /* not exited yet / unavailable */ }
-
-        OutputSubscription[] ended;
-        lock (_subscribersLock)
-        {
-            _outputEnded = true;
-            _endExitCode = exitCode;
-            ended = _subscribers.ToArray();
-            _subscribers.Clear();
-        }
-        foreach (var target in ended)
-        {
-            try
-            {
-                target.OnEnd(exitCode);
-            }
-            catch (Exception)
-            {
-                // one subscriber's teardown must not skip the others
-            }
-        }
-    }
+    public IPtyOutputSubscription SubscribeOutput(Func<ReadOnlyMemory<byte>, ValueTask> onData, Action<int?> onEnd) =>
+        LazyInitializer.EnsureInitialized(ref _output, () => new PtyOutputHub(this, OutputOptions))
+            .Subscribe(onData, onEnd);
 
     /// <summary>Close the PTY's file descriptors; only the first call disposes.</summary>
     public void DisposePty()
@@ -211,21 +118,6 @@ public sealed class PtySession
             catch (Exception)
             {
                 // already torn down
-            }
-        }
-    }
-
-    private sealed class OutputSubscription(
-        PtySession owner, Func<ReadOnlyMemory<byte>, ValueTask> onData, Action<int?> onEnd) : IDisposable
-    {
-        public Func<ReadOnlyMemory<byte>, ValueTask> OnData { get; } = onData;
-        public Action<int?> OnEnd { get; } = onEnd;
-
-        public void Dispose()
-        {
-            lock (owner._subscribersLock)
-            {
-                owner._subscribers.Remove(this);
             }
         }
     }

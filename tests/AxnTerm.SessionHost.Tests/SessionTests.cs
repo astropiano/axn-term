@@ -161,6 +161,57 @@ public sealed class SessionTests : IDisposable
         Assert.False(session.IsCompleted);
     }
 
+    [Fact]
+    public async Task TheHelloAnnouncesFlowControl()
+    {
+        var (_, client) = await StartAsync("sleep 60");
+
+        var hello = await ReceiveJsonAsync(client, "session");
+
+        Assert.Contains(
+            SessionHostService.FlowControlFeature,
+            hello.GetProperty("features").EnumerateArray().Select(f => f.GetString()));
+        Assert.Equal("flow-control", SessionHostService.FlowControlFeature);
+    }
+
+    [Fact]
+    public async Task InputAndRequestsFlowWhileOutputIsPaused()
+    {
+        // The shell reads one line, stores it and prints it back.
+        var (_, client) = await StartAsync("read line; printf %s \"$line\" > typed; echo \"shell saw $line\"; sleep 60");
+        await ReceiveJsonAsync(client, "session");
+
+        await SendTextAsync(client, """{"type":"pause"}""");
+        await client.SendAsync(Encoding.UTF8.GetBytes("ctrl-c-stand-in\n"), WebSocketMessageType.Binary, true, CancellationToken.None);
+
+        // The keystrokes reach the shell although nothing comes back yet —
+        // and `pause` itself was not typed into it.
+        var typed = Path.Combine(_dir, "typed");
+        var deadline = DateTime.UtcNow + Timeout;
+        while (!File.Exists(typed) || new FileInfo(typed).Length == 0)
+        {
+            Assert.True(DateTime.UtcNow < deadline, "the paused session never took the input");
+            await Task.Delay(20);
+        }
+        Assert.Equal("ctrl-c-stand-in", await File.ReadAllTextAsync(typed));
+
+        // Control requests are answered, and no output frame slips through.
+        await Task.Delay(200);
+        await SendTextAsync(client, JsonSerializer.Serialize(new { type = "exec", requestId = "paused", argv = new[] { "echo", "still-answering" } }));
+        var (type, reply) = await ReceiveFrameAsync(client);
+        Assert.Equal(WebSocketMessageType.Text, type);
+        Assert.Contains("still-answering", reply);
+
+        await SendTextAsync(client, """{"type":"resume"}""");
+        var output = new StringBuilder();
+        while (!output.ToString().Contains("shell saw ctrl-c-stand-in"))
+        {
+            var (kind, text) = await ReceiveFrameAsync(client);
+            Assert.Equal(WebSocketMessageType.Binary, kind);
+            output.Append(text);
+        }
+    }
+
     private async Task<(Task Session, WebSocket Client)> StartAsync(string cmd)
     {
         var configuration = new ConfigurationBuilder()
@@ -194,6 +245,22 @@ public sealed class SessionTests : IDisposable
 
     private static Task SendTextAsync(WebSocket socket, string text) =>
         socket.SendAsync(Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, true, CancellationToken.None);
+
+    private static async Task<(WebSocketMessageType Type, string Text)> ReceiveFrameAsync(WebSocket socket)
+    {
+        var buffer = new byte[64 * 1024];
+        var message = new MemoryStream();
+        WebSocketReceiveResult result;
+        do
+        {
+            result = await socket.ReceiveAsync(buffer, CancellationToken.None).WaitAsync(Timeout);
+            Assert.NotEqual(WebSocketMessageType.Close, result.MessageType);
+            message.Write(buffer, 0, result.Count);
+        }
+        while (!result.EndOfMessage);
+
+        return (result.MessageType, Encoding.UTF8.GetString(message.ToArray()));
+    }
 
     private static async Task<string> ReceiveTextAsync(WebSocket socket)
     {

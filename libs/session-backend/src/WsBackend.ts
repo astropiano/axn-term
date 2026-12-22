@@ -24,7 +24,18 @@ interface WsConn {
   openPromise: Promise<void>;
   /** Set when the close was initiated by this client — not a PTY exit. */
   intentionalClose?: boolean;
+  /** The host's `session` hello listed `flow-control`: it understands `pause`/`resume`. */
+  flowControl?: boolean;
+  /** Whether the shell wants this PTY's output held back right now. */
+  paused?: boolean;
 }
+
+/**
+ * Feature the session host lists in its `session` hello when it understands
+ * `pause`/`resume`. Hosts without it treat an unknown control message as
+ * terminal input, so the two are only ever sent after seeing it.
+ */
+export const FLOW_CONTROL_FEATURE = 'flow-control';
 
 /**
  * Close code the session host sends (reason `pty-exited`) when the shell
@@ -64,8 +75,8 @@ export interface WsBackendOptions {
 /**
  * SessionBackend over the session-host WebSocket protocol: binary frames
  * carry PTY output (client input is sent binary as well), JSON text frames
- * carry control messages (`session`, `resize`, `fs-read`/`fs-write`/
- * `fs-stat`/`cwd` and their `*-result`s). Text frames are *only* control —
+ * carry control messages (`session`, `resize`, `pause`/`resume`, `fs-read`/
+ * `fs-write`/`fs-stat`/`cwd` and their `*-result`s). Text frames are *only* control —
  * that separation keeps terminal output that happens to be JSON from being
  * sniffed as protocol. One WS connection == one PTY session.
  */
@@ -271,6 +282,31 @@ export class WsBackend implements SessionBackend {
     if (ws?.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({ type: 'resize', cols, rows }));
     }
+  }
+
+  /**
+   * Output flow control: the host stops sending this PTY's output to this
+   * connection until `resume` (input keeps flowing — Ctrl-C gets through).
+   * Does nothing against a host that never announced `flow-control`.
+   */
+  pause(clientId: string): void {
+    this.setPaused(clientId, true);
+  }
+
+  resume(clientId: string): void {
+    this.setPaused(clientId, false);
+  }
+
+  private setPaused(clientId: string, paused: boolean): void {
+    const conn = this.conns.get(clientId);
+    if (!conn || (conn.paused ?? false) === paused) return;
+    conn.paused = paused;
+    this.sendFlow(conn);
+  }
+
+  private sendFlow(conn: WsConn): void {
+    if (!conn.flowControl || conn.ws.readyState !== WebSocket.OPEN) return;
+    conn.ws.send(JSON.stringify({ type: conn.paused ? 'pause' : 'resume' }));
   }
 
   close(clientId: string): void {
@@ -498,6 +534,11 @@ export class WsBackend implements SessionBackend {
       const msg = JSON.parse(event.data);
       if (msg.type === 'session' && typeof msg.sessionId === 'string') {
         conn.serverSessionId = msg.sessionId;
+        if (Array.isArray(msg.features) && msg.features.includes(FLOW_CONTROL_FEATURE)) {
+          conn.flowControl = true;
+          // A pause asked for before the hello arrived takes effect now.
+          if (conn.paused) this.sendFlow(conn);
+        }
         for (const cb of this.assignedCbs) cb(clientId, msg.sessionId);
         return;
       }

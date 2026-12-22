@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Net.WebSockets;
 
 namespace AxnTerm.Gateway;
@@ -12,7 +13,15 @@ public sealed record ProxyClose(string ClosedBy, WebSocketCloseStatus? Status, s
 
 public static class WebSocketProxy
 {
-    private const int BufferSize = 8192;
+    /// <summary>Client → host: keystrokes and control messages.</summary>
+    private const int ClientBufferSize = 8192;
+
+    /// <summary>
+    /// Host → client: the session host batches PTY output into frames of up
+    /// to 256 KB (PtyOutputOptions.MaxFrameBytes). The relay buffer holds one
+    /// such frame so it goes on as the single frame it arrived as.
+    /// </summary>
+    public const int HostBufferSize = 256 * 1024;
 
     /// <summary>How long the second direction may take to finish the close handshake.</summary>
     private static readonly TimeSpan CloseHandshakeTimeout = TimeSpan.FromSeconds(5);
@@ -68,8 +77,8 @@ public static class WebSocketProxy
     public static async Task<ProxyClose> BridgeAsync(WebSocket client, WebSocket host, CancellationToken cancellationToken)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var toHost = PumpAsync(client, host, cts.Token);
-        var toClient = PumpAsync(host, client, cts.Token);
+        var toHost = PumpAsync(client, host, ClientBufferSize, cts.Token);
+        var toClient = PumpAsync(host, client, HostBufferSize, cts.Token);
 
         // The first direction to end has relayed its close; the other one
         // ends once the peer answers it. A peer that never answers is
@@ -105,12 +114,19 @@ public static class WebSocketProxy
         var status => (status.Value, description),
     };
 
+    /// <summary>
+    /// Relays messages one way. A message is collected until it is complete
+    /// or the buffer is full and then sent on in one piece: a receive returns
+    /// whatever part of a frame has arrived so far, and passing each part on
+    /// by itself would turn one large frame into many small ones. Only a
+    /// message larger than the buffer goes on as several fragments.
+    /// </summary>
     /// <returns>The close frame received from <paramref name="source"/> (null status when it
     /// dropped) and the <see cref="System.Diagnostics.Stopwatch"/> timestamp of that moment.</returns>
     private static async Task<(WebSocketCloseStatus? Status, string? Description, long EndedAt)> PumpAsync(
-        WebSocket source, WebSocket destination, CancellationToken cancellationToken)
+        WebSocket source, WebSocket destination, int bufferSize, CancellationToken cancellationToken)
     {
-        var buffer = new byte[BufferSize];
+        var buffer = ArrayPool<byte>.Shared.Rent(bufferSize);
         WebSocketCloseStatus? closeStatus = null;
         string? closeDescription = null;
 
@@ -118,7 +134,20 @@ public static class WebSocketProxy
         {
             while (true)
             {
-                var result = await source.ReceiveAsync(new ArraySegment<byte>(buffer), cancellationToken);
+                var count = 0;
+                WebSocketReceiveResult result;
+                do
+                {
+                    result = await source.ReceiveAsync(
+                        new ArraySegment<byte>(buffer, count, bufferSize - count), cancellationToken);
+                    if (result.MessageType == WebSocketMessageType.Close)
+                    {
+                        break;
+                    }
+                    count += result.Count;
+                }
+                while (!result.EndOfMessage && count < bufferSize);
+
                 if (result.MessageType == WebSocketMessageType.Close)
                 {
                     closeStatus = result.CloseStatus;
@@ -127,7 +156,7 @@ public static class WebSocketProxy
                 }
 
                 await destination.SendAsync(
-                    new ArraySegment<byte>(buffer, 0, result.Count),
+                    new ArraySegment<byte>(buffer, 0, count),
                     result.MessageType,
                     result.EndOfMessage,
                     cancellationToken);
@@ -136,6 +165,10 @@ public static class WebSocketProxy
         catch (Exception ex) when (ex is WebSocketException or OperationCanceledException or ObjectDisposedException)
         {
             // Dropped connection or teardown — relayed below as "peer disconnected".
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
         }
 
         var endedAt = System.Diagnostics.Stopwatch.GetTimestamp();
