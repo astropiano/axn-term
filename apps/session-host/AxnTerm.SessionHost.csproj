@@ -17,7 +17,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Porta.Pty" Version="2.2.2" />
+    <PackageReference Include="Porta.Pty" Version="2.2.6" />
   </ItemGroup>
 
   <ItemGroup>
