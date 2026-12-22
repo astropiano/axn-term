@@ -140,7 +140,7 @@ import { relateFolderPatch } from './relatedFolders';
 import { SessionTabStrip, tabFileLabel } from './SessionTabStrip';
 import { tabStripTabClasses } from './tabStyles';
 import { TabStrip } from './TabStrip';
-import { browserTabPatch, ideTabPatch, resolveSessionPath } from './shellCommandSupport';
+import { browserTabPatch, createFileIfMissing, ideTabPatch, resolveSessionPath } from './shellCommandSupport';
 import { broadcastSet, useBroadcastSet } from './broadcastSet';
 import { installDropGuard } from './dropGuard';
 import type { AgentCli, EditorTab, SessionAttention, SessionMainView, ShellSession, WindowState } from '../types';
@@ -2858,13 +2858,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       // Resolve against the originating PTY's live cwd — a sub-shell's cwd can
       // differ from the session's stored cwd (`axn-sh src`).
       void resolveSessionPath(backend, () => platform.homeDir(), session, path, ptyId).then(async (resolved) => {
-        // `axn-edit new.md` on a missing file touches it first so the editor
-        // opens an empty buffer instead of an ENOENT error.
-        const targetPty = ptyId ?? ptyIdOf(session);
-        if (backend.statPath && backend.writeFile) {
-          const stat = await backend.statPath(targetPty, '/', resolved).catch(() => null);
-          if (!stat) await backend.writeFile(targetPty, resolved, '').catch(() => {});
-        }
+        await createFileIfMissing(backend, ptyId ?? ptyIdOf(session), resolved);
         const newId = `ed-${crypto.randomUUID()}`;
         updateSessionWith(sessionId, (latest) => {
           const editors = latest.editors ?? [];
@@ -2877,7 +2871,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
             activeTab: id,
           };
         });
-      });
+      }).catch((err) => axnLog('error', 'editor', `failed to open ${path}: ${String(err)}`));
     },
     [updateSessionWith]
   );

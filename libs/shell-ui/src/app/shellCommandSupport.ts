@@ -278,6 +278,28 @@ export async function resolveSessionPath(
   return resolvePath(liveCwd, expandPathArg(path, home));
 }
 
+/**
+ * `axn-edit new.md` on a missing file creates it empty first, so the editor
+ * opens an empty buffer instead of an ENOENT error. Writes only when the
+ * backend answered that the path does not exist: a stat that failed (timeout,
+ * dropped connection) leaves the file alone — "could not ask" must never
+ * empty a file that is there.
+ */
+export async function createFileIfMissing(
+  backend: Pick<SessionBackend, 'statPath' | 'writeFile'>,
+  ptyId: string,
+  path: string,
+): Promise<void> {
+  if (!backend.statPath || !backend.writeFile) return;
+  let stat;
+  try {
+    stat = await backend.statPath(ptyId, '/', path);
+  } catch {
+    return;
+  }
+  if (stat === null) await backend.writeFile(ptyId, path, '').catch(() => {});
+}
+
 export function browserTabPatch(session: ShellSession, path: string): Partial<ShellSession> {
   const editors = session.editors ?? [];
   const existing = editors.find((e) => e.path === path && e.kind === 'browser');

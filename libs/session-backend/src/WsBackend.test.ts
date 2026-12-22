@@ -240,6 +240,41 @@ describe('WsBackend connection lifecycle', () => {
     expect(await cwd).toBe('/tmp');
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it('statPath answers null only for a path the host says is missing', async () => {
+    const { backend } = setup();
+    const ws = await connect(backend);
+    const answer = (body: Record<string, unknown>) => {
+      const requestId = JSON.parse(ws.sent.at(-1) as string).requestId;
+      ws.onmessage?.({ data: JSON.stringify({ type: 'fs-stat-result', requestId, ...body }) });
+    };
+
+    const found = backend.statPath('s1', '/', 'a.md');
+    answer({ ok: true, resolved: '/w/a.md', isFile: true, isDir: false });
+    expect(await found).toEqual({ path: '/w/a.md', isFile: true, isDir: false });
+
+    const missing = backend.statPath('s1', '/', 'new.md');
+    answer({ ok: false, error: 'no such file or directory', resolved: '/w/new.md' });
+    expect(await missing).toBeNull();
+
+    // A host-side failure is not "missing".
+    const failed = backend.statPath('s1', '/', 'a.md');
+    answer({ ok: false, error: 'helper timed out', resolved: '/w/a.md' });
+    await expect(failed).rejects.toThrow('helper timed out');
+  });
+
+  it('statPath rejects when the request times out — an unanswered stat is not "missing"', async () => {
+    // Regression: a timeout resolved null, and `axn-edit` then "created"
+    // the file by writing it empty — truncating the existing one.
+    const { backend } = setup();
+    await connect(backend);
+    vi.useFakeTimers();
+
+    const stat = backend.statPath('s1', '/', 'a.md');
+    const settled = expect(stat).rejects.toThrow('fs-stat timed out');
+    vi.advanceTimersByTime(120_000);
+    await settled;
+  });
 });
 
 describe('WsBackend auth', () => {

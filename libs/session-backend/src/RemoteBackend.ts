@@ -1,5 +1,5 @@
 import { RamphastosError, RamphastosSession, RamphastosStream } from 'ramphastos-client';
-import { answerControl } from './types.ts';
+import { answerControl, pathStatFromReply } from './types.ts';
 import { watchdogSocketFactory, withWebSocketProtocols, wsTarget } from './wsAuth.ts';
 import { listRemoteSessions, scopeSessionId, type RemoteSessionInfo } from './remoteScope.ts';
 import type {
@@ -1183,13 +1183,7 @@ export class RemoteBackend implements SessionBackend {
   }
 
   async statPath(clientId: string, _cwd: string, path: string): Promise<PathStat | null> {
-    try {
-      const r = await this.invoke('fsStat', clientId, path);
-      if (r.ok !== true) return null;
-      return { path: r.resolved as string, isFile: r.isFile === true, isDir: r.isDir === true };
-    } catch {
-      return null;
-    }
+    return pathStatFromReply(await this.invoke('fsStat', clientId, path));
   }
 
   async readFile(clientId: string, path: string): Promise<FsResult> {

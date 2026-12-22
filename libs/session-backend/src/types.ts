@@ -204,6 +204,11 @@ export interface SessionBackend {
   /**
    * Resolve a path-like token against a cwd. `cwd` is advisory — remote
    * backends may ignore it and always resolve against the live PTY cwd.
+   *
+   * Resolves `null` only when the path definitely does not exist (or is
+   * neither a file nor a directory). A failure to find out — a timeout, a
+   * dropped connection, a host-side error — rejects, so a caller never
+   * mistakes "could not ask" for "not there".
    */
   statPath?(sessionId: string, cwd: string, path: string): Promise<PathStat | null>;
   readFile?(sessionId: string, path: string): Promise<FsResult>;
@@ -435,4 +440,20 @@ export interface RemoteConsole {
    * id, undefined when the authority can't open sessions.
    */
   openSession?(opts: { name?: string; cwd?: string; workspaceId?: string }): Promise<string | undefined>;
+}
+
+/**
+ * Read a host's `fs-stat` reply (`{ ok, resolved, isFile, isDir, error }`)
+ * per the `statPath` contract: the stat, `null` for the host's "does not
+ * exist" answers, and a throw for every other failure.
+ */
+export function pathStatFromReply(reply: Record<string, unknown>): PathStat | null {
+  if (reply.ok === true) {
+    return { path: reply.resolved as string, isFile: reply.isFile === true, isDir: reply.isDir === true };
+  }
+  const error = typeof reply.error === 'string' ? reply.error : '';
+  // session-host answers "no such file or directory", a publishing desktop
+  // (RemoteAuthority) "not found".
+  if (error === 'no such file or directory' || error === 'not found') return null;
+  throw new Error(error || 'fs-stat failed');
 }

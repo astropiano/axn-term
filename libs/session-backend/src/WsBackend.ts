@@ -1,4 +1,4 @@
-import { answerControl } from './types.ts';
+import { answerControl, pathStatFromReply } from './types.ts';
 import type {
   ControlCommandHandler,
   DirEntry,
@@ -344,13 +344,7 @@ export class WsBackend implements SessionBackend {
   }
 
   async statPath(clientId: string, _cwd: string, path: string): Promise<PathStat | null> {
-    try {
-      const msg = await this.request(clientId, 'fs-stat', { path });
-      if (msg.ok !== true) return null;
-      return { path: msg.resolved as string, isFile: msg.isFile === true, isDir: msg.isDir === true };
-    } catch {
-      return null;
-    }
+    return pathStatFromReply(await this.request(clientId, 'fs-stat', { path }));
   }
 
   async getCwd(clientId: string): Promise<string | null> {
