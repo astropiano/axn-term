@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import * as ReactDOM from 'react-dom/client';
 import App from './app/App';
-import { SettingsProvider, languageReady, perfMark } from '@axn-term/shell-ui';
+import { SettingsProvider, languageReady, perfMark, startMotion } from '@axn-term/shell-ui';
 import { desktopPlatform, loadUserThemes } from './app/platform';
 import { initTitlebar } from './app/titlebar';
 import './styles.css';
@@ -39,3 +39,4 @@ void languageReady.then(() =>
     </StrictMode>,
   ),
 );
+startMotion();

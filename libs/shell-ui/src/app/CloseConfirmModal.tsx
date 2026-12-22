@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { surfaceRef } from '../motion';
 
 const AUTO_CLOSE_SECONDS = 10;
 
@@ -55,7 +56,7 @@ export function CloseConfirmModal({
   }, [onCancel, onConfirm]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+    <div ref={surfaceRef('dialog')} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div className="w-80 max-w-[90vw] rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]">
         <h2 className="mb-3 text-sm font-semibold text-[var(--text-primary)]">
           Close window?

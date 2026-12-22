@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { ShellSession, Workspace } from '../types';
+import { enterSurface, surfaceRef } from '../motion';
 import { COARSE_POINTER_QUERY } from '../useMediaQuery';
 import { Card, CardNote, ghostBtn, Section } from './pageParts';
 import { PanelSearch } from './SessionPanel';
@@ -77,7 +78,11 @@ export function SettingsModal({ open, onClose, embedded, sessions = NONE, worksp
     );
   }
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
+    <div
+      ref={surfaceRef('dialog')}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+      onClick={onClose}
+    >
       <DialogFrame label={t`Settings`}>
         <SettingsPanel sessions={sessions} workspaces={workspaces} onClose={onClose} />
       </DialogFrame>
@@ -160,6 +165,10 @@ function SettingsPanel({
     const target = panel.current?.querySelector<HTMLElement>(focusRequest.on);
     if (target && visible(target)) target.focus();
     else if (!document.activeElement || !visible(document.activeElement)) heading.current?.focus();
+    // Narrow: a whole column came up, title bar included. (Wide: both
+    // columns stay, and the new page plays in on its own.)
+    const columns = [...(panel.current?.children ?? [])].filter(visible);
+    if (columns.length === 1 && columns[0] instanceof HTMLElement) enterSurface(columns[0], 'page');
   }, [focusRequest]);
 
   const openPage = (id: PageId) => {
@@ -281,7 +290,11 @@ function SettingsPanel({
           key={q ? 'search' : `${page}/${plugin ? pluginKey(plugin) : ''}`}
           className="@container min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
         >
-          <div className="flex flex-col gap-5 px-3.5 pb-6 pt-3 @md:px-5 @md:pt-1">
+          <div
+            ref={surfaceRef('page')}
+            data-settings-page
+            className="flex flex-col gap-5 px-3.5 pb-6 pt-3 @md:px-5 @md:pt-1"
+          >
             {q ? (
               <SearchResults query={q} pages={pages} onOpenPlugin={openPlugin} />
             ) : plugin ? (

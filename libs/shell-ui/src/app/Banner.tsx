@@ -3,6 +3,7 @@ import { AlertTriangle, ChevronLeft, ChevronRight, Info, Play, Trash2, X } from 
 import type { BannerLevel, SessionBanner, SessionBannerAction, ShellSession } from '../types';
 import type { SessionViewPlugin } from './session-plugins/plugin';
 import { useSettings } from '../SettingsProvider';
+import { surfaceRef } from '../motion';
 
 const levelColor: Record<BannerLevel, string> = {
   info: 'var(--accent)',
@@ -68,6 +69,7 @@ export function Banner({
   const Icon = level === 'info' ? Info : AlertTriangle;
   return (
     <div
+      ref={surfaceRef('notice')}
       role="status"
       className="flex h-9 shrink-0 items-center gap-2 px-3 text-xs text-[var(--text-primary)] shadow-[inset_0_-1px_0_var(--hairline)]"
       style={{

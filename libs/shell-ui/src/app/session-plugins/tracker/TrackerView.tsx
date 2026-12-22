@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { surfaceRef } from '../../../motion';
 import { t } from '@lingui/core/macro';
 import { CheckCheck, ExternalLink, FolderGit2, Inbox, KanbanSquare, List, ListTodo, RefreshCw, Search, Shapes, Tag, User, UserCheck, X } from 'lucide-react';
 import { fieldClass, ghostButtonClass, quietButtonClass, secondaryButtonClass } from '../../chromeStyles';
@@ -247,7 +248,7 @@ export function TrackerView({
             <X className="h-3.5 w-3.5" />
           </PanelHeaderButton>
         </PanelHeader>
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
+        <div ref={surfaceRef('page')} className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
           <KanbanSquare className="h-6 w-6 text-[var(--text-tertiary)]" />
           <p className="text-[13px] font-medium text-[var(--text-primary)]">{t`${scoped.name} is not set up`}</p>
           <p className="max-w-sm text-xs leading-relaxed text-[var(--text-secondary)]">{setupHint}</p>
@@ -580,7 +581,7 @@ export function TrackerView({
       </div>
 
       {(banner || listError) && (
-        <div role="alert" className="mx-3 mb-2 flex items-start gap-2 rounded-[var(--radius-md)] bg-[var(--fill-attention)] px-3 py-2 text-xs text-[var(--text-primary)]">
+        <div ref={surfaceRef('notice')} role="alert" className="mx-3 mb-2 flex items-start gap-2 rounded-[var(--radius-md)] bg-[var(--fill-attention)] px-3 py-2 text-xs text-[var(--text-primary)]">
           <span className="min-w-0 flex-1 break-words">{banner ?? listError}</span>
           <button type="button" className={ghostButtonClass} onClick={() => (banner ? setBanner(undefined) : refreshDetailAndLists())} aria-label={banner ? t`Dismiss` : t`Retry`} data-tip={banner ? t`Dismiss` : t`Retry`}>
             {banner ? <X className="h-3.5 w-3.5" /> : <RefreshCw className="h-3.5 w-3.5" />}
@@ -727,7 +728,7 @@ export function TrackerView({
 
 function EmptyBoards({ hint }: { hint: string }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
+    <div ref={surfaceRef('page')} className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
       <KanbanSquare className="h-6 w-6 text-[var(--text-tertiary)]" />
       <p className="text-[13px] font-medium text-[var(--text-primary)]">{t`No boards yet`}</p>
       <p className="max-w-sm text-xs leading-relaxed text-[var(--text-secondary)]">{hint}</p>

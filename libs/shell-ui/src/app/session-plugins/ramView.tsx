@@ -1,6 +1,8 @@
 import { t } from '@lingui/core/macro';
+import { FoldChevron } from '../FoldChevron';
+import { Fold, surfaceRef, useSurface } from '../../motion';
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
-import { ChevronDown, ChevronRight, Layers, List, MemoryStick, Orbit, SquareTerminal, X } from 'lucide-react';
+import { Layers, List, MemoryStick, Orbit, SquareTerminal, X } from 'lucide-react';
 import { PanelHeader, PanelHeaderButton, PanelHeaderChip, PanelHeaderSpacer } from '../PanelHeader';
 import { PanelSearch } from '../SessionPanel';
 import { EmptyState } from '../EmptyState';
@@ -94,7 +96,7 @@ function StackRows({ stack, via, max, color, groupKey }: { stack: RamStack; via?
         onClick={() => toggleCollapsedGroup(groupKey)}
         className="flex w-full items-center gap-2 py-[3px] pl-[22px] pr-3 text-left text-xs hover:bg-[var(--fill-1)] focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--accent)]"
       >
-        {collapsed ? <ChevronRight className="h-3 w-3 shrink-0 text-[var(--text-tertiary)]" /> : <ChevronDown className="h-3 w-3 shrink-0 text-[var(--text-tertiary)]" />}
+        <FoldChevron open={!collapsed} className="h-3 w-3 text-[var(--text-tertiary)]" />
         <Layers className="h-3 w-3 shrink-0 text-[var(--accent)]" />
         <span className="min-w-0 flex-1 truncate text-[var(--text-primary)]" data-tip={stack.workingDir}>
           <span className="text-[var(--text-secondary)]">docker compose</span> {stack.project}
@@ -104,8 +106,8 @@ function StackRows({ stack, via, max, color, groupKey }: { stack: RamStack; via?
         <ShareBar kb={stackTotalKb(stack)} max={max} color={color} />
         <span className={sizeClass}>{formatKb(stackTotalKb(stack))}</span>
       </button>
-      {!collapsed &&
-        stack.containers.map((c) => (
+      <Fold open={!collapsed}>
+        {stack.containers.map((c) => (
           <div key={c.id} className="flex items-center gap-2 py-[3px] pl-[58px] pr-3 text-xs hover:bg-[var(--fill-1)]">
             <span className="min-w-0 flex-1 truncate text-[var(--text-primary)]" data-tip={c.name}>
               {c.service ?? c.name}
@@ -114,6 +116,7 @@ function StackRows({ stack, via, max, color, groupKey }: { stack: RamStack; via?
             <span className={sizeClass}>{formatKb(c.rssKb)}</span>
           </div>
         ))}
+      </Fold>
     </>
   );
 }
@@ -135,7 +138,7 @@ function SessionGroup({ s, index, max, selected, onSelect }: { s: RamSession; in
           aria-label={collapsed ? t`Expand ${s.name}` : t`Collapse ${s.name}`}
           className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-tertiary)] hover:bg-[var(--fill-2)] focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ring)]"
         >
-          {collapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          <FoldChevron open={!collapsed} className="h-3.5 w-3.5" />
         </button>
         <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />
         <button
@@ -152,16 +155,14 @@ function SessionGroup({ s, index, max, selected, onSelect }: { s: RamSession; in
           {formatKb(total)}
         </span>
       </div>
-      {!collapsed && (
-        <div className="pb-1.5">
+      <Fold open={!collapsed} className="pb-1.5">
           {s.processes.map((p) => (
             <ProcessRows key={p.pid} p={p} depth={0} max={Math.max(...s.processes.map(processTotalKb), 1)} color={color} />
           ))}
           {s.stacks.map(({ stack, via }) => (
             <StackRows key={stack.project} stack={stack} via={via} max={total} color={hueColor(index, 0, true)} groupKey={`ram:${s.sessionId}:${stack.project}`} />
           ))}
-        </div>
-      )}
+      </Fold>
     </div>
   );
 }
@@ -215,6 +216,7 @@ function ArcPopover({
       document.removeEventListener('keydown', key);
     };
   }, [onClose]);
+  useSurface(ref, 'popover', true);
   const { pid, command, workingDir, via } = node.meta ?? {};
   return (
     <div
@@ -390,7 +392,7 @@ function RamMap({
             aria-expanded={legendOpen}
             className="flex h-7 items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--fill-1)] px-2.5 text-left text-xs text-[var(--text-primary)] hover:bg-[var(--fill-2)] focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ring)]"
           >
-            {legendOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+            <FoldChevron open={legendOpen} className="h-3.5 w-3.5" />
             {t`Legend`}
             <span className="tabular-nums text-[var(--text-tertiary)]">{roots.length}</span>
           </button>
@@ -564,7 +566,7 @@ export function RamView({
               onSelectSession={onSelectSession}
             />
           ) : (
-            <div className="min-h-0 flex-1 overflow-y-auto pb-2">
+            <div ref={surfaceRef('content')} className="min-h-0 flex-1 overflow-y-auto pb-2">
               {sessions.length === 0 && <div className="p-4 text-xs italic text-[var(--text-secondary)]">{t`No matches`}</div>}
               {sessions.map(({ s, i }) => (
                 <SessionGroup key={s.sessionId} s={s} index={i} max={max} selected={s.sessionId === selectedSessionId} onSelect={() => onSelectSession(s.sessionId)} />

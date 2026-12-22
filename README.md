@@ -314,3 +314,8 @@ pnpm dev:desktop      # hot-reload dev mode
 # or
 pnpm build:desktop    # release build
 ```
+
+## License
+
+MIT, see [LICENSE](LICENSE). Bundled parts under other terms, such as GSAP and
+the theme palettes, are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

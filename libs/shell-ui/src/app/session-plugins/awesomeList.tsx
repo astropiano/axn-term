@@ -1,4 +1,5 @@
 import { t } from '@lingui/core/macro';
+import { MotionList } from '../../motion';
 import { useEffect, useState } from 'react';
 import { PublishPanelStatus } from '../PanelStatusSection';
 import { ghostButtonClass } from '../chromeStyles';
@@ -385,6 +386,7 @@ function AwesomeListView({
     return (
       <div
         key={key}
+        data-motion-key={item.id ?? item.path}
         onContextMenu={(e) => {
           e.preventDefault();
           setMenu({ x: e.clientX, y: e.clientY, item, index });
@@ -552,7 +554,11 @@ function AwesomeListView({
             No matches for “{query.trim()}”.
           </div>
         ) : (
-          <div className="flex flex-col gap-0.5">
+          <MotionList
+            className="relative flex flex-col gap-0.5"
+            arrangement={[...commandRows, ...placeRows].map(({ item }) => item.path).join('\n')}
+            instantKey={query}
+          >
             {commandRows.length > 0 && (
               <>
                 {grouped && sectionHeader('Commands')}
@@ -565,7 +571,7 @@ function AwesomeListView({
                 {placeRows.map(({ item, index }) => renderRow(item, index))}
               </>
             )}
-          </div>
+          </MotionList>
         )}
       </div>
 

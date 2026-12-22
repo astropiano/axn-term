@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { AlertOctagon, AlertTriangle, ChevronRight } from 'lucide-react';
 import type { RailFlag } from './attention';
+import { surfaceRef } from '../motion';
 
 interface AttentionModalProps {
   /** Every raised flag — session flags offer a "Go to session" button. */
@@ -34,6 +35,7 @@ export function AttentionModal({ flags, onClose, onNavigate, onAction }: Attenti
 
   return (
     <div
+      ref={surfaceRef('dialog')}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
       onClick={onClose}
     >

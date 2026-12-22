@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import * as ReactDOM from 'react-dom/client';
-import { SettingsProvider, languageReady } from '@axn-term/shell-ui';
+import { SettingsProvider, languageReady, startMotion } from '@axn-term/shell-ui';
 import { loadServerConfig } from './app/serverConfig';
 import './styles.css';
 
@@ -19,4 +19,5 @@ void loadServerConfig().then(async () => {
       </SettingsProvider>
     </StrictMode>,
   );
+  startMotion();
 });

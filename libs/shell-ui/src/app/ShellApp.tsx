@@ -166,6 +166,7 @@ import { LONG_PRESS_MS } from '../useContextMenuTrigger';
 import { useCoarsePointer, useVisualViewportSize } from '../useMediaQuery';
 import { ThemeEffect } from './ThemeEffect';
 import { resolveStatusDisplay, type StatusDisplay } from './panelStatus';
+import { MotionPage, surfaceRef } from '../motion';
 
 const SMALL_SCREEN_QUERY = '(max-width: 639px)';
 /** How often batched terminal output reaches session state and plugins. */
@@ -3277,6 +3278,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       <PanelLeft className="h-4 w-4" />
       {!sidebarOpen && railAttention && (
         <span
+          ref={surfaceRef('badge')}
           className={`pointer-events-none absolute -right-1 -top-1 min-w-4 select-none rounded-full px-1 text-center text-[11px] font-semibold leading-4 tabular-nums shadow-[0_0_0_2px_var(--chrome)] ${
             railAttention.level === 'critical'
               ? 'bg-[var(--attention)] text-white'
@@ -3583,10 +3585,12 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       {sidebarOpen && (
         <>
           <div
+            ref={surfaceRef('fade')}
             className="fixed inset-0 z-30 bg-black/20 sm:hidden"
             onClick={() => setSidebarOpen(false)}
           />
           <div
+            ref={surfaceRef('sidePanel')}
             className="absolute bottom-0 left-[var(--rail-w)] top-0 z-40 min-w-[12rem] max-w-[85vw] shadow-lg sm:static sm:z-auto sm:shadow-none"
             style={{ width: sidebarWidth }}
           >
@@ -3914,8 +3918,9 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
           const settingsKey = plugin.settingsKey ?? plugin.id;
           const active = key === effectiveViewKey;
           return (
-            <div
+            <MotionPage
               key={key}
+              view={active ? key : null}
               className={`absolute inset-0 flex flex-col overflow-hidden${active ? '' : ' invisible pointer-events-none'}`}
               inert={!active}
               aria-hidden={!active}
@@ -3936,7 +3941,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                   return s ? buildPluginApi(s, plugin) : undefined;
                 },
               })}
-            </div>
+            </MotionPage>
           );
         })}
         {viewPlugin?.renderView && !viewPlugin.keepViewMounted && (() => {
@@ -3949,10 +3954,14 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
           const hostedTabs = tabSet?.editors ?? [];
           const viewTab = tabSet?.activeTab ?? 'view';
           return (
-            <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
+            <MotionPage
+              view={effectiveViewKey}
+              className="flex h-full min-w-0 flex-1 flex-col overflow-hidden"
+            >
               {tabSet && (
                 <TabStrip
                   activeTab={viewTab}
+                  tabSet={viewPlugin.id}
                   onTouchStart={handleTabStripTouchStart}
                   onTouchMove={handleTabStripTouchMove}
                   onTouchEnd={handleTabStripTouchEnd}
@@ -3975,6 +3984,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                       key={ed.id}
                       data-plugin-id={viewPlugin.id}
                       data-tab-id={ed.id}
+                      data-motion-key={ed.id}
                       onContextMenu={(e) => {
                         e.preventDefault();
                         setTabMenu({
@@ -4091,7 +4101,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                   </div>
                 ))}
               </div>
-            </div>
+            </MotionPage>
           );
         })()}
         </div>
@@ -4267,7 +4277,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         />
       )}
       {closing && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40">
+        <div ref={surfaceRef('dialog')} className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40">
           <div className="w-80 max-w-[90vw] rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]">
             <h2 className="mb-2 text-sm font-semibold text-[var(--text-primary)]">
               Closing…

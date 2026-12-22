@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Trans } from '@lingui/react/macro';
 import type { ShellSession, Workspace } from '../types';
+import { surfaceRef } from '../motion';
 
 const MAX_LISTED_PROCESSES = 5;
 
@@ -39,7 +40,7 @@ export function DeleteWorkspaceModal({
   const overflow = processNames.length - listed.length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+    <div ref={surfaceRef('dialog')} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div className="w-80 max-w-[90vw] rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]">
         <h2 className="mb-3 text-sm font-semibold text-[var(--text-primary)]">
           <Trans>Delete workspace “{workspace.name}”?</Trans>

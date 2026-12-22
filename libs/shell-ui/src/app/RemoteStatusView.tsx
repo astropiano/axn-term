@@ -1,4 +1,5 @@
 import { KeyRound, MonitorOff, MonitorSmartphone, Unplug, WifiOff } from 'lucide-react';
+import { surfaceRef } from '../motion';
 import { Trans, useLingui } from '@lingui/react/macro';
 
 /**
@@ -72,6 +73,7 @@ export function RemoteStatusView({
 
   return (
     <div
+      ref={surfaceRef('fade')}
       role="status"
       className="absolute inset-0 z-10 flex items-center justify-center overflow-y-auto bg-[var(--bg)] px-6 py-8"
     >

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { primaryButtonClass, quietButtonClass } from './chromeStyles';
 import { Dropdown } from './Dropdown';
 import { CLEANUP_AGES, olderThan, type DraftEntry } from './session-plugins/scratchpadDrafts';
+import { surfaceRef } from '../motion';
 
 /**
  * Scratchpad cleanup: pick how old a draft has to be and see, live, how many
@@ -51,7 +52,7 @@ export function ScratchpadCleanupModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+    <div ref={surfaceRef('dialog')} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div
         role="dialog"
         aria-label="Clean up drafts"

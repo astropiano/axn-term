@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsModal } from './SettingsModal';
+import { isMoving, loadMotion, resetMotion, settleAll } from '../motion/engine';
 import { SettingsProvider } from '../SettingsProvider';
 import { PluginSettingsProvider } from './PluginSettingsProvider';
 import { SessionBackendProvider, ShellPlatformProvider } from '../services';
@@ -424,4 +425,54 @@ it('every control has a name', async () => {
       expect(name?.trim(), `${page}: ${control.outerHTML.slice(0, 120)}`).toBeTruthy();
     }
   }
+});
+
+describe('motion', () => {
+  /** The content of the page on screen. */
+  const content = () => $('[data-settings-page]');
+
+  beforeEach(async () => {
+    // Before GSAP loads: it keeps the clock it finds.
+    vi.useFakeTimers();
+    await loadMotion();
+    await render();
+    settleAll();
+  });
+
+  afterEach(() => {
+    resetMotion();
+    vi.useRealTimers();
+  });
+
+  it('plays a page in when it opens, not when something on it changes', async () => {
+    await openPage('terminal');
+    expect(isMoving(content())).toBe(true);
+    settleAll();
+    await click('#setting-terminal-clipboard');
+    expect(isMoving(content())).toBe(false);
+    await openPage('plugins');
+    settleAll();
+    await click('[data-plugin="session:claude"]');
+    expect(isMoving(content())).toBe(true);
+  });
+
+  it('plays the results in once, then follows the typing at once', async () => {
+    await type(SEARCH, 'f');
+    expect(isMoving(content())).toBe(true);
+    settleAll();
+    await type(SEARCH, 'font');
+    expect(isMoving(content())).toBe(false);
+    expect(container.querySelector('[data-motion-ghost]')).toBeNull();
+  });
+
+  it('uncovers the theme gallery and lets go of it at once', async () => {
+    await openPage('appearance');
+    settleAll();
+    await click('[data-setting="theme-dark"] button');
+    expect(isMoving($('#theme-gallery-dark').parentElement!)).toBe(true);
+    await click('[data-setting="theme-dark"] button');
+    expect(container.querySelector('#theme-gallery-dark')).toBeNull();
+    settleAll();
+    expect(container.querySelector('[data-motion-ghost]')).toBeNull();
+  });
 });

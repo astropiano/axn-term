@@ -39,6 +39,11 @@ runs the same UI against remote session hosts through a WebSocket gateway.
   `tabStripTabClasses` instead of ad-hoc classes. Sentence case, no
   `uppercase`; 11 px minimum text. `--font-ui` for chrome, `--font-mono`
   only for terminal/editor/code.
+- **Motion** goes through `libs/shell-ui/src/motion` (`surfaceRef`,
+  `useSurface`, `MotionList`, `Fold`, `MotionPage`), never `gsap` directly;
+  hover and colour changes stay CSS transitions. Terminals, typing,
+  scrolling and session switching are instant. See
+  [docs/shell-ui.md](docs/shell-ui.md#motion).
 - **All PTY writes** — keys, hidden commands, Shift+Enter — go through the
   ordered `createTerminalInput` writer (`terminalRenderer.ts`), never
   directly.

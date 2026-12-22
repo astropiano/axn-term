@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSettings } from '../SettingsProvider';
 import { placeTooltip, type TooltipSide } from './tooltipPlacement';
+import { useSurface } from '../motion';
 
 const SHOW_DELAY_MS = 400;
 
@@ -112,6 +113,8 @@ export function TooltipHost() {
       }),
     );
   }, [anchor]);
+
+  useSurface(bubbleRef, 'tooltip', pos !== null);
 
   if (!anchor) return null;
   return createPortal(

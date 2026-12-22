@@ -1,7 +1,7 @@
 import './consoleBridge';
 import { StrictMode, useEffect, type ReactNode } from 'react';
 import * as ReactDOM from 'react-dom/client';
-import { SettingsProvider } from '@axn-term/shell-ui';
+import { SettingsProvider, startMotion } from '@axn-term/shell-ui';
 import { resolveKnownServer, type DiscoveryEndpoint, type KnownServer } from '@axn-term/session-backend';
 import { forEndpoint, setServerConfig } from '../app/serverConfig';
 import { revokeSession } from '@axn-term/session-backend';
@@ -178,3 +178,4 @@ root.render(
     <Boot />
   </StrictMode>,
 );
+startMotion();

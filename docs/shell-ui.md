@@ -186,6 +186,41 @@ lazily (`lazyViews.tsx`).
 - Sections, cards and switches come from `app/pageParts.tsx`, shared with
   the Remote view.
 
+## Motion
+
+`src/motion` is the only place that uses GSAP. Two durations and one curve,
+the CSS tokens' values: `--dur-1` (120 ms) for menus, tooltips and everything
+that leaves, `--dur-2` (200 ms) for dialogs, lists, sections, panels and
+pages, both on `--ease-out`.
+
+| Use | For |
+| --- | --- |
+| `ref={surfaceRef('dialog')}` | an element that mounts and unmounts: `dialog` (put it on the backdrop), `notice`, `sidePanel`, `rightPane`, `fade`, `popover`, `page`, `content`, `badge` |
+| `useSurface(ref, 'menu', placed, origin)` | the same for something measured before it is shown |
+| `<MotionList arrangement=…>` | rows that come, go or change places; mark them `data-motion-key`, folding parts also `data-motion-fold` |
+| `<Fold open=…>` | a section that owns its open state |
+| `<MotionPage view=…>` | the area whose page changes |
+| `usePop(value)`, `markerRef(group)` | a status that turns; one mark shared by several items |
+
+- **Exits are copies.** React removes the closed element at once, so focus,
+  listeners, tests and screen readers see it gone. What fades is an inert,
+  `aria-hidden` clone (`data-motion-ghost`) that removes itself, also when it
+  is interrupted, the window is hidden or frames stop. Reopening takes over
+  from the opacity the copy had.
+- **Layout changes once**, before the motion. Only transform, opacity and
+  clip-path move, and no inline style stays behind.
+- **Lists play only for a changed `arrangement`.** Leave selection and status
+  out of it. Pass typed filters as `instantKey`: a change that comes with a
+  new key is instant.
+- **Never a terminal.** An element that contains an `.xterm` is not moved or
+  copied.
+- **Reduced motion**: opacity only, 120 ms; moves are instant.
+- **Loading.** `startMotion()` in the app entry points loads GSAP as its own
+  chunk after the first paint. Until then, and in tests that do not call
+  `loadMotion()`, everything is instant. The ticker sleeps when nothing moves.
+
+Look at it in Storybook under App/Window.
+
 ## Rail, views, and shortcuts
 
 The rail holds tools only: one item per plugin view — or per entry for a

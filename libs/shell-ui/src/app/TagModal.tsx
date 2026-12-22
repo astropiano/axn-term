@@ -15,6 +15,7 @@ import {
   type TagColorOverrides,
   toggleTag,
 } from './session-plugins/taggingModel';
+import { surfaceRef } from '../motion';
 
 /**
  * Edit the tags of one or more targets. Rows are tri-state across targets
@@ -63,6 +64,7 @@ export function TagModal({
 
   return (
     <div
+      ref={surfaceRef('dialog')}
       className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[15vh]"
       onClick={onClose}
     >

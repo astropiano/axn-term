@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Check, FolderPlus, Layers, Search } from 'lucide-react';
+import { surfaceRef } from '../motion';
 
 /** One row of a `SearchPickerModal`. */
 export interface PickerItem {
@@ -91,6 +92,7 @@ export function SearchPickerModal({
   let lastGroup: string | undefined;
   return (
     <div
+      ref={surfaceRef('dialog')}
       className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[15vh]"
       onClick={onClose}
     >

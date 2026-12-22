@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { MotionList } from '../../motion';
 import { IconButton } from '../IconButton';
 import { SessionIconGlyph } from '../iconGlyph';
 import { fieldClass } from '../chromeStyles';
@@ -50,6 +51,8 @@ export function SessionIconEditor({
 
   const form = editing && (
     <div
+      data-motion-key="form"
+      data-motion-fold=""
       className="flex flex-col gap-2 rounded-[var(--radius-md)] bg-[var(--fill-1)] p-2.5"
       onKeyDown={(e) => {
         if (e.key !== 'Escape') return;
@@ -103,7 +106,10 @@ export function SessionIconEditor({
   );
 
   return (
-    <div className="flex flex-col gap-2">
+    <MotionList
+      arrangement={[editing ? `${editing.isNew}:${editing.key}` : '', ...keys].join('\n')}
+      className="flex flex-col gap-2"
+    >
       {keys.length === 0 && !editing && (
         <p className="text-xs text-[var(--text-secondary)]">
           <Trans>No icons configured — every session shows the default terminal icon.</Trans>
@@ -113,11 +119,11 @@ export function SessionIconEditor({
         <ul className="divide-y divide-[var(--hairline)] rounded-[var(--radius-md)] bg-[var(--bg)] shadow-[inset_0_0_0_1px_var(--hairline)]">
           {keys.map((key) =>
             editing?.key === key ? (
-              <li key={key} className="p-1">
+              <li key={key} data-motion-key={`icon:${key}`} className="p-1">
                 {form}
               </li>
             ) : (
-              <li key={key} className="flex items-center gap-2 py-0.5 pl-2.5 pr-1">
+              <li key={key} data-motion-key={`icon:${key}`} className="flex items-center gap-2 py-0.5 pl-2.5 pr-1">
                 <SessionIconGlyph value={icons[key]} className="h-4 w-4 shrink-0" />
                 <span className="min-w-0 flex-1 truncate font-mono text-xs" data-tip={key}>
                   {key}
@@ -137,11 +143,11 @@ export function SessionIconEditor({
       )}
       {editing?.isNew && form}
       {!editing && (
-        <button type="button" onClick={openAdd} className={`${secondaryBtn} self-start`}>
+        <button type="button" data-motion-key="add" onClick={openAdd} className={`${secondaryBtn} self-start`}>
           <Plus aria-hidden className="h-3.5 w-3.5" />
           <Trans>Add icon</Trans>
         </button>
       )}
-    </div>
+    </MotionList>
   );
 }

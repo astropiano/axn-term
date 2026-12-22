@@ -1,4 +1,6 @@
 import { t } from '@lingui/core/macro';
+import { Fold, surfaceRef } from '../../motion';
+import { FoldChevron } from '../FoldChevron';
 import { Plural } from '@lingui/react/macro';
 import { useEffect, useSyncExternalStore } from 'react';
 import { PublishPanelStatus } from '../PanelStatusSection';
@@ -7,8 +9,6 @@ import { PanelHeader } from '../PanelHeader';
 import {
 
   Boxes,
-  ChevronDown,
-  ChevronRight,
   FolderTree,
   GitFork,
   List,
@@ -639,19 +639,17 @@ function ScenarioSectionView({
         onClick={() => toggleCollapsedGroup(collapseKey)}
         className="flex w-full items-center gap-1 px-2 pb-0.5 pt-1 text-[11px] font-semibold text-[var(--text-secondary)]"
       >
-        {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+        <FoldChevron open={!isCollapsed} />
         {section.scope === 'global' ? 'Global scenarios' : section.label}
         <span className={`font-normal ${running > 0 ? 'text-[var(--green)]' : ''}`}>
           {runningOnly ? scenarios.length : `${running}/${scenarios.length}`}
         </span>
       </button>
-      {!isCollapsed && (
-        <div className="border-l border-[var(--border)]" style={{ marginLeft: '14px' }}>
-          {scenarios.map((s) => (
-            <ScenarioRow key={s.key} scenario={s} op={ops[s.key]} />
-          ))}
-        </div>
-      )}
+      <Fold open={!isCollapsed} className="border-l border-[var(--border)]" style={{ marginLeft: '14px' }}>
+        {scenarios.map((s) => (
+          <ScenarioRow key={s.key} scenario={s} op={ops[s.key]} />
+        ))}
+      </Fold>
     </div>
   );
 }
@@ -684,18 +682,16 @@ function TagFolderView({
         onClick={() => toggleCollapsedGroup(`axn-dev:tag:${node.path}`)}
         className="flex w-full items-center gap-1 px-2 pb-0.5 pt-1 text-[11px] font-semibold text-[var(--text-secondary)]"
       >
-        {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+        <FoldChevron open={!isCollapsed} />
         <Tag className="h-3 w-3" />
         {node.segment}
         <span className={`font-normal ${node.running > 0 ? 'text-[var(--green)]' : ''}`}>
           {runningOnly ? node.total : `${node.running}/${node.total}`}
         </span>
       </button>
-      {!isCollapsed && (
-        <div className="border-l border-[var(--border)]" style={{ marginLeft: '14px' }}>
-          {body}
-        </div>
-      )}
+      <Fold open={!isCollapsed} className="border-l border-[var(--border)]" style={{ marginLeft: '14px' }}>
+        {body}
+      </Fold>
     </div>
   );
 }
@@ -874,7 +870,7 @@ function AxnDevView({
         ) : treeView && tree ? (
           <TagFolderView node={tree} runningOnly={runningOnly} ops={data.ops} />
         ) : (
-          <>
+          <div ref={surfaceRef('content')}>
             {sectionRows.map(({ section, scenarios }) => (
               <ScenarioSectionView
                 key={`${section.scope}:${section.label}`}
@@ -889,7 +885,7 @@ function AxnDevView({
                 refreshing…
               </div>
             )}
-          </>
+          </div>
         )}
       </div>
     </div>

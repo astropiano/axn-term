@@ -71,6 +71,7 @@ export function SessionTabStrip({
         <div
           key={ed.id}
           data-tab-id={ed.id}
+          data-motion-key={ed.id}
           onContextMenu={(e) => {
             e.preventDefault();
             onTabMenu(ed, e.clientX, e.clientY);

@@ -1,4 +1,5 @@
 import { t } from '@lingui/core/macro';
+import { MotionList, surfaceRef } from '../../../motion';
 import { Check, ExternalLink } from 'lucide-react';
 import { ghostButtonClass } from '../../chromeStyles';
 import { shortAge, type LinkedSession, type StateCategory, type TodoEntry, type TodoReason } from './model';
@@ -107,6 +108,7 @@ function Row({
   const project = todo.project && key?.toUpperCase().startsWith(`${todo.project.toUpperCase()}-`) ? undefined : todo.project;
   return (
     <li
+      data-motion-key={todo.id}
       className={`group relative flex items-start gap-3 rounded-[var(--radius-md)] pl-5 pr-1.5 transition-[background-color,opacity] duration-[var(--dur-1)] ${
         selected ? 'bg-[var(--fill-accent)]' : 'hover:bg-[var(--fill-1)]'
       } ${done ? 'opacity-40' : ''}`}
@@ -282,7 +284,7 @@ export function InboxView({
   const shown = inboxShown(todos, filter, text, { linkedKeys, isActive });
   if (shown.length === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-1 p-8 text-center">
+      <div ref={surfaceRef('page')} className="flex flex-1 flex-col items-center justify-center gap-1 p-8 text-center">
         <Check className="mb-1 h-5 w-5 text-[var(--text-tertiary)]" />
         <p className="text-[13px] font-medium text-[var(--text-primary)]">
           {todos.length === 0 ? t`Inbox zero` : t`Nothing here`}
@@ -305,7 +307,13 @@ export function InboxView({
   const reserveSessions = !!onJump && shown.some((td) => sessionsFor(td).length > 0);
   // The full width, left-aligned with the filter bar above.
   return (
-    <ul className="flex w-full flex-col gap-px p-3">
+    <MotionList
+      as="ul"
+      surface="content"
+      arrangement={shown.map((td) => td.id).join(' ')}
+      instantKey={`${filter} ${text}`}
+      className="relative flex w-full flex-col gap-px p-3"
+    >
       {shown.map((td) => (
         <Row
           key={td.id}
@@ -324,6 +332,6 @@ export function InboxView({
           onJump={onJump}
         />
       ))}
-    </ul>
+    </MotionList>
   );
 }

@@ -1,4 +1,6 @@
 import { plural, t } from '@lingui/core/macro';
+import { Fold, MotionList, surfaceRef } from '../../motion';
+import { FoldChevron } from '../FoldChevron';
 import { Plural } from '@lingui/react/macro';
 import { axnLog } from '../log';
 import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
@@ -11,8 +13,6 @@ import { appRuntime } from '../appRuntime';
 import {
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
-  ChevronDown,
-  ChevronRight,
   GitMerge,
   Globe,
   History,
@@ -1777,7 +1777,7 @@ export function MrStatusDot({ facts }: { facts: MrStatusFacts }) {
 function MrRow({ mr, badge, reviewer, env, showDescription = true }: { showDescription?: boolean; mr: GlabMrItem; badge?: string; reviewer?: ReviewerFacts; env: MrRowEnv }) {
   const threads = openThreads(mr);
   return (
-    <div className="flex items-start gap-2 rounded px-3 py-1 transition hover:bg-[var(--surface)]">
+    <div data-motion-key={mr.key} className="flex items-start gap-2 rounded px-3 py-1 transition hover:bg-[var(--surface)]">
       <MrStatusDot
         facts={{
           draft: mr.draft,
@@ -1853,8 +1853,11 @@ function MrSection({
   reviewer,
   env,
   showDescriptions,
+  query,
 }: {
   showDescriptions: boolean;
+  /** The filter text: rows it hides or shows change at once. */
+  query: string;
   title: string;
   /** Set for the "review requested" section: rows are coloured from the reviewer's seat. */
   reviewer?: (mr: GlabMrItem) => ReviewerFacts;
@@ -1875,22 +1878,23 @@ function MrSection({
         onClick={() => toggleCollapsedGroup(collapseKey)}
         className="flex w-full items-center gap-1 px-2 pb-0.5 pt-1 text-[11px] font-semibold text-[var(--text-secondary)]"
       >
-        {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+        <FoldChevron open={!isCollapsed} />
         {title}
         <span className={`font-normal ${count > 0 ? 'font-semibold text-[var(--orange)]' : ''}`}>
           {count}/{total}
         </span>
       </button>
-      {!isCollapsed &&
-        (mrs.length === 0 ? (
+      <Fold open={!isCollapsed}>
+        {mrs.length === 0 ? (
           <div className="px-3 py-1 text-xs italic text-[var(--text-secondary)]">none</div>
         ) : (
-          <div className="border-l border-[var(--border)]" style={{ marginLeft: '14px' }}>
+          <MotionList arrangement={mrs.map((mr) => mr.key).join(' ')} instantKey={query} className="border-l border-[var(--border)]" style={{ marginLeft: '14px' }}>
             {mrs.map((mr) => (
               <MrRow key={mr.key} mr={mr} badge={marker?.(mr) ?? undefined} reviewer={reviewer?.(mr)} env={env} showDescription={showDescriptions} />
             ))}
-          </div>
-        ))}
+          </MotionList>
+        )}
+      </Fold>
     </div>
   );
 }
@@ -2139,8 +2143,9 @@ function GlabMrView({
             itemCountShort={(n) => plural(n, { one: '# MR', other: '# MRs' })}
           />
         ) : (
-          <>
+          <div ref={surfaceRef('content')}>
             <MrSection
+              query={query}
               title={t`Assigned to me / authored without assignee`}
               collapseKey="glab-mr:mine"
               mrs={mine}
@@ -2151,6 +2156,7 @@ function GlabMrView({
               showDescriptions={showDescriptions}
             />
             <MrSection
+              query={query}
               title={t`Review requested`}
               collapseKey="glab-mr:review"
               mrs={review}
@@ -2164,7 +2170,7 @@ function GlabMrView({
             {data.status === 'loading' && (
               <div className="px-3 text-[11px] text-[var(--text-tertiary)]">Refreshing…</div>
             )}
-          </>
+          </div>
         )}
       </div>
     </div>
