@@ -2,6 +2,14 @@ using System.Net.WebSockets;
 
 namespace AxnTerm.Gateway;
 
+/// <summary>
+/// How a proxied connection ended: which side went first ("client",
+/// "host", or "aborted" when the request was cancelled before either sent
+/// a close) and the close frame it sent — null status when it dropped
+/// without one.
+/// </summary>
+public sealed record ProxyClose(string ClosedBy, WebSocketCloseStatus? Status, string? Description);
+
 public static class WebSocketProxy
 {
     private const int BufferSize = 8192;
@@ -19,7 +27,7 @@ public static class WebSocketProxy
     public static readonly TimeSpan KeepAliveInterval = TimeSpan.FromSeconds(30);
     public static readonly TimeSpan KeepAliveTimeout = TimeSpan.FromSeconds(60);
 
-    public static async Task RunAsync(
+    public static async Task<ProxyClose> RunAsync(
         WebSocket serverSocket,
         SessionHostEndpoint host,
         string path,
@@ -33,7 +41,7 @@ public static class WebSocketProxy
         client.Options.KeepAliveTimeout = KeepAliveTimeout;
         await client.ConnectAsync(uri, cancellationToken);
 
-        await BridgeAsync(serverSocket, client, cancellationToken);
+        return await BridgeAsync(serverSocket, client, cancellationToken);
     }
 
     /// <summary>The client query reduced to <see cref="ForwardedQueryKeys"/> ("" when none).</summary>
@@ -57,7 +65,7 @@ public static class WebSocketProxy
     /// — status and description — to the other side, so session-host close
     /// codes (4001 "pty-exited") reach the browser unchanged.
     /// </summary>
-    public static async Task BridgeAsync(WebSocket client, WebSocket host, CancellationToken cancellationToken)
+    public static async Task<ProxyClose> BridgeAsync(WebSocket client, WebSocket host, CancellationToken cancellationToken)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var toHost = PumpAsync(client, host, cts.Token);
@@ -71,6 +79,17 @@ public static class WebSocketProxy
         await Task.WhenAny(other, Task.Delay(CloseHandshakeTimeout, cts.Token));
         cts.Cancel();
         await Task.WhenAll(toHost, toClient);
+
+        // Whoever stopped sending first ended the connection — by the time
+        // its pump saw that, not by which task happened to finish first.
+        var fromClient = await toHost;
+        var fromHost = await toClient;
+        var clientFirst = fromClient.EndedAt <= fromHost.EndedAt;
+        var (status, description, _) = clientFirst ? fromClient : fromHost;
+        var closedBy = status is null && cancellationToken.IsCancellationRequested
+            ? "aborted"
+            : clientFirst ? "client" : "host";
+        return new ProxyClose(closedBy, status, description);
     }
 
     /// <summary>
@@ -86,7 +105,10 @@ public static class WebSocketProxy
         var status => (status.Value, description),
     };
 
-    private static async Task PumpAsync(WebSocket source, WebSocket destination, CancellationToken cancellationToken)
+    /// <returns>The close frame received from <paramref name="source"/> (null status when it
+    /// dropped) and the <see cref="System.Diagnostics.Stopwatch"/> timestamp of that moment.</returns>
+    private static async Task<(WebSocketCloseStatus? Status, string? Description, long EndedAt)> PumpAsync(
+        WebSocket source, WebSocket destination, CancellationToken cancellationToken)
     {
         var buffer = new byte[BufferSize];
         WebSocketCloseStatus? closeStatus = null;
@@ -116,9 +138,10 @@ public static class WebSocketProxy
             // Dropped connection or teardown — relayed below as "peer disconnected".
         }
 
+        var endedAt = System.Diagnostics.Stopwatch.GetTimestamp();
         if (destination.State is not (WebSocketState.Open or WebSocketState.CloseReceived))
         {
-            return;
+            return (closeStatus, closeDescription, endedAt);
         }
 
         var (status, description) = ResolveCloseStatus(closeStatus, closeDescription);
@@ -132,5 +155,7 @@ public static class WebSocketProxy
         {
             // ignored — the destination is gone too
         }
+
+        return (closeStatus, closeDescription, endedAt);
     }
 }
