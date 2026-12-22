@@ -26,24 +26,24 @@
   "devDependencies": {
     "@lingui/cli": "6.9.0",
     "@nx/vite": "22.5.2",
-    "@tailwindcss/vite": "^4.2.1",
-    "@types/node": "^26.6.4",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^4.2.0",
     "nx": "22.5.2",
-    "oxlint": "1.96.0",
-    "playwright-core": "^1.63.0",
+    "oxlint": "1.98.0",
+    "playwright-core": "^1.66.1",
     "ramphastos-client": "^0.2.0-alpha.1",
-    "tailwindcss": "^4.2.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "~5.8.3",
     "vite": "^7.0.0",
     "vitest": "^4.0.0"
   },
   "dependencies": {
     "lucide-react": "^0.400.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "pnpm": {
     "overrides": {
