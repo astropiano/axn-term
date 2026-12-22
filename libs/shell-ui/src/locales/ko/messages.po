@@ -66,7 +66,7 @@ msgstr "{0}개 끊김"
 
 #. placeholder {0}: running.length
 #. placeholder {1}: running.length === 1 ? 'process' : 'processes'
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:60
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:55
 msgid "{0} running {1} will be terminated"
 msgstr "실행 중인 {1} {0}개가 종료됩니다"
 
@@ -160,7 +160,7 @@ msgid "{n} pull requests"
 msgstr "풀 리퀘스트 {n}개"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:145
-#: libs/shell-ui/src/app/ShellApp.tsx:4015
+#: libs/shell-ui/src/app/ShellApp.tsx:4009
 msgid "{name} · diagram {n}"
 msgstr "{name} · 다이어그램 {n}"
 
@@ -180,7 +180,7 @@ msgstr "프로세스 {procs}개"
 msgid "{remoteHostName} is still connecting — actions are available once it is up."
 msgstr "{remoteHostName}에 아직 연결 중입니다 — 연결되면 작업을 사용할 수 있습니다."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3890
+#: libs/shell-ui/src/app/ShellApp.tsx:3884
 msgid "{remoteStatusHost} needs sign-in"
 msgstr "{remoteStatusHost}에 로그인이 필요합니다"
 
@@ -543,11 +543,11 @@ msgstr "기본 제공 글꼴"
 msgid "by {0}"
 msgstr "작성자: {0}"
 
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:78
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:73
 #: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:117
 #: libs/shell-ui/src/app/FilePickerModal.tsx:233
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:53
-#: libs/shell-ui/src/app/PluginConfirmModal.tsx:38
+#: libs/shell-ui/src/app/PluginConfirmModal.tsx:35
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:368
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:369
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:212
@@ -572,7 +572,7 @@ msgstr "{host}에 연결할 수 없습니다"
 msgid "Cannot reach {remoteHostName} — the session returns when it reconnects."
 msgstr "{remoteHostName}에 연결할 수 없습니다 — 다시 연결되면 세션이 돌아옵니다."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3891
+#: libs/shell-ui/src/app/ShellApp.tsx:3885
 msgid "Cannot reach {remoteStatusHost} — retrying"
 msgstr "{remoteStatusHost}에 연결할 수 없습니다 — 재시도 중"
 
@@ -743,9 +743,9 @@ msgstr "세션 닫기"
 msgid "Close session?"
 msgstr "세션을 닫을까요?"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3856
-#: libs/shell-ui/src/app/ShellApp.tsx:4024
-#: libs/shell-ui/src/app/ShellApp.tsx:4025
+#: libs/shell-ui/src/app/ShellApp.tsx:3850
+#: libs/shell-ui/src/app/ShellApp.tsx:4018
+#: libs/shell-ui/src/app/ShellApp.tsx:4019
 msgid "Close tab"
 msgstr "탭 닫기"
 
@@ -852,7 +852,7 @@ msgstr "{busyName}에 연결하는 중…"
 msgid "Connecting to {host}…"
 msgstr "{host}에 연결하는 중…"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3888
+#: libs/shell-ui/src/app/ShellApp.tsx:3882
 msgid "Connecting to {remoteStatusHost}…"
 msgstr "{remoteStatusHost}에 연결 중…"
 
@@ -888,12 +888,12 @@ msgstr "이 호스트와의 연결이 끊어졌습니다"
 msgid "Container"
 msgstr "컨테이너"
 
-#: libs/shell-ui/src/app/PluginConfirmModal.tsx:46
+#: libs/shell-ui/src/app/PluginConfirmModal.tsx:43
 msgid "Continue"
 msgstr "계속"
 
-#: libs/shell-ui/src/app/pageParts.tsx:221
-#: libs/shell-ui/src/app/pageParts.tsx:226
+#: libs/shell-ui/src/app/pageParts.tsx:229
+#: libs/shell-ui/src/app/pageParts.tsx:234
 msgid "Copied"
 msgstr "복사됨"
 
@@ -1040,13 +1040,13 @@ msgstr "{0} 삭제"
 msgid "Delete {name}"
 msgstr "{name} 삭제"
 
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:85
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:80
 #: libs/shell-ui/src/app/SessionPanel.tsx:730
 msgid "Delete workspace"
 msgstr "워크스페이스 삭제"
 
 #. placeholder {0}: workspace.name
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:46
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:41
 msgid "Delete workspace “{0}”?"
 msgstr "워크스페이스 “{0}”을(를) 삭제하시겠습니까?"
 
@@ -1541,7 +1541,7 @@ msgstr "{staleDays}일 동안 활동이 없는 병합 요청 숨기기"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "{staleDays}일 동안 활동이 없는 풀 리퀘스트 숨기기"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3267
+#: libs/shell-ui/src/app/ShellApp.tsx:3261
 msgid "Hide sessions"
 msgstr "세션 숨기기"
 
@@ -2156,15 +2156,15 @@ msgstr "연결된 서버 없음 — 아래 호스트에서 설정하세요"
 msgid "No session open"
 msgstr "열린 세션 없음"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3878
+#: libs/shell-ui/src/app/ShellApp.tsx:3872
 msgid "No session selected"
 msgstr "선택된 세션 없음"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3878
+#: libs/shell-ui/src/app/ShellApp.tsx:3872
 msgid "No sessions"
 msgstr "세션 없음"
 
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:50
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:45
 msgid "No sessions inside."
 msgstr "세션이 없습니다."
 
@@ -2358,7 +2358,7 @@ msgstr "열기"
 msgid "Open {title}"
 msgstr "{title} 열기"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3879
+#: libs/shell-ui/src/app/ShellApp.tsx:3873
 msgid "Open a new session with + in the session list, or pick one."
 msgstr "세션 목록의 + 로 새 세션을 열거나 하나를 선택하세요."
 
@@ -2423,7 +2423,7 @@ msgstr "탭에서 미리보기 열기"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:118
 #: libs/shell-ui/src/app/ShellApp.tsx:814
-#: libs/shell-ui/src/app/ShellApp.tsx:3907
+#: libs/shell-ui/src/app/ShellApp.tsx:3901
 msgid "Open Remote"
 msgstr "Remote 열기"
 
@@ -2554,7 +2554,7 @@ msgid "pid"
 msgstr "pid"
 
 #. placeholder {0}: ed.plugin
-#: libs/shell-ui/src/app/ShellApp.tsx:3386
+#: libs/shell-ui/src/app/ShellApp.tsx:3380
 msgid "Plugin '{0}' does not render this tab"
 msgstr "플러그인 '{0}'이 이 탭을 렌더링하지 않습니다"
 
@@ -2913,7 +2913,7 @@ msgid "Retry"
 msgstr "다시 시도"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:109
-#: libs/shell-ui/src/app/ShellApp.tsx:3898
+#: libs/shell-ui/src/app/ShellApp.tsx:3892
 msgid "Retry now"
 msgstr "지금 다시 시도"
 
@@ -3188,7 +3188,7 @@ msgstr "설정 → 플러그인의 jira 섹션에서 Jira URL, 계정 이메일,
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1156
 #: libs/shell-ui/src/app/SettingsModal.tsx:86
 #: libs/shell-ui/src/app/SettingsModal.tsx:220
-#: libs/shell-ui/src/app/ShellApp.tsx:3576
+#: libs/shell-ui/src/app/ShellApp.tsx:3570
 msgid "Settings"
 msgstr "설정"
 
@@ -3267,7 +3267,7 @@ msgstr "확인이 필요한 세션만 표시"
 msgid "Show scenarios from linked worktrees"
 msgstr "연결된 워크트리의 시나리오 표시"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3267
+#: libs/shell-ui/src/app/ShellApp.tsx:3261
 msgid "Show sessions"
 msgstr "세션 보기"
 
@@ -3566,7 +3566,7 @@ msgstr "이 보드에는 열 외의 백로그가 없습니다."
 
 #. placeholder {0}: sessions.length
 #. placeholder {1}: sessions.length === 1 ? 'session' : 'sessions'
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:52
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:47
 msgid "This closes {0} {1} inside it."
 msgstr "내부의 {0}개 {1}을(를) 닫습니다."
 

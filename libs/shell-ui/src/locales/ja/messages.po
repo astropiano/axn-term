@@ -66,7 +66,7 @@ msgstr "{0} "
 
 #. placeholder {0}: running.length
 #. placeholder {1}: running.length === 1 ? 'process' : 'processes'
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:60
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:55
 msgid "{0} running {1} will be terminated"
 msgstr "実行中の{1} {0} 件が終了されます"
 
@@ -160,7 +160,7 @@ msgid "{n} pull requests"
 msgstr "{n} 件のプルリクエスト"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:145
-#: libs/shell-ui/src/app/ShellApp.tsx:4015
+#: libs/shell-ui/src/app/ShellApp.tsx:4009
 msgid "{name} · diagram {n}"
 msgstr "{name} · 図 {n}"
 
@@ -180,7 +180,7 @@ msgstr "{procs} 個のプロセス"
 msgid "{remoteHostName} is still connecting — actions are available once it is up."
 msgstr "{remoteHostName} はまだ接続中です — 接続後に操作が可能になります。"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3890
+#: libs/shell-ui/src/app/ShellApp.tsx:3884
 msgid "{remoteStatusHost} needs sign-in"
 msgstr "{remoteStatusHost} はサインインが必要です"
 
@@ -543,11 +543,11 @@ msgstr "内蔵フォント"
 msgid "by {0}"
 msgstr "作成者: {0}"
 
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:78
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:73
 #: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:117
 #: libs/shell-ui/src/app/FilePickerModal.tsx:233
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:53
-#: libs/shell-ui/src/app/PluginConfirmModal.tsx:38
+#: libs/shell-ui/src/app/PluginConfirmModal.tsx:35
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:368
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:369
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:212
@@ -572,7 +572,7 @@ msgstr "{host} に接続できません"
 msgid "Cannot reach {remoteHostName} — the session returns when it reconnects."
 msgstr "{remoteHostName} に接続できません — 再接続するとセッションが戻ります。"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3891
+#: libs/shell-ui/src/app/ShellApp.tsx:3885
 msgid "Cannot reach {remoteStatusHost} — retrying"
 msgstr "{remoteStatusHost} に接続できません — 再試行中"
 
@@ -743,9 +743,9 @@ msgstr "セッションを閉じる"
 msgid "Close session?"
 msgstr "セッションを閉じますか？"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3856
-#: libs/shell-ui/src/app/ShellApp.tsx:4024
-#: libs/shell-ui/src/app/ShellApp.tsx:4025
+#: libs/shell-ui/src/app/ShellApp.tsx:3850
+#: libs/shell-ui/src/app/ShellApp.tsx:4018
+#: libs/shell-ui/src/app/ShellApp.tsx:4019
 msgid "Close tab"
 msgstr "タブを閉じる"
 
@@ -852,7 +852,7 @@ msgstr "{busyName} に接続しています…"
 msgid "Connecting to {host}…"
 msgstr "{host} に接続中…"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3888
+#: libs/shell-ui/src/app/ShellApp.tsx:3882
 msgid "Connecting to {remoteStatusHost}…"
 msgstr "{remoteStatusHost} に接続中…"
 
@@ -888,12 +888,12 @@ msgstr "このホストへの接続が切断されました"
 msgid "Container"
 msgstr "コンテナ"
 
-#: libs/shell-ui/src/app/PluginConfirmModal.tsx:46
+#: libs/shell-ui/src/app/PluginConfirmModal.tsx:43
 msgid "Continue"
 msgstr "続行"
 
-#: libs/shell-ui/src/app/pageParts.tsx:221
-#: libs/shell-ui/src/app/pageParts.tsx:226
+#: libs/shell-ui/src/app/pageParts.tsx:229
+#: libs/shell-ui/src/app/pageParts.tsx:234
 msgid "Copied"
 msgstr "コピーしました"
 
@@ -1040,13 +1040,13 @@ msgstr "{0} を削除"
 msgid "Delete {name}"
 msgstr "{name} を削除"
 
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:85
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:80
 #: libs/shell-ui/src/app/SessionPanel.tsx:730
 msgid "Delete workspace"
 msgstr "ワークスペースを削除"
 
 #. placeholder {0}: workspace.name
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:46
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:41
 msgid "Delete workspace “{0}”?"
 msgstr "ワークスペース「{0}」を削除しますか？"
 
@@ -1541,7 +1541,7 @@ msgstr "{staleDays} 日間アクティビティのないマージリクエスト
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "{staleDays} 日間アクティビティのないプルリクエストを非表示"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3267
+#: libs/shell-ui/src/app/ShellApp.tsx:3261
 msgid "Hide sessions"
 msgstr "セッションを隠す"
 
@@ -2155,15 +2155,15 @@ msgstr "サーバー未接続 — 下の「ホスト」で設定してくださ�
 msgid "No session open"
 msgstr "開いているセッションなし"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3878
+#: libs/shell-ui/src/app/ShellApp.tsx:3872
 msgid "No session selected"
 msgstr "セッションが選択されていません"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3878
+#: libs/shell-ui/src/app/ShellApp.tsx:3872
 msgid "No sessions"
 msgstr "セッションなし"
 
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:50
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:45
 msgid "No sessions inside."
 msgstr "セッションはありません。"
 
@@ -2356,7 +2356,7 @@ msgstr "開く"
 msgid "Open {title}"
 msgstr "{title} を開く"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3879
+#: libs/shell-ui/src/app/ShellApp.tsx:3873
 msgid "Open a new session with + in the session list, or pick one."
 msgstr "セッションリストの + で新しいセッションを開くか、選択してください。"
 
@@ -2421,7 +2421,7 @@ msgstr "タブでプレビューを開く"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:118
 #: libs/shell-ui/src/app/ShellApp.tsx:814
-#: libs/shell-ui/src/app/ShellApp.tsx:3907
+#: libs/shell-ui/src/app/ShellApp.tsx:3901
 msgid "Open Remote"
 msgstr "Remote を開く"
 
@@ -2552,7 +2552,7 @@ msgid "pid"
 msgstr "pid"
 
 #. placeholder {0}: ed.plugin
-#: libs/shell-ui/src/app/ShellApp.tsx:3386
+#: libs/shell-ui/src/app/ShellApp.tsx:3380
 msgid "Plugin '{0}' does not render this tab"
 msgstr "プラグイン '{0}' はこのタブを描画できません"
 
@@ -2911,7 +2911,7 @@ msgid "Retry"
 msgstr "再試行"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:109
-#: libs/shell-ui/src/app/ShellApp.tsx:3898
+#: libs/shell-ui/src/app/ShellApp.tsx:3892
 msgid "Retry now"
 msgstr "すぐ"
 
@@ -3186,7 +3186,7 @@ msgstr "設定 → プラグインの jira セクションで、Jira の URL、�
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1156
 #: libs/shell-ui/src/app/SettingsModal.tsx:86
 #: libs/shell-ui/src/app/SettingsModal.tsx:220
-#: libs/shell-ui/src/app/ShellApp.tsx:3576
+#: libs/shell-ui/src/app/ShellApp.tsx:3570
 msgid "Settings"
 msgstr "設定"
 
@@ -3265,7 +3265,7 @@ msgstr "対応が必要なセッションのみ表示"
 msgid "Show scenarios from linked worktrees"
 msgstr "リンクされたワークツリーのシナリオを表示"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3267
+#: libs/shell-ui/src/app/ShellApp.tsx:3261
 msgid "Show sessions"
 msgstr "セッションを表示"
 
@@ -3564,7 +3564,7 @@ msgstr "このボードには列以外のバックログがありません。"
 
 #. placeholder {0}: sessions.length
 #. placeholder {1}: sessions.length === 1 ? 'session' : 'sessions'
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:52
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:47
 msgid "This closes {0} {1} inside it."
 msgstr "内部の {0} 件の{1}を閉じます。"
 

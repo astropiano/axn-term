@@ -66,7 +66,7 @@ msgstr "{0} "
 
 #. placeholder {0}: running.length
 #. placeholder {1}: running.length === 1 ? 'process' : 'processes'
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:60
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:55
 msgid "{0} running {1} will be terminated"
 msgstr "将终止 {0} 个运行中的{1}"
 
@@ -160,7 +160,7 @@ msgid "{n} pull requests"
 msgstr "{n} 个拉取请求"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:145
-#: libs/shell-ui/src/app/ShellApp.tsx:4015
+#: libs/shell-ui/src/app/ShellApp.tsx:4009
 msgid "{name} · diagram {n}"
 msgstr "{name} · 图 {n}"
 
@@ -180,7 +180,7 @@ msgstr "{procs} 个进程"
 msgid "{remoteHostName} is still connecting — actions are available once it is up."
 msgstr "{remoteHostName} 仍在连接中，连接成功后可执行操作。"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3890
+#: libs/shell-ui/src/app/ShellApp.tsx:3884
 msgid "{remoteStatusHost} needs sign-in"
 msgstr "{remoteStatusHost} 需要登录"
 
@@ -543,11 +543,11 @@ msgstr "内置字体"
 msgid "by {0}"
 msgstr "作者：{0}"
 
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:78
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:73
 #: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:117
 #: libs/shell-ui/src/app/FilePickerModal.tsx:233
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:53
-#: libs/shell-ui/src/app/PluginConfirmModal.tsx:38
+#: libs/shell-ui/src/app/PluginConfirmModal.tsx:35
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:368
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:369
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:212
@@ -572,7 +572,7 @@ msgstr "无法连接到 {host}"
 msgid "Cannot reach {remoteHostName} — the session returns when it reconnects."
 msgstr "无法连接到 {remoteHostName}，重新连接后会话将恢复。"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3891
+#: libs/shell-ui/src/app/ShellApp.tsx:3885
 msgid "Cannot reach {remoteStatusHost} — retrying"
 msgstr "无法连接到 {remoteStatusHost}，正在重试"
 
@@ -743,9 +743,9 @@ msgstr "关闭会话"
 msgid "Close session?"
 msgstr "关闭会话？"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3856
-#: libs/shell-ui/src/app/ShellApp.tsx:4024
-#: libs/shell-ui/src/app/ShellApp.tsx:4025
+#: libs/shell-ui/src/app/ShellApp.tsx:3850
+#: libs/shell-ui/src/app/ShellApp.tsx:4018
+#: libs/shell-ui/src/app/ShellApp.tsx:4019
 msgid "Close tab"
 msgstr "关闭标签页"
 
@@ -852,7 +852,7 @@ msgstr "正在连接 {busyName}…"
 msgid "Connecting to {host}…"
 msgstr "正在连接 {host}…"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3888
+#: libs/shell-ui/src/app/ShellApp.tsx:3882
 msgid "Connecting to {remoteStatusHost}…"
 msgstr "正在连接到 {remoteStatusHost}…"
 
@@ -888,12 +888,12 @@ msgstr "与此主机的连接已断开"
 msgid "Container"
 msgstr "容器"
 
-#: libs/shell-ui/src/app/PluginConfirmModal.tsx:46
+#: libs/shell-ui/src/app/PluginConfirmModal.tsx:43
 msgid "Continue"
 msgstr "继续"
 
-#: libs/shell-ui/src/app/pageParts.tsx:221
-#: libs/shell-ui/src/app/pageParts.tsx:226
+#: libs/shell-ui/src/app/pageParts.tsx:229
+#: libs/shell-ui/src/app/pageParts.tsx:234
 msgid "Copied"
 msgstr "已复制"
 
@@ -1040,13 +1040,13 @@ msgstr "删除 {0}"
 msgid "Delete {name}"
 msgstr "删除 {name}"
 
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:85
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:80
 #: libs/shell-ui/src/app/SessionPanel.tsx:730
 msgid "Delete workspace"
 msgstr "删除工作区"
 
 #. placeholder {0}: workspace.name
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:46
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:41
 msgid "Delete workspace “{0}”?"
 msgstr "删除工作区“{0}”？"
 
@@ -1541,7 +1541,7 @@ msgstr "隐藏 {staleDays} 天无活动的合并请求"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "隐藏 {staleDays} 天无活动的拉取请求"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3267
+#: libs/shell-ui/src/app/ShellApp.tsx:3261
 msgid "Hide sessions"
 msgstr "隐藏会话"
 
@@ -2155,15 +2155,15 @@ msgstr "未连接服务器 — 请在下方“主机”中设置"
 msgid "No session open"
 msgstr "未打开会话"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3878
+#: libs/shell-ui/src/app/ShellApp.tsx:3872
 msgid "No session selected"
 msgstr "未选择会话"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3878
+#: libs/shell-ui/src/app/ShellApp.tsx:3872
 msgid "No sessions"
 msgstr "没有会话"
 
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:50
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:45
 msgid "No sessions inside."
 msgstr "其中没有会话。"
 
@@ -2356,7 +2356,7 @@ msgstr "打开"
 msgid "Open {title}"
 msgstr "打开{title}"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3879
+#: libs/shell-ui/src/app/ShellApp.tsx:3873
 msgid "Open a new session with + in the session list, or pick one."
 msgstr "在会话列表中点 + 新建会话，或选择一个会话。"
 
@@ -2421,7 +2421,7 @@ msgstr "在标签页中打开预览"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:118
 #: libs/shell-ui/src/app/ShellApp.tsx:814
-#: libs/shell-ui/src/app/ShellApp.tsx:3907
+#: libs/shell-ui/src/app/ShellApp.tsx:3901
 msgid "Open Remote"
 msgstr "打开 Remote"
 
@@ -2552,7 +2552,7 @@ msgid "pid"
 msgstr "pid"
 
 #. placeholder {0}: ed.plugin
-#: libs/shell-ui/src/app/ShellApp.tsx:3386
+#: libs/shell-ui/src/app/ShellApp.tsx:3380
 msgid "Plugin '{0}' does not render this tab"
 msgstr "插件 '{0}' 不渲染此标签页"
 
@@ -2911,7 +2911,7 @@ msgid "Retry"
 msgstr "重试"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:109
-#: libs/shell-ui/src/app/ShellApp.tsx:3898
+#: libs/shell-ui/src/app/ShellApp.tsx:3892
 msgid "Retry now"
 msgstr "立即重试"
 
@@ -3186,7 +3186,7 @@ msgstr "在 设置 → 插件 的 jira 部分填写 Jira URL、账户邮箱、�
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1156
 #: libs/shell-ui/src/app/SettingsModal.tsx:86
 #: libs/shell-ui/src/app/SettingsModal.tsx:220
-#: libs/shell-ui/src/app/ShellApp.tsx:3576
+#: libs/shell-ui/src/app/ShellApp.tsx:3570
 msgid "Settings"
 msgstr "设置"
 
@@ -3265,7 +3265,7 @@ msgstr "仅显示需要处理的会话"
 msgid "Show scenarios from linked worktrees"
 msgstr "显示链接工作树的场景"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3267
+#: libs/shell-ui/src/app/ShellApp.tsx:3261
 msgid "Show sessions"
 msgstr "显示会话"
 
@@ -3564,7 +3564,7 @@ msgstr "此看板在其列之外没有待办事项列表。"
 
 #. placeholder {0}: sessions.length
 #. placeholder {1}: sessions.length === 1 ? 'session' : 'sessions'
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:52
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:47
 msgid "This closes {0} {1} inside it."
 msgstr "将关闭其中的 {0} 个{1}。"
 

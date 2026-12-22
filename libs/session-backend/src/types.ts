@@ -312,6 +312,7 @@ export interface ClipboardImage {
 }
 
 export interface ShellServices {
+  /** Copy text to the clipboard. Rejects when the text could not be copied. */
   copyText(text: string): Promise<void> | void;
   /**
    * Copy decoded image pixels to the clipboard (Copy on image previews).

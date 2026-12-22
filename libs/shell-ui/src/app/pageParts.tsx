@@ -9,6 +9,7 @@ import {
   secondaryButtonClass,
 } from './chromeStyles';
 import { surfaceRef } from '../motion';
+import { shellServices } from '../services';
 
 /**
  * Building blocks shared by the full pages of the app (Remote, Settings): a
@@ -208,11 +209,18 @@ export function CopyButton({ text, label, name }: { text: string; label?: string
     const timer = window.setTimeout(() => setCopied(false), 1500);
     return () => window.clearTimeout(timer);
   }, [copied]);
-  const copy = () =>
-    void navigator.clipboard?.writeText(text).then(
-      () => setCopied(true),
-      () => {},
-    );
+  // Through the shell's clipboard, never `navigator.clipboard`: the desktop
+  // webview on Linux has none. Confirms only once the copy went through.
+  const copy = () => {
+    const services = shellServices();
+    if (!services) return;
+    void Promise.resolve()
+      .then(() => services.copyText(text))
+      .then(
+        () => setCopied(true),
+        () => {},
+      );
+  };
   const Icon = copied ? Check : Copy;
   return (
     <button
