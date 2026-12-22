@@ -7,13 +7,13 @@ public class SessionHostHardeningTests
     private const string NoNewPrivileges = "no-new-privileges:true";
 
     [Theory]
-    [InlineData(null, true)]
-    [InlineData("", true)]
+    [InlineData(null, false)]
+    [InlineData("", false)]
     [InlineData("1", true)]
     [InlineData("true", true)]
     [InlineData("0", false)]
     [InlineData("False", false)]
-    public void HardeningIsOnUnlessSwitchedOff(string? raw, bool expected)
+    public void HardeningIsOffUnlessSwitchedOn(string? raw, bool expected)
     {
         Assert.Equal(expected, SessionHostResources.ParseHardening(raw));
     }
@@ -29,7 +29,7 @@ public class SessionHostHardeningTests
     public void ANonRootHostKeepsNoCapabilityAndCannotGainAny()
     {
         // The compose default: SESSION_HOST_USER unset → PUID:PGID.
-        using var hosts = TestSessionHosts.Create(("PUID", "1000"), ("PGID", "1000"));
+        using var hosts = TestSessionHosts.Create(("PUID", "1000"), ("PGID", "1000"), ("SESSION_HOST_HARDENING", "1"));
 
         var host = Create(hosts).HostConfig;
 
@@ -46,7 +46,7 @@ public class SessionHostHardeningTests
     [InlineData("root")]
     public void ARootModeHostKeepsOnlyWhatEntrypointAndServiceUse(string user)
     {
-        using var hosts = TestSessionHosts.Create(("SESSION_HOST_USER", user));
+        using var hosts = TestSessionHosts.Create(("SESSION_HOST_USER", user), ("SESSION_HOST_HARDENING", "1"));
 
         var host = Create(hosts).HostConfig;
 
@@ -65,7 +65,7 @@ public class SessionHostHardeningTests
     [Fact]
     public void ARootPuidCountsAsRootMode()
     {
-        using var hosts = TestSessionHosts.Create(("PUID", "0"), ("PGID", "0"));
+        using var hosts = TestSessionHosts.Create(("PUID", "0"), ("PGID", "0"), ("SESSION_HOST_HARDENING", "1"));
 
         Assert.Contains("SETUID", Create(hosts).HostConfig.CapAdd);
     }

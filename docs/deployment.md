@@ -13,7 +13,7 @@ socket, a Vite dev server). Do not expose it. Production uses
 | Secrets | No defaults: every secret is `${VAR:?}`; compose refuses to start while one is unset |
 | Gateway | Image user `app` (UID 1654), `ASPNETCORE_ENVIRONMENT=Production`, read-only root fs, all caps dropped, no curl in the image; its state (server id, admin capability grants) on the `gateway-data` volume |
 | Docker API | `docker-socket-proxy` (pinned by digest) in front of the socket; only containers + volumes, `DOCKER_HOST=tcp://docker-proxy:2375` |
-| Session hosts | Own `axn-term-sessions` network (egress allowed) shared only with the gateway — one network for all users unless `SESSION_HOST_NETWORK_MODE=per-user`; non-root (`PUID:PGID`) by default, `no-new-privileges`, all capabilities dropped (`SESSION_HOST_HARDENING`); stopped after 24 h without a connection |
+| Session hosts | Own `axn-term-sessions` network (egress allowed) shared only with the gateway — one network for all users unless `SESSION_HOST_NETWORK_MODE=per-user`; non-root (`PUID:PGID`) by default; `no-new-privileges` and all capabilities dropped with `SESSION_HOST_HARDENING=1` (opt-in); stopped after 24 h without a connection |
 | Audit | Gateway audit trail as JSON lines on stdout; Keycloak login + admin events enabled in the realm template |
 | Edge | Caddy as UID `AXN_RUN_UID`, automatic HTTPS, static web build, Keycloak admin console limited to `AXN_ADMIN_CIDRS`; the gateway takes the client address from Caddy's `X-Forwarded-For` only (`ForwardedHeaders__KnownProxies` = Caddy's fixed edge IP) |
 
@@ -73,7 +73,7 @@ Optional: `AXN_ADMIN_CIDRS`, `AXN_IMAGE_TAG`, `AXN_EDGE_SUBNET` +
 collides),
 `DATA_MOUNT`, `SESSION_HOST_*` limits, `SESSION_HOST_NETWORK_MODE` +
 `AXN_DOCKER_PROXY_NETWORKS` (default `shared` / `0`, see above),
-`SESSION_HOST_GATEWAY_CONTAINER`, `SESSION_HOST_HARDENING` (default `1`),
+`SESSION_HOST_GATEWAY_CONTAINER`, `SESSION_HOST_HARDENING` (default `0`),
 `SESSION_HOST_ID_SOURCE` (`username` when unset; `deploy/.env.example`
 sets `sub`, the right choice for a new deployment — see
 [session-hosts.md](session-hosts.md#container-identity-and-secrets)),

@@ -131,7 +131,7 @@ public static class SessionHostResources
         return name == "root" || (name.All(char.IsAsciiDigit) && name.TrimStart('0').Length == 0);
     }
 
-    /// <summary>Env var: `0`/`false` turns the container hardening of <see cref="Security"/> off.</summary>
+    /// <summary>Env var: `1`/`true` turns the container hardening of <see cref="Security"/> on; off by default.</summary>
     public const string HardeningSetting = "SESSION_HOST_HARDENING";
 
     /// <summary>The engine's security option that makes setuid bits and file capabilities inert.</summary>
@@ -152,14 +152,14 @@ public static class SessionHostResources
     public static readonly IReadOnlyList<string> RootModeCapabilities =
         ["CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL", "SETGID", "SETUID", "SYS_PTRACE"];
 
-    /// <summary>Unset/blank, "1" or "true" → on (the default); "0" or "false" → off.</summary>
+    /// <summary>"1" or "true" → on; unset/blank, "0" or "false" → off (the default: opt in once it has run with your image).</summary>
     public static bool ParseHardening(string? value)
     {
         var text = value?.Trim().ToLowerInvariant();
         return text switch
         {
-            null or "" or "1" or "true" => true,
-            "0" or "false" => false,
+            "1" or "true" => true,
+            null or "" or "0" or "false" => false,
             _ => throw new InvalidOperationException($"{HardeningSetting} must be 1 or 0 (got '{value}')"),
         };
     }

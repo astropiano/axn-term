@@ -121,10 +121,10 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
         {
             _logger.LogWarning("UNSAFE session host isolation: {Warning}", isolationWarning);
         }
-        // SESSION_HOST_HARDENING=0 turns off no-new-privileges and the
+        // SESSION_HOST_HARDENING=1 turns on no-new-privileges and the
         // reduced capability set of non-DIND, non-privileged session hosts
-        // (SessionHostResources.Security) — for images that rely on setuid
-        // binaries such as sudo.
+        // (SessionHostResources.Security). Off by default: images that rely
+        // on setuid binaries such as sudo stop working with it.
         _hardening = SessionHostResources.ParseHardening(configuration[SessionHostResources.HardeningSetting]);
         // SESSION_HOST_HOSTNAME sets the session host's hostname — it's what
         // the shell prompt shows (user@hostname). Default keeps the familiar

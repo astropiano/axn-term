@@ -30,9 +30,10 @@ user. Env knobs (passed through `scenarios/axn-term-online/compose.yaml`
 - `SESSION_HOST_ALLOW_UNSAFE_RUNC=1` — permit `SESSION_HOST_DIND`/
   `SESSION_HOST_PRIVILEGED` without kata (the gateway refuses otherwise —
   DIND under runc is effectively host root).
-- `SESSION_HOST_HARDENING` — `1` (default): non-DIND, non-privileged
-  session hosts are created with `no-new-privileges` and a reduced
-  capability set; `0` restores the engine's default set. See
+- `SESSION_HOST_HARDENING` — `1`: non-DIND, non-privileged session hosts
+  are created with `no-new-privileges` and a reduced capability set.
+  `0` (default) keeps the engine's default set. Off by default until it
+  has been run against the stock image; recommended once it works with yours. See
   [Container hardening](#container-hardening).
 - `Discovery__StateDir` — the gateway's own state directory (falls back
   to `AXN_STATE_DIR`, then `/tmp/axn-term`): the server id and
@@ -128,15 +129,16 @@ did on the shared network.
 
 ## Container hardening
 
-Unless `SESSION_HOST_DIND` or `SESSION_HOST_PRIVILEGED` is on, a session
-host is created like the hardened compose services:
+With `SESSION_HOST_HARDENING=1`, and unless `SESSION_HOST_DIND` or
+`SESSION_HOST_PRIVILEGED` is on, a session host is created like the
+hardened compose services:
 
 | Session host runs as | Capabilities | Security options |
 | --- | --- | --- |
 | non-root (`PUID:PGID`, the production default) | all dropped, none added | `no-new-privileges` |
 | root (`SESSION_HOST_USER=0:0`, needed for home/nix volumes) | all dropped, then `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETUID`, `SETGID`, `KILL`, `SYS_PTRACE` | `no-new-privileges` |
 | DIND | all (`CapAdd ALL`), `seccomp=unconfined`, `ip_forward` — unchanged | — |
-| privileged, or `SESSION_HOST_HARDENING=0` | engine default + `SYS_PTRACE` — as before the setting existed | — |
+| privileged, or `SESSION_HOST_HARDENING` off (the default) | engine default + `SYS_PTRACE` — as before the setting existed | — |
 
 The root-mode set is what the image's entrypoint
 (`scenarios/axn-term-online/session-host/entrypoint.sh`) and the
@@ -150,7 +152,7 @@ shell is an unprivileged account in both modes and never holds any of
 them. Dropped from the engines' defaults: `NET_RAW`, `NET_BIND_SERVICE`,
 `MKNOD`, `AUDIT_WRITE`, `SETFCAP`, `SETPCAP`, `FSETID`, `SYS_CHROOT`.
 
-What the hardening breaks — set `SESSION_HOST_HARDENING=0` if you need it:
+What the hardening breaks — leave `SESSION_HOST_HARDENING` off if you need it:
 
 - **Setuid/setgid binaries and file capabilities do nothing** in the
   session (`no-new-privileges`): `sudo`, `su`, `newgrp`, `passwd`,

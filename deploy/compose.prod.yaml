@@ -254,7 +254,7 @@ services:
       # non-root host). 0 = the engine's default set, for images that rely
       # on setuid binaries such as sudo — docs/session-hosts.md lists what
       # the hardening breaks.
-      SESSION_HOST_HARDENING: ${SESSION_HOST_HARDENING:-1}
+      SESSION_HOST_HARDENING: ${SESSION_HOST_HARDENING:-0}
       SESSION_HOST_HOME_VOLUME: ${SESSION_HOST_HOME_VOLUME:-}
       SESSION_HOST_MEMORY: ${SESSION_HOST_MEMORY:-}
       SESSION_HOST_PIDS: ${SESSION_HOST_PIDS:-}
