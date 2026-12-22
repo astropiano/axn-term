@@ -345,6 +345,13 @@ export interface ShellPlatform {
     revokeDevice(id: string): Promise<void>;
   };
   /**
+   * The app owns its window's keyboard: the tab and window chords (⌘T, ⌘N,
+   * Ctrl+Shift+T, Ctrl+Shift+W, …) reach the page. True on desktop; absent in
+   * a browser tab, where they are the browser's — the shortcuts that need
+   * them stay unbound there (`ShortcutEnv.windowKeys` in `app/shortcuts.ts`).
+   */
+  windowShortcuts?: boolean;
+  /**
    * Close the window when the last session is closed. True on desktop;
    * false/absent on web (a browser tab should never self-close).
    */

@@ -19,15 +19,18 @@ import {
   type SettingGroup,
 } from './SettingRow';
 import { ThemeControl, ThemeGallery, useThemeChoice } from './ThemeControl';
+import type { SettingsPage } from './pages';
+import { shortcutSettings } from './shortcutSettings';
+import { isMac } from '../../platform';
 
-export type SettingsPageId = 'general' | 'appearance' | 'terminal' | 'remote' | 'files';
+export type SettingsPageId = Exclude<SettingsPage, 'plugins'>;
 
 /**
  * Every app setting (config.yaml), by page and section. A setting the
  * platform cannot offer is left out rather than disabled.
  */
 export function useSettingsPages(): Record<SettingsPageId, SettingGroup[]> {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const { settings, setTheme, updateSettings } = useSettings();
   const platform = useShellPlatform();
   const shell = useDefaultShell();
@@ -428,6 +431,9 @@ export function useSettingsPages(): Record<SettingsPageId, SettingGroup[]> {
       },
     ],
 
+    shortcuts: shortcutSettings({ mac: isMac, windowKeys: platform.windowShortcuts === true }, (descriptor) =>
+      i18n._(descriptor),
+    ),
     remote: [
       {
         title: t`Remote access`,

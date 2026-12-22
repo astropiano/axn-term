@@ -1,19 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { msg } from '@lingui/core/macro';
-import type { MessageDescriptor } from '@lingui/core';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
-import {
-  ChevronLeft,
-  ChevronRight,
-  FileCog,
-  Globe,
-  Palette,
-  Puzzle,
-  SlidersHorizontal,
-  SquareTerminal,
-  X,
-  type LucideIcon,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { ShellSession, Workspace } from '../types';
 import { enterSurface, surfaceRef } from '../motion';
 import { COARSE_POINTER_QUERY } from '../useMediaQuery';
@@ -29,12 +16,15 @@ import {
   type PluginEntry,
 } from './settings/PluginSettings';
 import { matchesQuery, SettingRow } from './settings/SettingRow';
-import { useSettingsPages, type SettingsPageId } from './settings/useSettingsPages';
+import { SETTINGS_PAGES, type SettingsPage } from './settings/pages';
+import { useSettingsPages } from './settings/useSettingsPages';
 
 interface SettingsModalProps {
   open: boolean;
   onClose: () => void;
   embedded?: boolean;
+  /** The page to open on; without it, the first one (narrow: the list of pages). */
+  page?: SettingsPage;
   /** This window's sessions and workspaces, handed to plugins' `renderSettings`. */
   sessions?: readonly ShellSession[];
   workspaces?: readonly Workspace[];
@@ -42,30 +32,23 @@ interface SettingsModalProps {
 
 const NONE: readonly never[] = [];
 
-type PageId = SettingsPageId | 'plugins';
+type PageId = SettingsPage;
 
-const PAGES: { id: PageId; label: MessageDescriptor; icon: LucideIcon }[] = [
-  { id: 'general', label: msg`General`, icon: SlidersHorizontal },
-  { id: 'appearance', label: msg`Appearance`, icon: Palette },
-  { id: 'terminal', label: msg`Terminal`, icon: SquareTerminal },
-  { id: 'remote', label: msg`Remote`, icon: Globe },
-  { id: 'plugins', label: msg`Plugins`, icon: Puzzle },
-  { id: 'files', label: msg`Config and logs`, icon: FileCog },
-];
+const PAGES = SETTINGS_PAGES;
 
 /**
  * Settings: pages in a side bar, one search over all of them. Where the
  * panel is narrow (phones, a small window) the list of pages is a screen of
  * its own and a page opens over it.
  */
-export function SettingsModal({ open, onClose, embedded, sessions = NONE, workspaces = NONE }: SettingsModalProps) {
+export function SettingsModal({ open, onClose, embedded, page, sessions = NONE, workspaces = NONE }: SettingsModalProps) {
   const { t } = useLingui();
 
   if (!open) return null;
   if (embedded) {
     return (
       <div className="@container h-full w-full">
-        <SettingsPanel sessions={sessions} workspaces={workspaces} />
+        <SettingsPanel sessions={sessions} workspaces={workspaces} initialPage={page} />
       </div>
     );
   }
@@ -78,7 +61,7 @@ export function SettingsModal({ open, onClose, embedded, sessions = NONE, worksp
       initialFocus={window.matchMedia(COARSE_POINTER_QUERY).matches ? 'panel' : 'auto'}
       className="@container h-[640px] max-h-[calc(100dvh-2rem)] w-[860px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[var(--radius-xl)] bg-[var(--bg)] shadow-[var(--shadow-pop)] max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:pb-[env(safe-area-inset-bottom)] max-sm:pt-[env(safe-area-inset-top)]"
     >
-      <SettingsPanel sessions={sessions} workspaces={workspaces} onClose={onClose} />
+      <SettingsPanel sessions={sessions} workspaces={workspaces} onClose={onClose} initialPage={page} />
     </Dialog>
   );
 }
@@ -89,8 +72,10 @@ function SettingsPanel({
   onClose,
   sessions,
   workspaces,
+  initialPage,
 }: {
   onClose?: () => void;
+  initialPage?: PageId;
   sessions: readonly ShellSession[];
   workspaces: readonly Workspace[];
 }) {
@@ -98,7 +83,7 @@ function SettingsPanel({
   const pages = useSettingsPages();
   // null: nothing picked yet — the wide layout shows the first page, the
   // narrow one the list of pages.
-  const [picked, setPicked] = useState<PageId | null>(null);
+  const [picked, setPicked] = useState<PageId | null>(initialPage ?? null);
   const [pluginId, setPluginId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const panel = useRef<HTMLDivElement>(null);
