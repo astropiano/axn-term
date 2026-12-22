@@ -12,8 +12,13 @@
 //!   the same absolute path as on the host so paths stay valid inside.
 //!
 //! Config: `sandbox:` mapping in config.yaml (`mode`, `user`, `container`,
-//! `containerShell`) or flat `sandboxMode`-style keys; `AXN_SANDBOX_*` env
-//! vars win. Read per spawn so config edits apply to new sessions.
+//! `containerShell`; block style or one-line `{mode: container}`) or flat
+//! `sandboxMode`-style keys; non-empty `AXN_SANDBOX_*` env vars win. Read
+//! per spawn so config edits apply to new sessions.
+//!
+//! The policy fails closed: an unrecognised mode or a `sandbox:` value the
+//! parser cannot read is a spawn error shown in the session's terminal,
+//! never a silent fall back to `off`.
 //!
 //! Scope note: this covers session/sub-shell PTYs. `plugin_exec` stays
 //! unwrapped — plugins legitimately reach host tools; fs access is already
@@ -35,71 +40,132 @@ pub(crate) struct Policy {
     pub(crate) container_shell: String,
 }
 
-/// `sandbox:` mapping entries plus flat top-level scalars — same
-/// comment-stripping, no-YAML-dep style as `logfile::config_scalars`.
-fn config_scalars() -> Vec<(String, String)> {
-    let Ok(path) = crate::persist::config_file() else { return Vec::new() };
-    let Ok(raw) = std::fs::read_to_string(path) else { return Vec::new() };
-    let mut in_sandbox = false;
-    raw.lines()
-        .filter_map(|line| {
-            let trimmed = line.trim_start();
-            if trimmed.is_empty() || trimmed.starts_with('#') {
-                return None;
-            }
-            let (key, value) = trimmed.split_once(':')?;
-            let value = value
-                .split('#')
-                .next()
-                .unwrap_or("")
-                .trim()
-                .trim_matches('"')
-                .trim_matches('\'');
-            if line.len() == trimmed.len() {
-                in_sandbox = key.trim() == "sandbox" && value.is_empty();
-                if in_sandbox {
-                    return None;
-                }
-                return Some((key.trim().to_string(), value.to_string()));
-            }
-            in_sandbox.then(|| (format!("sandbox.{}", key.trim()), value.to_string()))
-        })
-        .collect()
+/// One `key: value` entry — `#` comment and surrounding quotes stripped.
+fn scalar(entry: &str) -> Option<(&str, &str)> {
+    let (key, value) = entry.split_once(':')?;
+    fn unquote(s: &str) -> &str {
+        let s = s.trim();
+        s.strip_prefix('"')
+            .and_then(|s| s.strip_suffix('"'))
+            .or_else(|| s.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')))
+            .unwrap_or(s)
+    }
+    Some((unquote(key), unquote(value.split('#').next().unwrap_or(""))))
 }
 
-pub(crate) fn policy() -> Policy {
-    let scalars = config_scalars();
-    let find = |names: &[&str]| {
-        scalars
-            .iter()
-            .find(|(k, _)| names.contains(&k.as_str()))
-            .map(|(_, v)| v.clone())
+/// `sandbox:` mapping entries (as `sandbox.<key>`) plus flat top-level
+/// scalars — same comment-stripping, no-YAML-dep style as
+/// `logfile::config_scalars`. The `sandbox` key is understood as a block
+/// mapping (indented `key: value` lines) or a one-line flow mapping
+/// (`sandbox: {mode: container, container: sbx}`); any other value is an
+/// error, never skipped — a policy this parser cannot read must not turn
+/// into "no sandbox".
+fn config_scalars(raw: &str) -> Result<Vec<(String, String)>, String> {
+    let mut out = Vec::new();
+    let mut in_sandbox = false;
+    for line in raw.lines() {
+        let trimmed = line.trim_start();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        let top_level = line.len() == trimmed.len();
+        let Some((key, value)) = scalar(trimmed) else {
+            // Not a `key: value` line (a list item, a document marker).
+            if top_level {
+                in_sandbox = false;
+            }
+            continue;
+        };
+        if !top_level {
+            if in_sandbox {
+                out.push((format!("sandbox.{key}"), value.to_string()));
+            }
+            continue;
+        }
+        in_sandbox = key == "sandbox" && value.is_empty();
+        if key != "sandbox" {
+            out.push((key.to_string(), value.to_string()));
+        } else if !value.is_empty() {
+            let unreadable = || {
+                format!(
+                    "cannot read the `sandbox:` setting in config.yaml ({}) — write it as an \
+                     indented mapping or as `sandbox: {{mode: container}}`",
+                    trimmed.trim_end()
+                )
+            };
+            let body = value
+                .strip_prefix('{')
+                .and_then(|v| v.strip_suffix('}'))
+                .filter(|v| !v.contains(['{', '}', '[', ']']))
+                .ok_or_else(unreadable)?;
+            for entry in body.split(',').filter(|e| !e.trim().is_empty()) {
+                let (k, v) = scalar(entry).ok_or_else(unreadable)?;
+                out.push((format!("sandbox.{k}"), v.to_string()));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The mode a `sandbox.mode` / `AXN_SANDBOX_MODE` value names. Unset or
+/// empty is `off`; so are the spellings a YAML writer may turn a bare
+/// `off` into. Anything else unrecognised is an error: a typo such as
+/// `contaner` must fail the spawn, not silently run the session unconfined.
+fn parse_mode(value: &str) -> Result<Mode, String> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "" | "off" | "none" | "false" | "no" => Ok(Mode::Off),
+        "user" => Ok(Mode::User),
+        "container" => Ok(Mode::Container),
+        other => Err(format!(
+            "unknown sandbox mode '{other}' (sandbox.mode / AXN_SANDBOX_MODE) — expected \
+             'off', 'user' or 'container'; refusing to start an unconfined session"
+        )),
+    }
+}
+
+/// The policy from `AXN_SANDBOX_*` (`env`, winning when non-empty) and the
+/// raw config.yaml text.
+fn resolve(env: impl Fn(&str) -> Option<String>, config: &str) -> Result<Policy, String> {
+    let scalars = config_scalars(config)?;
+    let setting = |var: &str, names: &[&str]| {
+        env(var).filter(|v| !v.trim().is_empty()).or_else(|| {
+            scalars
+                .iter()
+                .find(|(k, _)| names.contains(&k.as_str()))
+                .map(|(_, v)| v.clone())
+        })
     };
-    let mode = std::env::var("AXN_SANDBOX_MODE")
-        .ok()
-        .or_else(|| find(&["sandbox.mode", "sandboxMode"]))
-        .unwrap_or_default();
-    Policy {
-        mode: match mode.trim().to_ascii_lowercase().as_str() {
-            "user" => Mode::User,
-            "container" => Mode::Container,
-            _ => Mode::Off,
-        },
-        user: std::env::var("AXN_SANDBOX_USER")
-            .ok()
-            .or_else(|| find(&["sandbox.user", "sandboxUser"]))
+    Ok(Policy {
+        mode: parse_mode(
+            &setting("AXN_SANDBOX_MODE", &["sandbox.mode", "sandboxMode"]).unwrap_or_default(),
+        )?,
+        user: setting("AXN_SANDBOX_USER", &["sandbox.user", "sandboxUser"])
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "axn-agent".into()),
-        container: std::env::var("AXN_SANDBOX_CONTAINER")
-            .ok()
-            .or_else(|| find(&["sandbox.container", "sandboxContainer"]))
+        container: setting("AXN_SANDBOX_CONTAINER", &["sandbox.container", "sandboxContainer"])
             .unwrap_or_default(),
-        container_shell: std::env::var("AXN_SANDBOX_CONTAINER_SHELL")
-            .ok()
-            .or_else(|| find(&["sandbox.containerShell", "sandboxContainerShell"]))
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| "sh -l".into()),
-    }
+        container_shell: setting(
+            "AXN_SANDBOX_CONTAINER_SHELL",
+            &["sandbox.containerShell", "sandboxContainerShell"],
+        )
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "sh -l".into()),
+    })
+}
+
+/// The effective policy for a spawn. An error — an unknown mode, a
+/// `sandbox:` value the parser cannot read, an unreadable config file —
+/// fails the spawn and reaches the user in the session's terminal; it never
+/// degrades to an unsandboxed shell.
+pub(crate) fn policy() -> Result<Policy, String> {
+    let config = match crate::persist::config_file().map(std::fs::read_to_string) {
+        Ok(Ok(raw)) => raw,
+        // No config file (yet): nothing is configured.
+        Ok(Err(e)) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Ok(Err(e)) => return Err(format!("cannot read config.yaml for the sandbox policy: {e}")),
+        Err(_) => String::new(),
+    };
+    resolve(|var| std::env::var(var).ok(), &config)
 }
 
 /// Env pairs handed to `docker exec` as `-e` — the spawned process sees the
@@ -185,6 +251,14 @@ pub(crate) fn command_builder(
     container: Option<&str>,
 ) -> Result<CommandBuilder, String> {
     let (prog, args) = wrapped(policy, prog, args, cwd, env, container)?;
+    match policy.mode {
+        Mode::Off => {}
+        Mode::User => log::info!("sandbox: spawning in mode 'user' as {}", policy.user),
+        Mode::Container => log::info!(
+            "sandbox: spawning in mode 'container' in {}",
+            container.filter(|c| !c.is_empty()).unwrap_or(&policy.container)
+        ),
+    }
     let mut cmd = CommandBuilder::new(prog);
     cmd.args(&args);
     for (k, v) in env {
@@ -284,6 +358,91 @@ mod sandbox_tests {
         let mut p = policy(Mode::Container);
         p.container.clear();
         assert!(wrapped(&p, "sh", &[], None, &[], None).is_err());
+    }
+
+    fn no_env(_: &str) -> Option<String> {
+        None
+    }
+
+    #[test]
+    fn block_mapping_sets_the_policy() {
+        let p = resolve(
+            no_env,
+            "theme: dark\nsandbox:\n  mode: \"Container\"  # agents only\n  container: 'sbx-1'\n  containerShell: bash -l\nother: 1\n",
+        )
+        .unwrap();
+        assert_eq!(p.mode, Mode::Container);
+        assert_eq!(p.container, "sbx-1");
+        assert_eq!(p.container_shell, "bash -l");
+        assert_eq!(p.user, "axn-agent");
+    }
+
+    #[test]
+    fn flow_mapping_sets_the_policy() {
+        let p = resolve(no_env, "sandbox: {mode: container, container: \"sbx\"}\n").unwrap();
+        assert_eq!(p.mode, Mode::Container);
+        assert_eq!(p.container, "sbx");
+        let p = resolve(no_env, "\"sandbox\": { mode: user, user: agent }  # note\n").unwrap();
+        assert_eq!(p.mode, Mode::User);
+        assert_eq!(p.user, "agent");
+        assert_eq!(resolve(no_env, "sandbox: {}\n").unwrap().mode, Mode::Off);
+    }
+
+    #[test]
+    fn flat_keys_set_the_policy() {
+        let p = resolve(no_env, "sandboxMode: user\nsandboxUser: bob\n").unwrap();
+        assert_eq!(p.mode, Mode::User);
+        assert_eq!(p.user, "bob");
+    }
+
+    #[test]
+    fn an_unreadable_sandbox_value_is_an_error() {
+        for config in [
+            "sandbox: container\n",
+            "sandbox: {mode: container\n",
+            "sandbox: {mode: container, extra: {a: b}}\n",
+            "sandbox: [container]\n",
+            "sandbox: {container}\n",
+        ] {
+            assert!(resolve(no_env, config).is_err(), "{config}");
+        }
+    }
+
+    #[test]
+    fn an_unknown_mode_is_an_error_not_off() {
+        for config in [
+            "sandbox:\n  mode: contaner\n",
+            "sandbox: {mode: docker}\n",
+            "sandboxMode: on\n",
+        ] {
+            let err = resolve(no_env, config).err().expect(config);
+            assert!(err.contains("unknown sandbox mode"), "{err}");
+        }
+        let env = |var: &str| (var == "AXN_SANDBOX_MODE").then(|| "contaner".to_string());
+        assert!(resolve(env, "").is_err());
+    }
+
+    #[test]
+    fn off_spellings_and_an_unset_mode_are_off() {
+        for mode in ["off", "OFF", "none", "false", "no", "\"off\"", ""] {
+            let p = resolve(no_env, &format!("sandbox:\n  mode: {mode}\n")).unwrap();
+            assert_eq!(p.mode, Mode::Off, "{mode}");
+        }
+        assert_eq!(resolve(no_env, "").unwrap().mode, Mode::Off);
+        assert_eq!(resolve(no_env, "theme: dark\n").unwrap().mode, Mode::Off);
+        // Keys nested under another mapping are not the sandbox's.
+        assert_eq!(resolve(no_env, "plugins:\n  mode: container\n").unwrap().mode, Mode::Off);
+    }
+
+    #[test]
+    fn env_wins_and_an_empty_env_var_does_not_switch_the_sandbox_off() {
+        let config = "sandbox:\n  mode: container\n  container: sbx\n";
+        let env = |var: &str| (var == "AXN_SANDBOX_MODE").then(|| "user".to_string());
+        assert_eq!(resolve(env, config).unwrap().mode, Mode::User);
+        let empty = |var: &str| (var == "AXN_SANDBOX_MODE").then(String::new);
+        assert_eq!(resolve(empty, config).unwrap().mode, Mode::Container);
+        let off = |var: &str| (var == "AXN_SANDBOX_MODE").then(|| "off".to_string());
+        assert_eq!(resolve(off, config).unwrap().mode, Mode::Off);
     }
 
     #[test]
