@@ -94,4 +94,47 @@ public class GatewayConfigTests
         Assert.Throws<InvalidOperationException>(() => SessionHostResources.ValidateIsolation(false, true, "runc", false));
         Assert.NotNull(SessionHostResources.ValidateIsolation(true, true, null, true));
     }
+
+    [Theory]
+    [InlineData("0:0")]
+    [InlineData("0")]
+    [InlineData("root")]
+    [InlineData("root:root")]
+    [InlineData("0:1000")]
+    public void ARootSessionHostOnTheHostKernelIsWarnedAbout(string user)
+    {
+        var warning = SessionHostResources.ValidateIsolation(false, false, null, false, user);
+
+        Assert.NotNull(warning);
+        Assert.Contains($"SESSION_HOST_USER={user}", warning);
+        Assert.Contains("kata", warning);
+        // Same under an explicit non-VM runtime; never an exception — the
+        // persistent-home setups of existing deployments run this way.
+        Assert.NotNull(SessionHostResources.ValidateIsolation(false, false, "runc", false, user));
+        // A VM runtime contains it.
+        Assert.Null(SessionHostResources.ValidateIsolation(false, false, "kata", false, user));
+        Assert.Null(SessionHostResources.ValidateIsolation(true, false, "io.containerd.kata.v2", false, user));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("1000:1000")]
+    [InlineData("1000:0")]
+    [InlineData("app")]
+    [InlineData("10")]
+    public void ANonRootSessionHostIsNotWarnedAbout(string? user)
+    {
+        Assert.Null(SessionHostResources.ValidateIsolation(false, false, null, false, user));
+    }
+
+    [Fact]
+    public void RootDoesNotLiftTheDindRefusalAndBothAreReported()
+    {
+        Assert.Throws<InvalidOperationException>(() => SessionHostResources.ValidateIsolation(true, false, null, false, "0:0"));
+
+        var warning = SessionHostResources.ValidateIsolation(true, false, null, true, "0:0");
+        Assert.Contains("SESSION_HOST_DIND", warning);
+        Assert.Contains("SESSION_HOST_USER=0:0", warning);
+    }
 }

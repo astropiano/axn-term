@@ -255,6 +255,13 @@ services:
       - SESSION_HOST_PRIVILEGED=${SESSION_HOST_PRIVILEGED:-}
       - SESSION_HOST_ALLOW_UNSAFE_RUNC=${SESSION_HOST_ALLOW_UNSAFE_RUNC:-}
       - SESSION_HOST_USER=${SESSION_HOST_USER:-}
+      # Non-DIND, non-privileged session hosts are created with
+      # no-new-privileges and a reduced capability set (empty = on).
+      # 0 restores the engine's default set + SYS_PTRACE — needed only by
+      # images that rely on setuid binaries (sudo). A 0:0 user without
+      # kata makes the gateway log an "UNSAFE session host isolation"
+      # warning at startup.
+      - SESSION_HOST_HARDENING=${SESSION_HOST_HARDENING:-}
       # Per-session-host limits (empty = gateway defaults: 4g / 4096 / 2;
       # "0" lifts a limit).
       - SESSION_HOST_MEMORY=${SESSION_HOST_MEMORY:-}

@@ -13,7 +13,7 @@ socket, a Vite dev server). Do not expose it. Production uses
 | Secrets | No defaults: every secret is `${VAR:?}`; compose refuses to start while one is unset |
 | Gateway | Image user `app` (UID 1654), `ASPNETCORE_ENVIRONMENT=Production`, read-only root fs, all caps dropped, no curl in the image |
 | Docker API | `docker-socket-proxy` (pinned by digest) in front of the socket; only containers + volumes, `DOCKER_HOST=tcp://docker-proxy:2375` |
-| Session hosts | Own `axn-term-sessions` network (egress allowed) shared only with the gateway — one network for all users unless `SESSION_HOST_NETWORK_MODE=per-user`; non-root (`PUID:PGID`) by default; stopped after 24 h without a connection |
+| Session hosts | Own `axn-term-sessions` network (egress allowed) shared only with the gateway — one network for all users unless `SESSION_HOST_NETWORK_MODE=per-user`; non-root (`PUID:PGID`) by default, `no-new-privileges`, all capabilities dropped (`SESSION_HOST_HARDENING`); stopped after 24 h without a connection |
 | Audit | Gateway audit trail as JSON lines on stdout; Keycloak login + admin events enabled in the realm template |
 | Edge | Caddy as UID `AXN_RUN_UID`, automatic HTTPS, static web build, Keycloak admin console limited to `AXN_ADMIN_CIDRS` |
 
@@ -72,7 +72,8 @@ Optional: `AXN_ADMIN_CIDRS`, `AXN_IMAGE_TAG`, `AXN_EDGE_SUBNET` +
 `AXN_GATEWAY_EDGE_IP` (change together if the subnet collides),
 `DATA_MOUNT`, `SESSION_HOST_*` limits, `SESSION_HOST_NETWORK_MODE` +
 `AXN_DOCKER_PROXY_NETWORKS` (default `shared` / `0`, see above),
-`SESSION_HOST_GATEWAY_CONTAINER`, `SESSION_HOST_IDLE_TIMEOUT_MINUTES`
+`SESSION_HOST_GATEWAY_CONTAINER`, `SESSION_HOST_HARDENING` (default `1`),
+`SESSION_HOST_IDLE_TIMEOUT_MINUTES`
 (default 1440, `0` = never stop idle session hosts), `AXN_AUDIT_ENABLED`
 (default `true`; passed to the gateway as `Audit__Enabled`) (see
 [session-hosts.md](session-hosts.md)). Secrets can come from a secrets
@@ -184,6 +185,10 @@ socket proxy allows listing and stopping containers (`ALLOW_STOP: 1`).
   rootless docker) or put session hosts under kata
   (`SESSION_HOST_RUNTIME=kata`) so that container creation is not host
   root.
+- A root session host (`SESSION_HOST_USER=0:0`, which home volumes need)
+  under the default runtime runs its entrypoint and service as root on
+  the host kernel, with a reduced capability set. The gateway logs a
+  warning for it; use kata or a rootless engine there.
 - The proxy itself runs as root in its container to open the socket; it
   has no published port, a read-only fs and sits on an internal network.
 - Session hosts have unrestricted egress, including to the host's public

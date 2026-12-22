@@ -74,27 +74,136 @@ public static class SessionHostResources
     /// kernel they run on. That is only contained by a VM runtime like kata;
     /// under runc it is the host kernel. Refuses the combination unless
     /// SESSION_HOST_ALLOW_UNSAFE_RUNC is set; returns a warning to log then.
+    ///
+    /// A root session host (<paramref name="user"/> "0:0", "root", …)
+    /// without a VM runtime is warned about, not refused: the user's shell
+    /// is still an unprivileged account and the container keeps a reduced
+    /// capability set (<see cref="Security"/>), but the entrypoint and the
+    /// session-host service that handle that user's input are root on the
+    /// host kernel — and persistent home volumes need this mode, so
+    /// existing deployments run it.
     /// </summary>
-    public static string? ValidateIsolation(bool dind, bool privileged, string? runtime, bool allowUnsafeRunc)
+    public static string? ValidateIsolation(
+        bool dind, bool privileged, string? runtime, bool allowUnsafeRunc, string? user = null)
     {
-        if (!dind && !privileged)
-        {
-            return null;
-        }
-
         if (runtime?.Contains("kata", StringComparison.OrdinalIgnoreCase) == true)
         {
             return null;
         }
 
-        var flags = string.Join(" + ", new[] { dind ? "SESSION_HOST_DIND" : null, privileged ? "SESSION_HOST_PRIVILEGED" : null }
-            .Where(f => f is not null));
-        if (!allowUnsafeRunc)
+        var warnings = new List<string>();
+        if (dind || privileged)
         {
-            throw new InvalidOperationException(
-                $"{flags} requires SESSION_HOST_RUNTIME=kata (or SESSION_HOST_ALLOW_UNSAFE_RUNC=1 to accept host-kernel exposure)");
+            var flags = string.Join(" + ", new[] { dind ? "SESSION_HOST_DIND" : null, privileged ? "SESSION_HOST_PRIVILEGED" : null }
+                .Where(f => f is not null));
+            if (!allowUnsafeRunc)
+            {
+                throw new InvalidOperationException(
+                    $"{flags} requires SESSION_HOST_RUNTIME=kata (or SESSION_HOST_ALLOW_UNSAFE_RUNC=1 to accept host-kernel exposure)");
+            }
+
+            warnings.Add($"{flags} without a VM runtime: session users get root-equivalent access to the host kernel (SESSION_HOST_ALLOW_UNSAFE_RUNC=1)");
         }
 
-        return $"{flags} without a VM runtime: session users get root-equivalent access to the host kernel (SESSION_HOST_ALLOW_UNSAFE_RUNC=1)";
+        if (IsRootUser(user))
+        {
+            warnings.Add(
+                $"SESSION_HOST_USER={user} without a VM runtime: the session host's entrypoint and service run as root on the host kernel "
+                + "(user shells do not) — use SESSION_HOST_RUNTIME=kata, a rootless engine or a non-root SESSION_HOST_USER");
+        }
+
+        return warnings.Count == 0 ? null : string.Join("; ", warnings);
+    }
+
+    /// <summary>
+    /// True when a container `user` value ("uid[:gid]" or "name[:group]")
+    /// names root: uid 0 or the name "root". Any other name counts as
+    /// non-root — the gateway cannot look into the image's passwd.
+    /// </summary>
+    public static bool IsRootUser(string? user)
+    {
+        var name = user?.Split(':')[0].Trim();
+        if (string.IsNullOrEmpty(name))
+        {
+            return false;
+        }
+
+        return name == "root" || (name.All(char.IsAsciiDigit) && name.TrimStart('0').Length == 0);
+    }
+
+    /// <summary>Env var: `0`/`false` turns the container hardening of <see cref="Security"/> off.</summary>
+    public const string HardeningSetting = "SESSION_HOST_HARDENING";
+
+    /// <summary>The engine's security option that makes setuid bits and file capabilities inert.</summary>
+    public const string NoNewPrivileges = "no-new-privileges:true";
+
+    /// <summary>
+    /// What a root-mode session host keeps when hardened — everything the
+    /// image's entrypoint and the session-host service do as root:
+    /// CHOWN (home/nix volume, data dir, control socket handed to the
+    /// session user), DAC_OVERRIDE (state dir and files inside the user's
+    /// 0700/0750 home), FOWNER (mode/time changes on those), SETUID +
+    /// SETGID (runuser/setpriv drop to the session user), KILL (ending the
+    /// user's PTY and exec process trees), SYS_PTRACE (reading the PTY
+    /// user's /proc/&lt;pid&gt;/cwd). Not kept from the engine default:
+    /// NET_RAW, NET_BIND_SERVICE, MKNOD, AUDIT_WRITE, SETFCAP, SETPCAP,
+    /// FSETID, SYS_CHROOT.
+    /// </summary>
+    public static readonly IReadOnlyList<string> RootModeCapabilities =
+        ["CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL", "SETGID", "SETUID", "SYS_PTRACE"];
+
+    /// <summary>Unset/blank, "1" or "true" → on (the default); "0" or "false" → off.</summary>
+    public static bool ParseHardening(string? value)
+    {
+        var text = value?.Trim().ToLowerInvariant();
+        return text switch
+        {
+            null or "" or "1" or "true" => true,
+            "0" or "false" => false,
+            _ => throw new InvalidOperationException($"{HardeningSetting} must be 1 or 0 (got '{value}')"),
+        };
+    }
+
+    /// <summary>Capability and security options of a session host container.</summary>
+    public sealed record SecurityOptions(
+        IList<string>? CapAdd, IList<string>? CapDrop, IList<string>? SecurityOpt, IDictionary<string, string>? Sysctls);
+
+    /// <summary>
+    /// The capability set and security options a session host is created
+    /// with.
+    /// <list type="bullet">
+    /// <item>DIND: all capabilities, unconfined seccomp, ip_forward — what
+    /// an inner dockerd needs (kata only, see <see cref="ValidateIsolation"/>).</item>
+    /// <item>Privileged, or hardening switched off: the engine's default
+    /// set plus SYS_PTRACE, as before the hardening existed.</item>
+    /// <item>Otherwise (the default): no-new-privileges and every
+    /// capability dropped; a root-mode host gets back
+    /// <see cref="RootModeCapabilities"/>, a non-root one nothing — its
+    /// processes never held effective capabilities anyway.</item>
+    /// </list>
+    /// </summary>
+    public static SecurityOptions Security(bool dind, bool privileged, bool hardening, string? user)
+    {
+        if (dind)
+        {
+            return new SecurityOptions(
+                CapAdd: new List<string> { "ALL" },
+                CapDrop: null,
+                SecurityOpt: new List<string> { "seccomp=unconfined" },
+                Sysctls: new Dictionary<string, string> { ["net.ipv4.ip_forward"] = "1" });
+        }
+
+        if (privileged || !hardening)
+        {
+            // SYS_PTRACE lets the root-owned host resolve the PTY user's
+            // /proc/<pid>/cwd — cwd/exec/fs-* all resolve through it.
+            return new SecurityOptions(new List<string> { "SYS_PTRACE" }, null, null, null);
+        }
+
+        return new SecurityOptions(
+            CapAdd: IsRootUser(user) ? RootModeCapabilities.ToList() : null,
+            CapDrop: new List<string> { "ALL" },
+            SecurityOpt: new List<string> { NoNewPrivileges },
+            Sysctls: null);
     }
 }

@@ -223,12 +223,19 @@ services:
       SESSION_HOST_PORT: "7682"
       SESSION_HOST_PREFIX: axn-term-host
       # Session hosts run as PUID:PGID (non-root) by default. DIND /
-      # PRIVILEGED / a 0:0 user need a VM runtime (kata) — see
+      # PRIVILEGED need a VM runtime (kata) and are refused without one; a
+      # 0:0 user without one starts with a warning in the gateway log — see
       # docs/session-hosts.md before changing any of these.
       PUID: ${PUID:-1000}
       PGID: ${PGID:-1000}
       SESSION_HOST_RUNTIME: ${SESSION_HOST_RUNTIME:-}
       SESSION_HOST_USER: ${SESSION_HOST_USER:-}
+      # Spawned session hosts get no-new-privileges and a reduced
+      # capability set, like the services in this file (none for a
+      # non-root host). 0 = the engine's default set, for images that rely
+      # on setuid binaries such as sudo — docs/session-hosts.md lists what
+      # the hardening breaks.
+      SESSION_HOST_HARDENING: ${SESSION_HOST_HARDENING:-1}
       SESSION_HOST_HOME_VOLUME: ${SESSION_HOST_HOME_VOLUME:-}
       SESSION_HOST_MEMORY: ${SESSION_HOST_MEMORY:-}
       SESSION_HOST_PIDS: ${SESSION_HOST_PIDS:-}

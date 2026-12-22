@@ -26,6 +26,7 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
     private readonly bool _privileged;
     private readonly bool _dind;
     private readonly string _user;
+    private readonly bool _hardening;
     private readonly string _hostname;
     private readonly string? _homeVolumePrefix;
     private readonly string? _nixVolumePrefix;
@@ -97,23 +98,30 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
         // VM and fails).
         _dind = configuration["SESSION_HOST_DIND"] == "1"
             || configuration["SESSION_HOST_DIND"]?.Equals("true", StringComparison.OrdinalIgnoreCase) == true;
-        // Both put the user on (near-)root terms with the kernel the host
-        // runs on — refused unless that kernel is a kata guest, see
-        // SessionHostResources.ValidateIsolation.
-        var isolationWarning = SessionHostResources.ValidateIsolation(
-            _dind,
-            _privileged,
-            _runtime,
-            configuration["SESSION_HOST_ALLOW_UNSAFE_RUNC"] == "1");
-        if (isolationWarning is not null)
-        {
-            _logger.LogWarning("UNSAFE session host isolation: {Warning}", isolationWarning);
-        }
         // SESSION_HOST_USER overrides the container user (default PUID:PGID).
         // Docker-in-session typically wants "0:0" so dockerd can run.
         _user = string.IsNullOrWhiteSpace(configuration["SESSION_HOST_USER"])
             ? $"{_puid}:{_pgid}"
             : configuration["SESSION_HOST_USER"]!;
+        // DIND and PRIVILEGED put the user on (near-)root terms with the
+        // kernel the host runs on — refused unless that kernel is a kata
+        // guest; a root session host on the host kernel is warned about.
+        // See SessionHostResources.ValidateIsolation.
+        var isolationWarning = SessionHostResources.ValidateIsolation(
+            _dind,
+            _privileged,
+            _runtime,
+            configuration["SESSION_HOST_ALLOW_UNSAFE_RUNC"] == "1",
+            _user);
+        if (isolationWarning is not null)
+        {
+            _logger.LogWarning("UNSAFE session host isolation: {Warning}", isolationWarning);
+        }
+        // SESSION_HOST_HARDENING=0 turns off no-new-privileges and the
+        // reduced capability set of non-DIND, non-privileged session hosts
+        // (SessionHostResources.Security) — for images that rely on setuid
+        // binaries such as sudo.
+        _hardening = SessionHostResources.ParseHardening(configuration[SessionHostResources.HardeningSetting]);
         // SESSION_HOST_HOSTNAME sets the session host's hostname — it's what
         // the shell prompt shows (user@hostname). Default keeps the familiar
         // "axn-machine" instead of a raw container id.
@@ -692,6 +700,7 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
     public CreateContainerParameters BuildCreateParameters(
         string containerName, string userId, string network, IList<string> env, IList<string> binds)
     {
+        var security = SessionHostResources.Security(_dind, _privileged, _hardening, _user);
         return new CreateContainerParameters
         {
             Image = _image,
@@ -718,15 +727,10 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
                 Memory = _memory,
                 PidsLimit = _pidsLimit,
                 NanoCPUs = _nanoCpus,
-                // SYS_PTRACE lets the root-owned host resolve the PTY user's
-                // /proc/<pid>/cwd — cwd/exec/fs-* all resolve through it.
-                CapAdd = _dind
-                    ? new List<string> { "ALL" }
-                    : new List<string> { "SYS_PTRACE" },
-                SecurityOpt = _dind ? new List<string> { "seccomp=unconfined" } : null,
-                Sysctls = _dind
-                    ? new Dictionary<string, string> { ["net.ipv4.ip_forward"] = "1" }
-                    : null,
+                CapAdd = security.CapAdd,
+                CapDrop = security.CapDrop,
+                SecurityOpt = security.SecurityOpt,
+                Sysctls = security.Sysctls,
             },
         };
     }

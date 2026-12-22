@@ -27,6 +27,10 @@ user. Env knobs (passed through `scenarios/axn-term-online/compose.yaml`
 - `SESSION_HOST_ALLOW_UNSAFE_RUNC=1` — permit `SESSION_HOST_DIND`/
   `SESSION_HOST_PRIVILEGED` without kata (the gateway refuses otherwise —
   DIND under runc is effectively host root).
+- `SESSION_HOST_HARDENING` — `1` (default): non-DIND, non-privileged
+  session hosts are created with `no-new-privileges` and a reduced
+  capability set; `0` restores the engine's default set. See
+  [Container hardening](#container-hardening).
 - `AXN_EXEC_TIMEOUT_SECONDS` — session-host `exec` timeout (default 120;
   the process tree is killed on timeout or cancel).
 - `SESSION_HOST_IDLE_TIMEOUT_MINUTES` — minutes without any connection
@@ -110,6 +114,58 @@ connections to the gateway's address on its network. The production
 template binds the gateway to its `edge` address only, which keeps its
 port unreachable from there; the dev scenario binds all interfaces, as it
 did on the shared network.
+
+## Container hardening
+
+Unless `SESSION_HOST_DIND` or `SESSION_HOST_PRIVILEGED` is on, a session
+host is created like the hardened compose services:
+
+| Session host runs as | Capabilities | Security options |
+| --- | --- | --- |
+| non-root (`PUID:PGID`, the production default) | all dropped, none added | `no-new-privileges` |
+| root (`SESSION_HOST_USER=0:0`, needed for home/nix volumes) | all dropped, then `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETUID`, `SETGID`, `KILL`, `SYS_PTRACE` | `no-new-privileges` |
+| DIND | all (`CapAdd ALL`), `seccomp=unconfined`, `ip_forward` — unchanged | — |
+| privileged, or `SESSION_HOST_HARDENING=0` | engine default + `SYS_PTRACE` — as before the setting existed | — |
+
+The root-mode set is what the image's entrypoint
+(`scenarios/axn-term-online/session-host/entrypoint.sh`) and the
+session-host service do as root: create or rename the account and hand it
+the home volume, the nix volume, the data dir and the control socket
+(`CHOWN`, `FOWNER`); write the state dir and read inside the user's
+0750 home (`DAC_OVERRIDE`); start everything of the user's through
+`runuser`/`setpriv` (`SETUID`, `SETGID`); end PTY and `exec` process trees
+(`KILL`); read the shell's `/proc/<pid>/cwd` (`SYS_PTRACE`). The user's
+shell is an unprivileged account in both modes and never holds any of
+them. Dropped from the engines' defaults: `NET_RAW`, `NET_BIND_SERVICE`,
+`MKNOD`, `AUDIT_WRITE`, `SETFCAP`, `SETPCAP`, `FSETID`, `SYS_CHROOT`.
+
+What the hardening breaks — set `SESSION_HOST_HARDENING=0` if you need it:
+
+- **Setuid/setgid binaries and file capabilities do nothing** in the
+  session (`no-new-privileges`): `sudo`, `su`, `newgrp`, `passwd`,
+  `mount`, a `ping` that relies on its setuid bit or file capability. The
+  stock image ships no `sudo` and gives the session user no password, so
+  nothing it offers depends on them; a custom `SESSION_HOST_IMAGE` that
+  hands users `sudo` stops working.
+- **`AXN_SANDBOX_MODE=user` under a non-root session host** drops to the
+  sandbox account with `sudo -n`, which is one of those binaries. Under a
+  root-mode host it uses `setpriv` and keeps working.
+- **Root-side steps of a custom image** (entrypoint, or anything else
+  running as root in the container) that need a dropped capability: raw
+  or packet sockets, `mknod`, `setcap`, `chroot`, binding ports below
+  1024 where the engine does not allow that to everyone.
+
+The setting applies when a container is created: existing session hosts
+keep what they were created with until they are recreated
+(`POST /session/recreate`, or `docker rm -f`).
+
+At startup the gateway refuses `SESSION_HOST_DIND`/`SESSION_HOST_PRIVILEGED`
+without a VM runtime (kata) unless `SESSION_HOST_ALLOW_UNSAFE_RUNC=1`, and
+logs an `UNSAFE session host isolation` warning for a root session host
+(`SESSION_HOST_USER` or `PUID` = `0`/`root`) without one: the entrypoint
+and the session-host service then handle a user's input as root on the
+host kernel. That combination is not refused — persistent home volumes
+need it — but prefer kata or a rootless engine for it.
 
 ## Idle session hosts
 
