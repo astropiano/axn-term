@@ -73,6 +73,9 @@ Optional: `AXN_ADMIN_CIDRS`, `AXN_IMAGE_TAG`, `AXN_EDGE_SUBNET` +
 `DATA_MOUNT`, `SESSION_HOST_*` limits, `SESSION_HOST_NETWORK_MODE` +
 `AXN_DOCKER_PROXY_NETWORKS` (default `shared` / `0`, see above),
 `SESSION_HOST_GATEWAY_CONTAINER`, `SESSION_HOST_HARDENING` (default `1`),
+`SESSION_HOST_ID_SOURCE` (`username` when unset; `deploy/.env.example`
+sets `sub`, the right choice for a new deployment — see
+[session-hosts.md](session-hosts.md#container-identity-and-secrets)),
 `SESSION_HOST_IDLE_TIMEOUT_MINUTES`
 (default 1440, `0` = never stop idle session hosts), `AXN_AUDIT_ENABLED`
 (default `true`; passed to the gateway as `Audit__Enabled`) (see
@@ -171,6 +174,16 @@ socket proxy allows listing and stopping containers (`ALLOW_STOP: 1`).
   session-host port. Set `SESSION_HOST_NETWORK_MODE=per-user`
   ([above](#keeping-users-apart-on-the-network)) for any deployment whose
   users do not trust each other.
+- **A reused user name inherits the old home unless ids come from `sub`.**
+  With `SESSION_HOST_ID_SOURCE=username` (the default when the variable
+  is unset) container and home volume are named after
+  `preferred_username`: delete an account, create one with the same name,
+  and the new account gets the old one's container and files. Set
+  `SESSION_HOST_ID_SOURCE=sub` on a new deployment; an existing one has to
+  copy its volumes first
+  ([session-hosts.md](session-hosts.md#moving-an-existing-deployment-to-sub)).
+  Until then, remove a deleted user's container and volumes by hand
+  (`docker rm -f axn-term-host-<name>`, `docker volume rm …-<name>`).
 - **Per-user networks widen what the socket proxy admits.** They need the
   proxy's whole `NETWORKS` section; a compromised gateway could then
   attach any container to any network on the engine (the Keycloak

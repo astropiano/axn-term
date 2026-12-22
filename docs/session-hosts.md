@@ -14,6 +14,9 @@ user. Env knobs (passed through `scenarios/axn-term-online/compose.yaml`
   install). Entrypoint writes `/etc/nix/nix.conf` (unsandboxed builds,
   flakes) and puts the nix profiles on PATH via `/etc/profile.d/nix.sh` +
   `/etc/bash.bashrc`.
+- `SESSION_HOST_ID_SOURCE` — the token claim a user's id (container,
+  volumes, data dir) is derived from: `username` (default) or `sub`. See
+  [Container identity and secrets](#container-identity-and-secrets).
 - `SESSION_HOST_NETWORK` — the network session hosts join (compose sets
   it). `SESSION_HOST_NETWORK_MODE` — `shared` (default: all of them on
   that one network) or `per-user` (one network per user, shared only with
@@ -233,7 +236,9 @@ the trail from the ordinary (plain-text) gateway log on the same stream.
 
 Common fields: `ts` (UTC), `event`, `sub` (token subject), `user` (token
 `preferred_username`), `userId` (the derived id that names container and
-volumes), `ip`, `endpoint`, `container`. Unset fields are omitted. `ip` is
+volumes — from the user name or from `sub`, see `SESSION_HOST_ID_SOURCE`;
+`sub` and `user` are the token's claims in both modes, so every line maps
+one to the other), `ip`, `endpoint`, `container`. Unset fields are omitted. `ip` is
 the connection's address after the forwarded-headers handling above: the
 real client only when the reverse proxy is listed in
 `ForwardedHeaders:KnownProxies`/`KnownNetworks`, otherwise the proxy.
@@ -311,10 +316,74 @@ as `X-Axn-Session-Secret`). The entrypoint moves it into a root-only file
 (`AXN_SESSION_HOST_SECRET_FILE`) before starting the host, so no PTY or
 exec child inherits it. A host without the env refuses to start unless
 `AXN_SESSION_HOST_INSECURE=1` (local runs only); the gateway recreates
-pre-secret containers. Containers are keyed by the token's username when it
-is already clean ASCII (`[a-z0-9_-]`), else
-`<ascii-prefix>-<8 hex of sha256(name)>` so distinct names never share a
-container or home volume; tokens without an identity claim are rejected.
+pre-secret containers.
+
+A user's **id** names their container (`<prefix>-<id>`), home and nix
+volumes (`<volume prefix>-<id>`), data dir (`<DATA_MOUNT>/<id>`), per-user
+network and capability entry (`/admin/users/<id>/capabilities`).
+`SESSION_HOST_ID_SOURCE` selects where it comes from:
+
+- **`username`** (default, so the volumes of existing deployments keep
+  matching). The token's `preferred_username` when it is already clean
+  ASCII (`[a-z0-9_-]`, a valid non-reserved Linux account name), else
+  `<ascii-prefix>-<8 hex of sha256(name)>` so distinct names never share
+  a container or home volume. A user name can be changed, and it can be
+  given to someone else: **an account that is deleted and re-created
+  under the same name — or a different person who is later given that
+  name — gets the old container and the old home volume**, with
+  everything in it.
+- **`sub`** — recommended for every new deployment. The id is
+  `u-<first 30 hex digits of sha256(sub)>` (120 bits; 32 characters that
+  are valid as container, volume and account name whatever the identity
+  provider puts into `sub`). Keycloak never changes or reassigns an
+  account's `sub`, so a renamed user keeps their home and a reused name
+  starts empty. The user name is still used for display and for the
+  account inside the container (`/home/<name>`, the prompt), mapped the
+  same way as above; a rename shows up there once the host is recreated.
+  Tokens without `sub` are rejected — there is no fallback to the name.
+  The price: ids are opaque (`docker ps` shows `axn-term-host-u-0dd5…`;
+  the audit trail's `sub`/`user`/`userId` fields give the mapping), and
+  they follow the realm — restoring Keycloak from a backup keeps them,
+  re-creating the users does not.
+
+Tokens without an identity claim are rejected in both modes.
+
+### Moving an existing deployment to `sub`
+
+The gateway does not migrate anything: after the switch every user gets a
+new id and with it an **empty** home, until their old volumes are copied
+over. Nothing is deleted — the old container and volumes stay under the
+old id. Engines cannot rename a volume, so it is a copy. Per user, in a
+maintenance window with the gateway stopped:
+
+```bash
+OLD=alice                                  # the id so far ("userId" in the audit trail)
+SUB=3f2c9a1e-8b7d-4c6e-9f00-1a2b3c4d5e6f   # Keycloak: Users → the user → ID (the audit trail's "sub")
+NEW=u-$(printf %s "$SUB" | sha256sum | cut -c1-30)
+
+docker rm -f axn-term-host-$OLD            # the container is rebuilt on the next connect
+for prefix in axn-term-home axn-term-nix; do   # your SESSION_HOST_HOME_VOLUME / _NIX_VOLUME prefixes
+  docker volume inspect $prefix-$OLD >/dev/null 2>&1 || continue
+  docker volume create --label axn-term-user=$NEW $prefix-$NEW
+  docker run --rm -v $prefix-$OLD:/from:ro -v $prefix-$NEW:/to alpine cp -a /from/. /to/
+done
+[ -d "$DATA_MOUNT/$OLD" ] && mv "$DATA_MOUNT/$OLD" "$DATA_MOUNT/$NEW"   # if DATA_MOUNT is set
+```
+
+(On SELinux hosts add `--security-opt label=disable` to the copy
+container.) Then rename the user's key from `$OLD` to `$NEW` in
+`user-capabilities.json` in the gateway's state dir if they have an entry,
+set `SESSION_HOST_ID_SOURCE=sub`, start the gateway and let the user
+connect. The home is mounted at `/home/<user name>` as before, so paths
+inside it stay valid. Once the user confirms their files are there, remove
+the old volumes (`docker volume rm axn-term-home-$OLD …`) and, with
+per-user networks, the old `axn-term-host-$OLD-net`. Accounts that never
+connected need nothing. To go back, unset the setting: the old ids and
+whatever was not removed are used again.
+
+In `username` mode a name that looks exactly like a `sub` id
+(`u-` + 30 hex digits) is hashed like other special names, so nobody can
+register the id another account will get after the switch.
 
 ## Per-user environment sources
 

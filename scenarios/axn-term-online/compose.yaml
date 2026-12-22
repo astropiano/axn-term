@@ -284,6 +284,12 @@ services:
       # SESSION_HOST_PREFIX entry would win and resolve to "", producing
       # invalid container names like "-<user>".
       - SESSION_HOST_PREFIX=${SESSION_HOST_PREFIX:-${COMPOSE_PROJECT_NAME:-axn-term}-host}
+      # What a user's container/volume id is derived from: username
+      # (default; preferred_username, the ids existing volumes have) or
+      # sub (the account's immutable id — a re-created account with the
+      # same name does not inherit the old home). See
+      # docs/session-hosts.md#container-identity-and-secrets.
+      - SESSION_HOST_ID_SOURCE=${SESSION_HOST_ID_SOURCE:-username}
       # SESSION_HOST_HOME_VOLUME names a per-user volume prefix: the gateway
       # mounts "<prefix>-<user>" at /home/<user>, so everything under $HOME
       # survives session-host recreation. Default is project-scoped so a

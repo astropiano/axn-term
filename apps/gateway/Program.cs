@@ -140,6 +140,10 @@ builder.Services.AddSingleton<AuditLog>();
 builder.Services.AddSingleton<UserLocks>();
 builder.Services.AddSingleton<SessionHostContainerService>();
 builder.Services.AddSingleton<ISessionHostContainers>(sp => sp.GetRequiredService<SessionHostContainerService>());
+// SESSION_HOST_ID_SOURCE: which token claim names a user's container and
+// volumes — `username` (default, the ids existing deployments have) or
+// `sub` (never reassigned). See UserIdentity.ResolveUser.
+var idSource = UserIdentity.ParseIdSource(builder.Configuration[UserIdentity.IdSourceSetting]);
 // Stops session hosts nobody has been connected to for
 // SESSION_HOST_IDLE_TIMEOUT_MINUTES (0 = never) — see IdleReaper.
 var idleTimeout = IdleReaper.ParseIdleTimeout(builder.Configuration[IdleReaper.TimeoutSetting]);
@@ -251,6 +255,9 @@ var app = builder.Build();
 remoteLog = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("AxnTerm.Gateway.Remote");
 remoteAudit = app.Services.GetRequiredService<AuditLog>();
 remoteHttp = app.Services.GetRequiredService<IHttpContextAccessor>();
+app.Logger.LogInformation(
+    "Session host ids come from the token's {Claim} ({Setting})",
+    idSource == UserIdSource.Sub ? "sub" : "preferred_username", UserIdentity.IdSourceSetting);
 
 // Resolve eagerly so misconfiguration (JWT validation, session-host
 // isolation policy, resource limits) fails the gateway at startup, not on
@@ -460,6 +467,7 @@ static async Task ProxySessionHostWebSocket(
     AuditLog audit,
     ILogger<Program> logger,
     CancellationToken cancellationToken,
+    UserIdSource idSource,
     string endpoint,
     string hostPath,
     string? queryString)
@@ -470,13 +478,16 @@ static async Task ProxySessionHostWebSocket(
         return;
     }
 
-    var userId = UserIdentity.Resolve(context.User);
-    if (userId is null)
+    var sessionUser = UserIdentity.ResolveUser(context.User, idSource);
+    if (sessionUser is null)
     {
         context.Response.StatusCode = StatusCodes.Status401Unauthorized;
         return;
     }
 
+    // The derived id: container, volumes, locks, connection registry and
+    // the audit `userId`. The token's own sub and user name are in `actor`.
+    var userId = sessionUser.Id;
     var actor = AuditActor.From(context);
     // Audit events of this connection share who/where; the query string
     // (token, sub-shell command) is never part of them.
@@ -496,7 +507,7 @@ static async Task ProxySessionHostWebSocket(
     string? error = null;
     try
     {
-        var agentHost = await hosts.EnsureSessionHostAsync(userId, cancellationToken);
+        var agentHost = await hosts.EnsureSessionHostAsync(sessionUser, cancellationToken);
         var containerEvent = agentHost.Outcome switch
         {
             SessionHostOutcome.Created => AuditLog.ContainerSpawned,
@@ -556,7 +567,7 @@ app.Map("/ws", [Microsoft.AspNetCore.Authorization.Authorize] (
     ILogger<Program> logger,
     CancellationToken cancellationToken) =>
     ProxySessionHostWebSocket(
-        context, hosts, registry, audit, logger, cancellationToken,
+        context, hosts, registry, audit, logger, cancellationToken, idSource,
         "/ws", "/ws", WebSocketProxy.ForwardedQuery(context.Request.Query)));
 
 // The proxy forwards raw WebSocket frames only, so clients must connect
@@ -571,7 +582,7 @@ app.Map("/ws", [Microsoft.AspNetCore.Authorization.Authorize] (
     ILogger<Program> logger,
     CancellationToken cancellationToken) =>
     ProxySessionHostWebSocket(
-        context, hosts, registry, audit, logger, cancellationToken,
+        context, hosts, registry, audit, logger, cancellationToken, idSource,
         cloudPath, "/ramphastos", WebSocketProxy.QueryWithoutToken(context.Request.Query)));
 
 // Recreate my session host: drops the container; the next /ws connect
@@ -583,7 +594,7 @@ app.MapPost("/session/recreate", [Microsoft.AspNetCore.Authorization.Authorize] 
     AuditLog audit,
     CancellationToken cancellationToken) =>
 {
-    var userId = UserIdentity.Resolve(context.User);
+    var userId = UserIdentity.ResolveUser(context.User, idSource)?.Id;
     if (userId is null)
     {
         return Results.Unauthorized();
@@ -608,7 +619,7 @@ app.Map("/tasks", [Microsoft.AspNetCore.Authorization.Authorize] (
     ILogger<Program> logger,
     CancellationToken cancellationToken) =>
     ProxySessionHostWebSocket(
-        context, hosts, registry, audit, logger, cancellationToken,
+        context, hosts, registry, audit, logger, cancellationToken, idSource,
         "/tasks", "/tasks", null));
 }
 

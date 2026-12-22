@@ -6,6 +6,10 @@ using System.Text;
 
 namespace AxnTerm.Gateway;
 
+/// <summary>What <see cref="SessionHostContainerService.PlanSessionHost"/> derives from a user.</summary>
+public sealed record SessionHostPlan(
+    IReadOnlyList<string> Volumes, IList<string> Binds, IList<string> Env, string? UserDataDir, bool NixManaged);
+
 public sealed class SessionHostContainerService : ISessionHostContainers, IDisposable
 {
     private readonly DockerClient _docker;
@@ -234,8 +238,9 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
             inspect.Name?.TrimStart('/') ?? self, _podman ? "podman" : "docker", _engineVersion);
     }
 
-    public async Task<SessionHostEndpoint> EnsureSessionHostAsync(string userId, CancellationToken cancellationToken = default)
+    public async Task<SessionHostEndpoint> EnsureSessionHostAsync(SessionUser user, CancellationToken cancellationToken = default)
     {
+        var userId = user.Id;
         // Serialize spawn per user: concurrent /ws connects (e.g. React
         // StrictMode double-mount, browser retry) must not race docker
         // create — the second caller waits and attaches to the host the
@@ -264,7 +269,7 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
         {
             outcome = existing.Removed ? SessionHostOutcome.Recreated : SessionHostOutcome.Created;
             secret = SessionHostSecret.Generate();
-            await CreateAndStartAsync(containerName, userId, network, secret, cancellationToken);
+            await CreateAndStartAsync(containerName, user, network, secret, cancellationToken);
         }
 
         // Shared network: the container name resolves there. Per-user: the
@@ -563,105 +568,24 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
         return (secret, started, false);
     }
 
-    private async Task CreateAndStartAsync(string containerName, string userId, string network, string secret, CancellationToken cancellationToken)
+    private async Task CreateAndStartAsync(
+        string containerName, SessionUser user, string network, string secret, CancellationToken cancellationToken)
     {
-        var binds = new List<string>();
-        var nixManaged = false;
-        // DATA_MOUNT is shared by all users; each container only ever sees
-        // its own <DATA_MOUNT>/<user> subdirectory. Configured paths under
-        // DATA_MOUNT (PTY_CWD, SESSION_HOST_HOME, AXN_STATE_DIR — compose
-        // defaults them there) move into that subdirectory, so no two
-        // hosts share a home, cwd or control.sock.
-        var userDataDir = UserDataDir(_dataMount, userId);
-        var ptyCwd = RebaseOntoUserDataDir(_defaultPtyCwd, _dataMount, userDataDir);
-        var home = RebaseOntoUserDataDir(_home, _dataMount, userDataDir);
-        var stateDir = RebaseOntoUserDataDir(_stateDir, _dataMount, userDataDir);
-
-        if (_homeVolumePrefix is not null)
+        var userId = user.Id;
+        var plan = PlanSessionHost(user, secret);
+        // Docker would auto-create the volumes at start; we create them
+        // explicitly so they carry the owner label for inspection/cleanup.
+        foreach (var volumeName in plan.Volumes)
         {
-            // Persistent home: a named volume per user at /home/<user>.
-            // Docker would auto-create it at start; we create it explicitly
-            // so it carries the owner label for inspection/cleanup.
-            var volumeName = $"{_homeVolumePrefix}-{userId}";
             await EnsureVolumeAsync(volumeName, userId, cancellationToken);
-            home = $"/home/{userId}";
-            // `Z` relabels the volume to this container's private SELinux
-            // category on every create. Without it a recreated host (secret
-            // rotation, POST /session/recreate) gets a new category and is
-            // denied its own $HOME on SELinux podman; non-SELinux hosts
-            // ignore the flag.
-            binds.Add($"{volumeName}:{home}:Z");
-            // With a real home the shell should land there unless DATA_MOUNT
-            // overrides the cwd.
-            ptyCwd = userDataDir ?? home;
         }
 
-        if (_nixVolumePrefix is not null)
+        if (plan.UserDataDir is not null)
         {
-            // Persistent nix store: a named volume per user at /nix. The
-            // entrypoint seeds an empty volume from the image's nix seed
-            // and hands ownership to the session user.
-            var volumeName = $"{_nixVolumePrefix}-{userId}";
-            await EnsureVolumeAsync(volumeName, userId, cancellationToken);
-            binds.Add($"{volumeName}:/nix:Z");
+            await EnsureUserDataDirAsync(userId, plan.NixManaged, cancellationToken);
         }
 
-        if (userDataDir is not null)
-        {
-            // Mount only the user's own data directory, at the same path so
-            // shell paths are familiar. It is pre-created with the session
-            // user as owner below — docker would create it root-owned, and
-            // a non-root session host (the compose default) could not write it.
-            binds.Add($"{userDataDir}:{userDataDir}");
-            ptyCwd = userDataDir;
-
-            // Per-user nix config: the user's own writable nix dir mounted at
-            // ~/.config/nix when entitled + AXN_USER_NIX_ENABLED is on.
-            if (_nixEnabled && _caps.NixManaged(userId))
-            {
-                var nixDir = Path.Combine(userDataDir, "nix");
-                binds.Add($"{nixDir}:/home/{userId}/.config/nix");
-                nixManaged = true;
-            }
-        }
-
-        if (userDataDir is not null)
-        {
-            await EnsureUserDataDirAsync(userId, nixManaged, cancellationToken);
-        }
-
-        var env = new List<string>
-        {
-            $"SESSION_HOST_PORT={_hostPort}",
-            $"USER={userId}",
-            $"LOGNAME={userId}",
-            $"KEYCLOAK_USERNAME={userId}",
-            $"PUID={_puid}",
-            $"PGID={_pgid}",
-            "TERM=xterm-256color",
-            "PTY_CMD=/bin/bash",
-            "PTY_ARGS=",
-            $"PTY_CWD={ptyCwd}",
-            $"HOME={home}",
-            $"AXN_STATE_DIR={stateDir}",
-            $"{SessionHostSecret.EnvName}={secret}",
-        };
-        if (userDataDir is not null)
-        {
-            env.Add($"AXN_USER_DATA_DIR={userDataDir}");
-        }
-
-        if (nixManaged)
-        {
-            env.Add("AXN_USER_NIX_MANAGED=1");
-        }
-
-        if (_nixFlake is not null)
-        {
-            env.Add($"AXN_NIX_FLAKE={_nixFlake}");
-        }
-
-        var createParams = BuildCreateParameters(containerName, userId, network, env, binds);
+        var createParams = BuildCreateParameters(containerName, userId, network, plan.Env, plan.Binds);
 
         _logger.LogInformation("Creating session host container {ContainerName} from image {Image}", containerName, _image);
         CreateContainerResponse response;
@@ -689,6 +613,114 @@ public sealed class SessionHostContainerService : ISessionHostContainers, IDispo
             _logger.LogError(ex, "Docker start failed for {ContainerName}: {StatusCode} {ResponseBody}", containerName, ex.StatusCode, ex.Message);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Everything of a session host that follows from who it is for: the
+    /// named volumes to create, the binds and the environment. Ids
+    /// (<see cref="SessionUser.Id"/>) name volumes and the data dir; the
+    /// account (<see cref="SessionUser.Account"/>) names the in-container
+    /// user and its home. No engine call.
+    /// </summary>
+    public SessionHostPlan PlanSessionHost(SessionUser user, string secret)
+    {
+        var userId = user.Id;
+        var account = user.Account;
+        var volumes = new List<string>();
+        var binds = new List<string>();
+        var nixManaged = false;
+        // DATA_MOUNT is shared by all users; each container only ever sees
+        // its own <DATA_MOUNT>/<user> subdirectory. Configured paths under
+        // DATA_MOUNT (PTY_CWD, SESSION_HOST_HOME, AXN_STATE_DIR — compose
+        // defaults them there) move into that subdirectory, so no two
+        // hosts share a home, cwd or control.sock.
+        var userDataDir = UserDataDir(_dataMount, userId);
+        var ptyCwd = RebaseOntoUserDataDir(_defaultPtyCwd, _dataMount, userDataDir);
+        var home = RebaseOntoUserDataDir(_home, _dataMount, userDataDir);
+        var stateDir = RebaseOntoUserDataDir(_stateDir, _dataMount, userDataDir);
+
+        if (_homeVolumePrefix is not null)
+        {
+            // Persistent home: a named volume per user id, mounted at the
+            // account's /home/<account> (the same string unless ids come
+            // from the token's sub).
+            var volumeName = $"{_homeVolumePrefix}-{userId}";
+            volumes.Add(volumeName);
+            home = $"/home/{account}";
+            // `Z` relabels the volume to this container's private SELinux
+            // category on every create. Without it a recreated host (secret
+            // rotation, POST /session/recreate) gets a new category and is
+            // denied its own $HOME on SELinux podman; non-SELinux hosts
+            // ignore the flag.
+            binds.Add($"{volumeName}:{home}:Z");
+            // With a real home the shell should land there unless DATA_MOUNT
+            // overrides the cwd.
+            ptyCwd = userDataDir ?? home;
+        }
+
+        if (_nixVolumePrefix is not null)
+        {
+            // Persistent nix store: a named volume per user at /nix. The
+            // entrypoint seeds an empty volume from the image's nix seed
+            // and hands ownership to the session user.
+            var volumeName = $"{_nixVolumePrefix}-{userId}";
+            volumes.Add(volumeName);
+            binds.Add($"{volumeName}:/nix:Z");
+        }
+
+        if (userDataDir is not null)
+        {
+            // Mount only the user's own data directory, at the same path so
+            // shell paths are familiar. It is pre-created with the session
+            // user as owner below — docker would create it root-owned, and
+            // a non-root session host (the compose default) could not write it.
+            binds.Add($"{userDataDir}:{userDataDir}");
+            ptyCwd = userDataDir;
+
+            // Per-user nix config: the user's own writable nix dir mounted at
+            // ~/.config/nix when entitled + AXN_USER_NIX_ENABLED is on.
+            if (_nixEnabled && _caps.NixManaged(userId))
+            {
+                var nixDir = Path.Combine(userDataDir, "nix");
+                binds.Add($"{nixDir}:/home/{account}/.config/nix");
+                nixManaged = true;
+            }
+        }
+
+        var env = new List<string>
+        {
+            $"SESSION_HOST_PORT={_hostPort}",
+            // The in-container account: what the entrypoint creates and
+            // the shell runs as.
+            $"USER={account}",
+            $"LOGNAME={account}",
+            $"KEYCLOAK_USERNAME={account}",
+            $"PUID={_puid}",
+            $"PGID={_pgid}",
+            "TERM=xterm-256color",
+            "PTY_CMD=/bin/bash",
+            "PTY_ARGS=",
+            $"PTY_CWD={ptyCwd}",
+            $"HOME={home}",
+            $"AXN_STATE_DIR={stateDir}",
+            $"{SessionHostSecret.EnvName}={secret}",
+        };
+        if (userDataDir is not null)
+        {
+            env.Add($"AXN_USER_DATA_DIR={userDataDir}");
+        }
+
+        if (nixManaged)
+        {
+            env.Add("AXN_USER_NIX_MANAGED=1");
+        }
+
+        if (_nixFlake is not null)
+        {
+            env.Add($"AXN_NIX_FLAKE={_nixFlake}");
+        }
+
+        return new SessionHostPlan(volumes, binds, env, userDataDir, nixManaged);
     }
 
     /// <summary>

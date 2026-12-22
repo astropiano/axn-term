@@ -222,6 +222,13 @@ services:
       SESSION_HOST_GATEWAY_CONTAINER: ${SESSION_HOST_GATEWAY_CONTAINER:-}
       SESSION_HOST_PORT: "7682"
       SESSION_HOST_PREFIX: axn-term-host
+      # What names a user's container and volumes: `username`
+      # (preferred_username — can be changed and reused; the default here
+      # so volumes of existing deployments keep matching) or `sub` (never
+      # reassigned; set it for a new deployment, as deploy/.env.example
+      # does). Switching an existing deployment needs the manual volume
+      # migration in docs/session-hosts.md.
+      SESSION_HOST_ID_SOURCE: ${SESSION_HOST_ID_SOURCE:-username}
       # Session hosts run as PUID:PGID (non-root) by default. DIND /
       # PRIVILEGED need a VM runtime (kata) and are refused without one; a
       # 0:0 user without one starts with a warning in the gateway log — see
