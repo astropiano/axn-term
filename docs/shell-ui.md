@@ -34,6 +34,18 @@ is absent — never stub a no-op).
   (Copy/Paste/Select all for the terminal under the pointer via
   `terminalAt`/`registerTerminalElement` in `terminalRegistry.ts`;
   Cut/Copy/Paste/Select all for text fields; "Reload window").
+  It is a `role="menu"` without per-caller work: the buttons and links
+  inside become `menuitem`s (a row names `menuitemcheckbox`/`menuitemradio`
+  itself), hairlines `separator`s, disabled buttons `aria-disabled` — a row
+  disabled by class only sets `aria-disabled` itself. Focus moves in on open
+  (first row when a key opened it, the menu itself after a click, so nothing
+  lights up under the mouse) and back to where it was on close. Keys:
+  Up/Down around the ends, Home/End, a typed first letter, Enter/Space,
+  Right/Left on a row with `aria-expanded`, Escape and Tab close.
+  `kind="popup"` is for content with its own roles and keys (`Dropdown`'s
+  listbox). `useContextMenuTrigger` also returns `onKeyDown`: Shift+F10 / the
+  Menu key open the same menu at the element (`isContextMenuKey`,
+  `menuPositionAt`).
 - Tooltips — the shared `TooltipHost` (`app/Tooltip.tsx`, mounted once in
   `ShellApp`): put `data-tip="..."` on an element — never the native `title`
   attribute. Disabled controls swallow pointer events, so put `data-tip` on
@@ -261,6 +273,11 @@ in `ShellTerminal.tsx`/`SubShellView.tsx`):
   window is open.
 - `Ctrl/⌘+Alt+←/→` cycles the selected session's sub-view tabs (or a
   `hostsTabs` view's hosted tabs), `↓/↑` sessions, `Shift+↓/↑` workspaces.
+- A tab strip (`TabStrip`) is a `tablist` with one tab stop, the showing
+  tab (`tabProps`): Left/Right around the ends and Home/End move focus,
+  Enter/Space switch, Delete presses the tab's `data-tab-close` button,
+  Shift+F10 / the Menu key open the tab's right-click menu. Status dots
+  carry their meaning as `role="img"` labels.
 - The Remote plugin's rail box (globe + `Local`/host entries) is a
   remote-context switcher: an entry selects which remote you're working
   on — it never spawns a session. Contract and architecture:
@@ -268,6 +285,17 @@ in `ShellTerminal.tsx`/`SubShellView.tsx`):
 
 ## Session panel
 
+- Keyboard: the list is a `tree` (workspace headers level 1 with
+  `aria-expanded`, sessions and the "New session" row level 2 in a `group`;
+  the showing session is `aria-current`, marked ones `aria-selected`) with
+  one tab stop — `useRovingList` (`app/useRovingList.ts`) keeps it in the
+  DOM, on the row with focus, else the showing session, so moving renders no
+  row. Up/Down, Home/End, Left to the workspace, Right into an open one move
+  focus only; Enter/Space select the session (focus follows to its view) or
+  toggle the workspace, with Shift/Ctrl/⌘ as on a click; F2 renames the
+  focused row; Shift+F10 / the Menu key open its menu. Controls inside a row
+  marked `rovingSub` are in the tab order only for the row that is the tab
+  stop. New rows spread `rovingItem(key)`.
 - Header filter input (`PanelSearch`, `app/sessionSearch.ts`):
   case-insensitive substring match on workspace names and on placed session
   fields' `search(ctx)` terms; matched substrings accent-highlight,

@@ -139,7 +139,7 @@ import { useRelatedFolderChecks } from './useRelatedFolderChecks';
 import { relateFolderPatch } from './relatedFolders';
 import { SessionTabStrip, tabFileLabel } from './SessionTabStrip';
 import { tabStripTabClasses } from './tabStyles';
-import { TabStrip } from './TabStrip';
+import { TabStrip, tabProps } from './TabStrip';
 import { browserTabPatch, createFileIfMissing, ideTabPatch, resolveSessionPath } from './shellCommandSupport';
 import { broadcastSet, useBroadcastSet } from './broadcastSet';
 import { installDropGuard } from './dropGuard';
@@ -2629,7 +2629,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     return focusView(viewId);
   }, []);
 
-  useEffect(() => {
+  const applyFocusAfterNav = useCallback(() => {
     if (!focusAfterNavRef.current) return;
     focusAfterNavRef.current = false;
     const session = selectedSessionRef.current;
@@ -2643,7 +2643,8 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       if (++tries < 40) setTimeout(attempt, 50);
     };
     attempt();
-  });
+  }, [focusActiveSessionView]);
+  useEffect(applyFocusAfterNav);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -2724,7 +2725,15 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   }, [selectedSessionId, clearSessionAttention]);
 
   const handleSelectSession = useCallback(
-    (id: string) => {
+    (id: string, opts?: { focus?: boolean }) => {
+      // Picked from the keyboard in the session list: focus follows to the
+      // session's view, as it does for the navigation shortcuts.
+      if (opts?.focus) {
+        focusAfterNavRef.current = true;
+        // Nothing renders when the session is already showing, so the effect
+        // above would not run — apply it once the pick has settled.
+        setTimeout(applyFocusAfterNav, 0);
+      }
       setActivePluginView(null);
       noteSessionSelected(id);
       clearSessionAttention(id);
@@ -2733,7 +2742,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         setSidebarOpen(false);
       }
     },
-    [setSelectedSessionId, clearSessionAttention]
+    [setSelectedSessionId, clearSessionAttention, applyFocusAfterNav]
   );
   selectSessionRef.current = handleSelectSession;
 
@@ -3965,6 +3974,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                 >
                   <button
                     type="button"
+                    {...tabProps(viewTab === 'view')}
                     data-tab-id="view"
                     onClick={() => updatePluginTabs(viewPlugin.id, { activeTab: 'view' })}
                     data-tip={viewPlugin.title}
@@ -3977,6 +3987,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                   {hostedTabs.map((ed) => (
                     <div
                       key={ed.id}
+                      role="presentation"
                       data-plugin-id={viewPlugin.id}
                       data-tab-id={ed.id}
                       data-motion-key={ed.id}
@@ -3995,6 +4006,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                     >
                       <button
                         type="button"
+                        {...tabProps(viewTab === ed.id)}
                         onClick={() => updatePluginTabs(viewPlugin.id, { activeTab: ed.id })}
                         data-tip={ed.path}
                         className="flex items-center gap-1.5"
@@ -4010,7 +4022,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                           {tabFileLabel(ed.path, (name, n) => t`${name} · diagram ${n}`)}
                         </span>
                         {ed.dirty && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-[var(--orange)]" />
+                          <span role="img" aria-label={t`Unsaved changes`} className="h-1.5 w-1.5 rounded-full bg-[var(--orange)]" />
                         )}
                       </button>
                       <button
@@ -4018,6 +4030,8 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                         onClick={() => closePluginTab(viewPlugin.id, ed.id)}
                         data-tip={t`Close tab`}
                         aria-label={t`Close tab`}
+                        data-tab-close
+                        tabIndex={viewTab === ed.id ? 0 : -1}
                         className="ml-1 flex h-[18px] w-[18px] items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-tertiary)] transition-colors duration-[var(--dur-1)] hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)]"
                       >
                         <X className="h-3 w-3" />

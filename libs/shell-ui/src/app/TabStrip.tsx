@@ -1,7 +1,49 @@
-import { Children, isValidElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes } from 'react';
+import { Children, isValidElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent } from 'react';
+import { isContextMenuKey, menuPositionAt } from '../useContextMenuTrigger';
 import { MotionList } from '../motion';
 import { useLingui } from '@lingui/react/macro';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+
+/**
+ * What makes a button a tab of the strip: its role, whether it is the one
+ * showing, and one tab stop for the whole strip (the showing tab's).
+ */
+export function tabProps(selected: boolean) {
+  return { role: 'tab', 'aria-selected': selected, tabIndex: selected ? 0 : -1 } as const;
+}
+
+/**
+ * Keys on a focused tab. Left/Right (wrapping) and Home/End move focus
+ * without switching — Enter/Space switch, as a click does. Delete presses
+ * the tab's close button (`data-tab-close`, inside the tab's `data-tab-id`
+ * element); Shift+F10 / the Menu key is the keyboard's right-click: the same
+ * `contextmenu` event, at the tab.
+ */
+function onTabKeyDown(e: KeyboardEvent<HTMLElement>) {
+  const tab = e.target as HTMLElement;
+  if (tab.getAttribute?.('role') !== 'tab') return;
+  const tabs = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')].filter(
+    (el) => !el.closest('[data-motion-ghost]'),
+  );
+  const at = tabs.indexOf(tab);
+  const item = tab.closest<HTMLElement>('[data-tab-id]') ?? tab;
+  if (isContextMenuKey(e)) {
+    const { x, y } = menuPositionAt(item);
+    item.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+  } else if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+  else if (e.key === 'ArrowRight') tabs[(at + 1) % tabs.length]?.focus();
+  else if (e.key === 'ArrowLeft') tabs[(at - 1 + tabs.length) % tabs.length]?.focus();
+  else if (e.key === 'Home') tabs[0]?.focus();
+  else if (e.key === 'End') tabs[tabs.length - 1]?.focus();
+  else if (e.key === 'Delete') {
+    const close = item.querySelector<HTMLElement>('[data-tab-close]');
+    if (!close) return;
+    // The tab goes away: focus waits on its neighbour.
+    (tabs[at + 1] ?? tabs[at - 1])?.focus();
+    close.click();
+  } else return;
+  e.preventDefault();
+}
 
 /**
  * The 40px strip every tab row sits in. Tabs that do not fit scroll
@@ -10,7 +52,8 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
  * region, so grabbing a scrollbar there would move the window instead.
  * Children carrying `data-tab-id === activeTab` are scrolled into view;
  * those with a `data-motion-key` slide when tabs open, close or change
- * places, except when `tabSet` changes with them.
+ * places, except when `tabSet` changes with them. The scroller is the
+ * `tablist`; tabs spread `tabProps` and get their keys from `onTabKeyDown`.
  * The bottom divider is an inset shadow: a real border shrinks the content
  * box and a full-height tab would then overflow vertically.
  */
@@ -89,6 +132,9 @@ export function TabStrip({
         arrangement={Children.toArray(children)
           .map((c) => (isValidElement(c) ? c.key : ''))
           .join(' ')}
+        role="tablist"
+        aria-label={t`Tabs`}
+        onKeyDown={onTabKeyDown}
         onScroll={measure}
         onWheel={(e) => {
           if (e.deltaX === 0 && e.deltaY !== 0) e.currentTarget.scrollLeft += e.deltaY;

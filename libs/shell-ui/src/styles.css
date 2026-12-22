@@ -180,6 +180,24 @@ button {
   outline-offset: 1px;
 }
 
+/* The row the keyboard is on in a menu: the hover fill plus the ring, drawn
+   inside the row so the menu's scroll box cannot clip it. */
+[role='menu'] [role^='menuitem']:focus-visible {
+  background: var(--fill-2);
+  outline-offset: -2px;
+}
+
+/* Rows of a keyboard list (`useRovingList`) sit edge to edge in a scroll
+   box: their ring is drawn inside the row. */
+[data-roving-item]:focus-visible {
+  outline-offset: -2px;
+}
+
+/* The menu itself holds focus until a row does; it shows no ring. */
+[role='menu']:focus-visible {
+  outline: none;
+}
+
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
