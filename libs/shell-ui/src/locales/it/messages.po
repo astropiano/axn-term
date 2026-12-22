@@ -34,7 +34,7 @@ msgid "{0} earlier comments — open in browser"
 msgstr "{0} commenti precedenti — apri nel browser"
 
 #. placeholder {0}: found.join(', ')
-#: libs/shell-ui/src/app/ShellApp.tsx:371
+#: libs/shell-ui/src/app/ShellApp.tsx:372
 msgid "{0} found — enable this plugin?"
 msgstr "{0} trovato — attivare questo plugin?"
 
@@ -1110,7 +1110,7 @@ msgstr "Disconnesso da {0}"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:585
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:585
-#: libs/shell-ui/src/app/ShellApp.tsx:375
+#: libs/shell-ui/src/app/ShellApp.tsx:376
 msgid "Dismiss"
 msgstr "Ignora"
 
@@ -1205,7 +1205,7 @@ msgstr "vuoto"
 msgid "Empty"
 msgstr "Vuoto"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:374
+#: libs/shell-ui/src/app/ShellApp.tsx:375
 msgid "Enable"
 msgstr "Attiva"
 
@@ -2420,7 +2420,7 @@ msgid "Open preview in a tab"
 msgstr "Apri l'anteprima in una scheda"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:116
-#: libs/shell-ui/src/app/ShellApp.tsx:812
+#: libs/shell-ui/src/app/ShellApp.tsx:813
 #: libs/shell-ui/src/app/ShellApp.tsx:3903
 msgid "Open Remote"
 msgstr "Apri Remote"
@@ -3514,7 +3514,7 @@ msgstr "La cartella predefinita di «{0}» non esiste:"
 msgid "The icon a session shows while a program runs in it."
 msgstr "L'icona di una sessione mentre vi è in esecuzione un programma."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:873
+#: libs/shell-ui/src/app/ShellApp.tsx:874
 msgid "the remote"
 msgstr "l'host remoto"
 
@@ -3534,7 +3534,7 @@ msgstr "l'host remoto"
 msgid "The saved server is not answering — connect again"
 msgstr "Il server salvato non risponde — riconnetti"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:849
+#: libs/shell-ui/src/app/ShellApp.tsx:850
 msgid "The server is reachable, but the remote channel failed."
 msgstr "Il server è raggiungibile, ma il canale remoto è fallito."
 

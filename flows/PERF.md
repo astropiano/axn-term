@@ -120,7 +120,8 @@ latency through xterm is not covered.
 ### `output.*` — correctness guard
 
 `output.frontend_saved_ms`: 3 MB of output plus a marker must reach the
-frontend's session output (saved to state.json, 2 s debounce). Fails the flow
+frontend's session output (saved to state.json, at most every 15 s for output
+alone). Fails the flow
 when the output pipeline drops data.
 
 ### `restore.<N>x<banner>kb_rc<ms>[_c<k>].*` — restoring many sessions

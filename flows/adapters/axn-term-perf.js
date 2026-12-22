@@ -314,13 +314,14 @@ async function output() {
     await sleep(1500);
     const t0 = now();
     await write(app, `head -c ${3 * 1048576} /dev/zero | tr '\\0' 'a' | fold -w 100; printf '%s%s\\n' FRONT END-$(echo ok)\r`);
-    // ShellApp saves the frontend's session output to state.json (2 s debounce).
+    // ShellApp saves the frontend's session output to state.json (output alone
+    // is written every OUTPUT_SAVE_INTERVAL_MS, 15 s).
     while (now() - t0 < 30000) {
       await sleep(250);
       const st = await (await app.rc("/state")).json();
       const out = st.windows?.[0]?.sessions?.find((s) => s.id === app.sid)?.output ?? "";
       if (out.includes("FRONTEND-ok")) {
-        metric("output.frontend_saved_ms", { value: now() - t0, unit: "ms", digits: 0, description: "3 MB + marker visible in the frontend's saved session output (includes 2 s save debounce)" });
+        metric("output.frontend_saved_ms", { value: now() - t0, unit: "ms", digits: 0, description: "3 MB + marker visible in the frontend's saved session output (includes the wait for the next output save, up to 15 s)" });
         return "frontend received the output";
       }
     }
