@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { msg } from '@lingui/core/macro';
 import type { MessageDescriptor } from '@lingui/core';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
@@ -17,6 +17,7 @@ import {
 import type { ShellSession, Workspace } from '../types';
 import { enterSurface, surfaceRef } from '../motion';
 import { COARSE_POINTER_QUERY } from '../useMediaQuery';
+import { Dialog } from './Dialog';
 import { Card, CardNote, ghostBtn, Section } from './pageParts';
 import { PanelSearch } from './SessionPanel';
 import {
@@ -60,15 +61,6 @@ const PAGES: { id: PageId; label: MessageDescriptor; icon: LucideIcon }[] = [
 export function SettingsModal({ open, onClose, embedded, sessions = NONE, workspaces = NONE }: SettingsModalProps) {
   const { t } = useLingui();
 
-  useEffect(() => {
-    if (!open || embedded) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose, embedded]);
-
   if (!open) return null;
   if (embedded) {
     return (
@@ -78,59 +70,20 @@ export function SettingsModal({ open, onClose, embedded, sessions = NONE, worksp
     );
   }
   return (
-    <div
-      ref={surfaceRef('dialog')}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-      onClick={onClose}
+    <Dialog
+      label={t`Settings`}
+      onClose={onClose}
+      closeOnScrim
+      // Touch: no field gets the focus, so no keyboard comes up.
+      initialFocus={window.matchMedia(COARSE_POINTER_QUERY).matches ? 'panel' : 'auto'}
+      className="@container h-[640px] max-h-[calc(100dvh-2rem)] w-[860px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[var(--radius-xl)] bg-[var(--bg)] shadow-[var(--shadow-pop)] max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:pb-[env(safe-area-inset-bottom)] max-sm:pt-[env(safe-area-inset-top)]"
     >
-      <DialogFrame label={t`Settings`}>
-        <SettingsPanel sessions={sessions} workspaces={workspaces} onClose={onClose} />
-      </DialogFrame>
-    </div>
+      <SettingsPanel sessions={sessions} workspaces={workspaces} onClose={onClose} />
+    </Dialog>
   );
 }
-
-const TABBABLE = 'button:not(:disabled), input:not(:disabled), select, textarea, a[href]';
 
 const visible = (el: Element) => el.getClientRects().length > 0;
-
-/**
- * The dialog box. Focus starts in the search field (on touch at the box, so
- * no keyboard pops up), stays inside, and goes back where it was on close.
- */
-function DialogFrame({ label, children }: { label: string; children: ReactNode }) {
-  const box = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const before = document.activeElement;
-    const search = box.current?.querySelector('input');
-    (window.matchMedia(COARSE_POINTER_QUERY).matches ? box.current : (search ?? box.current))?.focus();
-    return () => {
-      if (before instanceof HTMLElement && before.isConnected) before.focus();
-    };
-  }, []);
-
-  const wrap = (to: 'first' | 'last') => () => {
-    const stops = [...(box.current?.querySelectorAll<HTMLElement>(TABBABLE) ?? [])].filter(visible);
-    stops[to === 'first' ? 0 : stops.length - 1]?.focus();
-  };
-
-  return (
-    <div
-      ref={box}
-      role="dialog"
-      aria-modal="true"
-      aria-label={label}
-      tabIndex={-1}
-      onClick={(e) => e.stopPropagation()}
-      className="@container h-[640px] max-h-[calc(100dvh-2rem)] w-[860px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[var(--radius-xl)] bg-[var(--bg)] shadow-[var(--shadow-pop)] outline-none max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:pb-[env(safe-area-inset-bottom)] max-sm:pt-[env(safe-area-inset-top)]"
-    >
-      <span tabIndex={0} aria-hidden onFocus={wrap('last')} />
-      {children}
-      <span tabIndex={0} aria-hidden onFocus={wrap('first')} />
-    </div>
-  );
-}
 
 function SettingsPanel({
   onClose,
@@ -222,6 +175,7 @@ function SettingsPanel({
           <span className="@2xl:hidden">{closeButton}</span>
         </div>
         <div
+          data-autofocus
           className="flex shrink-0 pointer-coarse:[&_input]:h-10"
           onKeyDown={(e) => {
             // Escape clears the search first; a second one closes the dialog.
