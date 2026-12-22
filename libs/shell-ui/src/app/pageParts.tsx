@@ -7,12 +7,14 @@ import {
   primaryButtonClass,
   quietButtonClass,
   secondaryButtonClass,
-} from '../chromeStyles';
+} from './chromeStyles';
 
 /**
- * Building blocks of the Remote view: a headline, titled sections, and cards
- * of rows that all share one shape — icon tile, name over a detail line,
- * state and controls on the right, optional content below.
+ * Building blocks shared by the full pages of the app (Remote, Settings): a
+ * headline, titled sections, and cards of rows that all share one shape —
+ * icon tile, name over a detail line, state and controls on the right,
+ * optional content below. Settings rows have no icon tile and take their
+ * control from the setting: `settings/SettingRow.tsx`.
  */
 
 /** The app's buttons and fields, grown to a finger-sized target on touch. */
@@ -133,20 +135,28 @@ export function StateText({ tone, children }: { tone: Tone; children: ReactNode 
 }
 
 export function Switch({
+  id,
   checked,
   label,
+  describedBy,
   disabled,
   onChange,
 }: {
+  /** For a `<label htmlFor>` next to it — clicking that toggles too. */
+  id?: string;
   checked: boolean;
   label: string;
+  /** Id of the text that explains the switch. */
+  describedBy?: string;
   disabled?: boolean;
   onChange: () => void;
 }) {
   return (
     <button
       type="button"
+      id={id}
       role="switch"
+      aria-describedby={describedBy}
       aria-checked={checked}
       aria-label={label}
       disabled={disabled}

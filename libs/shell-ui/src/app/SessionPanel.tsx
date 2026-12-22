@@ -263,10 +263,13 @@ export function PanelSearch({
   value,
   onChange,
   placeholder,
+  label,
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
+  /** Accessible name; the placeholder goes away once something is typed. */
+  label?: string;
 }) {
   const { t } = useLingui();
   return (
@@ -280,6 +283,7 @@ export function PanelSearch({
           if (e.key === 'Escape') onChange('');
         }}
         placeholder={placeholder ?? t`Filter sessions…`}
+        aria-label={label}
         className="h-7 w-full min-w-0 rounded-[var(--radius-md)] bg-[var(--fill-1)] pl-7 pr-6 text-xs text-[var(--text-primary)] shadow-[inset_0_0_0_1px_var(--hairline)] outline-none transition-shadow duration-[var(--dur-1)] placeholder:text-[var(--text-tertiary)] focus:shadow-[inset_0_0_0_1px_var(--accent),0_0_0_3px_var(--ring)]"
       />
       {value && (

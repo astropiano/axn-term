@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Check, ChevronsUpDown } from 'lucide-react';
 import { useShellPlatform } from '../services';
 import { cssFontFamily, fontStackAvailable } from '../themes';
+import { fieldClass } from './chromeStyles';
 
 /** Names that are (very likely) Nerd Font patched families. */
 export function isNerdFontName(name: string): boolean {
@@ -51,6 +52,8 @@ export function FontPicker({
   placeholder,
   defaultLabel,
   kind,
+  id,
+  describedBy,
 }: {
   value: string;
   onCommit: (family: string) => void;
@@ -59,8 +62,13 @@ export function FontPicker({
   defaultLabel: string;
   /** `mono`: terminal/code font (monospace first, code sample). `ui`: interface font. */
   kind: 'mono' | 'ui';
+  /** Id of the field, for the `<label>` that names it. */
+  id?: string;
+  /** Id of the text that explains the setting. */
+  describedBy?: string;
 }) {
   const { t } = useLingui();
+  const listId = useId();
   const platform = useShellPlatform();
   const [text, setText] = useState(value);
   const [open, setOpen] = useState(false);
@@ -142,113 +150,125 @@ export function FontPicker({
   const sampleFallback = kind === 'mono' ? 'var(--font-mono)' : 'var(--font-ui)';
 
   return (
-    <div ref={rootRef} className="relative min-w-0 flex-1">
-      <div className="relative">
-        <input
-          type="text"
-          role="combobox"
-          aria-expanded={open}
-          aria-autocomplete="list"
-          value={text}
-          spellCheck={false}
-          onFocus={() => {
-            loadFonts();
-            setOpen(true);
-          }}
-          onChange={(e) => {
-            const v = e.currentTarget.value;
-            setText(v);
-            setOpen(true);
-            setActive(-1);
-            clearTimeout(debounceRef.current);
-            debounceRef.current = setTimeout(() => evaluate(v), 500);
-          }}
-          onBlur={(e) => {
-            clearTimeout(debounceRef.current);
-            evaluate(e.currentTarget.value);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-              e.preventDefault();
+    <div ref={rootRef} className="flex min-w-0 flex-col gap-1.5">
+      {/* The last glyphs of the terminal sample matter most (they show a Nerd
+          Font) — it gets lines of its own and wraps instead of being cut. */}
+      <div className={`flex min-w-0 flex-col gap-1.5 ${kind === 'ui' ? '@md:flex-row' : ''}`}>
+        <div className="relative min-w-0 @md:w-56 @md:shrink-0">
+          <input
+            type="text"
+            role="combobox"
+            id={id}
+            aria-describedby={describedBy}
+            aria-expanded={open}
+            aria-controls={open ? listId : undefined}
+            aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
+            aria-autocomplete="list"
+            value={text}
+            spellCheck={false}
+            onFocus={() => {
+              loadFonts();
               setOpen(true);
-              setActive((i) => {
-                const next = e.key === 'ArrowDown' ? i + 1 : i - 1;
-                return Math.max(0, Math.min(rowCount - 1, next));
-              });
-            } else if (e.key === 'Enter') {
-              if (open && active >= 0) {
-                e.preventDefault();
-                pick(active === 0 ? '' : options[active - 1]);
-              } else {
-                clearTimeout(debounceRef.current);
-                evaluate(e.currentTarget.value);
-                setOpen(false);
-              }
-            } else if (e.key === 'Escape' && open) {
-              // Only close the list — the settings dialog stays open.
-              e.stopPropagation();
-              setOpen(false);
+            }}
+            onChange={(e) => {
+              const v = e.currentTarget.value;
+              setText(v);
+              setOpen(true);
               setActive(-1);
-            }
-          }}
-          placeholder={placeholder}
-          className={`w-full rounded border bg-[var(--bg)] py-1 pl-2 pr-7 text-[13px] text-[var(--text-primary)] outline-none focus:border-[var(--accent)] ${
-            missing ? 'border-[var(--orange)]' : 'border-[var(--border)]'
-          }`}
-        />
-        <ChevronsUpDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-tertiary)]" />
-      </div>
-
-      {open && (
-        <div
-          ref={listRef}
-          role="listbox"
-          // Keep focus in the input while a row is pressed.
-          onMouseDown={(e) => e.preventDefault()}
-          className="absolute inset-x-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-[var(--radius-lg)] bg-[var(--elevated)] p-1 shadow-[var(--shadow-pop)]"
-        >
-          <FontRow
-            row={0}
-            label={defaultLabel}
-            selected={!value}
-            active={active === 0}
-            onPick={() => pick('')}
-            onHover={() => setActive(0)}
+              clearTimeout(debounceRef.current);
+              debounceRef.current = setTimeout(() => evaluate(v), 500);
+            }}
+            onBlur={(e) => {
+              clearTimeout(debounceRef.current);
+              evaluate(e.currentTarget.value);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                setOpen(true);
+                setActive((i) => {
+                  const next = e.key === 'ArrowDown' ? i + 1 : i - 1;
+                  return Math.max(0, Math.min(rowCount - 1, next));
+                });
+              } else if (e.key === 'Enter') {
+                if (open && active >= 0) {
+                  e.preventDefault();
+                  pick(active === 0 ? '' : options[active - 1]);
+                } else {
+                  clearTimeout(debounceRef.current);
+                  evaluate(e.currentTarget.value);
+                  setOpen(false);
+                }
+              } else if (e.key === 'Escape' && open) {
+                // Only close the list — the settings dialog stays open.
+                e.stopPropagation();
+                setOpen(false);
+                setActive(-1);
+              }
+            }}
+            placeholder={placeholder}
+            className={`${fieldClass} w-full pr-7 pointer-coarse:h-10 ${
+              missing ? 'shadow-[inset_0_0_0_1px_var(--orange)]' : ''
+            }`}
           />
-          {options.map((name, i) => (
-            <FontRow
-              key={name}
-              row={i + 1}
-              label={name}
-              fontFamily={`"${name}", ${sampleFallback}`}
-              nerd={isNerdFontName(name)}
-              selected={name === value}
-              active={active === i + 1}
-              onPick={() => pick(name)}
-              onHover={() => setActive(i + 1)}
-            />
-          ))}
-          {query && options.length === 0 && (
-            <div className="px-2 py-1.5 text-xs text-[var(--text-tertiary)]">
-              <Trans>No matching font</Trans>
+          <ChevronsUpDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-tertiary)]" />
+          {open && (
+            <div
+              ref={listRef}
+              id={listId}
+              role="listbox"
+              // Keep focus in the input while a row is pressed.
+              onMouseDown={(e) => e.preventDefault()}
+              className="absolute inset-x-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-[var(--radius-lg)] bg-[var(--elevated)] p-1 shadow-[var(--shadow-pop)]"
+            >
+              <FontRow
+                id={`${listId}-0`}
+                row={0}
+                label={defaultLabel}
+                selected={!value}
+                active={active === 0}
+                onPick={() => pick('')}
+                onHover={() => setActive(0)}
+              />
+              {options.map((name, i) => (
+                <FontRow
+                  key={name}
+                  id={`${listId}-${i + 1}`}
+                  row={i + 1}
+                  label={name}
+                  fontFamily={`"${name}", ${sampleFallback}`}
+                  nerd={isNerdFontName(name)}
+                  selected={name === value}
+                  active={active === i + 1}
+                  onPick={() => pick(name)}
+                  onHover={() => setActive(i + 1)}
+                />
+              ))}
+              {query && options.length === 0 && (
+                <div className="px-2 py-1.5 text-xs text-[var(--text-tertiary)]">
+                  <Trans>No matching font</Trans>
+                </div>
+              )}
             </div>
           )}
         </div>
-      )}
 
-      <div
-        aria-hidden
-        className="mt-1.5 truncate rounded-[var(--radius-sm)] bg-[var(--bg)] px-2 py-1 text-[13px] leading-5 text-[var(--text-secondary)] shadow-[inset_0_0_0_1px_var(--hairline)]"
-        style={{
-          fontFamily: previewFamily ? `${cssFontFamily(previewFamily)}, ${sampleFallback}` : sampleFallback,
-          fontVariantLigatures: 'normal',
-        }}
-        data-tip={t`Preview`}
-      >
-        {SAMPLE[kind]}
+        <div
+          aria-hidden
+          className={`min-w-0 flex-1 rounded-[var(--radius-md)] bg-[var(--fill-1)] px-2 py-1 text-[13px] leading-5 text-[var(--text-secondary)] ${
+            kind === 'ui' ? 'truncate' : 'whitespace-pre-wrap break-words'
+          }`}
+          style={{
+            fontFamily: previewFamily ? `${cssFontFamily(previewFamily)}, ${sampleFallback}` : sampleFallback,
+            fontVariantLigatures: 'normal',
+          }}
+          data-tip={t`Preview`}
+        >
+          {SAMPLE[kind]}
+        </div>
       </div>
       {missing && (
-        <p className="mt-0.5 text-[11px] text-[var(--orange)]">
+        <p role="status" className="text-xs text-[var(--orange)]">
           <Trans>Font not installed — keeping the previous font.</Trans>
         </p>
       )}
@@ -257,6 +277,7 @@ export function FontPicker({
 }
 
 function FontRow({
+  id,
   row,
   label,
   fontFamily,
@@ -266,6 +287,7 @@ function FontRow({
   onPick,
   onHover,
 }: {
+  id: string;
   row: number;
   label: string;
   fontFamily?: string;
@@ -277,12 +299,13 @@ function FontRow({
 }) {
   return (
     <div
+      id={id}
       role="option"
       aria-selected={selected}
       data-row={row}
       onClick={onPick}
       onMouseMove={onHover}
-      className={`flex h-7 cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-2 text-[13px] text-[var(--text-primary)] ${
+      className={`flex h-7 cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-2 text-[13px] pointer-coarse:h-10 text-[var(--text-primary)] ${
         active ? 'bg-[var(--fill-accent)]' : ''
       }`}
     >

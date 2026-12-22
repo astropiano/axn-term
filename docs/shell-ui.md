@@ -168,6 +168,24 @@ files need no changes; a theme may pin one through the optional `ui` keys
   `apps/desktop/src/app/titlebar.ts`) enables `--titlebar-h`/
   `--titlebar-overhang`.
 
+## Settings
+
+`app/SettingsModal.tsx` is the shell: pages in a side bar, one search over
+all of them, one column at a time where the panel is narrow (container
+query, so the dialog, the preferences window and a phone share it). It loads
+lazily (`lazyViews.tsx`).
+
+- App settings are data: `app/settings/useSettingsPages.tsx` returns pages →
+  groups → `Setting`s (title, detail, keywords, control). Add a setting
+  there and it renders as a row and is found by search — by its translated
+  title and detail, plus `keywords` for other words. Leave out what the
+  platform cannot do.
+- Controls (`SwitchControl`, `SelectControl`, `NumberControl`, …) live in
+  `app/settings/SettingRow.tsx` and take their id, name and description from
+  the row.
+- Sections, cards and switches come from `app/pageParts.tsx`, shared with
+  the Remote view.
+
 ## Rail, views, and shortcuts
 
 The rail holds tools only: one item per plugin view — or per entry for a

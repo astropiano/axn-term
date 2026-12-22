@@ -1,4 +1,6 @@
-/* Storybook only: the web viewer's stories (apps/web) use utilities the
-   desktop stylesheet never scans — generate them too. */
-@import "tailwindcss";
+/* Storybook only: the app's stylesheet plus the utilities the web viewer's
+   stories (apps/web) use, which the app never scans. One Tailwind build — a
+   second one would repeat the base utilities after the first one's variants
+   and override every `sm:`/`@md:` class. */
+@import "../src/styles.css";
 @source "../../web/src/**/*.{ts,tsx}";

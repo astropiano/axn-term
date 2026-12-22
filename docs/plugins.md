@@ -263,6 +263,9 @@ the panel filter matches — only placed fields are searched. Built-in ids:
   `.mjs` plugins declare fields too. Built-ins may use `renderSettings` for
   a custom view. Changes persist via `updatePluginSection` (shallow section
   merge; camelCase → kebab on write).
+- Settings → Plugins lists every plugin with its switch; a plugin's own page
+  (`app/settings/PluginSettings.tsx`) holds its fields. The search in
+  Settings finds a plugin by title, id or the text of its fields.
 - `git-status`, `glab-mr`, `gh-pr` declare `show-in-panel` (selected-card
   block) and `show-in-title` (title badge + tooltip); legacy
   `show-in-header` still reads.

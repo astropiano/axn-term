@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { RotateCcw } from 'lucide-react';
 import type { PluginSettingsViewContext } from './plugin';
+import { fieldClass } from '../chromeStyles';
+import { ghostBtn } from '../pageParts';
 import { TagColorInput } from './TagColorInput';
 import {
   TAGGING,
@@ -35,38 +37,41 @@ export function TagColorSettings({ settings, update, sessions, workspaces }: Plu
   const typed = normalizeTag(name);
 
   return (
-    <div className="mt-3 flex flex-col gap-1.5">
-      <div className="text-[12px] font-medium text-[var(--text-primary)]">
+    <div className="flex flex-col gap-2">
+      <div className="text-[13px] font-semibold leading-[18px] text-[var(--text-primary)]">
         <Trans>Tag colours</Trans>
       </div>
-      <p className="text-[11px] text-[var(--text-secondary)]">
+      <p className="text-xs leading-[17px] text-[var(--text-secondary)]">
         <Trans>
           Tags in use in this window — create one by choosing Tag… on a session or workspace. A tag without a set
           colour gets one derived from its name.
         </Trans>
       </p>
       {tags.length === 0 && (
-        <p className="text-[11px] text-[var(--text-secondary)]">
+        <p className="text-xs leading-[17px] text-[var(--text-secondary)]">
           <Trans>No tags yet — right-click a session or workspace and choose Tag….</Trans>
         </p>
       )}
       {tags.map((tag) => {
         const custom = colors[tag.trim().toLowerCase()] !== undefined;
         return (
-          <div key={tag} className="flex items-center gap-2">
-            <TagColorInput
-              value={tagColor(tag, colors)}
-              label={t`Colour of ${tag}`}
-              onChange={(hex) => update({ colors: setTagColor(colors, tag, hex) })}
-            />
-            <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--text-primary)]">{tag}</span>
+          <div key={tag} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="order-1 min-w-24 flex-1 truncate text-[13px] text-[var(--text-primary)]">{tag}</span>
+            {/* Narrow: name and reset share the first line, colours the next. */}
+            <div className="order-3 @md:order-2">
+              <TagColorInput
+                value={tagColor(tag, colors)}
+                label={t`Colour of ${tag}`}
+                onChange={(hex) => update({ colors: setTagColor(colors, tag, hex) })}
+              />
+            </div>
             {custom && (
               <button
                 type="button"
                 aria-label={t`Reset colour of ${tag}`}
                 data-tip={t`Reset to derived colour (${tagColor(tag)})`}
                 onClick={() => update({ colors: clearTagColor(colors, tag) })}
-                className="rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--fill-1)] hover:text-[var(--text-primary)]"
+                className={`${ghostBtn} order-2 @md:order-3`}
               >
                 <RotateCcw className="h-3.5 w-3.5" />
               </button>
@@ -74,12 +79,13 @@ export function TagColorSettings({ settings, update, sessions, workspaces }: Plu
           </div>
         );
       })}
-      <div className="mt-1 flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <input
           value={name}
           placeholder={t`Tag name`}
+          aria-label={t`Tag name`}
           onChange={(e) => setName(e.currentTarget.value)}
-          className="min-w-0 flex-1 rounded border border-[var(--border)] bg-transparent px-2 py-1 text-[12px] text-[var(--text-primary)]"
+          className={`${fieldClass} min-w-32 flex-1 pointer-coarse:h-10`}
         />
         {typed && (
           <TagColorInput
