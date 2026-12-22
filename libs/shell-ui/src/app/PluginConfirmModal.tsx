@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useCallback, useRef } from 'react';
 import { Trans } from '@lingui/react/macro';
 import type { PluginConfirmRequest } from './session-plugins/plugin';
 import { surfaceRef } from '../motion';
+import { useConfirmKeys } from './useConfirmKeys';
 
 /**
  * The dialog behind `PluginApi.confirm`: the plugin's title and message, a
@@ -15,18 +16,14 @@ export function PluginConfirmModal({
   request: PluginConfirmRequest;
   onResolve: (confirmed: boolean) => void;
 }) {
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onResolve(false);
-      if (e.key === 'Enter') onResolve(true);
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onResolve]);
+  const panel = useRef<HTMLDivElement>(null);
+  const cancel = useCallback(() => onResolve(false), [onResolve]);
+  const confirm = useCallback(() => onResolve(true), [onResolve]);
+  useConfirmKeys(panel, cancel, confirm);
 
   return (
     <div ref={surfaceRef('dialog')} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" data-testid="plugin-confirm">
-      <div className="w-96 max-w-[90vw] rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]">
+      <div ref={panel} className="w-96 max-w-[90vw] rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]">
         <h2 className="mb-3 text-sm font-semibold text-[var(--text-primary)]">{request.title}</h2>
         <p className="mb-4 whitespace-pre-wrap break-words text-[13px] text-[var(--text-secondary)]">{request.message}</p>
         <div className="flex justify-end gap-2">

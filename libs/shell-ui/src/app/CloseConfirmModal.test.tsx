@@ -62,6 +62,31 @@ describe('CloseConfirmModal auto-close countdown', () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
+  it('Enter on the focused Cancel button does not confirm', () => {
+    // Regression: the document-level Enter handler confirmed whatever was
+    // focused, so tabbing to Cancel and pressing Enter closed the window.
+    const { onConfirm } = renderModal();
+    const [cancel, confirm] = [...container.querySelectorAll('button')];
+    expect(cancel.textContent).toBe('Cancel');
+    const enter = () => new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    act(() => void cancel.dispatchEvent(enter()));
+    // On the confirm button its own click confirms — the handler must not
+    // add a second confirm on top.
+    act(() => void confirm.dispatchEvent(enter()));
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('Enter with the focus behind the dialog confirms without activating what is focused', () => {
+    const { onConfirm } = renderModal();
+    const behind = document.createElement('button');
+    document.body.appendChild(behind);
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    act(() => void behind.dispatchEvent(enter));
+    behind.remove();
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(enter.defaultPrevented).toBe(true);
+  });
+
   it('cancels on Escape and never auto-confirms once unmounted', () => {
     const { onConfirm, onCancel } = renderModal();
     act(() => {

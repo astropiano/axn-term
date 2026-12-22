@@ -316,9 +316,10 @@ export const tauriBackend = new TauriBackend();
 
 export const tauriServices: ShellServices = {
   copyText: (text) =>
-    invoke<void>('clipboard_write_text', { text }).catch((e: unknown) =>
-      console.warn('[clipboard] write failed:', e),
-    ),
+    invoke<void>('clipboard_write_text', { text }).catch((e: unknown) => {
+      console.warn('[clipboard] write failed:', e);
+      throw e;
+    }),
   copyImage: (image) =>
     // Raw IPC body (no JSON/base64 copy of the pixels); size in headers.
     invoke<void>(

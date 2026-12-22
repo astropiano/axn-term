@@ -66,7 +66,7 @@ msgstr "{0} verloren"
 
 #. placeholder {0}: running.length
 #. placeholder {1}: running.length === 1 ? 'process' : 'processes'
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:60
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:55
 msgid "{0} running {1} will be terminated"
 msgstr "{0} actieve {1} worden beëindigd"
 
@@ -160,7 +160,7 @@ msgid "{n} pull requests"
 msgstr "{n} pull requests"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:145
-#: libs/shell-ui/src/app/ShellApp.tsx:4015
+#: libs/shell-ui/src/app/ShellApp.tsx:4009
 msgid "{name} · diagram {n}"
 msgstr "{name} · diagram {n}"
 
@@ -180,7 +180,7 @@ msgstr "{procs} processen"
 msgid "{remoteHostName} is still connecting — actions are available once it is up."
 msgstr "{remoteHostName} maakt nog verbinding — acties zijn beschikbaar zodra de verbinding staat."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3890
+#: libs/shell-ui/src/app/ShellApp.tsx:3884
 msgid "{remoteStatusHost} needs sign-in"
 msgstr "{remoteStatusHost} vereist aanmelding"
 
@@ -543,11 +543,11 @@ msgstr "Ingebouwd lettertype"
 msgid "by {0}"
 msgstr "door {0}"
 
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:78
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:73
 #: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:117
 #: libs/shell-ui/src/app/FilePickerModal.tsx:233
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:53
-#: libs/shell-ui/src/app/PluginConfirmModal.tsx:38
+#: libs/shell-ui/src/app/PluginConfirmModal.tsx:35
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:368
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:369
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:212
@@ -572,7 +572,7 @@ msgstr "{host} is onbereikbaar"
 msgid "Cannot reach {remoteHostName} — the session returns when it reconnects."
 msgstr "{remoteHostName} is onbereikbaar — de sessie keert terug zodra de verbinding hersteld is."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3891
+#: libs/shell-ui/src/app/ShellApp.tsx:3885
 msgid "Cannot reach {remoteStatusHost} — retrying"
 msgstr "{remoteStatusHost} is onbereikbaar — opnieuw proberen"
 
@@ -743,9 +743,9 @@ msgstr "Sessie sluiten"
 msgid "Close session?"
 msgstr "Sessie sluiten?"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3856
-#: libs/shell-ui/src/app/ShellApp.tsx:4024
-#: libs/shell-ui/src/app/ShellApp.tsx:4025
+#: libs/shell-ui/src/app/ShellApp.tsx:3850
+#: libs/shell-ui/src/app/ShellApp.tsx:4018
+#: libs/shell-ui/src/app/ShellApp.tsx:4019
 msgid "Close tab"
 msgstr "Tabblad sluiten"
 
@@ -852,7 +852,7 @@ msgstr "Verbinden met {busyName}…"
 msgid "Connecting to {host}…"
 msgstr "Verbinden met {host}…"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3888
+#: libs/shell-ui/src/app/ShellApp.tsx:3882
 msgid "Connecting to {remoteStatusHost}…"
 msgstr "Verbinden met {remoteStatusHost}…"
 
@@ -888,12 +888,12 @@ msgstr "Verbinding met deze host is verbroken"
 msgid "Container"
 msgstr "Container"
 
-#: libs/shell-ui/src/app/PluginConfirmModal.tsx:46
+#: libs/shell-ui/src/app/PluginConfirmModal.tsx:43
 msgid "Continue"
 msgstr "Doorgaan"
 
-#: libs/shell-ui/src/app/pageParts.tsx:221
-#: libs/shell-ui/src/app/pageParts.tsx:226
+#: libs/shell-ui/src/app/pageParts.tsx:229
+#: libs/shell-ui/src/app/pageParts.tsx:234
 msgid "Copied"
 msgstr "Gekopieerd"
 
@@ -1040,13 +1040,13 @@ msgstr "{0} verwijderen"
 msgid "Delete {name}"
 msgstr "{name} verwijderen"
 
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:85
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:80
 #: libs/shell-ui/src/app/SessionPanel.tsx:730
 msgid "Delete workspace"
 msgstr "Workspace verwijderen"
 
 #. placeholder {0}: workspace.name
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:46
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:41
 msgid "Delete workspace “{0}”?"
 msgstr "Workspace “{0}” verwijderen?"
 
@@ -1541,7 +1541,7 @@ msgstr "Merge requests zonder activiteit gedurende {staleDays} dagen verbergen"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "Pull requests zonder activiteit gedurende {staleDays} dagen verbergen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3267
+#: libs/shell-ui/src/app/ShellApp.tsx:3261
 msgid "Hide sessions"
 msgstr "Sessies verbergen"
 
@@ -2155,15 +2155,15 @@ msgstr "Geen server verbonden — stel er hieronder een in bij Hosts"
 msgid "No session open"
 msgstr "Geen sessie open"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3878
+#: libs/shell-ui/src/app/ShellApp.tsx:3872
 msgid "No session selected"
 msgstr "Geen sessie geselecteerd"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3878
+#: libs/shell-ui/src/app/ShellApp.tsx:3872
 msgid "No sessions"
 msgstr "Geen sessies"
 
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:50
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:45
 msgid "No sessions inside."
 msgstr "Geen sessies aanwezig."
 
@@ -2356,7 +2356,7 @@ msgstr "Openen"
 msgid "Open {title}"
 msgstr "{title} openen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3879
+#: libs/shell-ui/src/app/ShellApp.tsx:3873
 msgid "Open a new session with + in the session list, or pick one."
 msgstr "Open een nieuwe sessie met + in de sessielijst, of kies er een."
 
@@ -2421,7 +2421,7 @@ msgstr "Voorbeeld in een tabblad openen"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:118
 #: libs/shell-ui/src/app/ShellApp.tsx:814
-#: libs/shell-ui/src/app/ShellApp.tsx:3907
+#: libs/shell-ui/src/app/ShellApp.tsx:3901
 msgid "Open Remote"
 msgstr "Remote openen"
 
@@ -2552,7 +2552,7 @@ msgid "pid"
 msgstr "pid"
 
 #. placeholder {0}: ed.plugin
-#: libs/shell-ui/src/app/ShellApp.tsx:3386
+#: libs/shell-ui/src/app/ShellApp.tsx:3380
 msgid "Plugin '{0}' does not render this tab"
 msgstr "Plugin '{0}' rendert deze tab niet"
 
@@ -2911,7 +2911,7 @@ msgid "Retry"
 msgstr "Opnieuw proberen"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:109
-#: libs/shell-ui/src/app/ShellApp.tsx:3898
+#: libs/shell-ui/src/app/ShellApp.tsx:3892
 msgid "Retry now"
 msgstr "Nu opnieuw proberen"
 
@@ -3186,7 +3186,7 @@ msgstr "Stel de Jira-URL, het account-e-mailadres, de projectsleutels en een API
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1156
 #: libs/shell-ui/src/app/SettingsModal.tsx:86
 #: libs/shell-ui/src/app/SettingsModal.tsx:220
-#: libs/shell-ui/src/app/ShellApp.tsx:3576
+#: libs/shell-ui/src/app/ShellApp.tsx:3570
 msgid "Settings"
 msgstr "Instellingen"
 
@@ -3265,7 +3265,7 @@ msgstr "Alleen sessies tonen die op jou wachten"
 msgid "Show scenarios from linked worktrees"
 msgstr "Scenario's uit gekoppelde worktrees tonen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3267
+#: libs/shell-ui/src/app/ShellApp.tsx:3261
 msgid "Show sessions"
 msgstr "Sessies tonen"
 
@@ -3564,7 +3564,7 @@ msgstr "Dit bord heeft geen backlog buiten zijn kolommen."
 
 #. placeholder {0}: sessions.length
 #. placeholder {1}: sessions.length === 1 ? 'session' : 'sessions'
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:52
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:47
 msgid "This closes {0} {1} inside it."
 msgstr "Sluit de {0} {1} erin."
 

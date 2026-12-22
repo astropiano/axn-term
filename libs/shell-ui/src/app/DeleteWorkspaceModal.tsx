@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useRef } from 'react';
 import { Trans } from '@lingui/react/macro';
 import type { ShellSession, Workspace } from '../types';
 import { surfaceRef } from '../motion';
+import { useConfirmKeys } from './useConfirmKeys';
 
 const MAX_LISTED_PROCESSES = 5;
 
@@ -23,14 +24,8 @@ export function DeleteWorkspaceModal({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
-      if (e.key === 'Enter') onConfirm();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onCancel, onConfirm]);
+  const panel = useRef<HTMLDivElement>(null);
+  useConfirmKeys(panel, onCancel, onConfirm);
 
   const running = sessions.filter((s) => s.status === 'running' || !!s.process);
   const processNames = [
@@ -41,7 +36,7 @@ export function DeleteWorkspaceModal({
 
   return (
     <div ref={surfaceRef('dialog')} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="w-80 max-w-[90vw] rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]">
+      <div ref={panel} className="w-80 max-w-[90vw] rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]">
         <h2 className="mb-3 text-sm font-semibold text-[var(--text-primary)]">
           <Trans>Delete workspace “{workspace.name}”?</Trans>
         </h2>

@@ -1,5 +1,5 @@
 import { RamphastosAuthority, RamphastosStream } from 'ramphastos-client';
-import type { RemoteConsole, RemoteConsoleSnapshot, SessionBackend, Unsubscribe } from './types';
+import type { PathStat, RemoteConsole, RemoteConsoleSnapshot, SessionBackend, Unsubscribe } from './types';
 import { scopeSessionId } from './remoteScope.ts';
 
 /** One published terminal in the authority's replicated model. */
@@ -989,7 +989,14 @@ export class RemoteAuthority {
         const entry = this.ptys.get(id);
         if (!entry) return noSuchPty(id);
         const cwd = (await backend.getCwd?.(id)) ?? entry.cwd ?? '/';
-        const stat = backend.statPath ? await backend.statPath(id, cwd, String(a[1])) : null;
+        // "not found" is the one error a client reads as "does not exist" —
+        // a stat that could not be answered must not be reported as that.
+        let stat: PathStat | null;
+        try {
+          stat = backend.statPath ? await backend.statPath(id, cwd, String(a[1])) : null;
+        } catch (e) {
+          return { ok: false, error: `stat failed: ${String(e)}` };
+        }
         return stat
           ? { ok: true, resolved: stat.path, isFile: stat.isFile, isDir: stat.isDir }
           : { ok: false, error: 'not found' };

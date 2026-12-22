@@ -107,7 +107,7 @@ interface PinnedTransportPlugin {
   addListener(
     event: 'ws-event',
     cb: (e: { id: string; type: string; data?: string; code?: number; reason?: string; message?: string }) => void,
-  ): Promise<{ remove(): void }>;
+  ): Promise<{ remove(): Promise<void> }>;
 }
 const PinnedTransport = registerPlugin<PinnedTransportPlugin>('PinnedTransport');
 
@@ -168,7 +168,7 @@ export async function registerStoredPins(): Promise<void> {
  * is advisory — callers race a deadline around native calls anyway.
  */
 export const pinnedFetch: typeof fetch = async (input, init) => {
-  const url = typeof input === 'string' ? input : input.url;
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   const u = new URL(url, location.href);
   if (!isNative || u.protocol !== 'https:' || !registeredPins.has(u.hostname.toLowerCase()))
     return fetch(input, init);
@@ -218,7 +218,7 @@ export class PinnedSocket {
   onclose: ((event: { code: number; reason: string }) => void) | null = null;
 
   private readonly id = `sock-${++socketSeq}`;
-  private listener?: { remove(): void };
+  private listener?: { remove(): Promise<void> };
   private closed = false;
 
   constructor(url: string, protocols?: string | string[], ready?: Promise<unknown>) {
@@ -270,7 +270,7 @@ export class PinnedSocket {
     this.closed = true;
     this.readyState = 3;
     void PinnedTransport.close({ id: this.id, code, reason }).catch(() => {});
-    void this.listener?.remove().catch?.(() => {});
+    void this.listener?.remove().catch(() => {});
   }
 }
 

@@ -7,7 +7,11 @@ import type { ShellServices } from './types';
  * seams (same split as tauriServices/tauriBackend on desktop).
  */
 export const browserServices: ShellServices = {
-  copyText: (text) => navigator.clipboard?.writeText(text),
+  // No `navigator.clipboard` outside a secure context (plain http).
+  copyText: (text) =>
+    navigator.clipboard
+      ? navigator.clipboard.writeText(text)
+      : Promise.reject(new Error('clipboard unavailable')),
   // Browsers only accept image/png in ClipboardItem — re-encode the RGBA
   // pixels on a canvas. Absent entirely where clipboard.write is missing.
   ...(typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write

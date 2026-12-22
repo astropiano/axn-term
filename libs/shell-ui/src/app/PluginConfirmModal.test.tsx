@@ -49,3 +49,14 @@ it('Enter confirms and Escape cancels', () => {
   act(() => void document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
   expect(onResolve).toHaveBeenLastCalledWith(false);
 });
+
+it('Enter on a focused button is left to that button', () => {
+  // Regression: Enter on the focused Cancel button resolved true.
+  const onResolve = vi.fn();
+  mount(onResolve);
+  const [cancel, confirm] = [...host!.querySelectorAll('button')];
+  const enter = () => new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+  act(() => void cancel.dispatchEvent(enter()));
+  act(() => void confirm.dispatchEvent(enter()));
+  expect(onResolve).not.toHaveBeenCalled();
+});
