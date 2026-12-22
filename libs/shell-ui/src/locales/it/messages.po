@@ -5,7 +5,7 @@ msgstr ""
 #. placeholder {0}: running.length
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:58
 msgid "{0, plural, one {# running process will be terminated} other {# running processes will be terminated}}"
-msgstr ""
+msgstr "{0, plural, one {# processo in esecuzione verrà terminato} other {# processi in esecuzione verranno terminati}}"
 
 #. placeholder {0}: hiddenRunning.length
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:845
@@ -20,7 +20,7 @@ msgstr "{0, plural, one {# elemento di lavoro} other {# elementi di lavoro}}"
 #. placeholder {0}: sessions.length
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:49
 msgid "{0, plural, one {This closes # session inside it.} other {This closes # sessions inside it.}}"
-msgstr ""
+msgstr "{0, plural, one {Verrà chiusa # sessione al suo interno.} other {Verranno chiuse # sessioni al suo interno.}}"
 
 #. placeholder {0}: server.name
 #. placeholder {1}: endpoint.label
@@ -99,7 +99,7 @@ msgstr "{cli} è installato"
 
 #: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:73
 msgid "{count, plural, one {# draft older than {ageLabel} in {scope} will be moved to the trash.} other {# drafts older than {ageLabel} in {scope} will be moved to the trash.}}"
-msgstr ""
+msgstr "{count, plural, one {# bozza più vecchia di {ageLabel} in {scope} verrà spostata nel cestino.} other {# bozze più vecchie di {ageLabel} in {scope} verranno spostate nel cestino.}}"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:318
 msgid "{count, plural, one {# result} other {# results}}"
@@ -184,7 +184,7 @@ msgstr "{on} di {total} attivi"
 
 #: libs/shell-ui/src/app/CloseConfirmModal.tsx:85
 msgid "{otherWindowCount, plural, one {# other window open} other {# other windows open}}"
-msgstr ""
+msgstr "{otherWindowCount, plural, one {# altra finestra aperta} other {# altre finestre aperte}}"
 
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:79
 msgid "{path} no longer exists"
@@ -204,7 +204,7 @@ msgstr "{remoteStatusHost} richiede l'accesso"
 
 #: libs/shell-ui/src/app/CloseConfirmModal.tsx:90
 msgid "{runningCount, plural, one {# session has a running process} other {# sessions have a running process}}"
-msgstr ""
+msgstr "{runningCount, plural, one {# sessione ha un processo in esecuzione} other {# sessioni hanno un processo in esecuzione}}"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1146
 msgid "{serverLabel} relays your sessions when you are away"
@@ -212,15 +212,15 @@ msgstr "{serverLabel} inoltra le tue sessioni quando sei fuori"
 
 #: libs/shell-ui/src/app/CloseConfirmModal.tsx:74
 msgid "{sessionCount, plural, one {# open session in this window} other {# open sessions in this window}}"
-msgstr ""
+msgstr "{sessionCount, plural, one {# sessione aperta in questa finestra} other {# sessioni aperte in questa finestra}}"
 
 #: libs/shell-ui/src/app/CloseConfirmModal.tsx:80
 msgid "{sessionCount, plural, one {# open session} other {# open sessions}}"
-msgstr ""
+msgstr "{sessionCount, plural, one {# sessione aperta} other {# sessioni aperte}}"
 
 #: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:82
 msgid "{unknown, plural, one {# draft of unknown age is kept.} other {# drafts of unknown age are kept.}}"
-msgstr ""
+msgstr "{unknown, plural, one {# bozza di età sconosciuta viene conservata.} other {# bozze di età sconosciuta vengono conservate.}}"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/plugin.tsx:58
 msgid "{unread} unread to-dos"
@@ -395,7 +395,7 @@ msgstr "Tutte le sessioni"
 
 #: libs/shell-ui/src/app/CloseConfirmModal.tsx:96
 msgid "All sessions are idle"
-msgstr ""
+msgstr "Tutte le sessioni sono inattive"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:225
 #: libs/shell-ui/src/app/SettingsModal.tsx:226
@@ -688,7 +688,7 @@ msgstr "Attività CI"
 
 #: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:54
 msgid "Clean up drafts"
-msgstr ""
+msgstr "Ripulisci le bozze"
 
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:258
 msgid "Clean up old drafts…"
@@ -778,7 +778,7 @@ msgstr "Chiudi"
 
 #: libs/shell-ui/src/app/CloseConfirmModal.tsx:151
 msgid "Close ({secondsLeft}s)"
-msgstr ""
+msgstr "Chiudi ({secondsLeft} s)"
 
 #. placeholder {0}: bulkIds!.length
 #: libs/shell-ui/src/app/SessionPanel.tsx:1076
@@ -787,11 +787,11 @@ msgstr "Chiudi {0} sessioni"
 
 #: libs/shell-ui/src/app/CloseConfirmModal.tsx:135
 msgid "Close all windows & save"
-msgstr ""
+msgstr "Chiudi tutte le finestre e salva"
 
 #: libs/shell-ui/src/app/CloseConfirmModal.tsx:133
 msgid "Close all windows & save ({secondsLeft}s)"
-msgstr ""
+msgstr "Chiudi tutte le finestre e salva ({secondsLeft} s)"
 
 #: libs/shell-ui/src/app/ShellApp.tsx:2432
 msgid "Close on {host}"
@@ -824,27 +824,27 @@ msgstr "Chiudi questa vista"
 
 #: libs/shell-ui/src/app/CloseConfirmModal.tsx:139
 msgid "Close this window only"
-msgstr ""
+msgstr "Chiudi solo questa finestra"
 
 #: libs/shell-ui/src/app/CloseConfirmModal.tsx:69
 msgid "Close window?"
-msgstr ""
+msgstr "Chiudere la finestra?"
 
 #: libs/shell-ui/src/app/CloseConfirmModal.tsx:116
 msgid "Closing all windows automatically in {secondsLeft}s — Cancel keeps the windows open."
-msgstr ""
+msgstr "Tutte le finestre si chiuderanno automaticamente tra {secondsLeft} s — «Annulla» le lascia aperte."
 
 #: libs/shell-ui/src/app/CloseConfirmModal.tsx:120
 msgid "Closing automatically in {secondsLeft}s — Cancel keeps the window open."
-msgstr ""
+msgstr "Chiusura automatica tra {secondsLeft} s — «Annulla» lascia la finestra aperta."
 
 #: libs/shell-ui/src/app/CloseConfirmModal.tsx:106
 msgid "Closing this window ends its sessions for good. Closing all windows saves every window’s sessions for the next launch."
-msgstr ""
+msgstr "Chiudere questa finestra termina definitivamente le sue sessioni. Chiudere tutte le finestre salva le sessioni di ogni finestra per il prossimo avvio."
 
 #: libs/shell-ui/src/app/ShellApp.tsx:4296
 msgid "Closing…"
-msgstr ""
+msgstr "Chiusura…"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:259
 #: libs/shell-ui/src/app/SessionPanel.tsx:726
@@ -861,7 +861,7 @@ msgstr "Comprimi {0}"
 
 #: libs/shell-ui/src/app/ShellApp.tsx:4299
 msgid "Collecting session state from plugins before closing."
-msgstr ""
+msgstr "Raccolta dello stato delle sessioni dai plugin prima della chiusura."
 
 #: libs/shell-ui/src/app/TagModal.tsx:121
 msgid "Colour of {name}"
@@ -1197,7 +1197,7 @@ msgstr "Directory"
 
 #: libs/shell-ui/src/app/FilePickerModal.tsx:72
 msgid "Directory listing is not available on this backend."
-msgstr ""
+msgstr "Questo backend non consente di elencare le cartelle."
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:952
 #~ msgid "disabled"
@@ -1205,7 +1205,7 @@ msgstr ""
 
 #: libs/shell-ui/src/app/useEditorClose.tsx:94
 msgid "Discard"
-msgstr ""
+msgstr "Scarta"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1916
 msgid "Disconnected"
@@ -1602,7 +1602,7 @@ msgstr "GitLab usa il tuo accesso glab. Esegui glab auth login."
 #. placeholder {0}: flag.sessionName
 #: libs/shell-ui/src/app/AttentionModal.tsx:72
 msgid "Go to {0}"
-msgstr ""
+msgstr "Vai a {0}"
 
 #: libs/shell-ui/src/app/preview-plugins/pdf.tsx:331
 #: libs/shell-ui/src/app/preview-plugins/pdf.tsx:332
@@ -2065,7 +2065,7 @@ msgstr "Sposta «{sessionName}» nel workspace"
 
 #: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:104
 msgid "Move {count} to trash"
-msgstr ""
+msgstr "Sposta {count} nel cestino"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:560
 msgid "Move down"
@@ -2085,7 +2085,7 @@ msgstr "Sposta in una nuova finestra"
 
 #: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:104
 msgid "Move to trash"
-msgstr ""
+msgstr "Sposta nel cestino"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:1223
 msgid "Move to workspace…"
@@ -2097,7 +2097,7 @@ msgstr "Sposta su"
 
 #: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:104
 msgid "Moving…"
-msgstr ""
+msgstr "Spostamento…"
 
 #: libs/shell-ui/src/app/settings/PluginSettings.tsx:114
 msgid "Needs {needs}"
@@ -2109,7 +2109,7 @@ msgstr "richiede attenzione"
 
 #: libs/shell-ui/src/app/AttentionModal.tsx:36
 msgid "Needs attention"
-msgstr ""
+msgstr "Richiede attenzione"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:1943
 msgid "Needs you"
@@ -2223,7 +2223,7 @@ msgstr "Nessun desktop trovato su questo Wi-Fi. Verifica che Remote sia attivo e
 
 #: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:69
 msgid "No drafts older than {ageLabel} in {scope}."
-msgstr ""
+msgstr "Nessuna bozza più vecchia di {ageLabel} in {scope}."
 
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:314
 msgid "No epic"
@@ -2446,7 +2446,7 @@ msgstr "Issuer OIDC"
 #: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:57
 #: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:59
 msgid "Older than"
-msgstr ""
+msgstr "Più vecchie di"
 
 #: libs/shell-ui/src/app/settings/PluginSettings.tsx:198
 msgid "On"
@@ -2667,7 +2667,7 @@ msgstr "Incolla"
 
 #: libs/shell-ui/src/app/FilePickerModal.tsx:151
 msgid "Path"
-msgstr ""
+msgstr "Percorso"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1789
 msgid "Pause viewport"
@@ -3127,7 +3127,7 @@ msgstr "Stack Docker Compose in esecuzione non avviati dalla cartella di una ses
 
 #: libs/shell-ui/src/app/CloseConfirmModal.tsx:101
 msgid "Running processes will be terminated."
-msgstr ""
+msgstr "I processi in esecuzione verranno terminati."
 
 #: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:40
 #: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:52
@@ -3150,7 +3150,7 @@ msgstr "Salva"
 
 #: libs/shell-ui/src/app/useEditorClose.tsx:70
 msgid "Save changes before closing?"
-msgstr ""
+msgstr "Salvare le modifiche prima di chiudere?"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:585
 #~ msgid "Save edited files automatically. Unsaved text is always kept while you switch views."
@@ -3166,7 +3166,7 @@ msgstr "Copia salvata · aggiornamento"
 
 #: libs/shell-ui/src/app/useEditorClose.tsx:97
 msgid "Saving…"
-msgstr ""
+msgstr "Salvataggio…"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1604
 msgid "Scan QR code"
@@ -3317,7 +3317,7 @@ msgstr "Sessioni"
 
 #: libs/shell-ui/src/app/useShellSessions.ts:381
 msgid "Sessions and layout could not be saved. Changes will be lost if the app closes — check that the disk is not full."
-msgstr ""
+msgstr "Non è stato possibile salvare sessioni e layout. Le modifiche andranno perse se l'app si chiude: controlla che il disco non sia pieno."
 
 #. placeholder {0}: workspace.name
 #: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:43
@@ -3690,7 +3690,7 @@ msgstr "La cartella predefinita di «{0}» non esiste:"
 
 #: libs/shell-ui/src/app/useEditorClose.tsx:51
 msgid "The file has unsaved changes. Check the editor for a save error and try again."
-msgstr ""
+msgstr "Il file contiene modifiche non salvate. Controlla se l’editor segnala un errore di salvataggio e riprova."
 
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx:290
 msgid "The icon a session shows while a program runs in it."
@@ -3776,7 +3776,7 @@ msgstr "Questo dispositivo è condiviso"
 
 #: libs/shell-ui/src/app/useEditorClose.tsx:40
 msgid "This editor is unavailable. Cancel to return to the file, or discard its changes."
-msgstr ""
+msgstr "Questo editor non è disponibile. Annulla per tornare al file oppure scarta le modifiche."
 
 #: libs/shell-ui/src/app/ShellApp.tsx:2431
 msgid "This ends the terminal on that device, not only the view here. Anything still running there is stopped."
@@ -3930,7 +3930,7 @@ msgstr "Senza titolo"
 
 #: libs/shell-ui/src/app/FilePickerModal.tsx:143
 msgid "Up"
-msgstr ""
+msgstr "Cartella superiore"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:66
 msgid "Update"
