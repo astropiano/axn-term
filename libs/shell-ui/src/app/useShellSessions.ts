@@ -15,6 +15,14 @@ function generateId(): string {
 
 export const MAX_OUTPUT_LENGTH = 200_000;
 
+/**
+ * How often output alone is written to disk. Every save rewrites the whole
+ * state file, retained output of all sessions included, so a session that
+ * merely prints must not cause one every 2 s. Any other change still saves on
+ * its own schedule and takes the latest output along; so does closing.
+ */
+export const OUTPUT_SAVE_INTERVAL_MS = 15_000;
+
 // Session fields that change with terminal output and must NOT trigger an
 // eager save — they stay on the interval flush. Everything else (tabs, cwd,
 // names, workspaceId) is structural and persists immediately.
@@ -29,6 +37,42 @@ const RUNTIME_SESSION_PATCH_KEYS = new Set<keyof ShellSession>([
   'relatedFolderInfo',
   'pluginState',
 ]);
+
+/** Equal as saved state: same JSON-like content, `undefined` as good as missing. */
+function sameData(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return (
+      Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => sameData(v, b[i]))
+    );
+  }
+  // Anything but plain records (dates, maps) only equals itself.
+  if (Object.getPrototypeOf(a) !== Object.prototype || Object.getPrototypeOf(b) !== Object.prototype) return false;
+  const [x, y] = [a as Record<string, unknown>, b as Record<string, unknown>];
+  return [...new Set([...Object.keys(x), ...Object.keys(y)])].every((k) => sameData(x[k], y[k]));
+}
+
+/**
+ * `target` with `patch` applied, or `target` itself when that changes nothing.
+ * Plugins report their status again and again while a terminal prints; a
+ * repeat must neither hand the app a new session list nor have the whole state
+ * saved.
+ */
+function patched<T extends object>(target: T, patch: Partial<T>): T {
+  const changes = (Object.keys(patch) as (keyof T)[]).some((k) => !sameData(target[k], patch[k]));
+  return changes ? { ...target, ...patch } : target;
+}
+
+/** `list` with one session replaced, or `list` itself when it stays the same. */
+function patchedIn(
+  list: ShellSession[],
+  sessionId: string,
+  patch: (session: ShellSession) => ShellSession,
+): ShellSession[] {
+  const next = list.map((s) => (s.id === sessionId ? patch(s) : s));
+  return next.some((s, i) => s !== list[i]) ? next : list;
+}
 
 function createDefaultWorkspace(): Workspace {
   return {
@@ -218,6 +262,26 @@ export function useShellSessions(
   const dirtyGenRef = useRef(0);
   const saveChainRef = useRef(Promise.resolve());
 
+  // Retained output lives here, not in React state: it changes many times a
+  // second and nothing renders it, so keeping it in `sessions` re-rendered the
+  // whole app for every batch. `sessions[].output` stays empty; read it with
+  // `sessionOutput`, and the save puts it back into the persisted record.
+  const outputsRef = useRef(new Map<string, string>());
+  const outputGenRef = useRef(0);
+  const savedOutputGenRef = useRef(0);
+  const lastSaveAtRef = useRef(0);
+
+  const sessionOutput = useCallback(
+    (sessionId: string) => outputsRef.current.get(sessionId) ?? '',
+    [],
+  );
+
+  /** Move the output of sessions entering the model into `outputsRef`. */
+  const takeOutputs = useCallback((entering: ShellSession[]): ShellSession[] => {
+    for (const s of entering) outputsRef.current.set(s.id, s.output ?? '');
+    return entering.map((s) => (s.output ? { ...s, output: '' } : s));
+  }, []);
+
   const markDirty = useCallback(() => {
     dirtyRef.current = true;
     dirtyGenRef.current += 1;
@@ -263,7 +327,7 @@ export function useShellSessions(
       setSessions((prev) => {
         const next = updater(prev);
         sessionsRef.current = next;
-        markDirty();
+        if (next !== prev) markDirty();
         return next;
       });
     },
@@ -317,7 +381,7 @@ export function useShellSessions(
       setPluginData((prev) => {
         const next = updater(prev);
         pluginDataRef.current = next;
-        markDirty();
+        if (next !== prev) markDirty();
         return next;
       });
     },
@@ -330,12 +394,19 @@ export function useShellSessions(
   const saveNow = useCallback(async () => {
     const run = saveChainRef.current.then(async () => {
       const gen = dirtyGenRef.current;
+      const outputGen = outputGenRef.current;
+      const liveIds = new Set(sessionsRef.current.map((s) => s.id));
+      for (const id of outputsRef.current.keys()) {
+        if (!liveIds.has(id)) outputsRef.current.delete(id);
+      }
       const state: WindowState = {
         id: windowIdRef.current,
         workspaces: workspacesRef.current,
-        sessions: sessionsRef.current.map((s) =>
-          s.pluginState ? { ...s, pluginState: stripPersistedBanners(s.pluginState) } : s,
-        ),
+        sessions: sessionsRef.current.map((s) => ({
+          ...s,
+          output: outputsRef.current.get(s.id) ?? '',
+          ...(s.pluginState ? { pluginState: stripPersistedBanners(s.pluginState) } : {}),
+        })),
         selectedWorkspaceId: selectedWorkspaceIdRef.current,
         selectedSessionId: selectedSessionIdRef.current,
         pluginTabs: pluginTabsRef.current,
@@ -344,6 +415,8 @@ export function useShellSessions(
       try {
         await writeWindowState(stateStoreRef.current, windowIdRef.current, state);
         if (dirtyGenRef.current === gen) dirtyRef.current = false;
+        savedOutputGenRef.current = outputGen;
+        lastSaveAtRef.current = Date.now();
       } catch (e) {
         console.error('Failed to save window state:', e);
         dirtyRef.current = true;
@@ -354,11 +427,15 @@ export function useShellSessions(
     return run;
   }, []);
 
-  // Flush state to disk every couple of seconds while the app is running.
+  // Flush state to disk every couple of seconds while the app is running;
+  // output on its own waits for OUTPUT_SAVE_INTERVAL_MS.
   useEffect(() => {
     if (!loaded) return;
     const interval = setInterval(() => {
-      if (dirtyRef.current) {
+      const outputDue =
+        outputGenRef.current !== savedOutputGenRef.current &&
+        Date.now() - lastSaveAtRef.current >= OUTPUT_SAVE_INTERVAL_MS;
+      if (dirtyRef.current || outputDue) {
         saveNow().catch(() => {});
       }
     }, 2000);
@@ -410,6 +487,8 @@ export function useShellSessions(
           agentInput: undefined,
         }));
 
+        const ownedSessions = takeOutputs(allSessions);
+
         if (saved?.restoredFromBackup) {
           setStateNotice(
             `Session state was restored from a backup — the previous save failed${
@@ -431,7 +510,7 @@ export function useShellSessions(
             : fallbackWorkspace);
 
         setWorkspacesWithRef(() => [defaultWorkspace, ...initial.workspaces.slice(1)]);
-        setSessionsWithRef(() => allSessions);
+        setSessionsWithRef(() => ownedSessions);
         setPluginTabsWithRef(() => initial.pluginTabs ?? {});
         setPluginDataWithRef(() => initial.pluginData ?? {});
         setSelectedWorkspaceIdWithRef(selectedWorkspaceId);
@@ -478,7 +557,7 @@ export function useShellSessions(
     return () => {
       cancelled = true;
     };
-  }, [windowId, stateStore, saveNow, setSessionsWithRef, setWorkspacesWithRef, setPluginTabsWithRef, setPluginDataWithRef, setSelectedSessionIdWithRef, setSelectedWorkspaceIdWithRef]);
+  }, [windowId, stateStore, saveNow, takeOutputs, setSessionsWithRef, setWorkspacesWithRef, setPluginTabsWithRef, setPluginDataWithRef, setSelectedSessionIdWithRef, setSelectedWorkspaceIdWithRef]);
 
   // Stores that mirror a remote model push changes through watch — reload
   // and merge upstream sessions/workspaces, keeping local selection when
@@ -726,10 +805,12 @@ export function useShellSessions(
   // ShellTerminal reattaches instead of spawning.
   const adoptSession = useCallback(
     (workspaceId: string, init: { id: string; name: string; cwd?: string } & Partial<ShellSession>) => {
-      const session: ShellSession = { ...createDefaultSession(workspaceId), ...init, workspaceId };
+      const [session] = takeOutputs([
+        { ...createDefaultSession(workspaceId), ...init, workspaceId },
+      ]);
       setSessionsWithRef((prev) => [...prev, session]);
     },
-    [setSessionsWithRef],
+    [setSessionsWithRef, takeOutputs],
   );
 
   const selectSession = useCallback(
@@ -863,7 +944,7 @@ export function useShellSessions(
 
   const updateSession = useCallback(
     (sessionId: string, patch: Partial<ShellSession>) => {
-      setSessionsWithRef((prev) => prev.map((s) => (s.id === sessionId ? { ...s, ...patch } : s)));
+      setSessionsWithRef((prev) => patchedIn(prev, sessionId, (s) => patched(s, patch)));
       // Runtime churn (status/progress/tasks per output chunk) stays on the
       // interval flush; structural patches (tabs, cwd, names) persist now.
       if (
@@ -886,10 +967,9 @@ export function useShellSessions(
   const updateSessionWith = useCallback(
     (sessionId: string, patch: (session: ShellSession) => Partial<ShellSession> | null) => {
       setSessionsWithRef((prev) =>
-        prev.map((s) => {
-          if (s.id !== sessionId) return s;
+        patchedIn(prev, sessionId, (s) => {
           const next = patch(s);
-          return next ? { ...s, ...next } : s;
+          return next ? patched(s, next) : s;
         }),
       );
       saveNow().catch(() => {});
@@ -924,13 +1004,11 @@ export function useShellSessions(
    */
   const mergePluginData = useCallback(
     (key: string, patch: Record<string, unknown>) => {
-      setPluginDataWithRef((prev) => ({
-        ...prev,
-        [key]: {
-          ...((prev[key] ?? {}) as Record<string, unknown>),
-          ...patch,
-        },
-      }));
+      setPluginDataWithRef((prev) => {
+        const current = prev[key] as Record<string, unknown> | undefined;
+        const next = patched(current ?? {}, patch);
+        return next === current ? prev : { ...prev, [key]: next };
+      });
       saveNow().catch(() => {});
     },
     [setPluginDataWithRef, saveNow],
@@ -946,33 +1024,26 @@ export function useShellSessions(
   const mergePluginState = useCallback(
     (sessionId: string, stateKey: string, patch: Record<string, unknown>) => {
       setSessionsWithRef((prev) =>
-        prev.map((s) => {
-          if (s.id !== sessionId) return s;
-          const pluginState = { ...(s.pluginState ?? {}) } as Record<string, unknown>;
-          const current = (pluginState[stateKey] ?? {}) as Record<string, unknown>;
-          pluginState[stateKey] = { ...current, ...patch };
-          return { ...s, pluginState };
+        patchedIn(prev, sessionId, (s) => {
+          const pluginState = (s.pluginState ?? {}) as Record<string, unknown>;
+          const current = pluginState[stateKey] as Record<string, unknown> | undefined;
+          const next = patched(current ?? {}, patch);
+          return next === current ? s : { ...s, pluginState: { ...pluginState, [stateKey]: next } };
         }),
       );
     },
     [setSessionsWithRef],
   );
 
-  const appendSessionOutput = useCallback(
-    (sessionId: string, text: string) => {
-      if (!text) return;
-      setSessionsWithRef((prev) =>
-        prev.map((s) => {
-          if (s.id !== sessionId) return s;
-          const combined = s.output + text;
-          const output =
-            combined.length > MAX_OUTPUT_LENGTH ? combined.slice(-MAX_OUTPUT_LENGTH) : combined;
-          return { ...s, output };
-        }),
-      );
-    },
-    [setSessionsWithRef],
-  );
+  const appendSessionOutput = useCallback((sessionId: string, text: string) => {
+    if (!text) return;
+    const combined = (outputsRef.current.get(sessionId) ?? '') + text;
+    outputsRef.current.set(
+      sessionId,
+      combined.length > MAX_OUTPUT_LENGTH ? combined.slice(-MAX_OUTPUT_LENGTH) : combined,
+    );
+    outputGenRef.current += 1;
+  }, []);
 
   const closeSession = useCallback(
     (sessionId: string, reason = 'unknown') => {
@@ -1024,14 +1095,15 @@ export function useShellSessions(
           : fallbackWorkspace);
 
       setWorkspacesWithRef(() => importedWorkspaces);
-      setSessionsWithRef(() => sanitized);
+      const owned = takeOutputs(sanitized);
+      setSessionsWithRef(() => owned);
       setPluginTabsWithRef(() => state.pluginTabs ?? {});
       setPluginDataWithRef(() => state.pluginData ?? {});
       setSelectedWorkspaceIdWithRef(selectedWorkspaceId);
       setSelectedSessionIdWithRef(selectedSessionId);
       saveNow().catch(() => {});
     },
-    [setWorkspacesWithRef, setSessionsWithRef, setPluginTabsWithRef, setPluginDataWithRef, setSelectedWorkspaceIdWithRef, setSelectedSessionIdWithRef, saveNow],
+    [setWorkspacesWithRef, setSessionsWithRef, setPluginTabsWithRef, setPluginDataWithRef, setSelectedWorkspaceIdWithRef, setSelectedSessionIdWithRef, saveNow, takeOutputs],
   );
 
   return {
@@ -1070,6 +1142,7 @@ export function useShellSessions(
     updatePluginTabs,
     mergePluginData,
     appendSessionOutput,
+    sessionOutput,
     closeSession,
     loaded,
     startedEmpty,

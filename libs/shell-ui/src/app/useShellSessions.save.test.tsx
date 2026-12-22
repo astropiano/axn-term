@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { useShellSessions } from './useShellSessions';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MAX_OUTPUT_LENGTH, OUTPUT_SAVE_INTERVAL_MS, useShellSessions } from './useShellSessions';
 import type { ShellStateStore } from '../platform';
-import type { WindowState } from '../types';
+import type { ShellSession, WindowState } from '../types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -33,10 +33,12 @@ function controlledStore() {
 
 let root: Root;
 let hook: ReturnType<typeof useShellSessions>;
+let renders = 0;
 
 async function mount(store: ShellStateStore) {
   function Harness() {
     hook = useShellSessions('w1', store);
+    renders += 1;
     return null;
   }
   root = createRoot(document.createElement('div'));
@@ -170,4 +172,105 @@ it('keeps a name given to addSession when the terminal reports its own title', a
   expect(byId(named).autoName).toBe('/repo/worktrees/repo-mr-753');
   // Without a chosen name the terminal title still names the session.
   expect(byId(plain).name).toBe('/tmp');
+});
+
+describe('retained output', () => {
+  /** A store that saves at once; the initial load's flush is already done. */
+  async function settled(initial: WindowState = saved) {
+    const save = vi.fn((_id: string, _state: WindowState) => Promise.resolve());
+    await mount({
+      load: () => Promise.resolve(initial),
+      save: save as ShellStateStore['save'],
+      delete: () => Promise.resolve(),
+    });
+    await tick();
+    save.mockClear();
+    return save;
+  }
+  const lastOutput = (save: Awaited<ReturnType<typeof settled>>, i = 0) =>
+    save.mock.lastCall![1].sessions[i].output;
+
+  it('neither re-renders nor saves every 2 s, but is written within the output interval', async () => {
+    const save = await settled();
+    const before = renders;
+    for (let t = 0; t < OUTPUT_SAVE_INTERVAL_MS - 4000; t += 2000) {
+      await act(async () => hook.appendSessionOutput('s1', `line ${t}\n`));
+      await tick();
+    }
+    expect(renders).toBe(before);
+    expect(save).not.toHaveBeenCalled();
+    expect(hook.sessionOutput('s1')).toContain('line 0\nline 2000\n');
+
+    await tick();
+    await tick();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(lastOutput(save)).toBe(hook.sessionOutput('s1'));
+
+    // Nothing new since: no further save.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(OUTPUT_SAVE_INTERVAL_MS * 2);
+    });
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('rides along with any other save', async () => {
+    const save = await settled();
+    await act(async () => hook.appendSessionOutput('s1', 'fresh'));
+    await act(async () => hook.renameSession('s1', 'renamed'));
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(lastOutput(save)).toBe('fresh');
+  });
+
+  it('survives a restart and an adoption, and stays capped', async () => {
+    const save = await settled({
+      ...saved,
+      sessions: [{ ...saved.sessions[0], output: 'from last run' }],
+    });
+    expect(hook.sessionOutput('s1')).toBe('from last run');
+    expect(hook.sessions[0].output).toBe('');
+
+    await act(async () => {
+      hook.adoptSession('ws', { id: 's2', name: 'two', output: 'handed over' });
+      hook.appendSessionOutput('s2', ' + new');
+    });
+    await tick();
+    expect(lastOutput(save, 1)).toBe('handed over + new');
+
+    await act(async () => hook.appendSessionOutput('s1', 'x'.repeat(MAX_OUTPUT_LENGTH) + 'end'));
+    expect(hook.sessionOutput('s1')).toHaveLength(MAX_OUTPUT_LENGTH);
+    expect(hook.sessionOutput('s1').endsWith('end')).toBe(true);
+  });
+
+  it('is forgotten once its session is closed', async () => {
+    await settled();
+    await act(async () => {
+      hook.adoptSession('ws', { id: 's2', name: 'two', output: 'secret' });
+      hook.closeSession('s2');
+    });
+    await tick();
+    expect(hook.sessionOutput('s2')).toBe('');
+  });
+
+  it('is not saved early by plugins that repeat what they already reported', async () => {
+    const repo = { name: 'axn', branch: 'main', dirty: 1 } as unknown as ShellSession['repo'];
+    const save = await settled({
+      ...saved,
+      sessions: [{ ...saved.sessions[0], repo, pluginState: { demo: { files: ['a'], attention: null } } }],
+    });
+    const before = hook.sessions;
+    await act(async () => {
+      hook.appendSessionOutput('s1', 'line');
+      hook.updateSession('s1', { repo: { ...repo } as ShellSession['repo'], process: undefined });
+      hook.mergePluginState('s1', 'demo', { files: ['a'], attention: null });
+    });
+    await tick();
+    expect(hook.sessions).toBe(before);
+    expect(save).not.toHaveBeenCalled();
+
+    // A real change still goes out with the next flush.
+    await act(async () => hook.mergePluginState('s1', 'demo', { files: ['a', 'b'] }));
+    await tick();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(hook.sessions[0].pluginState).toEqual({ demo: { files: ['a', 'b'], attention: null } });
+  });
 });

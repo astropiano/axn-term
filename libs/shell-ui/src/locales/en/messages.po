@@ -34,7 +34,7 @@ msgid "{0} earlier comments — open in browser"
 msgstr "{0} earlier comments — open in browser"
 
 #. placeholder {0}: found.join(', ')
-#: libs/shell-ui/src/app/ShellApp.tsx:371
+#: libs/shell-ui/src/app/ShellApp.tsx:372
 msgid "{0} found — enable this plugin?"
 msgstr "{0} found — enable this plugin?"
 
@@ -1110,7 +1110,7 @@ msgstr "Disconnected from {0}"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:585
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:585
-#: libs/shell-ui/src/app/ShellApp.tsx:375
+#: libs/shell-ui/src/app/ShellApp.tsx:376
 msgid "Dismiss"
 msgstr "Dismiss"
 
@@ -1205,7 +1205,7 @@ msgstr "empty"
 msgid "Empty"
 msgstr "Empty"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:374
+#: libs/shell-ui/src/app/ShellApp.tsx:375
 msgid "Enable"
 msgstr "Enable"
 
@@ -2422,7 +2422,7 @@ msgid "Open preview in a tab"
 msgstr "Open preview in a tab"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:116
-#: libs/shell-ui/src/app/ShellApp.tsx:812
+#: libs/shell-ui/src/app/ShellApp.tsx:813
 #: libs/shell-ui/src/app/ShellApp.tsx:3903
 msgid "Open Remote"
 msgstr "Open Remote"
@@ -3517,7 +3517,7 @@ msgstr "The default folder of “{0}” does not exist:"
 msgid "The icon a session shows while a program runs in it."
 msgstr "The icon a session shows while a program runs in it."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:873
+#: libs/shell-ui/src/app/ShellApp.tsx:874
 msgid "the remote"
 msgstr "the remote"
 
@@ -3537,7 +3537,7 @@ msgstr "the remote host"
 msgid "The saved server is not answering — connect again"
 msgstr "The saved server is not answering — connect again"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:849
+#: libs/shell-ui/src/app/ShellApp.tsx:850
 msgid "The server is reachable, but the remote channel failed."
 msgstr "The server is reachable, but the remote channel failed."
 

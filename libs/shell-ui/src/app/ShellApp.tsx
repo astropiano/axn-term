@@ -309,6 +309,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     updatePluginTabs,
     mergePluginData,
     appendSessionOutput,
+    sessionOutput,
     loaded,
     startedEmpty,
     closeSession,
@@ -1202,18 +1203,19 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   /** Live session including output still waiting for the next batch flush. */
   const liveSessionWithPending = useCallback((sessionId: string) => {
     const session = sessionsRef.current.find((s) => s.id === sessionId);
-    const pending = pendingOutputRef.current.get(sessionId);
-    if (!session || !pending) return session;
-    const combined = (session.output ?? '') + pending;
+    if (!session) return session;
+    const combined = sessionOutput(sessionId) + (pendingOutputRef.current.get(sessionId) ?? '');
     return {
       ...session,
       output: combined.length > MAX_OUTPUT_LENGTH ? combined.slice(-MAX_OUTPUT_LENGTH) : combined,
     };
-  }, []);
+  }, [sessionOutput]);
 
   const buildPluginApi = useCallback(
     (session: ShellSession, plugin: SessionViewPlugin) =>
-      createPluginApi(session, plugin, {
+      // Session records in React state carry no output (see useShellSessions);
+      // plugins still find it on `ctx.session`.
+      createPluginApi({ ...session, output: session.output || sessionOutput(session.id) }, plugin, {
         backend,
         updateSession,
         mergePluginState,
@@ -1234,7 +1236,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         onAttention: notifyAttention,
         confirm: confirmForPlugin,
       }),
-    [updateSession, mergePluginState, mergePluginData, openSessionTab, openSubShell, openSession, notifyAttention, liveSessionWithPending, confirmForPlugin],
+    [updateSession, mergePluginState, mergePluginData, openSessionTab, openSubShell, openSession, notifyAttention, liveSessionWithPending, confirmForPlugin, sessionOutput],
   );
 
   // A rail plugin's rendered item: the heavier `renderRailDetail` when the
@@ -1385,10 +1387,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       appendSessionOutput(sessionId, text);
       const originalSession = sessionsRef.current.find((s) => s.id === sessionId);
       if (!originalSession) continue;
-      const combined = (originalSession.output ?? '') + text;
-      const output =
-        combined.length > MAX_OUTPUT_LENGTH ? combined.slice(-MAX_OUTPUT_LENGTH) : combined;
-      const session = { ...originalSession, output };
+      const session = { ...originalSession, output: sessionOutput(sessionId) };
       for (const plugin of enabledPluginsRef.current) {
         const ctx = buildPluginApi(session, plugin);
         plugin.onOutput?.(ctx, text);
@@ -1397,7 +1396,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         if (plugin.hookSpec) maybeWireHookSpec(plugin, ctx);
       }
     }
-  }), [appendSessionOutput, buildPluginApi]);
+  }), [appendSessionOutput, buildPluginApi, sessionOutput]);
   flushSessionOutputRef.current = flushSessionOutput;
 
   const handleSessionOutput = useCallback((sessionId: string, text: string) => {
@@ -1635,7 +1634,8 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         to: target.windowId,
         from: windowId,
         workspaceId: target.workspace.id,
-        session: { ...session, workspaceId: target.workspace.id },
+        // liveSessionWithPending: the record in state carries no output
+        session: { ...(liveSessionWithPending(sessionId) ?? session), workspaceId: target.workspace.id },
         beforeSessionId: beforeSessionId ?? null,
         replay,
       });
@@ -1653,7 +1653,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       }
       closeSession(sessionId, 'moved to other window');
     },
-    [platform.peers, windowId, closeSession, buildPluginApi],
+    [platform.peers, windowId, closeSession, buildPluginApi, liveSessionWithPending],
   );
 
   // Adopt sessions handed over by another window.
