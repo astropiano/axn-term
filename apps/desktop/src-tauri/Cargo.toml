@@ -62,7 +62,7 @@ gtk = "0.18"
 [target.'cfg(windows)'.dependencies]
 # NtQueryInformationProcess + ReadProcessMemory — remote PEB read for a
 # session's cwd (procinfo.rs); same major version the tree already links.
-windows-sys = { version = "0.59", features = [
+windows-sys = { version = "0.61", features = [
   "Wdk_System_Threading",
   "Win32_Foundation",
   "Win32_System_Diagnostics_Debug",
