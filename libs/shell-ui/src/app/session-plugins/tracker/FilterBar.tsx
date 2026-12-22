@@ -90,7 +90,7 @@ export function FacetMenu({
         )}
       </span>
       {at && (
-        <ContextMenu x={at.x} y={at.y} onClose={close} widthClass="w-64">
+        <ContextMenu x={at.x} y={at.y} onClose={close} widthClass="w-64" kind="popup">
           <div className="p-1">
             {facets.length > 8 && (
               <input

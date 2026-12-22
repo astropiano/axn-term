@@ -66,7 +66,7 @@ export function Dropdown<T extends string = string>({
         <ChevronDown className="h-3 w-3 shrink-0 text-[var(--text-secondary)]" />
       </button>
       {at && (
-        <ContextMenu x={at.x} y={at.y} onClose={close} widthClass={widthClass}>
+        <ContextMenu x={at.x} y={at.y} onClose={close} widthClass={widthClass} kind="popup">
           <OptionList
             options={options}
             value={value}
