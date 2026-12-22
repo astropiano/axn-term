@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { refreshEmbeddedToken, tokenClaim } from '@axn-term/session-backend';
-import { pairedDevices } from '@axn-term/shell-ui';
+import { pairedDevices, type AppSettings } from '@axn-term/shell-ui';
 import { KeycloakContext, type KeycloakContextValue } from '../app/KeycloakContext';
 import { serverConfig } from '../app/serverConfig';
 import { clearSession, loadSession, saveSession, storedDeviceId, EMBEDDED_CLIENT_ID } from './session';
@@ -25,10 +25,7 @@ export function EmbeddedAuthProvider({
   // through the pinned transport, so the pin must be registered first.
   const spki = useMemo(() => {
     try {
-      const s = JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as {
-        remoteDevice?: { hostId?: string; spki?: string };
-        remoteDevices?: { hostId?: string; spki?: string }[];
-      };
+      const s = JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as Pick<AppSettings, 'remoteDevice' | 'remoteDevices'>;
       return pairedDevices(s).find((d) => d.hostId === serverId)?.spki;
     } catch {
       return undefined;
@@ -55,10 +52,11 @@ export function EmbeddedAuthProvider({
   const updateToken = useCallback(
     async (minValidity = 30): Promise<string | undefined> => {
       const t = tokensRef.current;
-      if (!t?.refreshToken) return undefined;
+      const refreshToken = t?.refreshToken;
+      if (!t || !refreshToken) return undefined;
       if (t.accessExpiresAt - Date.now() > minValidity * 1000) return t.accessToken;
       refreshing.current ??= (spki ? ensurePinRegistered(origin, spki) : Promise.resolve())
-        .then(() => refreshEmbeddedToken(origin, t.refreshToken, { fetchImpl: pinnedFetch }))
+        .then(() => refreshEmbeddedToken(origin, refreshToken, { fetchImpl: pinnedFetch }))
         .then((next) => {
           store(next);
           return next.accessToken;

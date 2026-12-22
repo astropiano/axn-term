@@ -15,7 +15,7 @@
     "dev:gateway": "dotnet run --project apps/gateway -f net10.0",
     "build:dotnet": "dotnet build axn-term.slnx",
     "tauri": "pnpm --filter @axn-term/desktop tauri",
-    "typecheck": "pnpm --filter @axn-term/desktop typecheck",
+    "typecheck": "pnpm --filter @axn-term/desktop typecheck && pnpm --filter @axn-term/web typecheck",
     "lint": "oxlint",
     "i18n:extract": "lingui extract",
     "i18n:check": "lingui check sync",

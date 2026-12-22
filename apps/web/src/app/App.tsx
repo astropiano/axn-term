@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ShellApp, pairedDevices } from '@axn-term/shell-ui';
+import { ShellApp, pairedDevices, type AppSettings } from '@axn-term/shell-ui';
 import type { FileReader, SessionBackend } from '@axn-term/session-backend';
 import { browserServices, RoutingBackend, WsBackend, wsTarget } from '@axn-term/session-backend';
 import { RemoteBackend, createMirrorStateStore } from '@axn-term/session-backend/remote';
@@ -10,6 +10,9 @@ import { browserPlatform } from './platform';
 import { serverConfig } from './serverConfig';
 import { hasLocalShell, localBackend } from '../mobile/localPty';
 import { ensurePinRegistered, isNative, pinnedFetch, PinnedSocket } from '../mobile/native';
+
+/** The paired-host roster as persisted in the settings blob. */
+type RosterSettings = Pick<AppSettings, 'remoteDevice' | 'remoteDevices'>;
 
 // Server addresses come from the server's discovery document (or the
 // VITE_* build env as fallback) — see serverConfig.ts.
@@ -52,10 +55,7 @@ function AppContent() {
     try {
       const host = new URL(remoteHubUrl).host;
       const dev = pairedDevices(
-        JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as {
-          remoteDevice?: { url?: string; spki?: string };
-          remoteDevices?: { url?: string; spki?: string }[];
-        },
+        JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as RosterSettings,
       ).find((d) => {
         try {
           return !!d.url && new URL(d.url).host === host;
@@ -109,10 +109,7 @@ function AppContent() {
     if (!selectedRemote) return undefined;
     try {
       return pairedDevices(
-        JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as {
-          remoteDevice?: { hostId?: string; url?: string; name?: string; spki?: string; self?: boolean };
-          remoteDevices?: { hostId?: string; url?: string; name?: string; spki?: string; self?: boolean }[];
-        },
+        JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as RosterSettings,
       ).find((d) => !d.self && d.hostId === selectedRemote);
     } catch {
       return undefined;
@@ -251,10 +248,7 @@ function AppContent() {
       let dev: { hostId?: string; url?: string; spki?: string } | undefined;
       try {
         dev = pairedDevices(
-          JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as {
-            remoteDevice?: { hostId?: string; url?: string; spki?: string };
-            remoteDevices?: { hostId?: string; url?: string; spki?: string }[];
-          },
+          JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as RosterSettings,
         ).find((d) => d.hostId === hostId);
       } catch {
         dev = undefined;
