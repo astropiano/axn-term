@@ -4,7 +4,7 @@ using Porta.Pty;
 namespace AxnTerm.SessionHost;
 
 /// <summary>
-/// Routes /ws JSON control messages (resize, fs-*, cwd, fg-process, exec) to
+/// Routes /ws JSON control messages (resize, pause/resume, fs-*, cwd, fg-process, exec) to
 /// <see cref="PtyHost"/>. fs-* ops are queued ordered — a write followed by a
 /// read must see the write — while exec/cwd/fg-process run independently so a
 /// slow exec never stalls the file ops. Terminal input flows on the caller's
@@ -38,10 +38,22 @@ public sealed class WsControlRouter
     /// <summary>Returns true when the message was consumed as a control op.</summary>
     public bool Handle(
         SocketSender sender, IPtyConnection pty, ISessionRequests requests,
-        JsonElement msg, string? type, CancellationToken cancellationToken)
+        JsonElement msg, string? type, CancellationToken cancellationToken,
+        IPtyOutputSubscription? output = null)
     {
         switch (type)
         {
+            // Output flow control for this connection only: input, resize and
+            // requests keep flowing while paused (Ctrl-C must get through).
+            case "pause":
+                output?.Pause();
+                return true;
+
+            case "resume":
+                output?.Resume();
+                return true;
+
+
             case "resize"
                 when msg.TryGetProperty("cols", out var cols) && cols.TryGetInt32(out var c)
                   && msg.TryGetProperty("rows", out var rows) && rows.TryGetInt32(out var r):

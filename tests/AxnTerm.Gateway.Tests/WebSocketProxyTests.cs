@@ -124,6 +124,52 @@ public class WebSocketProxyTests
         Assert.Equal(new ProxyClose("host", null, null), await proxy.Bridge.WaitAsync(Timeout));
     }
 
+    [Fact]
+    public async Task ALargeHostFrameReachesTheBrowserAsOneFrame()
+    {
+        // The session host batches PTY output into frames of up to 256 KB;
+        // the relay must not cut them back into buffer-sized pieces.
+        await using var proxy = await Proxy.StartAsync(rawBrowser: true);
+        var payload = new byte[WebSocketProxy.HostBufferSize];
+        Random.Shared.NextBytes(payload);
+
+        await proxy.Host.SendAsync(payload, WebSocketMessageType.Binary, true, CancellationToken.None).WaitAsync(Timeout);
+
+        // Server frames are unmasked: FIN + opcode, then the length.
+        var header = new byte[10];
+        await proxy.BrowserStream.ReadExactlyAsync(header).AsTask().WaitAsync(Timeout);
+        Assert.Equal(0x82, header[0]); // final fragment, binary
+        Assert.Equal(127, header[1]); // 64-bit length follows
+        Assert.Equal(payload.Length, (long)System.Buffers.Binary.BinaryPrimitives.ReadUInt64BigEndian(header.AsSpan(2)));
+        var body = new byte[payload.Length];
+        await proxy.BrowserStream.ReadExactlyAsync(body).AsTask().WaitAsync(Timeout);
+        Assert.Equal(payload, body);
+    }
+
+    [Fact]
+    public async Task AMessageLargerThanTheRelayBufferStillArrivesWhole()
+    {
+        await using var proxy = await Proxy.StartAsync();
+        var payload = new byte[WebSocketProxy.HostBufferSize * 2 + 123];
+        Random.Shared.NextBytes(payload);
+
+        var send = proxy.Host.SendAsync(payload, WebSocketMessageType.Binary, true, CancellationToken.None);
+
+        var received = new MemoryStream();
+        var buffer = new byte[64 * 1024];
+        WebSocketReceiveResult result;
+        do
+        {
+            result = await proxy.Browser.ReceiveAsync(buffer, CancellationToken.None).WaitAsync(Timeout);
+            Assert.Equal(WebSocketMessageType.Binary, result.MessageType);
+            received.Write(buffer, 0, result.Count);
+        }
+        while (!result.EndOfMessage);
+        await send.WaitAsync(Timeout);
+
+        Assert.Equal(payload, received.ToArray());
+    }
+
     private static Task SendTextAsync(WebSocket socket, string text) =>
         socket.SendAsync(Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, true, CancellationToken.None);
 
@@ -141,14 +187,16 @@ public class WebSocketProxyTests
         private readonly List<IDisposable> _resources = new();
 
         public WebSocket Browser { get; private set; } = null!;
+        /// <summary>The browser's end as raw bytes (<c>rawBrowser</c>) — shows frame boundaries.</summary>
+        public Stream BrowserStream { get; private set; } = null!;
         public WebSocket Host { get; private set; } = null!;
         public TcpClient HostTcp { get; private set; } = null!;
         public Task<ProxyClose> Bridge { get; private set; } = null!;
 
-        public static async Task<Proxy> StartAsync()
+        public static async Task<Proxy> StartAsync(bool rawBrowser = false)
         {
             var proxy = new Proxy();
-            var (gatewayServer, browser, _) = await proxy.PairAsync();
+            var (gatewayServer, browser, _) = await proxy.PairAsync(rawBrowser);
             var (host, gatewayClient, hostTcp) = await proxy.PairAsync();
             proxy.Browser = browser;
             proxy.Host = host;
@@ -175,7 +223,7 @@ public class WebSocketProxyTests
         }
 
         /// <returns>(server side, client side, server TCP connection)</returns>
-        private async Task<(WebSocket, WebSocket, TcpClient)> PairAsync()
+        private async Task<(WebSocket, WebSocket, TcpClient)> PairAsync(bool rawClient = false)
         {
             var listener = new TcpListener(IPAddress.Loopback, 0);
             listener.Start();
@@ -186,6 +234,10 @@ public class WebSocketProxyTests
             listener.Stop();
 
             var serverSocket = WebSocket.CreateFromStream(server.GetStream(), new WebSocketCreationOptions { IsServer = true });
+            if (rawClient)
+            {
+                BrowserStream = client.GetStream();
+            }
             var clientSocket = WebSocket.CreateFromStream(client.GetStream(), new WebSocketCreationOptions { IsServer = false });
             _resources.AddRange(new IDisposable[] { serverSocket, clientSocket, server, client });
             return (serverSocket, clientSocket, server);

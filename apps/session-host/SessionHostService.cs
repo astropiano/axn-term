@@ -28,6 +28,9 @@ public sealed class SessionHostService : BackgroundService
     /// <summary>How long the peer may take to answer our close frame.</summary>
     private static readonly TimeSpan CloseHandshakeTimeout = TimeSpan.FromSeconds(5);
 
+    /// <summary>Announced in the `session` hello: `pause`/`resume` are understood.</summary>
+    public const string FlowControlFeature = "flow-control";
+
     private readonly PtyHost _host;
     private readonly ILogger<SessionHostService> _logger;
     private readonly WsControlRouter _router;
@@ -66,7 +69,14 @@ public sealed class SessionHostService : BackgroundService
         var pty = session.Pty;
         try
         {
-            await sender.SendJsonAsync(new JsonObject { ["type"] = "session", ["sessionId"] = sessionId }, cancellationToken);
+            await sender.SendJsonAsync(new JsonObject
+            {
+                ["type"] = "session",
+                ["sessionId"] = sessionId,
+                // What this host understands beyond the base protocol; a
+                // client only sends `pause`/`resume` when it sees them here.
+                ["features"] = new JsonArray(FlowControlFeature),
+            }, cancellationToken);
         }
         catch
         {
@@ -89,7 +99,7 @@ public sealed class SessionHostService : BackgroundService
             var requests = new SessionRequests();
             var ptyToWs = PumpPtyToSocket(session, sender, out var outputSubscription, sessionCts.Token);
             using var subscription = outputSubscription;
-            var wsToPty = PumpSocketToPtyAsync(socket, sender, pty, requests, sessionCts.Token);
+            var wsToPty = PumpSocketToPtyAsync(socket, sender, pty, outputSubscription, requests, sessionCts.Token);
 
             var first = await Task.WhenAny(ptyToWs, wsToPty);
             if (first == ptyToWs)
@@ -190,11 +200,13 @@ public sealed class SessionHostService : BackgroundService
     /// JSON control messages share that channel, so program output that
     /// happens to be JSON would be sniffed as a control message by the
     /// client (or could inject one). The PTY's single output pump feeds this
-    /// socket (a Ramphastos session may watch the same PTY). The task ends
-    /// true when the shell exited, false when the socket can no longer send.
+    /// socket's queue (a Ramphastos session may watch the same PTY); what
+    /// queued up while a send was in flight leaves as one frame. The task
+    /// ends true when the shell exited, false when the socket can no longer
+    /// send.
     /// </summary>
     private static Task<bool> PumpPtyToSocket(
-        PtySession session, SocketSender sender, out IDisposable subscription, CancellationToken cancellationToken)
+        PtySession session, SocketSender sender, out IPtyOutputSubscription subscription, CancellationToken cancellationToken)
     {
         var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         subscription = session.SubscribeOutput(
@@ -210,7 +222,7 @@ public sealed class SessionHostService : BackgroundService
                 }
                 catch (Exception)
                 {
-                    // Send side failed: the client is gone (the pump drops us).
+                    // Send side failed: the client is gone (the hub drops us).
                     done.TrySetResult(false);
                     throw;
                 }
@@ -219,7 +231,9 @@ public sealed class SessionHostService : BackgroundService
         return done.Task;
     }
 
-    private async Task PumpSocketToPtyAsync(WebSocket socket, SocketSender sender, IPtyConnection pty, SessionRequests requests, CancellationToken cancellationToken)
+    private async Task PumpSocketToPtyAsync(
+        WebSocket socket, SocketSender sender, IPtyConnection pty, IPtyOutputSubscription output,
+        SessionRequests requests, CancellationToken cancellationToken)
     {
         var buffer = new byte[BufferSize];
         try
@@ -269,7 +283,7 @@ public sealed class SessionHostService : BackgroundService
                     bool handled;
                     try
                     {
-                        handled = _router.Handle(sender, pty, requests, msg, typeProp.GetString(), cancellationToken);
+                        handled = _router.Handle(sender, pty, requests, msg, typeProp.GetString(), cancellationToken, output);
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
                     {

@@ -65,9 +65,11 @@ public sealed class PtyOutputTests : IDisposable
         var gate = new TaskCompletionSource();
         var session = NewSession(new FakePty(new ThrowingStream("data"u8.ToArray(), new IOException("eio"), gate.Task)));
         var failed = 0;
+        var brokenCalled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var broken = session.SubscribeOutput(_ =>
         {
-            failed++;
+            Interlocked.Increment(ref failed);
+            brokenCalled.TrySetResult();
             throw new IOException("socket gone");
         }, _ => { });
 
@@ -75,7 +77,10 @@ public sealed class PtyOutputTests : IDisposable
         gate.SetResult();
 
         Assert.Equal("data", await output.Output.WaitAsync(Timeout));
-        Assert.Equal(1, failed);
+        // Each subscriber has its own send loop, so the healthy one can be
+        // served before the broken one has been called at all.
+        await brokenCalled.Task.WaitAsync(Timeout);
+        Assert.Equal(1, Volatile.Read(ref failed));
     }
 
     [Fact]

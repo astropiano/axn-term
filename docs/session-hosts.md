@@ -241,12 +241,66 @@ named-but-not-running container fails that session's spawn.
 
 ## The `/ws` protocol
 
-Raw PTY frames plus JSON control messages: `resize`, `fs-read`, `fs-write`,
-`fs-stat`, `fs-list`, `fs-mkdir`, `cwd`, `exec`, `fg-process`, `session`.
-`fg-process` reports the foreground pgrp leader comm (host reads
-`/proc/<pid>/stat` tpgid → `/proc/<tpgid>/comm`; `null` while the shell
-itself is foreground). The host closes `/ws` with code `4001`
+Raw PTY frames plus JSON control messages: `resize`, `pause`, `resume`,
+`fs-read`, `fs-write`, `fs-stat`, `fs-list`, `fs-mkdir`, `cwd`, `exec`,
+`fg-process`, `session`. PTY output is always a binary frame, control is
+always a text frame. `fg-process` reports the foreground pgrp leader comm
+(host reads `/proc/<pid>/stat` tpgid → `/proc/<tpgid>/comm`; `null` while
+the shell itself is foreground). The host closes `/ws` with code `4001`
 (`pty-exited`) when the shell exits and the gateway forwards close codes
 unchanged; `WsBackend` treats only `4001` as a session exit
 (`PTY_EXITED_CLOSE_CODE`) — any other close keeps the session and prints a
 "connection lost" notice (no auto-reconnect yet).
+
+### Features
+
+The host's first message is the hello
+`{"type":"session","sessionId":"…","features":["flow-control"]}`.
+`features` lists what the host understands beyond the base protocol; a host
+without the field understands none of it. A client must not send a message
+that belongs to a feature the host did not list: a host treats a text frame
+with a `type` it does not know as terminal input and types it into the
+shell (only unknown `fs-*` and `exec` are dropped). Clients ignore fields
+and features they do not know.
+
+### Output batching and flow control
+
+Implemented by `PtyOutputHub` (`apps/session-host/PtyOutputHub.cs`), which
+feeds every viewer of a PTY — its `/ws` connection and any Ramphastos
+session mirroring it.
+
+- **Batching.** The host reads whatever the PTY has ready into one batch
+  (up to 64 KB) and hands it on the moment the PTY has nothing more — a
+  keystroke echo is sent at once. Only inside a burst (output within 2 ms of
+  the previous batch) does a batch collect for up to 2 ms, because a kernel
+  PTY hands out about 4 KB per read. Batches that queue up behind a send in
+  flight leave as one frame of up to 256 KB. The gateway relays a frame of
+  that size as the single frame it received (`WebSocketProxy.HostBufferSize`).
+- **Per-viewer queues.** Every viewer has its own queue and send loop, so a
+  slow or paused one never delays another.
+- **`pause` / `resume`** (feature `flow-control`): `{"type":"pause"}` and
+  `{"type":"resume"}`, client → host, no reply. They apply to the sending
+  connection only. While paused the host sends that connection no PTY
+  output; keystrokes, `resize` and requests are handled as usual, so Ctrl-C
+  reaches the shell. Repeating either is harmless; a new connection starts
+  unpaused. Once the shell has exited, what is still queued (at most the
+  queue bound) is sent regardless of a pause, followed by the `4001` close.
+- **What happens to the PTY.** The host reads the PTY while at least one
+  viewer can take output, meaning its queue holds less than 1 MB. When none
+  can — the usual case being the only viewer, paused or on a slow link — the
+  host stops reading, the kernel's PTY buffer fills and the producing
+  program blocks in its write, as on a real terminal. Nothing is lost and
+  nothing piles up in the host.
+- **Several viewers.** The fastest viewer sets the pace: a paused or slow
+  viewer does not stall the others. Its queue may grow to 4 MB; beyond that
+  the oldest output is dropped for that viewer only. When it takes output
+  again it first gets a notice in the stream (`CAN`, `SGR 0`, then
+  `[axn-term: N KB of output skipped — this viewer fell behind]`) and then
+  the newest output, unbroken. Its screen can be stale until the program
+  repaints.
+
+`WsBackend` implements the backend port's `pause`/`resume` with these
+messages and sends them only after a hello that lists `flow-control`
+(against an older host they do nothing, so the shell's 4 MB backlog pause
+has no effect there, as before). `RemoteBackend` (Ramphastos streams) and
+the Android local PTY have no pause yet.
