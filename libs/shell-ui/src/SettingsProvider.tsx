@@ -309,7 +309,7 @@ export function SettingsProvider({
   }, [settings.uiFontFamily]);
 
   useEffect(() => {
-    const apply = () => activateLanguage(settings.language ?? 'system');
+    const apply = () => void activateLanguage(settings.language ?? 'system');
     apply();
     // 'system' follows the OS/browser language live
     window.addEventListener('languagechange', apply);
