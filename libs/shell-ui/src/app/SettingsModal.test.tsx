@@ -1,23 +1,31 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsModal } from './SettingsModal';
 import { SettingsProvider } from '../SettingsProvider';
 import { PluginSettingsProvider } from './PluginSettingsProvider';
 import { SessionBackendProvider, ShellPlatformProvider } from '../services';
 import { StoryShellProviders, storyBackend, storyPlatform } from './storyMocks';
 import type { ShellPlatform } from '../platform';
+import { load as loadYaml } from 'js-yaml';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let root: Root | undefined;
 let container: HTMLDivElement;
 
+// No layout in happy-dom: every element counts as visible, as in the wide
+// layout with both columns on screen.
+beforeEach(() => {
+  vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+});
+
 afterEach(async () => {
   await act(async () => root?.unmount());
   root = undefined;
   container?.remove();
+  vi.restoreAllMocks();
 });
 
 async function render(embedded?: boolean, onClose = () => {}) {
@@ -87,25 +95,87 @@ async function renderWithAuthority(platform: ShellPlatform) {
   return container;
 }
 
-it('renders the General tab in modal mode', async () => {
+/** Settings over in-memory files; `config()`/`plugins()` read what was saved last. */
+async function renderWithFiles({
+  config = '',
+  plugins = '',
+  platform = {},
+}: { config?: string; plugins?: string; platform?: Partial<ShellPlatform> } = {}) {
+  const saved = { config, plugins };
+  const configStore = {
+    load: () => Promise.resolve(config || 'theme: dark\n'),
+    save: (yaml: string) => {
+      saved.config = yaml;
+      return Promise.resolve();
+    },
+  };
+  const pluginStore = {
+    read: () => Promise.resolve(plugins || '# none\n'),
+    write: (yaml: string) => {
+      saved.plugins = yaml;
+      return Promise.resolve();
+    },
+  };
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await act(async () =>
+    root!.render(
+      <SessionBackendProvider backend={storyBackend}>
+        <ShellPlatformProvider platform={{ ...storyPlatform, ...platform }}>
+          <SettingsProvider configStore={configStore}>
+            <PluginSettingsProvider store={pluginStore}>
+              <SettingsModal open onClose={() => {}} />
+            </PluginSettingsProvider>
+          </SettingsProvider>
+        </ShellPlatformProvider>
+      </SessionBackendProvider>,
+    ),
+  );
+  await act(async () => new Promise((r) => setTimeout(r, 20)));
+  return {
+    config: () => loadYaml(saved.config || '{}') as Record<string, unknown>,
+    plugins: () => loadYaml(saved.plugins || '{}') as Record<string, Record<string, unknown>>,
+  };
+}
+
+const $ = <T extends HTMLElement = HTMLElement>(selector: string) => {
+  const el = container.querySelector<T>(selector);
+  if (!el) throw new Error(`nothing matches ${selector}`);
+  return el;
+};
+const click = (selector: string) => act(async () => $(selector).click());
+const openPage = (id: string) => click(`[data-page="${id}"]`);
+
+/** What typing into a React-controlled field amounts to. */
+async function type(selector: string, value: string) {
+  const el = $<HTMLInputElement>(selector);
+  const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, value);
+    el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
+  });
+}
+const press = (selector: string, key: string) =>
+  act(async () => {
+    $(selector).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  });
+
+const SEARCH = 'input[aria-label="Search settings"]';
+const rows = () => [...container.querySelectorAll<HTMLElement>('[data-setting]')].map((el) => el.dataset.setting);
+
+it('opens on General in modal mode', async () => {
   const el = await render();
   expect(el.textContent).toContain('Settings');
-  expect(el.textContent).toContain('UI zoom');
+  expect($('[data-page="general"]').getAttribute('aria-current')).toBe('page');
+  expect(rows()).toContain('language');
 });
 
 it('renders embedded (preferences window) mode', async () => {
   const el = await render(true);
-  expect(el.textContent).toContain('UI zoom');
-});
-
-it('switches to the Plugins tab and lists plugin entries', async () => {
-  const el = await render();
-  const pluginsTab = Array.from(el.querySelectorAll('button')).find(
-    (b) => b.textContent === 'Plugins',
-  );
-  expect(pluginsTab).toBeTruthy();
-  await act(async () => pluginsTab!.click());
-  expect(el.textContent).toMatch(/plugin/i);
+  expect(rows()).toContain('language');
+  expect(el.querySelector('[role="dialog"]')).toBeNull();
+  expect(el.querySelector('button[aria-label="Close"]')).toBeNull();
 });
 
 it('Escape closes the modal (not in embedded mode)', async () => {
@@ -117,6 +187,14 @@ it('Escape closes the modal (not in embedded mode)', async () => {
   });
   expect(onClose).toHaveBeenCalledTimes(1);
   expect(modal).toBeTruthy();
+
+  await act(async () => root?.unmount());
+  const onCloseEmbedded = vi.fn();
+  await render(true, onCloseEmbedded);
+  await act(async () => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  });
+  expect(onCloseEmbedded).not.toHaveBeenCalled();
 });
 
 it('backdrop click closes only in modal mode', async () => {
@@ -124,6 +202,8 @@ it('backdrop click closes only in modal mode', async () => {
   const el = await render(false, onClose);
   const backdrop = el.querySelector('.fixed.inset-0') as HTMLElement;
   expect(backdrop).toBeTruthy();
+  await click('[data-page="terminal"]');
+  expect(onClose).not.toHaveBeenCalled();
   await act(async () => {
     backdrop.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
@@ -136,15 +216,212 @@ it('backdrop click closes only in modal mode', async () => {
   expect(el2.querySelector('.fixed.inset-0')).toBeNull();
 });
 
-it('renders the remote-authority status line and follows store updates', async () => {
+it('offers the remote switch while an authority is configured', async () => {
   const statusStore = makeStatusStore();
   const platform = { ...storyPlatform, remoteAuthorityStatus: statusStore };
   const el = await renderWithAuthority(platform);
-  // The Remote tab is gone — the enable toggle lives on General; the
-  // status itself moved to the rail icon. Just check the toggle exists.
+  await openPage('remote');
+  // The status itself lives on the rail icon. A configured server counts as
+  // enabled until the switch says otherwise.
   expect(el.textContent).toContain('Enable remote');
+  expect($('#setting-remote-enabled').getAttribute('aria-checked')).toBe('true');
+});
 
-  // The 'failed' label is the only interpolated message
-  // (t`Failed: ${error}`) — under vitest the babel macro and the compiled
-  // catalog disagree on the value formatter, so it can't be rendered here.
+describe('saving', () => {
+  it('every page together offers every setting, each under its old key', async () => {
+    const files = await renderWithFiles({ platform: { openLogDir: () => {}, host: {} as ShellPlatform['host'] } });
+
+    await type('#setting-language', 'de');
+    await type('#setting-new-session-button', 'list');
+    await click('#setting-session-summaries');
+    await click('#setting-allow-external-commands');
+    await click('#setting-devin-task-parser');
+    await type('#setting-editor-autosave', 'afterDelay');
+    await type('#setting-language', 'en');
+
+    await openPage('appearance');
+    await click('input[type="radio"][value="auto"]');
+    await click('[data-setting="theme-dark"] button');
+    await click('input[type="radio"][value="nord"]');
+    await click('[data-setting="theme-light"] button');
+    await click('input[type="radio"][value="github-light"]');
+    await type('#setting-ui-zoom', '120');
+    await type('#setting-panel-font-size', '13');
+
+    await openPage('terminal');
+    await type('#setting-default-shell', '/bin/fish');
+    await type('#setting-shell-font-size', '16');
+    await type('#setting-shell-line-height', '1.4');
+    await type('#setting-terminal-clipboard', 'off');
+    await type('#setting-terminal-renderer', 'dom');
+
+    await openPage('remote');
+    await click('#setting-remote-enabled');
+    await click('#setting-host-auto-start');
+
+    await openPage('files');
+    await type('#setting-log-level', 'debug');
+
+    expect(files.config()).toMatchObject({
+      language: 'en',
+      newSessionButton: 'list',
+      sessionSummaries: false,
+      allowExternalCommands: true,
+      devinTaskParserEnabled: false,
+      editorAutoSave: 'afterDelay',
+      theme: 'auto',
+      darkTheme: 'nord',
+      lightTheme: 'github-light',
+      uiZoom: 120,
+      panelFontSize: 13,
+      defaultShell: '/bin/fish',
+      shellFontSize: 16,
+      shellLineHeight: 1.4,
+      terminalClipboardWrites: 'off',
+      terminalRenderer: 'dom',
+      remoteEnabled: true,
+      hostAutoStart: true,
+      logLevel: 'debug',
+    });
+  });
+
+  it('a number is saved in range, clamped on leaving, and reset to unset', async () => {
+    const files = await renderWithFiles();
+    await openPage('terminal');
+    const field = '#setting-shell-font-size';
+    await type(field, '1');
+    expect(files.config().shellFontSize).toBeUndefined();
+    await type(field, '16');
+    expect(files.config().shellFontSize).toBe(16);
+    await type(field, '99');
+    await press(field, 'Enter');
+    expect(files.config().shellFontSize).toBe(40);
+    await click('button[aria-label="Decrease Text size"]');
+    expect(files.config().shellFontSize).toBe(39);
+    await click('button[aria-label="Reset Text size to 14"]');
+    expect(files.config().shellFontSize).toBeUndefined();
+    expect(document.activeElement).toBe($(field));
+  });
+
+  it('session icons are added, renamed and removed in customIcons', async () => {
+    const files = await renderWithFiles({ config: 'sessionIcons:\n  vim: PenLine\n' });
+    await openPage('appearance');
+    await click('button[aria-label="Edit icon for vim"]');
+    await type('input[aria-label="Program or plugin id"]', 'NVim');
+    await act(async () => [...container.querySelectorAll('button')].find((b) => b.textContent === 'Save')!.click());
+    expect(files.config()).toMatchObject({ customIcons: { nvim: 'PenLine' }, sessionIcons: {} });
+    await click('button[aria-label="Remove icon for nvim"]');
+    expect(files.config()).toMatchObject({ customIcons: {} });
+  });
+
+  it('leaves out what the platform cannot do', async () => {
+    await renderWithFiles();
+    await openPage('files');
+    expect(rows()).toEqual(['config-file']);
+    await openPage('remote');
+    expect(rows()).toEqual(['remote-enabled']);
+  });
+});
+
+describe('plugins', () => {
+  it('switches a plugin from the list', async () => {
+    const files = await renderWithFiles();
+    await openPage('plugins');
+    const claude = 'button[role="switch"][aria-label="claude"]';
+    expect($(claude).getAttribute('aria-checked')).toBe('false');
+    await click(claude);
+    expect($(claude).getAttribute('aria-checked')).toBe('true');
+    expect(files.plugins().claude).toEqual({ enabled: true });
+  });
+
+  it('opens a plugin, saves its options and goes back to the same place', async () => {
+    const files = await renderWithFiles({ plugins: 'claude:\n  enabled: true\n' });
+    await openPage('plugins');
+    await click('[data-plugin="session:claude"]');
+    expect($('[data-settings-heading]').textContent).toBe('claude');
+    await click('#setting-plugin-restoreSession');
+    expect(files.plugins().claude).toEqual({ enabled: true, 'restore-session': true });
+    await click('button[aria-label="All plugins"]');
+    expect(document.activeElement).toBe($('[data-plugin="session:claude"]'));
+  });
+});
+
+describe('search', () => {
+  it('finds live settings across pages by title, detail and keyword', async () => {
+    const files = await renderWithFiles();
+    await type(SEARCH, 'font');
+    expect(rows()).toEqual(expect.arrayContaining(['ui-font', 'panel-font', 'shell-font', 'shell-font-size']));
+    expect(rows()).not.toContain('language');
+    await type('#setting-shell-font-size', '18');
+    expect(files.config().shellFontSize).toBe(18);
+    await type(SEARCH, 'osc 52');
+    expect(rows()).toEqual(['terminal-clipboard']);
+  });
+
+  it('finds a plugin by one of its options and opens it', async () => {
+    await renderWithFiles();
+    await type(SEARCH, 'auto-resume codex');
+    const hit = $('[data-plugin="session:codex"]');
+    expect(hit.textContent).toContain('Auto-resume Codex sessions');
+    await act(async () => hit.click());
+    expect($('[data-settings-heading]').textContent).toBe('codex');
+    expect($<HTMLInputElement>(SEARCH).value).toBe('');
+  });
+
+  it('works in the language on screen', async () => {
+    await renderWithFiles({ config: 'theme: dark\nlanguage: de\n' });
+    // The catalog is its own chunk — wait until German is on screen.
+    await act(async () => {
+      await vi.waitFor(() => $('input[aria-label="Einstellungen suchen"]'), { timeout: 15_000 });
+    });
+    try {
+      await type('input[aria-label="Einstellungen suchen"]', 'zwischenablage');
+      expect(rows()).toEqual(['terminal-clipboard']);
+    } finally {
+      await type('input[aria-label="Einstellungen suchen"]', '');
+      await openPage('general');
+      await type('#setting-language', 'en');
+    }
+  }, 20_000);
+
+  it('says so when nothing matches', async () => {
+    const el = await render();
+    await type(SEARCH, 'zzz');
+    expect(el.textContent).toContain('Nothing matches “zzz”');
+  });
+
+  it('Escape clears the search before it closes the dialog', async () => {
+    const onClose = vi.fn();
+    await render(false, onClose);
+    await type(SEARCH, 'font');
+    await press(SEARCH, 'Escape');
+    expect($<HTMLInputElement>(SEARCH).value).toBe('');
+    expect(onClose).not.toHaveBeenCalled();
+    await press(SEARCH, 'Escape');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+it('takes the focus into the dialog and gives it back', async () => {
+  const opener = document.createElement('button');
+  document.body.appendChild(opener);
+  opener.focus();
+  const el = await render();
+  expect(el.querySelector('[role="dialog"]')!.getAttribute('aria-modal')).toBe('true');
+  expect(document.activeElement).toBe($(SEARCH));
+  await act(async () => root?.unmount());
+  root = undefined;
+  expect(document.activeElement).toBe(opener);
+  opener.remove();
+});
+
+it('every control has a name', async () => {
+  const el = await render();
+  for (const page of ['general', 'appearance', 'terminal', 'remote', 'plugins', 'files']) {
+    await openPage(page);
+    for (const control of el.querySelectorAll<HTMLInputElement>('button, input, select, textarea')) {
+      const name = control.getAttribute('aria-label') || control.textContent || control.labels?.[0]?.textContent;
+      expect(name?.trim(), `${page}: ${control.outerHTML.slice(0, 120)}`).toBeTruthy();
+    }
+  }
 });

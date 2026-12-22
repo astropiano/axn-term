@@ -71,7 +71,7 @@ the Unix default makes `*`/`**` never match dot components, so `.env`,
   plugins.yaml: ~1.5 s poll, own-write echo skipped, write-back suppressed
   so formatting/comments survive; invalid file → `Invalid settings` flag
   + last valid kept. Web keeps `localStorage` (`axn-term:settings`).
-  Settings → General → "Config file" offers Import/Export
+  Settings → Config and logs offers Import/Export
   (`platform.configFileStorage`).
 - `plugins/` — external plugins (`*.mjs` and sandboxed `<dir>/`); see
   [plugins.md](plugins.md).

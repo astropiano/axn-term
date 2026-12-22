@@ -30,7 +30,7 @@ import {
   Switch,
   textField,
   type Tone,
-} from './remoteParts';
+} from '../pageParts';
 import type { AnnouncedDesktop, RemoteConsoleSnapshot } from '@axn-term/session-backend';
 import type { SessionViewPlugin } from './plugin';
 import { pairedDevices, type AppSettings, type RemoteDeviceRef } from '../../themes';

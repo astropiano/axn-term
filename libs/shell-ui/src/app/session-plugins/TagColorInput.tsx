@@ -92,7 +92,7 @@ export function TagColorInput({
           }
         }}
         onBlur={() => (parsed ? commit(draft) : setDraft(raw ?? ''))}
-        className={`w-[76px] rounded border bg-[var(--bg)] px-1 font-mono text-[11px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-tertiary)] ${
+        className={`w-[76px] pointer-coarse:w-24 rounded border bg-[var(--bg)] px-1 font-mono text-[11px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-tertiary)] ${
           invalid ? 'border-[var(--red)]' : 'border-[var(--border)] focus:border-[var(--accent)]'
         }`}
       />

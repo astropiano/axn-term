@@ -148,7 +148,7 @@ Two hub deployments, same protocol:
   sessions routed to a non-selected host). Selecting a row attaches
   the terminal over the pty stream; the choice stays device-local (the
   desktop keeps whatever session it had).
-- **Remote view** (`RemoteConsoleView`, parts in `remoteParts.tsx`): the
+- **Remote view** (`RemoteConsoleView`, parts in `app/pageParts.tsx`): the
   management surface, read top to bottom — a headline that says whether
   this device is shared, then *who can reach it* and *what it can reach*:
   - **This device** (desktop): one row per way in, each with a switch —

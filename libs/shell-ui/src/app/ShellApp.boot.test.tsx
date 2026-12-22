@@ -73,15 +73,16 @@ it('toggles the settings dialog on the app menu event (Preferences…, ⌘,)', a
   await act(async () => {
     window.dispatchEvent(new CustomEvent('axn:menu-settings'));
   });
-  // The settings body is a lazy chunk — wait for it to resolve.
-  await vi.waitFor(() => expect(dialog()?.textContent).toBe('Settings'));
+  // The settings body is a lazy chunk — wait for it to resolve. On a busy
+  // machine that import takes longer than waitFor's default second.
+  await vi.waitFor(() => expect(dialog()?.textContent).toBe('Settings'), { timeout: 15_000 });
 
   // The same key closes it again — like the gear at the bottom of the rail.
   await act(async () => {
     window.dispatchEvent(new CustomEvent('axn:menu-settings'));
   });
   expect(dialog()).toBeNull();
-});
+}, 20_000);
 
 it('keeps both sub-shell tabs when two are opened before a re-render', async () => {
   const session = { ...storySessions[0] };
