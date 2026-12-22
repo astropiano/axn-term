@@ -280,8 +280,215 @@ pub(crate) fn write_shell_state(shell_state: &ShellState, current_valid: bool) -
 }
 
 
-// state.json can reach several MB (per-session scrollback is capped at
-// 200k chars) — parse/merge off the main thread.
+// ---- Session output (scrollback) --------------------------------------
+//
+// Retained output is up to 200k chars per session. It used to sit inline in
+// state.json, so every save — a progress tick included — rewrote all of it.
+// It now lives in one file per session under `scrollback/`, written only
+// when the frontend hands that session's output over; state.json carries
+// none of it.
+
+/// Folder for per-session output files: `<state dir>/scrollback`.
+pub(crate) fn output_dir() -> Result<PathBuf, String> {
+    Ok(state_dir()?.join("scrollback"))
+}
+
+/// File name for a session's output. Ids the app generates (UUIDs, PTY ids)
+/// are used as they are; anything else — upper case (case-insensitive file
+/// systems), separators, dots, very short names (`nul`, `con`) or very long
+/// ones — is hex-encoded behind a `~`, which no plain name contains, so two
+/// ids never share a file.
+pub(crate) fn output_file_name(session_id: &str) -> String {
+    let plain = (5..=96).contains(&session_id.len())
+        && session_id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_');
+    if plain {
+        return format!("{}.txt", session_id);
+    }
+    let hex: String = session_id.bytes().map(|b| format!("{:02x}", b)).collect();
+    format!("~{}.txt", hex)
+}
+
+/// A session's saved output: `None` when it has no file. An unreadable file
+/// is logged and treated as no output — it must not fail the window load,
+/// which would make the frontend start from an empty window.
+fn read_session_output(dir: &Path, session_id: &str) -> Option<String> {
+    let path = dir.join(output_file_name(session_id));
+    match std::fs::read(&path) {
+        Ok(bytes) => Some(String::from_utf8_lossy(&bytes).into_owned()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => {
+            eprintln!("could not read session output {}: {}", path.display(), e);
+            None
+        }
+    }
+}
+
+/// Replace a session's output file atomically (temp file + fsync + rename);
+/// the caller syncs the directory once after all files of a save.
+fn write_session_output(dir: &Path, session_id: &str, output: &str) -> Result<(), String> {
+    let path = dir.join(output_file_name(session_id));
+    let tmp = with_suffix(&path, ".tmp");
+    write_synced(&tmp, output.as_bytes())
+        .and_then(|()| std::fs::rename(&tmp, &path))
+        .map_err(|e| {
+            let _ = std::fs::remove_file(&tmp);
+            format!("failed to write {}: {}", path.display(), e)
+        })
+}
+
+fn sessions_of(window: &JsonValue) -> impl Iterator<Item = &JsonValue> {
+    window
+        .get("sessions")
+        .and_then(|s| s.as_array())
+        .into_iter()
+        .flatten()
+}
+
+fn sessions_of_mut(window: &mut JsonValue) -> impl Iterator<Item = &mut JsonValue> {
+    window
+        .get_mut("sessions")
+        .and_then(|s| s.as_array_mut())
+        .into_iter()
+        .flatten()
+}
+
+fn session_id(session: &JsonValue) -> Option<&str> {
+    session.get("id").and_then(|v| v.as_str())
+}
+
+/// Output a session record carries inline — state files written before
+/// output moved out, or a caller that still sends it that way.
+fn inline_output(session: &JsonValue) -> Option<&str> {
+    session
+        .get("output")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+}
+
+/// Give every session of `windows` its output back as an `output` string:
+/// its file when there is one, else what the record still carries inline
+/// (a state file from before the split), else empty.
+pub(crate) fn inline_session_outputs(windows: &mut [JsonValue]) -> Result<(), String> {
+    let dir = output_dir()?;
+    for window in windows {
+        for session in sessions_of_mut(window) {
+            let Some(id) = session_id(session).map(str::to_string) else { continue };
+            let output = read_session_output(&dir, &id)
+                .or_else(|| inline_output(session).map(str::to_string))
+                .unwrap_or_default();
+            if let Some(obj) = session.as_object_mut() {
+                obj.insert("output".to_string(), JsonValue::String(output));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Delete output files whose session is in no window any more (closed
+/// sessions, removed windows) and temp files a crashed write left behind.
+/// Best effort: a leftover file costs disk space, nothing else.
+fn prune_session_outputs(dir: &Path, windows: &[JsonValue]) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let live: std::collections::HashSet<String> = windows
+        .iter()
+        .flat_map(sessions_of)
+        .filter_map(session_id)
+        .map(output_file_name)
+        .collect();
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let stale = name.ends_with(".txt.tmp") || (name.ends_with(".txt") && !live.contains(&name));
+        if stale {
+            if let Err(e) = std::fs::remove_file(entry.path()) {
+                eprintln!("could not remove session output {}: {}", name, e);
+            }
+        }
+    }
+}
+
+/// Write `windows` as the new state.json, with session output kept beside
+/// it instead of in it:
+///
+/// 1. output a record of the previous state.json still carries inline (a
+///    file from before the split) is moved into that session's file, unless
+///    the session is gone or already has one — nothing is lost on upgrade;
+/// 2. `outputs` (session id → text, sessions of `window_id` only) and any
+///    output the new records carry inline replace those sessions' files;
+/// 3. state.json is written without any output (atomic, backup rotated —
+///    see `write_shell_state`);
+/// 4. files of sessions that are in no window any more are deleted.
+///
+/// Output files go first: if one cannot be written the save fails before
+/// state.json is touched, so a state without its output never replaces one
+/// that still has it. Output of other windows is never read or rewritten.
+fn commit_shell_state(
+    previous: LoadedShellState,
+    mut windows: Vec<JsonValue>,
+    window_id: Option<&str>,
+    outputs: &std::collections::HashMap<String, String>,
+) -> Result<(), String> {
+    let dir = output_dir()?;
+    let live: std::collections::HashSet<String> = windows
+        .iter()
+        .flat_map(sessions_of)
+        .filter_map(session_id)
+        .map(str::to_string)
+        .collect();
+
+    // What to write: session id → text. The saving window's sessions take
+    // what the frontend sent; everything else only ever gains a file from
+    // output still inline in the previous state.json.
+    let mut writes: Vec<(String, &str)> = Vec::new();
+    let mut explicit: std::collections::HashSet<&str> = std::collections::HashSet::new();
+    let target = window_id.map(|id| JsonValue::String(id.to_string()));
+    let saving = windows
+        .iter()
+        .filter(|w| target.is_some() && w.get("id") == target.as_ref());
+    for session in saving.flat_map(sessions_of) {
+        let Some(id) = session_id(session) else { continue };
+        let text = outputs.get(id).map(String::as_str).or_else(|| inline_output(session));
+        if let Some(text) = text {
+            if explicit.insert(id) {
+                writes.push((id.to_string(), text));
+            }
+        }
+    }
+    for session in previous.state.windows.iter().flat_map(sessions_of) {
+        let (Some(id), Some(text)) = (session_id(session), inline_output(session)) else { continue };
+        if live.contains(id)
+            && !explicit.contains(id)
+            && !dir.join(output_file_name(id)).exists()
+            && explicit.insert(id)
+        {
+            writes.push((id.to_string(), text));
+        }
+    }
+
+    if !writes.is_empty() {
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| format!("failed to create {}: {}", dir.display(), e))?;
+        for (id, text) in &writes {
+            write_session_output(&dir, id, text)?;
+        }
+        // One directory sync for all renames of this save.
+        sync_parent_dir(&dir.join("_"));
+    }
+
+    for session in windows.iter_mut().flat_map(sessions_of_mut) {
+        if let Some(obj) = session.as_object_mut() {
+            obj.remove("output");
+        }
+    }
+    let shell_state = ShellState { windows };
+    write_shell_state(&shell_state, previous.current_valid)?;
+    prune_session_outputs(&dir, &shell_state.windows);
+    Ok(())
+}
+
+// Restoring a window reads its state and up to 200k chars of output per
+// session — off the main thread.
 #[tauri::command]
 pub(crate) async fn load_window_state(
     app: AppHandle,
@@ -322,6 +529,10 @@ pub(crate) fn load_window_state_blocking(
         .windows
         .into_iter()
         .find(|w| w.get("id") == Some(&target));
+    // The frontend gets each session with its output, wherever it is kept.
+    if let Some(window) = window.as_mut() {
+        inline_session_outputs(std::slice::from_mut(window))?;
+    }
     // When the backup was loaded, tell the frontend so it can surface a
     // notice and point at the preserved failed file.
     if loaded.restored_from_backup {
@@ -338,17 +549,20 @@ pub(crate) fn load_window_state_blocking(
     Ok(window)
 }
 
-// Runs on the frontend's dirty-state flush; serializing and writing a
-// multi-MB state file on the main thread would stutter the UI.
+// Runs on the frontend's dirty-state flush, off the main thread. `outputs`
+// holds the output of the sessions whose output is to be written with this
+// save (session id → text) — absent on ordinary saves, which leave every
+// output file alone.
 #[tauri::command]
 pub(crate) async fn save_window_state(
     app: AppHandle,
     window_id: String,
     window_state: JsonValue,
+    outputs: Option<std::collections::HashMap<String, String>>,
 ) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
-        save_window_state_blocking(state.inner(), window_id, window_state)
+        save_window_state_blocking(state.inner(), window_id, window_state, outputs.unwrap_or_default())
     })
     .await
     .map_err(|e| e.to_string())?
@@ -358,6 +572,7 @@ pub(crate) fn save_window_state_blocking(
     state: &AppState,
     window_id: String,
     mut window_state: JsonValue,
+    outputs: std::collections::HashMap<String, String>,
 ) -> Result<(), String> {
     let _guard = state.state_file_lock.lock().map_err(|e| e.to_string())?;
 
@@ -366,6 +581,25 @@ pub(crate) fn save_window_state_blocking(
     }
     if crate::devhmr::enabled() && !crate::devhmr::uses_real_state() {
         let mut mem = state.mem_shell_state.lock().map_err(|e| e.to_string())?;
+        // No files in this mode: output stays inline in the in-memory
+        // record. A save without a session's output keeps what was there.
+        for session in sessions_of_mut(&mut window_state) {
+            let Some(id) = session_id(session).map(str::to_string) else { continue };
+            let output = outputs.get(&id).cloned().or_else(|| {
+                if inline_output(session).is_some() {
+                    return None; // sent inline — keep as is
+                }
+                mem.windows
+                    .iter()
+                    .flat_map(sessions_of)
+                    .find(|s| session_id(s) == Some(id.as_str()))
+                    .and_then(inline_output)
+                    .map(str::to_string)
+            });
+            if let (Some(output), Some(obj)) = (output, session.as_object_mut()) {
+                obj.insert("output".to_string(), JsonValue::String(output));
+            }
+        }
         let target = JsonValue::String(window_id);
         mem.windows.retain(|w| w.get("id") != Some(&target));
         mem.windows.push(window_state);
@@ -373,7 +607,6 @@ pub(crate) fn save_window_state_blocking(
     }
 
     if let Some(obj) = window_state.as_object_mut() {
-        obj.insert("id".to_string(), JsonValue::String(window_id.clone()));
         // Backup-restore markers are load-time diagnostics, never persisted.
         obj.remove("restoredFromBackup");
         obj.remove("failedStateFile");
@@ -394,12 +627,19 @@ pub(crate) fn save_window_state_blocking(
         eprintln!("save_window_state read error: {}", e);
         e
     })?;
-    let mut shell_state = loaded.state;
-    let target = JsonValue::String(window_id);
-    shell_state.windows.retain(|w| w.get("id") != Some(&target));
-    shell_state.windows.push(window_state);
+    // Other windows' records are carried over as they are on disk; only
+    // this window's is replaced.
+    let target = JsonValue::String(window_id.clone());
+    let mut windows: Vec<JsonValue> = loaded
+        .state
+        .windows
+        .iter()
+        .filter(|w| w.get("id") != Some(&target))
+        .cloned()
+        .collect();
+    windows.push(window_state);
 
-    if let Err(e) = write_shell_state(&shell_state, loaded.current_valid) {
+    if let Err(e) = commit_shell_state(loaded, windows, Some(&window_id), &outputs) {
         eprintln!("save_window_state write error: {}", e);
         return Err(e);
     }
@@ -429,11 +669,16 @@ pub(crate) fn delete_window_state_sync(state: &AppState, window_id: &str) -> Res
         eprintln!("delete_window_state read error: {}", e);
         e
     })?;
-    let mut shell_state = loaded.state;
     let target = JsonValue::String(window_id.to_string());
-    shell_state.windows.retain(|w| w.get("id") != Some(&target));
+    let windows: Vec<JsonValue> = loaded
+        .state
+        .windows
+        .iter()
+        .filter(|w| w.get("id") != Some(&target))
+        .cloned()
+        .collect();
 
-    if let Err(e) = write_shell_state(&shell_state, loaded.current_valid) {
+    if let Err(e) = commit_shell_state(loaded, windows, None, &std::collections::HashMap::new()) {
         eprintln!("delete_window_state write error: {}", e);
         return Err(e);
     }
@@ -828,8 +1073,8 @@ mod state_backup_tests {
         let app = crate::AppState::new(false);
         let state_file = dir.join("state.json");
 
-        save_window_state_blocking(&app, "a".into(), serde_json::json!({"n": 1})).unwrap();
-        save_window_state_blocking(&app, "b".into(), serde_json::json!({"n": 2})).unwrap();
+        save_window_state_blocking(&app, "a".into(), serde_json::json!({"n": 1}), Default::default()).unwrap();
+        save_window_state_blocking(&app, "b".into(), serde_json::json!({"n": 2}), Default::default()).unwrap();
         let good = std::fs::read_to_string(&state_file).unwrap();
 
         // Simulate an I/O error that is not NotFound (EMFILE, EACCES, …):
@@ -841,7 +1086,7 @@ mod state_backup_tests {
         assert!(read_shell_state().is_err());
         assert!(load_window_state_blocking(&app, "a".into()).is_err());
         assert!(
-            save_window_state_blocking(&app, "a".into(), serde_json::json!({"n": 3})).is_err(),
+            save_window_state_blocking(&app, "a".into(), serde_json::json!({"n": 3}), Default::default()).is_err(),
             "a save must not merge into a state it could not read"
         );
         assert!(delete_window_state_sync(&app, "b").is_err());
@@ -858,6 +1103,290 @@ mod state_backup_tests {
         );
 
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    fn outputs(pairs: &[(&str, &str)]) -> std::collections::HashMap<String, String> {
+        pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+    }
+
+    fn no_outputs() -> std::collections::HashMap<String, String> {
+        std::collections::HashMap::new()
+    }
+
+    /// `output` of session `i` as `load_window_state` hands it to the frontend.
+    fn loaded_output(app: &crate::AppState, window: &str, i: usize) -> String {
+        load_window_state_blocking(app, window.into()).unwrap().unwrap()["sessions"][i]["output"]
+            .as_str()
+            .expect("every loaded session has an output string")
+            .to_string()
+    }
+
+    fn state_json(dir: &Path) -> JsonValue {
+        serde_json::from_str(&std::fs::read_to_string(dir.join("state.json")).unwrap()).unwrap()
+    }
+
+    fn scrollback_files(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(dir.join("scrollback"))
+            .map(|rd| rd.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+            .unwrap_or_default();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn session_output_is_kept_in_files_beside_the_state() {
+        let (_guard, dir) = temp_state_dir("scrollback");
+        let app = crate::AppState::new(false);
+        let window = |sessions: JsonValue| serde_json::json!({"sessions": sessions, "n": 1});
+
+        // A save that hands output over writes one file per session and
+        // keeps it out of state.json.
+        save_window_state_blocking(
+            &app,
+            "main".into(),
+            window(serde_json::json!([
+                {"id": "sess-1", "name": "one", "output": ""},
+                {"id": "sess-2", "name": "two", "output": ""},
+                {"id": "sess-3", "name": "three", "output": ""},
+            ])),
+            outputs(&[("sess-1", "first\n"), ("sess-2", "second\n"), ("other-window", "x")]),
+        )
+        .unwrap();
+        assert_eq!(scrollback_files(&dir), ["sess-1.txt", "sess-2.txt"]);
+        assert_eq!(std::fs::read_to_string(dir.join("scrollback/sess-1.txt")).unwrap(), "first\n");
+        let on_disk = state_json(&dir);
+        assert_eq!(on_disk["windows"][0]["sessions"][0]["name"], "one");
+        assert!(
+            !std::fs::read_to_string(dir.join("state.json")).unwrap().contains("output"),
+            "state.json carries no output"
+        );
+        assert_eq!(loaded_output(&app, "main", 0), "first\n");
+        assert_eq!(loaded_output(&app, "main", 1), "second\n");
+        assert_eq!(loaded_output(&app, "main", 2), "", "a session without a file has no output");
+
+        // An ordinary save leaves every output file alone: a marker put in
+        // the file behind the app's back is still there afterwards.
+        std::fs::write(dir.join("scrollback/sess-1.txt"), "untouched").unwrap();
+        std::fs::write(dir.join("scrollback/sess-9.txt.tmp"), "crashed write").unwrap();
+        save_window_state_blocking(
+            &app,
+            "main".into(),
+            window(serde_json::json!([
+                {"id": "sess-1", "name": "renamed", "output": ""},
+                {"id": "sess-2", "name": "two", "output": ""},
+            ])),
+            no_outputs(),
+        )
+        .unwrap();
+        assert_eq!(state_json(&dir)["windows"][0]["sessions"][0]["name"], "renamed");
+        assert_eq!(loaded_output(&app, "main", 0), "untouched");
+        assert_eq!(loaded_output(&app, "main", 1), "second\n");
+        assert_eq!(scrollback_files(&dir), ["sess-1.txt", "sess-2.txt"], "leftover temp file removed");
+
+        // Only the session whose output is handed over is rewritten.
+        save_window_state_blocking(
+            &app,
+            "main".into(),
+            window(serde_json::json!([{"id": "sess-1"}, {"id": "sess-2"}])),
+            outputs(&[("sess-2", "second\nmore\n")]),
+        )
+        .unwrap();
+        assert_eq!(loaded_output(&app, "main", 0), "untouched");
+        assert_eq!(loaded_output(&app, "main", 1), "second\nmore\n");
+
+        // Closing a session removes its file with the save that drops it.
+        save_window_state_blocking(
+            &app,
+            "main".into(),
+            window(serde_json::json!([{"id": "sess-2"}])),
+            no_outputs(),
+        )
+        .unwrap();
+        assert_eq!(scrollback_files(&dir), ["sess-2.txt"]);
+
+        // The backup fallback restores the output too: it never was in
+        // state.json, so a corrupt state file cannot take it along.
+        std::fs::write(dir.join("state.json"), "{ corrupt").unwrap();
+        let restored = load_window_state_blocking(&app, "main".into()).unwrap().unwrap();
+        assert_eq!(restored["restoredFromBackup"], true);
+        let sessions = restored["sessions"].as_array().unwrap();
+        let s2 = sessions.iter().find(|s| s["id"] == "sess-2").unwrap();
+        assert_eq!(s2["output"], "second\nmore\n");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn inline_output_of_an_older_state_file_is_migrated() {
+        let (_guard, dir) = temp_state_dir("scrollback-migrate");
+        let app = crate::AppState::new(false);
+        let legacy = serde_json::json!({"windows": [
+            {"id": "main", "sessions": [
+                {"id": "sess-1", "name": "one", "output": "old one\n"},
+                {"id": "sess-2", "name": "two", "output": "old two\n"},
+                {"id": "sess-3", "name": "three", "output": ""},
+                {"id": "sess-4", "name": "four", "output": "closed before the first save\n"},
+            ]},
+            {"id": "second", "sessions": [{"id": "sess-5", "output": "other window\n"}]},
+        ]});
+        std::fs::write(dir.join("state.json"), serde_json::to_string(&legacy).unwrap()).unwrap();
+
+        // Before any save the old file loads as it always did.
+        assert_eq!(loaded_output(&app, "main", 0), "old one\n");
+        assert_eq!(loaded_output(&app, "second", 0), "other window\n");
+        assert!(!dir.join("scrollback").exists(), "loading writes nothing");
+
+        // The first save — an ordinary one, with new output for one session
+        // only — moves all inline output into files, the other window's
+        // included, and writes state.json without it.
+        save_window_state_blocking(
+            &app,
+            "main".into(),
+            serde_json::json!({"sessions": [
+                {"id": "sess-1", "name": "one", "output": ""},
+                {"id": "sess-2", "name": "two", "output": ""},
+                {"id": "sess-3", "name": "three", "output": ""},
+            ]}),
+            outputs(&[("sess-2", "old two\nand new\n")]),
+        )
+        .unwrap();
+        assert_eq!(scrollback_files(&dir), ["sess-1.txt", "sess-2.txt", "sess-5.txt"]);
+        assert!(!std::fs::read_to_string(dir.join("state.json")).unwrap().contains("output"));
+        assert_eq!(loaded_output(&app, "main", 0), "old one\n");
+        assert_eq!(loaded_output(&app, "main", 1), "old two\nand new\n", "newer output wins over inline");
+        assert_eq!(loaded_output(&app, "main", 2), "");
+        assert_eq!(loaded_output(&app, "second", 0), "other window\n");
+        // The backup is the untouched old file — a downgrade path.
+        let backup: JsonValue =
+            serde_json::from_str(&std::fs::read_to_string(dir.join("state.json.bak")).unwrap()).unwrap();
+        assert_eq!(backup, legacy);
+
+        // A file always wins over inline output: after a crash between the
+        // output files and state.json, the older inline text must not
+        // overwrite the newer file on the next save of another window.
+        std::fs::write(dir.join("state.json"), serde_json::to_string(&legacy).unwrap()).unwrap();
+        assert_eq!(loaded_output(&app, "main", 1), "old two\nand new\n");
+        save_window_state_blocking(
+            &app,
+            "second".into(),
+            serde_json::json!({"sessions": [{"id": "sess-5", "output": ""}]}),
+            no_outputs(),
+        )
+        .unwrap();
+        assert_eq!(loaded_output(&app, "main", 1), "old two\nand new\n");
+        assert_eq!(loaded_output(&app, "main", 3), "closed before the first save\n");
+        assert!(!std::fs::read_to_string(dir.join("state.json")).unwrap().contains("output"));
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn windows_share_the_state_without_touching_each_others_output() {
+        let (_guard, dir) = temp_state_dir("scrollback-windows");
+        let app = crate::AppState::new(false);
+        let window = |ids: &[&str]| {
+            let sessions: Vec<JsonValue> =
+                ids.iter().map(|id| serde_json::json!({"id": id, "output": ""})).collect();
+            serde_json::json!({"sessions": sessions})
+        };
+        let ids_of = |window: &str| -> Vec<String> {
+            let state = state_json(&dir);
+            let w = state["windows"].as_array().unwrap().iter().find(|w| w["id"] == window).cloned();
+            w.map(|w| {
+                w["sessions"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap().to_string()).collect()
+            })
+            .unwrap_or_default()
+        };
+
+        save_window_state_blocking(&app, "a".into(), window(&["sess-a1", "sess-a2"]), outputs(&[("sess-a1", "a1"), ("sess-a2", "a2")])).unwrap();
+        save_window_state_blocking(&app, "b".into(), window(&["sess-b1"]), outputs(&[("sess-b1", "b1")])).unwrap();
+        // A's later saves keep B's record and output, and the other way round.
+        save_window_state_blocking(&app, "a".into(), window(&["sess-a1", "sess-a2"]), outputs(&[("sess-a1", "a1+")])).unwrap();
+        save_window_state_blocking(&app, "b".into(), window(&["sess-b1"]), no_outputs()).unwrap();
+        assert_eq!(ids_of("a"), ["sess-a1", "sess-a2"]);
+        assert_eq!(ids_of("b"), ["sess-b1"]);
+        assert_eq!(loaded_output(&app, "a", 0), "a1+");
+        assert_eq!(loaded_output(&app, "a", 1), "a2");
+        assert_eq!(loaded_output(&app, "b", 0), "b1");
+        // A window cannot write output for a session it does not hold.
+        save_window_state_blocking(&app, "b".into(), window(&["sess-b1"]), outputs(&[("sess-a1", "hijacked")])).unwrap();
+        assert_eq!(loaded_output(&app, "a", 0), "a1+");
+
+        // A session moves from A to B, receiver saving first: the file is
+        // kept through A's save because B holds the session by then.
+        save_window_state_blocking(&app, "b".into(), window(&["sess-b1", "sess-a2"]), outputs(&[("sess-a2", "a2 moved")])).unwrap();
+        save_window_state_blocking(&app, "a".into(), window(&["sess-a1"]), no_outputs()).unwrap();
+        assert_eq!(loaded_output(&app, "b", 1), "a2 moved");
+
+        // The other order — the source drops it before the receiver saved:
+        // the receiver's save brings the output along again.
+        save_window_state_blocking(&app, "a".into(), window(&[]), no_outputs()).unwrap();
+        assert_eq!(scrollback_files(&dir), ["sess-a2.txt", "sess-b1.txt"]);
+        save_window_state_blocking(&app, "b".into(), window(&["sess-b1", "sess-a2", "sess-a1"]), outputs(&[("sess-a1", "a1 moved")])).unwrap();
+        assert_eq!(loaded_output(&app, "b", 2), "a1 moved");
+        assert_eq!(loaded_output(&app, "b", 0), "b1");
+
+        // Removing a window removes its sessions' files and nothing else.
+        save_window_state_blocking(&app, "c".into(), window(&["sess-c1"]), outputs(&[("sess-c1", "c1")])).unwrap();
+        delete_window_state_sync(&app, "b").unwrap();
+        assert_eq!(scrollback_files(&dir), ["sess-c1.txt"]);
+        assert_eq!(ids_of("b"), Vec::<String>::new());
+        assert_eq!(loaded_output(&app, "c", 0), "c1");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn output_that_cannot_be_written_fails_the_save_and_keeps_the_state() {
+        let (_guard, dir) = temp_state_dir("scrollback-fail");
+        let app = crate::AppState::new(false);
+        let legacy = serde_json::json!({"windows": [
+            {"id": "main", "sessions": [{"id": "sess-1", "output": "inline\n"}]},
+        ]});
+        let raw = serde_json::to_string(&legacy).unwrap();
+        std::fs::write(dir.join("state.json"), &raw).unwrap();
+        // A directory where the temp file goes: the output cannot be written.
+        std::fs::create_dir_all(dir.join("scrollback/sess-1.txt.tmp/keep")).unwrap();
+
+        let save = |outputs| {
+            save_window_state_blocking(
+                &app,
+                "main".into(),
+                serde_json::json!({"sessions": [{"id": "sess-1", "output": ""}]}),
+                outputs,
+            )
+        };
+        // Neither the migration of inline output nor a new output may fail
+        // quietly: state.json would be written without the output.
+        assert!(save(no_outputs()).is_err());
+        assert!(save(outputs(&[("sess-1", "new\n")])).is_err());
+        assert_eq!(std::fs::read_to_string(dir.join("state.json")).unwrap(), raw);
+        assert!(!dir.join("state.json.bak").exists());
+        assert_eq!(loaded_output(&app, "main", 0), "inline\n");
+
+        std::fs::remove_dir_all(dir.join("scrollback/sess-1.txt.tmp")).unwrap();
+        save(outputs(&[("sess-1", "new\n")])).unwrap();
+        assert_eq!(loaded_output(&app, "main", 0), "new\n");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn output_file_names_are_safe_and_distinct() {
+        assert_eq!(
+            output_file_name("3f2b8c1e-9a4d-4e0b-8f6a-1c2d3e4f5a6b"),
+            "3f2b8c1e-9a4d-4e0b-8f6a-1c2d3e4f5a6b.txt"
+        );
+        assert_eq!(output_file_name("mb1x2y3z-a1b2c"), "mb1x2y3z-a1b2c.txt");
+        // Anything that could leave the folder, collide on a case-insensitive
+        // file system or hit a reserved name is encoded.
+        for id in ["../../etc/passwd", "a/b", "a\\b", "nul", "", ".", "Sess-1", "sess 1", "sess.1"] {
+            let name = output_file_name(id);
+            assert!(name.starts_with('~') && name.ends_with(".txt"), "{id:?} → {name}");
+            assert!(name[1..name.len() - 4].bytes().all(|b| b.is_ascii_hexdigit()), "{id:?} → {name}");
+        }
+        assert_ne!(output_file_name("Sess-1"), output_file_name("sess-1"));
+        assert_eq!(output_file_name(&"a".repeat(97)).len(), 1 + 2 * 97 + 4);
     }
 
     #[test]

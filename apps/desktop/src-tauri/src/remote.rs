@@ -456,7 +456,12 @@ pub(crate) fn handle_remote_control_request(
             }
         }
 
-        (Method::Get, "/state") => match read_shell_state() {
+        // The whole persisted state, each session with its saved output
+        // (kept in files beside state.json) — what a restart would restore.
+        (Method::Get, "/state") => match read_shell_state().and_then(|mut loaded| {
+            crate::persist::inline_session_outputs(&mut loaded.state.windows)?;
+            Ok(loaded)
+        }) {
             Ok(loaded) => match serde_json::to_string(&loaded.state) {
                 Ok(json) => Response::from_string(json),
                 Err(e) => Response::from_string(format!("serialization error: {}", e)),

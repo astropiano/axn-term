@@ -314,8 +314,8 @@ async function output() {
     await sleep(1500);
     const t0 = now();
     await write(app, `head -c ${3 * 1048576} /dev/zero | tr '\\0' 'a' | fold -w 100; printf '%s%s\\n' FRONT END-$(echo ok)\r`);
-    // ShellApp saves the frontend's session output to state.json (output alone
-    // is written every OUTPUT_SAVE_INTERVAL_MS, 15 s).
+    // ShellApp saves the frontend's session output to its scrollback file
+    // every OUTPUT_SAVE_INTERVAL_MS (15 s); GET /state returns it with the state.
     while (now() - t0 < 30000) {
       await sleep(250);
       const st = await (await app.rc("/state")).json();

@@ -960,9 +960,25 @@ async function readRestoredState(env) {
   };
 }
 
+/** Same naming as `output_file_name` in persist.rs. */
+function scrollbackFileName(sessionId) {
+  return /^[a-z0-9_-]{5,96}$/.test(sessionId)
+    ? `${sessionId}.txt`
+    : `~${Buffer.from(String(sessionId), "utf8").toString("hex")}.txt`;
+}
+
+/**
+ * state.json, each session with its saved output put back in — the app
+ * keeps that in scrollback/<session id>.txt, written at most every 15 s.
+ */
 function readStateFile(env) {
   const path = join(env.AXN_TERM_STATE_DIR, "state.json");
-  return JSON.parse(readFileSync(path, "utf8"));
+  const state = JSON.parse(readFileSync(path, "utf8"));
+  for (const session of (state.windows ?? []).flatMap((w) => w.sessions ?? [])) {
+    const file = join(env.AXN_TERM_STATE_DIR, "scrollback", scrollbackFileName(session.id));
+    if (existsSync(file)) session.output = readFileSync(file, "utf8");
+  }
+  return state;
 }
 
 /** The persisted agent "talk" shell tab (kind 'shell' with `agent` set). */
