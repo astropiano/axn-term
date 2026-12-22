@@ -230,9 +230,6 @@ importers:
 
   libs/session-backend:
     dependencies:
-      '@microsoft/signalr':
-        specifier: ^9.0.6
-        version: 9.0.19
       '@tauri-apps/api':
         specifier: ^2.12.3
         version: 2.12.3
