@@ -1,5 +1,6 @@
 # Dependency updates, once a week, grouped so each ecosystem opens one pull
-# request for minor and patch bumps. Majors come separately, one at a time.
+# request for minor and patch bumps. Majors come separately, one at a time,
+# except for the sets named below.
 # Security updates are not grouped: they open as soon as an advisory matches
 # (needs "Dependabot alerts" switched on in the repository settings).
 version: 2
@@ -10,8 +11,23 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
+      # Sets that only work when every package moves together, majors included.
+      capacitor:
+        patterns: ['@capacitor/*']
+      storybook:
+        patterns: ['storybook', '@storybook/*']
       npm-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # The Tauri CLI refuses to build when an npm package and its Rust crate
+      # differ in minor version, and Dependabot cannot update both ecosystems
+      # in one pull request. Patch updates still arrive; do minors by hand, on
+      # both sides (see the cargo entry below).
+      - dependency-name: '@tauri-apps/*'
+        update-types: ['version-update:semver-minor', 'version-update:semver-major']
+      # @lingui/cli carries a local patch (patches/) keyed to its exact
+      # version, and the Lingui packages must share one version.
+      - dependency-name: '@lingui/*'
 
   - package-ecosystem: cargo
     directory: /
@@ -21,6 +37,14 @@ updates:
     groups:
       cargo-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # See the npm entry: Tauri minors are done by hand, on both sides.
+      - dependency-name: 'tauri'
+        update-types: ['version-update:semver-minor', 'version-update:semver-major']
+      - dependency-name: 'tauri-build'
+        update-types: ['version-update:semver-minor', 'version-update:semver-major']
+      - dependency-name: 'tauri-plugin-*'
+        update-types: ['version-update:semver-minor', 'version-update:semver-major']
 
   - package-ecosystem: nuget
     directory: /
