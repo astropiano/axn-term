@@ -24,10 +24,14 @@ name: axn-term
 #   - Caddy serves the prebuilt web frontend; no node dev server.
 #
 # Networks:
-#   edge      caddy, keycloak, gateway (fixed IP)  — public-facing tier
+#   edge      caddy + gateway (fixed IPs), keycloak — public-facing tier
 #   kc-db     keycloak, postgres                   — internal
 #   docker    gateway, docker-proxy                — internal
 #   sessions  gateway, session hosts               — egress allowed
+#
+# With SESSION_HOST_NETWORK_MODE=per-user the session hosts leave
+# `sessions`: the gateway creates one network per user (named
+# <container>-net) and attaches only itself and that user's host to it.
 
 x-hardening: &hardening
   security_opt:
@@ -134,6 +138,21 @@ services:
   # 1 so the file states what the gateway uses and keeps working if the
   # container section is ever narrowed; ALLOW_RESTARTS stays 0 (the
   # gateway never restarts or kills).
+  #
+  # Per-user session networks (SESSION_HOST_NETWORK_MODE=per-user) need the
+  # NETWORKS section, off by default — set AXN_DOCKER_PROXY_NETWORKS=1
+  # together with the mode:
+  #   GET    /networks/<name>            — does the user's network exist
+  #   POST   /networks/create            — create it
+  #   POST   /networks/<name>/connect    — attach the gateway to it
+  #   POST   /networks/<name>/disconnect — detach the gateway on recreate
+  #   DELETE /networks/<name>            — remove it on recreate
+  #   GET    /version                    — docker or podman (VERSION, already
+  #                                        on by the image's default)
+  # The proxy cannot allow these five alone: NETWORKS=1 (with POST/DELETE)
+  # admits every /networks/* call, so a compromised gateway could attach
+  # any container to any network, the Keycloak database's included. Leave
+  # it at 0 unless the mode is on.
   docker-proxy:
     image: docker.io/tecnativa/docker-socket-proxy:v0.4.2@sha256:1f3a6f303320723d199d2316a3e82b2e2685d86c275d5e3deeaf182573b47476
     restart: unless-stopped
@@ -147,7 +166,8 @@ services:
       DELETE: 1
       # Explicitly off (defaults of the image, restated for review).
       IMAGES: 0
-      NETWORKS: 0
+      NETWORKS: ${AXN_DOCKER_PROXY_NETWORKS:-0}
+      VERSION: 1
       EXEC: 0
       BUILD: 0
       SYSTEM: 0
@@ -172,6 +192,14 @@ services:
       # Bind to the edge address only: reachable by Caddy, not from the
       # sessions network the gateway shares with user shells.
       ASPNETCORE_URLS: http://${AXN_GATEWAY_EDGE_IP:-172.31.250.10}:8080
+      # Caddy is the only peer whose X-Forwarded-For/Proto/Host/Prefix the
+      # gateway believes (GatewayHardening.ConfigureForwardedHeaders): one
+      # fixed address, not a network. Without it every client appears as
+      # Caddy — one shared rate-limit bucket for all of /remote, and
+      # Caddy's address as the `ip` of every audit event. Session hosts
+      # (sessions and per-user networks) and the other edge containers are
+      # not trusted, and none of them can reach this port anyway.
+      ForwardedHeaders__KnownProxies: ${AXN_CADDY_EDGE_IP:-172.31.250.11}
       DOCKER_HOST: tcp://docker-proxy:2375
       Authentication__Authority: http://keycloak:8080/auth/realms/axn-term
       Authentication__ValidIssuer: https://${AXN_HOSTNAME:?set AXN_HOSTNAME}/auth/realms/axn-term
@@ -182,6 +210,10 @@ services:
       Hub__RemoteEnabled: ${HUB_REMOTE_ENABLED:-true}
       Hub__CloudEnabled: ${HUB_CLOUD_ENABLED:-true}
       Discovery__Name: ${AXN_HOSTNAME:?set AXN_HOSTNAME}
+      # The gateway's own state dir, on the gateway-data volume below: the
+      # server id and the admin capability grants (user-capabilities.json).
+      # It is the only writable, persistent path in this read-only
+      # container.
       Discovery__StateDir: /var/lib/axn-term-gateway
       Discovery__Endpoints__0__Label: public
       Discovery__Endpoints__0__Gateway: https://${AXN_HOSTNAME:?set AXN_HOSTNAME}/gw
@@ -190,15 +222,39 @@ services:
       Discovery__Clients__Mobile: axn-term-mobile
       SESSION_HOST_IMAGE: axn-term-host:${AXN_IMAGE_TAG:-latest}
       SESSION_HOST_NETWORK: axn-term-sessions
+      # shared (default): every session host joins SESSION_HOST_NETWORK, so
+      # users can reach each other's ports. per-user: one network per user
+      # with only the gateway attached — also set
+      # AXN_DOCKER_PROXY_NETWORKS=1 (see docker-proxy above) and read
+      # "Session-host networks" in docs/session-hosts.md first (address
+      # pools, podman).
+      SESSION_HOST_NETWORK_MODE: ${SESSION_HOST_NETWORK_MODE:-shared}
+      # Per-user mode only: this container's name or id, when the default
+      # (its hostname = the container id) does not identify it.
+      SESSION_HOST_GATEWAY_CONTAINER: ${SESSION_HOST_GATEWAY_CONTAINER:-}
       SESSION_HOST_PORT: "7682"
       SESSION_HOST_PREFIX: axn-term-host
+      # What names a user's container and volumes: `username`
+      # (preferred_username — can be changed and reused; the default here
+      # so volumes of existing deployments keep matching) or `sub` (never
+      # reassigned; set it for a new deployment, as deploy/.env.example
+      # does). Switching an existing deployment needs the manual volume
+      # migration in docs/session-hosts.md.
+      SESSION_HOST_ID_SOURCE: ${SESSION_HOST_ID_SOURCE:-username}
       # Session hosts run as PUID:PGID (non-root) by default. DIND /
-      # PRIVILEGED / a 0:0 user need a VM runtime (kata) — see
+      # PRIVILEGED need a VM runtime (kata) and are refused without one; a
+      # 0:0 user without one starts with a warning in the gateway log — see
       # docs/session-hosts.md before changing any of these.
       PUID: ${PUID:-1000}
       PGID: ${PGID:-1000}
       SESSION_HOST_RUNTIME: ${SESSION_HOST_RUNTIME:-}
       SESSION_HOST_USER: ${SESSION_HOST_USER:-}
+      # Spawned session hosts get no-new-privileges and a reduced
+      # capability set, like the services in this file (none for a
+      # non-root host). 0 = the engine's default set, for images that rely
+      # on setuid binaries such as sudo — docs/session-hosts.md lists what
+      # the hardening breaks.
+      SESSION_HOST_HARDENING: ${SESSION_HOST_HARDENING:-0}
       SESSION_HOST_HOME_VOLUME: ${SESSION_HOST_HOME_VOLUME:-}
       SESSION_HOST_MEMORY: ${SESSION_HOST_MEMORY:-}
       SESSION_HOST_PIDS: ${SESSION_HOST_PIDS:-}
@@ -213,6 +269,9 @@ services:
       DATA_MOUNT: ${DATA_MOUNT:-}
       PTY_CWD: ${DATA_MOUNT:-/tmp}
       SESSION_HOST_HOME: ${DATA_MOUNT:-/tmp}
+      # For the session hosts (the gateway passes it on, moved into the
+      # user's data dir) — not where the gateway keeps its own state, see
+      # Discovery__StateDir.
       AXN_STATE_DIR: ${DATA_MOUNT:-/tmp}/.axn-term
     volumes:
       - gateway-data:/var/lib/axn-term-gateway
@@ -272,7 +331,11 @@ services:
       - ${AXN_WEB_DIST:?set AXN_WEB_DIST (built web frontend)}:/srv/web:ro
       # Must exist and be owned by AXN_RUN_UID (docs/deployment.md).
       - ${AXN_CADDY_DATA:?set AXN_CADDY_DATA}:/data
-    networks: [edge]
+    # Fixed address: the gateway trusts forwarded headers from exactly this
+    # peer (ForwardedHeaders__KnownProxies above).
+    networks:
+      edge:
+        ipv4_address: ${AXN_CADDY_EDGE_IP:-172.31.250.11}
     depends_on:
       - gateway
       - keycloak
@@ -289,7 +352,8 @@ networks:
   docker:
     name: axn-term-docker
     internal: true
-  # Session hosts + gateway. Not internal: shells need egress.
+  # Session hosts + gateway. Not internal: shells need egress. Unused by
+  # session hosts in per-user network mode (the gateway creates theirs).
   sessions:
     name: axn-term-sessions
 

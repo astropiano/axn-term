@@ -14,6 +14,14 @@ user. Env knobs (passed through `scenarios/axn-term-online/compose.yaml`
   install). Entrypoint writes `/etc/nix/nix.conf` (unsandboxed builds,
   flakes) and puts the nix profiles on PATH via `/etc/profile.d/nix.sh` +
   `/etc/bash.bashrc`.
+- `SESSION_HOST_ID_SOURCE` — the token claim a user's id (container,
+  volumes, data dir) is derived from: `username` (default) or `sub`. See
+  [Container identity and secrets](#container-identity-and-secrets).
+- `SESSION_HOST_NETWORK` — the network session hosts join (compose sets
+  it). `SESSION_HOST_NETWORK_MODE` — `shared` (default: all of them on
+  that one network) or `per-user` (one network per user, shared only with
+  the gateway); `SESSION_HOST_GATEWAY_CONTAINER` — the gateway's own
+  container for `per-user`. See [Session-host networks](#session-host-networks).
 - `SESSION_HOST_PREFIX` — container name prefix (default `axn-term-host`);
   `SESSION_HOST_HOSTNAME` — in-guest hostname (default `axn-machine`).
 - `AXN_NIX_FLAKE` — deployment-wide default home-manager flake ref.
@@ -22,6 +30,19 @@ user. Env knobs (passed through `scenarios/axn-term-online/compose.yaml`
 - `SESSION_HOST_ALLOW_UNSAFE_RUNC=1` — permit `SESSION_HOST_DIND`/
   `SESSION_HOST_PRIVILEGED` without kata (the gateway refuses otherwise —
   DIND under runc is effectively host root).
+- `SESSION_HOST_HARDENING` — `1`: non-DIND, non-privileged session hosts
+  are created with `no-new-privileges` and a reduced capability set.
+  `0` (default) keeps the engine's default set. Off by default until it
+  has been run against the stock image; recommended once it works with yours. See
+  [Container hardening](#container-hardening).
+- `Discovery__StateDir` — the gateway's own state directory (falls back
+  to `AXN_STATE_DIR`, then `/tmp/axn-term`): the server id and
+  `user-capabilities.json`, the per-user grants set through
+  `PUT /admin/users/{id}/capabilities`. It must be writable and
+  persistent — both compose files mount a volume there. A grant is
+  written to a temp file and renamed into place before it takes effect;
+  when that fails the request answers `500`, the gateway logs the error
+  with the path, and nothing changes.
 - `AXN_EXEC_TIMEOUT_SECONDS` — session-host `exec` timeout (default 120;
   the process tree is killed on timeout or cancel).
 - `SESSION_HOST_IDLE_TIMEOUT_MINUTES` — minutes without any connection
@@ -29,6 +50,135 @@ user. Env knobs (passed through `scenarios/axn-term-online/compose.yaml`
   never stops one). See [Idle session hosts](#idle-session-hosts).
 - `Audit__Enabled` — the gateway's audit trail (default `true`). See
   [Audit trail](#audit-trail).
+
+## Session-host networks
+
+`SESSION_HOST_NETWORK_MODE` decides what a session host can reach besides
+the internet:
+
+- **`shared`** (default — what every deployment had before the setting
+  existed). All session hosts join `SESSION_HOST_NETWORK`. The per-container
+  secret protects the session-host port only: **anything a user starts in
+  their shell and binds to a port (a dev server, a database, a debugger)
+  is reachable from every other user's container**, and so are the hosts
+  themselves on layer 2.
+- **`per-user`**. Each user's container gets a network of its own,
+  `<container name>-net` (e.g. `axn-term-host-alice-net`, labelled
+  `axn-term-user=<id>`), that only that container and the gateway are
+  attached to. On every connect the gateway creates the network when it
+  is missing, attaches its own container to it (once per gateway process
+  and network — a recreated gateway container re-attaches as users
+  reconnect) and reaches the session host at its address on that
+  network. `POST /session/recreate` removes the network together with the
+  container; the idle reaper only stops containers, so the network stays
+  with a stopped host.
+
+Switching the mode needs no migration: a host that is on the wrong network
+for the current mode is replaced on its user's next connect (audit event
+`container.recreated`; volumes are kept, running processes are not). After
+switching back to `shared`, the leftover `…-net` networks are removed with
+`docker network rm` (list them with
+`docker network ls --filter label=axn-term-user`).
+
+What `per-user` needs:
+
+- **The gateway's own container.** It attaches itself, so it must know
+  which container it is: `SESSION_HOST_GATEWAY_CONTAINER` (name or id),
+  else its hostname — docker and podman set that to the container id
+  unless compose overrides `hostname:`. The gateway looks the container up
+  at startup and **refuses to start** when the engine does not know it.
+- **Engine permissions**: network inspect / create / connect / disconnect /
+  remove and `GET /version`. Behind docker-socket-proxy that is the
+  `NETWORKS` section — `AXN_DOCKER_PROXY_NETWORKS=1` in
+  `deploy/compose.prod.yaml`, which lists the calls.
+- **Enough address space.** Every account that has a container holds one
+  bridge network (stopped hosts included), plus the compose networks.
+  Docker's default address pools (`172.17.0.0/12` in /16s and
+  `192.168.0.0/16` in /20s) give about **30 bridge networks per engine**;
+  the next create fails with *"all predefined address pools have been
+  fully subnetted"* and that user cannot connect. Add a pool of small
+  subnets in `/etc/docker/daemon.json` and restart the engine before
+  turning the mode on for more than a handful of users — a session
+  network holds three addresses, so /28 is plenty:
+
+  ```json
+  { "default-address-pools": [
+      { "base": "172.17.0.0/12", "size": 16 },
+      { "base": "192.168.0.0/16", "size": 20 },
+      { "base": "10.200.0.0/16", "size": 28 } ] }
+  ```
+
+  (4096 more networks.) Podman's default pools (`10.89.0.0/16` …
+  `10.255.0.0/16` in /24s) already hold tens of thousands. The gateway's
+  container also gets one interface per attached network.
+- **Podman: direct API access.** Docker never forwards between two
+  user-defined bridges. Podman (netavark) does unless the networks carry
+  the `isolate` option, and its docker-compatible create call drops that
+  option — so on podman the gateway creates the network through podman's
+  own API (`POST /libpod/networks/create`, `isolate=true`). A
+  docker-socket-proxy in front of podman blocks that path; `per-user` on
+  podman therefore works only with the socket mounted into the gateway
+  (as the dev scenario does). The gateway tells the engines apart by
+  `GET /version` and refuses to start when it cannot read it.
+
+The gateway is attached to every user network, so a session host can open
+connections to the gateway's address on its network. The production
+template binds the gateway to its `edge` address only, which keeps its
+port unreachable from there; the dev scenario binds all interfaces, as it
+did on the shared network.
+
+## Container hardening
+
+With `SESSION_HOST_HARDENING=1`, and unless `SESSION_HOST_DIND` or
+`SESSION_HOST_PRIVILEGED` is on, a session host is created like the
+hardened compose services:
+
+| Session host runs as | Capabilities | Security options |
+| --- | --- | --- |
+| non-root (`PUID:PGID`, the production default) | all dropped, none added | `no-new-privileges` |
+| root (`SESSION_HOST_USER=0:0`, needed for home/nix volumes) | all dropped, then `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETUID`, `SETGID`, `KILL`, `SYS_PTRACE` | `no-new-privileges` |
+| DIND | all (`CapAdd ALL`), `seccomp=unconfined`, `ip_forward` — unchanged | — |
+| privileged, or `SESSION_HOST_HARDENING` off (the default) | engine default + `SYS_PTRACE` — as before the setting existed | — |
+
+The root-mode set is what the image's entrypoint
+(`scenarios/axn-term-online/session-host/entrypoint.sh`) and the
+session-host service do as root: create or rename the account and hand it
+the home volume, the nix volume, the data dir and the control socket
+(`CHOWN`, `FOWNER`); write the state dir and read inside the user's
+0750 home (`DAC_OVERRIDE`); start everything of the user's through
+`runuser`/`setpriv` (`SETUID`, `SETGID`); end PTY and `exec` process trees
+(`KILL`); read the shell's `/proc/<pid>/cwd` (`SYS_PTRACE`). The user's
+shell is an unprivileged account in both modes and never holds any of
+them. Dropped from the engines' defaults: `NET_RAW`, `NET_BIND_SERVICE`,
+`MKNOD`, `AUDIT_WRITE`, `SETFCAP`, `SETPCAP`, `FSETID`, `SYS_CHROOT`.
+
+What the hardening breaks — leave `SESSION_HOST_HARDENING` off if you need it:
+
+- **Setuid/setgid binaries and file capabilities do nothing** in the
+  session (`no-new-privileges`): `sudo`, `su`, `newgrp`, `passwd`,
+  `mount`, a `ping` that relies on its setuid bit or file capability. The
+  stock image ships no `sudo` and gives the session user no password, so
+  nothing it offers depends on them; a custom `SESSION_HOST_IMAGE` that
+  hands users `sudo` stops working.
+- **`AXN_SANDBOX_MODE=user` under a non-root session host** drops to the
+  sandbox account with `sudo -n`, which is one of those binaries. Under a
+  root-mode host it uses `setpriv` and keeps working.
+- **Root-side steps of a custom image** (entrypoint, or anything else
+  running as root in the container) that need a dropped capability: raw
+  or packet sockets, `mknod`, `setcap`, `chroot`, binding ports below
+  1024 where the engine does not allow that to everyone.
+
+The setting applies when a container is created: existing session hosts
+keep what they were created with until they are recreated
+(`POST /session/recreate`, or `docker rm -f`).
+
+At startup the gateway refuses `SESSION_HOST_DIND`/`SESSION_HOST_PRIVILEGED`
+without a VM runtime (kata) unless `SESSION_HOST_ALLOW_UNSAFE_RUNC=1`, and
+logs an `UNSAFE session host isolation` warning for a root session host
+(`SESSION_HOST_USER` or `PUID` = `0`/`root`) without one: the entrypoint
+and the session-host service then handle a user's input as root on the
+host kernel. That combination is not refused — persistent home volumes
+need it — but prefer kata or a rootless engine for it.
 
 ## Idle session hosts
 
@@ -60,10 +210,12 @@ container once that user has had **zero** open connections for
   A connect that arrives during a stop waits for it and starts the
   container again.
 - The reaper looks every tenth of the timeout (between 30 s and 5 min) at
-  the running containers on `SESSION_HOST_NETWORK` that carry the
-  `axn-term-user` label and this gateway's name for that user; containers
-  of another stack are left alone. A stop sends SIGTERM, then SIGKILL
-  after 10 s.
+  the running containers that carry the `axn-term-user` label and this
+  gateway's name for that user (`SESSION_HOST_PREFIX` + id) — in `shared`
+  network mode only those on `SESSION_HOST_NETWORK`; in `per-user` mode
+  there is no common network and the name alone decides. Containers of
+  another stack are left alone. A stop sends SIGTERM, then SIGKILL after
+  10 s.
 - Engine API used: `GET /containers/json` and `POST /containers/<name>/stop`
   (see the socket-proxy notes in `deploy/compose.prod.yaml`).
 
@@ -94,7 +246,9 @@ the trail from the ordinary (plain-text) gateway log on the same stream.
 
 Common fields: `ts` (UTC), `event`, `sub` (token subject), `user` (token
 `preferred_username`), `userId` (the derived id that names container and
-volumes), `ip`, `endpoint`, `container`. Unset fields are omitted. `ip` is
+volumes — from the user name or from `sub`, see `SESSION_HOST_ID_SOURCE`;
+`sub` and `user` are the token's claims in both modes, so every line maps
+one to the other), `ip`, `endpoint`, `container`. Unset fields are omitted. `ip` is
 the connection's address after the forwarded-headers handling above: the
 real client only when the reverse proxy is listed in
 `ForwardedHeaders:KnownProxies`/`KnownNetworks`, otherwise the proxy.
@@ -156,7 +310,10 @@ Config keys (env form uses `__`, e.g. `Gateway__PublicBaseUrl`):
 - `RemoteAuthority__RateLimit__PermitsPerMinute` — per-client-IP limit on
   `/remote` (hub upgrades and `/remote/*` lookups), default `120`, `0`
   disables; over the limit answers `429`. Behind a reverse proxy the IP is
-  the proxy's unless forwarded headers are honoured.
+  the proxy's — all clients in one bucket — unless forwarded headers are
+  honoured: the production template lists Caddy's fixed address in
+  `ForwardedHeaders__KnownProxies`, the dev scenario trusts the private
+  ranges.
 - `RemoteAuthority__Diagnostics__MaxAccounts` (default `1000`) /
   `RemoteAuthority__Diagnostics__TtlMinutes` (default `1440`) — bounds of
   the in-memory hello history behind `/remote/status` (20 attempts per
@@ -172,10 +329,74 @@ as `X-Axn-Session-Secret`). The entrypoint moves it into a root-only file
 (`AXN_SESSION_HOST_SECRET_FILE`) before starting the host, so no PTY or
 exec child inherits it. A host without the env refuses to start unless
 `AXN_SESSION_HOST_INSECURE=1` (local runs only); the gateway recreates
-pre-secret containers. Containers are keyed by the token's username when it
-is already clean ASCII (`[a-z0-9_-]`), else
-`<ascii-prefix>-<8 hex of sha256(name)>` so distinct names never share a
-container or home volume; tokens without an identity claim are rejected.
+pre-secret containers.
+
+A user's **id** names their container (`<prefix>-<id>`), home and nix
+volumes (`<volume prefix>-<id>`), data dir (`<DATA_MOUNT>/<id>`), per-user
+network and capability entry (`/admin/users/<id>/capabilities`).
+`SESSION_HOST_ID_SOURCE` selects where it comes from:
+
+- **`username`** (default, so the volumes of existing deployments keep
+  matching). The token's `preferred_username` when it is already clean
+  ASCII (`[a-z0-9_-]`, a valid non-reserved Linux account name), else
+  `<ascii-prefix>-<8 hex of sha256(name)>` so distinct names never share
+  a container or home volume. A user name can be changed, and it can be
+  given to someone else: **an account that is deleted and re-created
+  under the same name — or a different person who is later given that
+  name — gets the old container and the old home volume**, with
+  everything in it.
+- **`sub`** — recommended for every new deployment. The id is
+  `u-<first 30 hex digits of sha256(sub)>` (120 bits; 32 characters that
+  are valid as container, volume and account name whatever the identity
+  provider puts into `sub`). Keycloak never changes or reassigns an
+  account's `sub`, so a renamed user keeps their home and a reused name
+  starts empty. The user name is still used for display and for the
+  account inside the container (`/home/<name>`, the prompt), mapped the
+  same way as above; a rename shows up there once the host is recreated.
+  Tokens without `sub` are rejected — there is no fallback to the name.
+  The price: ids are opaque (`docker ps` shows `axn-term-host-u-0dd5…`;
+  the audit trail's `sub`/`user`/`userId` fields give the mapping), and
+  they follow the realm — restoring Keycloak from a backup keeps them,
+  re-creating the users does not.
+
+Tokens without an identity claim are rejected in both modes.
+
+### Moving an existing deployment to `sub`
+
+The gateway does not migrate anything: after the switch every user gets a
+new id and with it an **empty** home, until their old volumes are copied
+over. Nothing is deleted — the old container and volumes stay under the
+old id. Engines cannot rename a volume, so it is a copy. Per user, in a
+maintenance window with the gateway stopped:
+
+```bash
+OLD=alice                                  # the id so far ("userId" in the audit trail)
+SUB=3f2c9a1e-8b7d-4c6e-9f00-1a2b3c4d5e6f   # Keycloak: Users → the user → ID (the audit trail's "sub")
+NEW=u-$(printf %s "$SUB" | sha256sum | cut -c1-30)
+
+docker rm -f axn-term-host-$OLD            # the container is rebuilt on the next connect
+for prefix in axn-term-home axn-term-nix; do   # your SESSION_HOST_HOME_VOLUME / _NIX_VOLUME prefixes
+  docker volume inspect $prefix-$OLD >/dev/null 2>&1 || continue
+  docker volume create --label axn-term-user=$NEW $prefix-$NEW
+  docker run --rm -v $prefix-$OLD:/from:ro -v $prefix-$NEW:/to alpine cp -a /from/. /to/
+done
+[ -d "$DATA_MOUNT/$OLD" ] && mv "$DATA_MOUNT/$OLD" "$DATA_MOUNT/$NEW"   # if DATA_MOUNT is set
+```
+
+(On SELinux hosts add `--security-opt label=disable` to the copy
+container.) Then rename the user's key from `$OLD` to `$NEW` in
+`user-capabilities.json` in the gateway's state dir if they have an entry,
+set `SESSION_HOST_ID_SOURCE=sub`, start the gateway and let the user
+connect. The home is mounted at `/home/<user name>` as before, so paths
+inside it stay valid. Once the user confirms their files are there, remove
+the old volumes (`docker volume rm axn-term-home-$OLD …`) and, with
+per-user networks, the old `axn-term-host-$OLD-net`. Accounts that never
+connected need nothing. To go back, unset the setting: the old ids and
+whatever was not removed are used again.
+
+In `username` mode a name that looks exactly like a `sub` id
+(`u-` + 30 hex digits) is hashed like other special names, so nobody can
+register the id another account will get after the switch.
 
 ## Per-user environment sources
 

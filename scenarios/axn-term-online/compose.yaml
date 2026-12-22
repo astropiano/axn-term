@@ -187,6 +187,15 @@ services:
       # axn-dev namespaces the compose project (repo-branch-port), so the
       # session-host network is derived from COMPOSE_PROJECT_NAME.
       - SESSION_HOST_NETWORK=${COMPOSE_PROJECT_NAME:-axn-term-online}_default
+      # shared (default): all session hosts on the network above — users
+      # can reach each other's ports. per-user: the gateway creates one
+      # network per user (<container>-net) and attaches only itself and
+      # that user's host (docs/session-hosts.md#session-host-networks).
+      # It finds its own container by hostname (= container id);
+      # SESSION_HOST_GATEWAY_CONTAINER overrides that. This dev stack
+      # mounts the raw socket, so there is no engine permission to grant.
+      - SESSION_HOST_NETWORK_MODE=${SESSION_HOST_NETWORK_MODE:-shared}
+      - SESSION_HOST_GATEWAY_CONTAINER=${SESSION_HOST_GATEWAY_CONTAINER:-}
       - SESSION_HOST_PORT=7682
       # /remote auth: hellos carry a user JWT; mirrored sessions are bound
       # to the account that published them (authority JWT sub = owner, the
@@ -246,6 +255,13 @@ services:
       - SESSION_HOST_PRIVILEGED=${SESSION_HOST_PRIVILEGED:-}
       - SESSION_HOST_ALLOW_UNSAFE_RUNC=${SESSION_HOST_ALLOW_UNSAFE_RUNC:-}
       - SESSION_HOST_USER=${SESSION_HOST_USER:-}
+      # Non-DIND, non-privileged session hosts are created with
+      # no-new-privileges and a reduced capability set (empty = on).
+      # 0 restores the engine's default set + SYS_PTRACE — needed only by
+      # images that rely on setuid binaries (sudo). A 0:0 user without
+      # kata makes the gateway log an "UNSAFE session host isolation"
+      # warning at startup.
+      - SESSION_HOST_HARDENING=${SESSION_HOST_HARDENING:-}
       # Per-session-host limits (empty = gateway defaults: 4g / 4096 / 2;
       # "0" lifts a limit).
       - SESSION_HOST_MEMORY=${SESSION_HOST_MEMORY:-}
@@ -268,6 +284,12 @@ services:
       # SESSION_HOST_PREFIX entry would win and resolve to "", producing
       # invalid container names like "-<user>".
       - SESSION_HOST_PREFIX=${SESSION_HOST_PREFIX:-${COMPOSE_PROJECT_NAME:-axn-term}-host}
+      # What a user's container/volume id is derived from: username
+      # (default; preferred_username, the ids existing volumes have) or
+      # sub (the account's immutable id — a re-created account with the
+      # same name does not inherit the old home). See
+      # docs/session-hosts.md#container-identity-and-secrets.
+      - SESSION_HOST_ID_SOURCE=${SESSION_HOST_ID_SOURCE:-username}
       # SESSION_HOST_HOME_VOLUME names a per-user volume prefix: the gateway
       # mounts "<prefix>-<user>" at /home/<user>, so everything under $HOME
       # survives session-host recreation. Default is project-scoped so a
@@ -284,8 +306,9 @@ services:
     volumes:
       # Rootless podman: point DOCKER_SOCK at the user socket (see .env.example).
       - ${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock:ro
-      # Server identity (discovery id) — must survive container recreation,
-      # or every paired phone sees a new server.
+      # Server identity (discovery id) and the admin capability grants
+      # (user-capabilities.json) — must survive container recreation, or
+      # every paired phone sees a new server and grants are lost.
       - axn-term-online-gateway-data:/var/lib/axn-term-gateway
     # SELinux denies container_t access to the docker/podman socket.
     security_opt:
