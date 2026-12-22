@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useSurface } from '../motion';
 import { Loader2, X } from 'lucide-react';
 
 /**
@@ -17,6 +18,8 @@ export function RestoringOverlay({
   onDismiss: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+
+  useSurface(ref, 'fade', true);
 
   // Steal keyboard focus from xterm's hidden textarea.
   useEffect(() => {

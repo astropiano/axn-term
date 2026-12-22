@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import { useShellServices } from '../services';
 import type { GitCommit, GraphRow } from './gitClient';
+import { useSurface } from '../motion';
 
 const LANE_W = 12;
 const ROW_H = 24;
@@ -122,6 +123,7 @@ function CommitHoverCard({
       ),
     });
   }, [tip]);
+  useSurface(bubbleRef, 'popover', pos !== null);
 
   useEffect(() => {
     if (!copied) return;

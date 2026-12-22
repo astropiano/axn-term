@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Trans } from '@lingui/react/macro';
 import type { Workspace } from '../types';
+import { surfaceRef } from '../motion';
 
 /**
  * "Sandbox container…" from the workspace context menu: the `docker exec`
@@ -38,7 +39,7 @@ export function WorkspaceSandboxModal({
   const save = () => onSave(container.trim());
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+    <div ref={surfaceRef('dialog')} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div className="w-96 max-w-[90vw] rounded border border-[var(--border)] bg-[var(--surface)] p-4 shadow-lg">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-[var(--text-primary)]">
           <Trans>Sandbox container</Trans>

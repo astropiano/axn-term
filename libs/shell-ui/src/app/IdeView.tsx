@@ -8,6 +8,7 @@ import { registerViewFocus } from './viewFocus';
 import { isMac } from '../platform';
 import { useCoarsePointer, useMediaQuery } from '../useMediaQuery';
 import { IDE_TREE_DEFAULT_WIDTH, clampTreeWidth, storeTreeWidth, storedTreeWidth } from './ideTreeWidth';
+import { surfaceRef } from '../motion';
 
 interface IdeViewProps {
   /**
@@ -204,10 +205,11 @@ export function IdeView({
       {!wide && treeOpen && (
         <>
           <div
+            ref={surfaceRef('fade')}
             className="absolute inset-0 z-30 bg-black/20"
             onClick={() => setTreeOpen(false)}
           />
-          <div className="absolute bottom-0 left-0 top-0 z-40 w-64 max-w-[85vw] shadow-lg">
+          <div ref={surfaceRef('sidePanel')} className="absolute bottom-0 left-0 top-0 z-40 w-64 max-w-[85vw] shadow-lg">
             {tree}
           </div>
         </>

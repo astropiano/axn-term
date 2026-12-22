@@ -1,6 +1,8 @@
 import { Fragment, useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { MotionList } from '../motion';
+import { FoldChevron } from './FoldChevron';
 import type { DirEntry } from '@axn-term/session-backend';
-import { FileText, Folder, FolderOpen, ChevronDown, ChevronLeft, ChevronRight, ArrowUp, RefreshCw, FilePlus, FolderPlus, Copy, FolderSearch, FolderSymlink, PanelLeft, Search, X } from 'lucide-react';
+import { FileText, Folder, FolderOpen, ChevronLeft, ChevronRight, ArrowUp, RefreshCw, FilePlus, FolderPlus, Copy, FolderSearch, FolderSymlink, PanelLeft, Search, X } from 'lucide-react';
 import { Trans } from '@lingui/react/macro';
 import { resolvePath } from './fileService';
 import { flattenTree, searchTree, sortEntries, type ChildListing, type SearchHit, type TreeRow } from './browserTree';
@@ -721,7 +723,13 @@ export function BrowserView({
             )}
           </ul>
         ) : (
-        <ul className="space-y-0.5">
+        <MotionList
+          as="ul"
+          surface="content"
+          arrangement={rows.map((r) => r.path).join('\n')}
+          instantKey={currentPath}
+          className="relative space-y-0.5"
+        >
           {rows.map((row) =>
             row.kind === 'status' ? (
               // a folder getting its first item shows the new-item row, not "empty"
@@ -734,7 +742,7 @@ export function BrowserView({
               </li>
             ) : (
               <Fragment key={row.path}>
-              <li style={{ paddingLeft: `${row.depth * 14}px` }}>
+              <li data-motion-key={row.path} style={{ paddingLeft: `${row.depth * 14}px` }}>
                 <button
                   type="button"
                   onClick={() => {
@@ -780,11 +788,7 @@ export function BrowserView({
                       onDoubleClick={(e) => e.stopPropagation()}
                       className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded text-[var(--text-secondary)] hover:text-[var(--accent)]"
                     >
-                      {row.expanded ? (
-                        <ChevronDown className="h-3 w-3" />
-                      ) : (
-                        <ChevronRight className="h-3 w-3" />
-                      )}
+                      <FoldChevron open={!!row.expanded} />
                     </span>
                   ) : (
                     <span className="h-3.5 w-3.5 shrink-0" />
@@ -807,7 +811,7 @@ export function BrowserView({
               </Fragment>
             ),
           )}
-        </ul>
+        </MotionList>
         )}
       </div>
       {menu?.kind === 'entry' && (

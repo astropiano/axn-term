@@ -8,6 +8,7 @@ import {
   quietButtonClass,
   secondaryButtonClass,
 } from './chromeStyles';
+import { surfaceRef } from '../motion';
 
 /**
  * Building blocks shared by the full pages of the app (Remote, Settings): a
@@ -192,7 +193,7 @@ export function Fact({ label, children }: { label: ReactNode; children: ReactNod
 
 export function ErrorText({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="break-words text-xs leading-relaxed text-[var(--red)]">
+    <p ref={surfaceRef('notice')} role="alert" className="break-words text-xs leading-relaxed text-[var(--red)]">
       {children}
     </p>
   );

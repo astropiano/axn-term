@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Trans } from '@lingui/react/macro';
 import type { ShellSession } from '../types';
 import { SESSION_SUMMARY_MAX } from './hiddenCommands';
+import { surfaceRef } from '../motion';
 
 /** Rough cap for the auto-growing textarea — about a dozen lines. */
 const MAX_AREA_HEIGHT = 240;
@@ -67,7 +68,7 @@ export function EditSessionSummaryModal({
   const save = () => onSave(text.trim());
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+    <div ref={surfaceRef('dialog')} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div className="relative w-max max-w-[95vw] rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]">
         <h2 className="mb-3 text-sm font-semibold text-[var(--text-primary)]">
           <Trans>Session summary</Trans>

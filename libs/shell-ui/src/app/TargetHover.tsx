@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { placeHoverCard } from '../hoverCardPlacement';
 import { TargetCard } from './TargetCard';
 import { textTargetActions, type TargetAction, type TextTarget } from './textTargets';
+import { useSurface } from '../motion';
 
 const SHOW_DELAY_MS = 450;
 const HIDE_DELAY_MS = 250;
@@ -82,6 +83,7 @@ export function TargetHover({
       }),
     );
   }, [open]);
+  useSurface(cardRef, 'popover', open !== null && pos !== null);
 
   return (
     <span ref={anchorRef} className="inline-flex min-w-0" onMouseEnter={show} onMouseLeave={hide}>

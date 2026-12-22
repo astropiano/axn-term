@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
+import { Fold } from '../../motion';
 import { FontPicker } from '../FontPicker';
 import { collectIconBag } from '../iconModel';
 import { ErrorText, secondaryBtn } from '../pageParts';
@@ -56,14 +57,16 @@ export function useSettingsPages(): Record<SettingsPageId, SettingGroup[]> {
           onToggle={() => setGallery(open ? null : mode)}
         />
       ),
-      below: open && (
-        <ThemeGallery
-          id={galleryId}
-          label={title}
-          themes={themes}
-          selected={selected}
-          onSelect={(id) => updateSettings(mode === 'light' ? { lightTheme: id } : { darkTheme: id })}
-        />
+      below: (
+        <Fold open={open}>
+          <ThemeGallery
+            id={galleryId}
+            label={title}
+            themes={themes}
+            selected={selected}
+            onSelect={(id) => updateSettings(mode === 'light' ? { lightTheme: id } : { darkTheme: id })}
+          />
+        </Fold>
       ),
     };
   };

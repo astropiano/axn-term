@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { surfaceRef } from '../motion';
 import { useSessionBackend, useShellServices } from '../services';
 import { registerViewFocus } from './viewFocus';
 import {
@@ -1492,7 +1493,7 @@ export function GitInspectView({
       </div>
 
       {error && (
-        <div className="shrink-0 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-1 font-mono text-[11px] text-[var(--red)]">
+        <div ref={surfaceRef('notice')} className="shrink-0 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-1 font-mono text-[11px] text-[var(--red)]">
           {error}
         </div>
       )}
@@ -1779,7 +1780,7 @@ export function GitInspectView({
             </button>
           </div>
           {composer && selFile && (
-            <div className="shrink-0 border-b border-[var(--border)] bg-[var(--bg-secondary)] px-2 py-1.5">
+            <div ref={surfaceRef('notice')} className="shrink-0 border-b border-[var(--border)] bg-[var(--bg-secondary)] px-2 py-1.5">
               <div className="mb-1 truncate font-mono text-[11px] text-[var(--text-secondary)]">
                 comment on {selFile.path}:{composer.startLine}
                 {composer.endLine !== composer.startLine ? `-${composer.endLine}` : ''} (
@@ -1825,7 +1826,7 @@ export function GitInspectView({
             </div>
           )}
           {commentsOpen && comments.length > 0 && (
-            <div className="max-h-48 shrink-0 overflow-y-auto border-b border-[var(--border)] bg-[var(--bg-secondary)] px-2 py-1">
+            <div ref={surfaceRef('notice')} className="max-h-48 shrink-0 overflow-y-auto border-b border-[var(--border)] bg-[var(--bg-secondary)] px-2 py-1">
               <div className="mb-0.5 flex items-center gap-1.5">
                 <span className="flex-1 text-[11px] font-semibold text-[var(--text-secondary)]">
                   Review comments ({comments.length})
@@ -1974,7 +1975,7 @@ export function GitInspectView({
         </button>
       </div>
       {historyOpen && (
-        <div className="shrink-0 overflow-auto" style={{ height: historyH }}>
+        <div ref={surfaceRef('page')} className="shrink-0 overflow-auto" style={{ height: historyH }}>
           {rows.length === 0 ? (
             <div className="px-3 py-2 text-[11px] italic text-[var(--text-secondary)]">
               no commits yet

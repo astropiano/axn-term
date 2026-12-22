@@ -1,4 +1,5 @@
 import { memo, useMemo, useRef, useState } from 'react';
+import { Fold, MotionList, surfaceRef } from '../../../motion';
 import {
   DndContext,
   DragOverlay,
@@ -121,6 +122,7 @@ const Card = memo(function Card({
       onPointerEnter={onHover ? () => onHover(item) : undefined}
       aria-pressed={selected}
       data-item-key={item.key}
+      data-motion-key={item.key}
       className={`${CARD} group touch-none bg-[var(--raised)] transition-[box-shadow,opacity,background-color] duration-[var(--dur-1)] [contain:content] hover:bg-[color-mix(in_srgb,var(--raised)_80%,var(--text-primary)_4%)] focus-visible:outline-none ${
         selected
           ? 'shadow-[inset_0_0_0_1px_var(--accent),0_1px_2px_rgb(0_0_0/0.2)]'
@@ -206,6 +208,7 @@ export const columnOfDropId = (id: string | undefined): string | undefined => (i
 
 function Lane(p: LaneProps) {
   const { limit, more, sentinel } = useIncremental(p.shown.length, p.resetKey);
+  const cards = p.shown.slice(0, limit);
   const { setNodeRef } = useDroppable({ id: p.dropId ?? p.column.id, disabled: !p.target });
   const dropTone = p.over
     ? 'bg-[var(--fill-accent)] shadow-[inset_0_0_0_1px_var(--ring)]'
@@ -217,6 +220,7 @@ function Lane(p: LaneProps) {
     return (
       <section
         ref={setNodeRef}
+        data-motion-key={p.dropId ?? p.column.id}
         aria-label={p.column.name}
         className={`flex w-10 shrink-0 flex-col items-center gap-2 rounded-[var(--radius-lg)] py-2 transition-[background-color,box-shadow] duration-[var(--dur-1)] ${dropTone}`}
       >
@@ -239,6 +243,7 @@ function Lane(p: LaneProps) {
   return (
     <section
       ref={setNodeRef}
+      data-motion-key={p.dropId ?? p.column.id}
       aria-label={p.column.name}
       className={`group/lane flex shrink-0 flex-col rounded-[var(--radius-lg)] transition-[background-color,box-shadow] duration-[var(--dur-1)] w-[272px] ${dropTone}`}
     >
@@ -258,8 +263,12 @@ function Lane(p: LaneProps) {
           </button>
         </div>
       )}
-      <div className={`axn-tracker-scroll flex min-h-0 flex-1 flex-col gap-1.5 px-1.5 pb-1.5 ${p.fill ? '' : 'overflow-y-auto'}`}>
-        {p.shown.slice(0, limit).map((item) => (
+      <MotionList
+        arrangement={cards.map((i) => i.key).join(' ')}
+        instantKey={`${p.resetKey} ${p.loading ? p.shown.length : ''}`}
+        className={`axn-tracker-scroll relative flex min-h-0 flex-1 flex-col gap-1.5 px-1.5 pb-1.5 ${p.fill ? '' : 'overflow-y-auto'}`}
+      >
+        {cards.map((item) => (
           <Card
             key={item.key}
             item={item}
@@ -295,7 +304,7 @@ function Lane(p: LaneProps) {
             )}
           </div>
         )}
-      </div>
+      </MotionList>
     </section>
   );
 }
@@ -420,7 +429,7 @@ export function BoardView({
       }}
     >
       {bands ? (
-        <div className="axn-tracker-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-3 pb-3 pt-1">
+        <div ref={surfaceRef('content')} className="axn-tracker-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-3 pb-3 pt-1">
           {bands.map((band) => {
             const cells = visible.map(({ column }) => ({
               column,
@@ -437,14 +446,13 @@ export function BoardView({
                   aria-expanded={!bandCollapsed}
                   className="sticky left-0 flex h-7 w-max items-center gap-2 rounded-[var(--radius-sm)] px-1 text-left text-[13px] font-semibold text-[var(--text-primary)] hover:bg-[var(--fill-1)] focus-visible:outline-none"
                 >
-                  <ChevronDown className={`h-3.5 w-3.5 text-[var(--text-tertiary)] transition-transform duration-[var(--dur-1)] ${bandCollapsed ? '-rotate-90' : ''}`} />
+                  <ChevronDown className={`h-3.5 w-3.5 text-[var(--text-tertiary)] transition-transform duration-[var(--dur-2)] ease-[var(--ease-out)] motion-reduce:transition-none ${bandCollapsed ? '-rotate-90' : ''}`} />
                   <span className="truncate">{band.name}</span>
                   <span className="text-xs font-normal text-[var(--text-tertiary)]">
                     ({plural(band.items.length, { one: '# work item', other: '# work items' })})
                   </span>
                 </button>)}
-                {(!bandCollapsed || band.name === '') && (
-                  <div className="flex gap-2.5">
+                <Fold open={!bandCollapsed || band.name === ''} className="flex gap-2.5">
                     {cells.map(({ column, shown }) => {
                       const dropId = `${band.id}::${column.id}`;
                       const target = !!drag && !!column.droppable && canMove && drag.from !== column.id;
@@ -472,14 +480,18 @@ export function BoardView({
                         />
                       );
                     })}
-                  </div>
-                )}
+                </Fold>
               </section>
             );
           })}
         </div>
       ) : (
-      <div className="axn-tracker-scroll flex min-h-0 flex-1 gap-2.5 overflow-x-auto overflow-y-hidden px-3 pb-3 pt-1">
+      <MotionList
+        surface="content"
+        from="left"
+        arrangement={visible.map(({ column }) => `${column.id}${collapsed.has(column.id) ? '-' : ''}`).join(' ')}
+        className="axn-tracker-scroll relative flex min-h-0 flex-1 gap-2.5 overflow-x-auto overflow-y-hidden px-3 pb-3 pt-1"
+      >
         {visible.map(({ column, items, shown }) => {
           const target = !!drag && !!column.droppable && canMove && drag.from !== column.id;
           return (
@@ -504,7 +516,7 @@ export function BoardView({
             />
           );
         })}
-      </div>
+      </MotionList>
       )}
       <DragOverlay dropAnimation={{ duration: 160, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }}>
         {drag ? <DragCard item={drag.item} linked={linkedKeys.has(drag.item.key)} /> : null}

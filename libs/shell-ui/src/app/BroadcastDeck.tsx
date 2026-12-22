@@ -21,6 +21,7 @@ import { useBroadcastSet } from './broadcastSet';
 import { useSettings } from '../SettingsProvider';
 import { resolveShellFont } from '../themes';
 import { dangerCheck, type DangerHit } from './broadcastDanger';
+import { surfaceRef } from '../motion';
 
 /**
  * Tile = the session's REAL current view (rendered by `renderView` — the
@@ -345,7 +346,7 @@ function DangerModal({
   }, [onCancel]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+    <div ref={surfaceRef('dialog')} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div className="w-96 max-w-[90vw] rounded border border-[var(--border)] bg-[var(--surface)] p-4 shadow-lg">
         <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-[var(--orange)]">
           <TriangleAlert className="h-4 w-4" />

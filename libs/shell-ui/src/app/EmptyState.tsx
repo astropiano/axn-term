@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
+import { surfaceRef } from '../motion';
 
 /**
  * Empty / onboarding state for a view: an icon tile, a title that says what
@@ -20,7 +21,7 @@ export function EmptyState({
   footer?: ReactNode;
 }) {
   return (
-    <div className="mx-auto flex w-full max-w-[520px] flex-col px-2 pb-4 pt-6">
+    <div ref={surfaceRef('page')} className="mx-auto flex w-full max-w-[520px] flex-col px-2 pb-4 pt-6">
       {icon && (
         <span className="mb-3.5 flex h-10 w-10 items-center justify-center rounded-[11px] bg-[var(--fill-accent)] text-[var(--accent)] [&>*]:h-5 [&>*]:w-5">
           {icon}

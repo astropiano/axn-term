@@ -5,6 +5,7 @@ import type { DirEntry } from '@axn-term/session-backend';
 import { useSessionBackend, useShellPlatform } from '../services';
 import { childPath, sortEntries } from './browserTree';
 import { expandPathArg, resolvePath } from './fileService';
+import { surfaceRef } from '../motion';
 
 /**
  * Embedded-browser path picker — the web stand-in for the native file dialogs
@@ -140,7 +141,7 @@ export function FilePickerModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+    <div ref={surfaceRef('dialog')} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div className="flex h-[26rem] w-[28rem] max-w-[90vw] flex-col rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]">
         <h2 className="mb-3 text-sm font-semibold text-[var(--text-primary)]">
           {mode === 'file' ? <Trans>Open file</Trans> : <Trans>Select folder</Trans>}

@@ -1,12 +1,15 @@
 import './web-sources.css';
 import { useEffect } from 'react';
 import type { Preview } from '@storybook/react-vite';
+import { startMotion } from '../../../libs/shell-ui/src/motion';
 import {
   applyTheme,
   defaultThemeId,
   getTheme,
   themeDefinitions,
 } from '../../../libs/shell-ui/src/themes';
+
+startMotion();
 
 const preview: Preview = {
   parameters: {

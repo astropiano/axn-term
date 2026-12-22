@@ -1,8 +1,9 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Check, ChevronsUpDown } from 'lucide-react';
 import { useShellPlatform } from '../services';
 import { cssFontFamily, fontStackAvailable } from '../themes';
+import { surfaceRef } from '../motion';
 import { fieldClass } from './chromeStyles';
 
 /** Names that are (very likely) Nerd Font patched families. */
@@ -76,7 +77,11 @@ export function FontPicker({
   const [fonts, setFonts] = useState<string[]>([]);
   const [active, setActive] = useState(-1);
   const rootRef = useRef<HTMLDivElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const setList = useCallback((el: HTMLDivElement | null) => {
+    listRef.current = el;
+    return surfaceRef('menu')(el);
+  }, []);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // External value changes (config file edits, other windows) update the field.
@@ -215,7 +220,7 @@ export function FontPicker({
           <ChevronsUpDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-tertiary)]" />
           {open && (
             <div
-              ref={listRef}
+              ref={setList}
               id={listId}
               role="listbox"
               // Keep focus in the input while a row is pressed.
@@ -269,7 +274,7 @@ export function FontPicker({
         </div>
       </div>
       {missing && (
-        <p role="status" className="text-xs text-[var(--orange)]">
+        <p ref={surfaceRef('notice')} role="status" className="text-xs text-[var(--orange)]">
           <Trans>Font not installed — keeping the previous font.</Trans>
         </p>
       )}

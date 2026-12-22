@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Trans } from '@lingui/react/macro';
 import type { PluginConfirmRequest } from './session-plugins/plugin';
+import { surfaceRef } from '../motion';
 
 /**
  * The dialog behind `PluginApi.confirm`: the plugin's title and message, a
@@ -24,7 +25,7 @@ export function PluginConfirmModal({
   }, [onResolve]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" data-testid="plugin-confirm">
+    <div ref={surfaceRef('dialog')} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" data-testid="plugin-confirm">
       <div className="w-96 max-w-[90vw] rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]">
         <h2 className="mb-3 text-sm font-semibold text-[var(--text-primary)]">{request.title}</h2>
         <p className="mb-4 whitespace-pre-wrap break-words text-[13px] text-[var(--text-secondary)]">{request.message}</p>

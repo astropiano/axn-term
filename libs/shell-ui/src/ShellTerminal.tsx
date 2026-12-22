@@ -47,6 +47,7 @@ import { perfMark } from './perf';
 import { timeOutput } from './app/outputStats';
 
 import '@xterm/xterm/css/xterm.css';
+import { useSurface } from './motion';
 
 interface ShellTerminalProps {
   session: ShellSession;
@@ -1277,6 +1278,8 @@ export function ShellTerminal({
     observer.observe(el);
     return () => observer.disconnect();
   }, [hoverCard]);
+  // The card lies over the terminal, it does not contain it.
+  useSurface(hoverCardElRef, 'popover', hoverCard !== null && hoverCardPos !== null);
 
   return (
     <div className="relative h-full w-full bg-[var(--terminal-bg)] p-1.5">

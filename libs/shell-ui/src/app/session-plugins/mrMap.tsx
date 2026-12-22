@@ -1,6 +1,7 @@
 import { t } from '@lingui/core/macro';
+import { FoldChevron } from '../FoldChevron';
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
-import { ChevronDown, ChevronRight, ExternalLink, Orbit, SquareTerminal, X } from 'lucide-react';
+import { ExternalLink, Orbit, SquareTerminal, X } from 'lucide-react';
 import { EmptyState } from '../EmptyState';
 import { Segmented } from './tracker/parts';
 import { NAMED_CHIP_COLORS } from './cardEnrichers';
@@ -17,6 +18,7 @@ import {
   onLowerHalf,
 } from './sunburst';
 import { mrMapNodes, type MrMapItem, type MrMapNode } from './mrMapModel';
+import { useSurface } from '../../motion';
 
 /** One switchable MR set behind the map — the plugins' 'assigned' and 'review' lists. */
 export interface MrMapSet<T extends MrMapItem> {
@@ -106,6 +108,7 @@ function MrMapPopover<T extends MrMapItem>({
       document.removeEventListener('keydown', key);
     };
   }, [onClose]);
+  useSurface(ref, 'popover', true);
   const mr = node.mr;
   const status = mr ? statusOf(mr) : undefined;
   return (
@@ -478,7 +481,7 @@ export function MrMap<T extends MrMapItem>({
                 aria-expanded={legendOpen}
                 className="flex h-7 items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--fill-1)] px-2.5 text-left text-xs text-[var(--text-primary)] hover:bg-[var(--fill-2)] focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ring)]"
               >
-                {legendOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                <FoldChevron open={legendOpen} className="h-3.5 w-3.5" />
                 {t`Legend`}
                 <span className="tabular-nums text-[var(--text-tertiary)]">{roots.length}</span>
               </button>

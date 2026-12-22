@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { EditorTab } from '../types';
 import type { EditorHandle } from './EditorView';
+import { surfaceRef } from '../motion';
 
 /** Shared by session tabs and plugin-hosted editors. */
 export function useEditorClose() {
@@ -61,7 +62,7 @@ export function useEditorClose() {
     }
   };
   const dialog = pending && (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50">
+    <div ref={surfaceRef('dialog')} className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50">
       <div role="dialog" aria-modal="true" aria-labelledby="unsaved-editor-title"
         className="w-full max-w-md rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)] p-5 text-[var(--text-primary)] shadow-xl"
         onKeyDown={(event) => {

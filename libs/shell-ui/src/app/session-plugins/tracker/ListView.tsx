@@ -1,4 +1,5 @@
 import { memo, useMemo } from 'react';
+import { MotionList, surfaceRef } from '../../../motion';
 import { t } from '@lingui/core/macro';
 import { boardColumns, matchesFilter, shortAge, sortItems, type Board, type FilterTerm, type SessionJumpApi, type SortOrder, type StateCategory, type TrackerItem } from './model';
 import { useIncremental } from './incremental';
@@ -38,6 +39,7 @@ const ItemRow = memo(function ItemRow({
       onPointerEnter={onHover ? () => onHover(item) : undefined}
       aria-pressed={selected}
       data-item-key={item.key}
+      data-motion-key={item.key}
       className={`grid h-9 w-full shrink-0 grid-cols-[16px_132px_minmax(0,1fr)_auto_128px_64px_76px] items-center gap-3 rounded-[var(--radius-md)] px-3 text-left [contain:strict] focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--accent)] ${
         selected ? 'bg-[var(--fill-accent)]' : 'hover:bg-[var(--fill-1)]'
       } ${pending ? 'opacity-60' : ''}`}
@@ -125,7 +127,7 @@ export function ListView({
 
   if (rows.length === 0 && !loading) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-1 p-8 text-center">
+      <div ref={surfaceRef('page')} className="flex flex-1 flex-col items-center justify-center gap-1 p-8 text-center">
         <p className="text-[13px] font-medium text-[var(--text-primary)]">{t`Nothing matches the filter`}</p>
         <p className="text-xs text-[var(--text-secondary)]">{t`Clear a filter chip or the search to see more.`}</p>
       </div>
@@ -134,7 +136,13 @@ export function ListView({
 
   return (
     <div className="axn-tracker-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-      <div className="flex w-full flex-col">
+      <MotionList
+        surface="content"
+        arrangement={rows.slice(0, limit).map((r) => r.key).join(' ')}
+        // Pages still coming in take their places at once.
+        instantKey={`${filterKey} ${loading ? rows.length : ''}`}
+        className="relative flex w-full flex-col"
+      >
         {rows.slice(0, limit).map((item) => (
           <ItemRow
             key={item.key}
@@ -150,7 +158,7 @@ export function ListView({
         ))}
         {more && <div key={limit} ref={sentinel} className="h-px" aria-hidden />}
         {(more || loading) && <ListSkeleton />}
-      </div>
+      </MotionList>
     </div>
   );
 }

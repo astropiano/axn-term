@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { surfaceRef } from '../../../motion';
 import { t } from '@lingui/core/macro';
 import { ArrowRight, Copy, ExternalLink, GitFork, UserMinus, UserPlus, X } from 'lucide-react';
 import type { TargetAction } from '../../textTargets';
@@ -195,6 +196,7 @@ export function DetailDrawer({
 
   return (
     <aside
+      ref={surfaceRef('rightPane')}
       aria-label={t`Issue details`}
       className="axn-tracker-drawer flex h-full w-[440px] max-w-[48%] shrink-0 flex-col bg-[var(--chrome)] shadow-[inset_1px_0_0_var(--hairline)]"
     >
@@ -320,7 +322,7 @@ export function DetailDrawer({
           )}
 
           {detail && (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div ref={surfaceRef('page')} className="flex flex-wrap items-center gap-1.5">
               {shown?.kind !== 'draft' &&
                 actions.ticketActions?.map((a) => (
                   <button
@@ -374,7 +376,7 @@ export function DetailDrawer({
           )}
 
           {(actionError || error) && (
-            <div role="alert" className="flex items-start gap-2 rounded-[var(--radius-md)] bg-[var(--fill-attention)] px-3 py-2 text-xs text-[var(--text-primary)]">
+            <div ref={surfaceRef('notice')} role="alert" className="flex items-start gap-2 rounded-[var(--radius-md)] bg-[var(--fill-attention)] px-3 py-2 text-xs text-[var(--text-primary)]">
               <span className="min-w-0 flex-1 break-words">{actionError ?? error}</span>
               {error && !actionError && (
                 <button type="button" className="shrink-0 text-[var(--accent)] hover:underline" onClick={onRetry}>
@@ -386,7 +388,9 @@ export function DetailDrawer({
 
           <section className="flex flex-col gap-2">
             {detail ? (
-              <Markdown source={detail.body} empty={t`No description.`} />
+              <div ref={surfaceRef('page')}>
+                <Markdown source={detail.body} empty={t`No description.`} />
+              </div>
             ) : loading ? (
               <div className="flex flex-col gap-2">
                 <Skeleton className="h-3 w-full" />

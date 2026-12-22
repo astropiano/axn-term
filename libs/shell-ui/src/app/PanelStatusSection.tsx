@@ -1,6 +1,8 @@
 import { useEffect, useId, type ReactNode } from 'react';
+import { MotionList } from '../motion';
+import { FoldChevron } from './FoldChevron';
 import { useLingui } from '@lingui/react/macro';
-import { Activity, ArrowUpRight, ChevronDown, ChevronRight } from 'lucide-react';
+import { Activity, ArrowUpRight } from 'lucide-react';
 import {
   publishPanelStatus,
   splitPanelStatus,
@@ -114,6 +116,7 @@ function MeterRows({ meters }: { meters: readonly StatusMeter[] }) {
  * shows as many whole pairs as fit beside the name and never half a one.
  */
 function StatusAccordion({
+  source,
   icon,
   title,
   summary,
@@ -122,6 +125,7 @@ function StatusAccordion({
   onOpen,
   children,
 }: {
+  source: string;
   icon: ReactNode;
   title: string;
   summary: ReactNode;
@@ -135,7 +139,7 @@ function StatusAccordion({
   const bodyId = useId();
   return (
     <div className="shadow-[inset_0_1px_0_var(--hairline)]">
-      <div className="flex items-stretch">
+      <div data-motion-key={`tool:${source}`} className="flex items-stretch">
         <button
           type="button"
           onClick={onToggle}
@@ -143,11 +147,7 @@ function StatusAccordion({
           aria-controls={bodyId}
           className="flex h-8 min-w-0 flex-1 items-center gap-1.5 pl-3 pr-1.5 text-left text-[11px] leading-4 transition-colors duration-[var(--dur-1)] hover:bg-[var(--fill-1)]"
         >
-          {expanded ? (
-            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" />
-          ) : (
-            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" />
-          )}
+          <FoldChevron open={expanded} className="h-3.5 w-3.5 text-[var(--text-tertiary)]" />
           <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center text-[var(--text-secondary)]">
             {icon}
           </span>
@@ -171,7 +171,7 @@ function StatusAccordion({
         )}
       </div>
       {expanded && (
-        <div id={bodyId} className="pb-2 pl-8 pr-3">
+        <div id={bodyId} data-motion-key={`meters:${source}`} data-motion-fold="" className="pb-2 pl-8 pr-3">
           {children}
         </div>
       )}
@@ -233,10 +233,16 @@ export function PanelStatusSection({
   const systemMeters = system.flatMap(({ group }) => group.meters);
 
   return (
-    <div className="max-h-[40%] shrink-0 overflow-y-auto" data-panel-status>
+    <MotionList
+      className="relative max-h-[40%] shrink-0 overflow-y-auto"
+      data-panel-status
+      arrangement={[...tools.map((s) => s.source).filter((s) => expandedGroups.includes(s)), systemExpanded].join(' ')}
+      instantKey={published.map((s) => s.source).join(' ')}
+    >
       {tools.map((status) => (
         <StatusAccordion
           key={status.source}
+          source={status.source}
           icon={renderIcon?.(status)}
           title={status.group.title}
           summary={<MeterSummary meters={status.group.meters} />}
@@ -253,6 +259,7 @@ export function PanelStatusSection({
       ))}
       {system.length > 0 && (
         <StatusAccordion
+          source="system:"
           icon={<Activity className="h-3.5 w-3.5" />}
           title={t`System`}
           summary={
@@ -270,6 +277,6 @@ export function PanelStatusSection({
           <MeterRows meters={systemMeters} />
         </StatusAccordion>
       )}
-    </div>
+    </MotionList>
   );
 }

@@ -1,10 +1,12 @@
 import { t } from '@lingui/core/macro';
+import { Fold, surfaceRef } from '../../motion';
+import { FoldChevron } from '../FoldChevron';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Dropdown } from '../Dropdown';
 import { PanelHeader, PanelHeaderButton } from '../PanelHeader';
 import { PanelSearch } from '../SessionPanel';
 import { ScratchpadCleanupModal } from '../ScratchpadCleanupModal';
-import { ChevronDown, ChevronRight, FileText, Folder, NotebookPen, RefreshCw, Trash2 } from 'lucide-react';
+import { FileText, Folder, NotebookPen, RefreshCw, Trash2 } from 'lucide-react';
 import { relativeAgo } from './relativeTime';
 import {
   dedupeEntries,
@@ -268,9 +270,11 @@ export function ScratchpadView({
         ) : groups.length === 0 ? (
           <div className="p-4 text-xs italic text-[var(--text-secondary)]">No draft matches the filter.</div>
         ) : (
-          groups.map((g) => (
-            <RepoGroup key={g.repo} group={g} now={now} onOpen={open} onMenu={setMenu} />
-          ))
+          <div ref={surfaceRef('content')}>
+            {groups.map((g) => (
+              <RepoGroup key={g.repo} group={g} now={now} onOpen={open} onMenu={setMenu} />
+            ))}
+          </div>
         )}
         {store.loading && entries !== null && (
           <div className="px-3 text-[11px] italic text-[var(--text-secondary)]">refreshing…</div>
@@ -320,37 +324,35 @@ function RepoGroup({
         aria-expanded={!collapsed}
         className="flex w-full items-center gap-1 px-2 pb-0.5 pt-1 text-[11px] font-semibold text-[var(--text-secondary)]"
       >
-        {collapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+        <FoldChevron open={!collapsed} />
         <Folder className="h-3 w-3" />
         {group.repo}
         <span className="font-normal">{group.entries.length}</span>
       </button>
-      {!collapsed && (
-        <div className="border-l border-[var(--border)]" style={{ marginLeft: '14px' }}>
-          {group.entries.map((f) => (
-            <button
-              key={f.path}
-              type="button"
-              onClick={() => onOpen(f, 'preview')}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                onMenu({ x: e.clientX, y: e.clientY, entry: f });
-              }}
-              data-tip={f.path}
-              className="flex w-full items-center gap-2 px-3 py-1 text-left text-xs hover:bg-[var(--surface)]"
-            >
-              <FileText className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
-              <span className="min-w-0 flex-1 truncate font-medium text-[var(--text-primary)]">{f.name}</span>
-              <span className="hidden w-32 shrink-0 truncate text-[11px] text-[var(--text-secondary)] sm:block">
-                {f.inRepo ? f.dir : 'central'}
-              </span>
-              <span className="w-16 shrink-0 text-right text-[11px] text-[var(--text-tertiary)]">
-                {f.modifiedAt !== undefined ? relativeAgo(f.modifiedAt, now) : ''}
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
+      <Fold open={!collapsed} className="border-l border-[var(--border)]" style={{ marginLeft: '14px' }}>
+        {group.entries.map((f) => (
+          <button
+            key={f.path}
+            type="button"
+            onClick={() => onOpen(f, 'preview')}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              onMenu({ x: e.clientX, y: e.clientY, entry: f });
+            }}
+            data-tip={f.path}
+            className="flex w-full items-center gap-2 px-3 py-1 text-left text-xs hover:bg-[var(--surface)]"
+          >
+            <FileText className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
+            <span className="min-w-0 flex-1 truncate font-medium text-[var(--text-primary)]">{f.name}</span>
+            <span className="hidden w-32 shrink-0 truncate text-[11px] text-[var(--text-secondary)] sm:block">
+              {f.inRepo ? f.dir : 'central'}
+            </span>
+            <span className="w-16 shrink-0 text-right text-[11px] text-[var(--text-tertiary)]">
+              {f.modifiedAt !== undefined ? relativeAgo(f.modifiedAt, now) : ''}
+            </span>
+          </button>
+        ))}
+      </Fold>
     </div>
   );
 }

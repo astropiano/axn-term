@@ -1,10 +1,10 @@
 import { t } from '@lingui/core/macro';
+import { Fold, surfaceRef } from '../../motion';
+import { FoldChevron } from '../FoldChevron';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { ghostButtonClass } from '../chromeStyles';
 import { PanelHeader } from '../PanelHeader';
 import {
-  ChevronDown,
-  ChevronRight,
   Layers,
   Loader2,
   Play,
@@ -447,7 +447,7 @@ export function DockerView({
             {query ? 'No matches' : 'No running containers'}
           </div>
         ) : (
-          <>
+          <div ref={surfaceRef('content')}>
             {groups.projects.length > 0 && (
               <SectionHeader label="Compose projects" count={groups.projects.length}
                 tip="containers grouped by their docker compose project" />
@@ -466,7 +466,7 @@ export function DockerView({
             {data.status === 'loading' && (
               <div className="px-3 text-[11px] italic text-[var(--text-secondary)]">refreshing…</div>
             )}
-          </>
+          </div>
         )}
       </div>
     </div>
@@ -503,7 +503,7 @@ function ProjectGroup({
         <button type="button"
           onClick={() => toggleCollapsedGroup(`docker:${project}`)}
           className="flex min-w-0 flex-1 items-center gap-1 px-2 pb-0.5 pt-1 text-left text-[11px] font-semibold text-[var(--text-secondary)]">
-          {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+          <FoldChevron open={!isCollapsed} />
           <Layers className="h-3 w-3" data-tip="docker compose project" />
           <span className="truncate">{project}</span>
           <span className={`font-normal ${running > 0 ? 'text-[var(--green)]' : ''}`}>
@@ -539,11 +539,9 @@ function ProjectGroup({
           stack {op.op} failed: {op.error}
         </div>
       )}
-      {!isCollapsed && (
-        <div className="border-l border-[var(--border)]" style={{ marginLeft: '14px' }}>
-          {members.map((c) => <Row key={c.id} c={c} />)}
-        </div>
-      )}
+      <Fold open={!isCollapsed} className="border-l border-[var(--border)]" style={{ marginLeft: '14px' }}>
+        {members.map((c) => <Row key={c.id} c={c} />)}
+      </Fold>
     </div>
   );
 }

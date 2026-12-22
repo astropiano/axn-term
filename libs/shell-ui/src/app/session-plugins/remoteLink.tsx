@@ -35,6 +35,7 @@ import type { AnnouncedDesktop, RemoteConsoleSnapshot } from '@axn-term/session-
 import type { SessionViewPlugin } from './plugin';
 import { pairedDevices, type AppSettings, type RemoteDeviceRef } from '../../themes';
 import { ptyIdOf, type ShellSession } from '../../types';
+import { Fold, surfaceRef } from '../../motion';
 
 /**
  * Remote console: rail entry + full view over the shared viewport claims.
@@ -418,6 +419,7 @@ function RemoteModal({
   }, [onClose]);
   return (
     <div
+      ref={surfaceRef('dialog')}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
       onClick={onClose}
     >
@@ -801,6 +803,7 @@ function QrZoomModal({ svg, onClose }: { svg: string; onClose: () => void }) {
   }, [onClose]);
   return (
     <div
+      ref={surfaceRef('dialog')}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6"
       onClick={onClose}
     >
@@ -1232,7 +1235,7 @@ function ShareDeviceSection({
                   <Trans>History</Trans>
                   <span className="tabular-nums">{history.length}</span>
                 </button>
-                {historyOpen ? (
+                <Fold open={historyOpen}>
                   <ul className="flex flex-col gap-1.5 px-2.5 pb-2 pt-1.5 text-xs text-[var(--text-secondary)]">
                     {history.map((h) => (
                       <li key={`${h.id}-${h.removedAt}`} className="break-words">
@@ -1244,7 +1247,7 @@ function ShareDeviceSection({
                       </li>
                     ))}
                   </ul>
-                ) : null}
+                </Fold>
               </div>
             ) : null}
           </Card>
@@ -1430,8 +1433,7 @@ function PairedHostCard({
         </>
       }
     >
-      {open ? (
-        <div id={detailsId} className="flex flex-wrap items-end justify-between gap-3">
+      <Fold open={open} id={detailsId} className="flex flex-wrap items-end justify-between gap-3">
           <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1.5">
             <Fact label={t`Address`}>
               <Mono>{device.url}</Mono>
@@ -1459,8 +1461,7 @@ function PairedHostCard({
           <button type="button" className={secondaryBtn} onClick={forget}>
             <Trans>Forget host</Trans>
           </button>
-        </div>
-      ) : null}
+      </Fold>
     </Row>
   );
 }

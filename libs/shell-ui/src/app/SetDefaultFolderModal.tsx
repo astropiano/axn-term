@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Trans } from '@lingui/react/macro';
 import type { Workspace } from '../types';
+import { surfaceRef } from '../motion';
 
 /**
  * "Set default folder…" from the workspace context menu: a plain path input
@@ -37,7 +38,7 @@ export function SetDefaultFolderModal({
   const save = () => onSave(path.trim());
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+    <div ref={surfaceRef('dialog')} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div className="w-96 max-w-[90vw] rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]">
         <h2 className="mb-3 text-sm font-semibold text-[var(--text-primary)]">
           <Trans>Default folder</Trans>

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useSettings } from './SettingsProvider';
+import { useSurface } from './motion';
 
 /** Row style for context-menu items. */
 export const menuItemClass =
@@ -97,6 +98,8 @@ export function ContextMenu({
       document.removeEventListener('keydown', handleKey);
     };
   }, [onClose]);
+  // Out of the corner at the click, whichever way the menu was flipped.
+  useSurface(ref, 'menu', pos !== null, pos ? `${pos.x < x - 1 ? '100%' : '0%'} ${pos.y < y - 1 ? '100%' : '0%'}` : undefined);
   const { settings } = useSettings();
 
   return createPortal(

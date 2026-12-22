@@ -33,3 +33,4 @@ export { encodeBootIntent, parseBootIntent, type WindowBootIntent } from './app/
 export * from './app/session-plugins';
 export * from './app/preview-plugins';
 export { perfMark } from './perf';
+export { startMotion } from './motion';

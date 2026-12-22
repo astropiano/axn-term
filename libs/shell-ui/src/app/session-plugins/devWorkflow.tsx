@@ -49,6 +49,7 @@ import {
   worktreeBranchFor,
   worktreeDirFor,
 } from './worktrees';
+import { MotionList, surfaceRef } from '../../motion';
 
 // Moved to the worktrees plugin (one worktree convention); re-exported for importers.
 export { mainCheckoutOf, ticketWorktreeScript };
@@ -3616,6 +3617,7 @@ function MrReviewButton({ mr, env }: MrActionProps) {
       )}
       {err && errOpen && (
         <div
+          ref={surfaceRef('dialog')}
           className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50"
           // Close only on a click that starts AND ends on the backdrop: a
           // text selection dragged out of the dialog ends on the backdrop too,
@@ -4268,7 +4270,10 @@ function DevWorkflowView({
             <div className="mb-2 text-xs font-semibold text-[var(--text-secondary)]">
               {def.title}
             </div>
-            <div className="flex items-stretch gap-2 overflow-x-auto pb-1">
+            <MotionList
+              className="relative flex items-stretch gap-2 overflow-x-auto pb-1"
+              arrangement={cards.map(([id, i]) => `${id}:${i.state}`).join(' ')}
+            >
               {def.states.map((state) => {
                 const overKey = `${def.id}:${state}`;
                 const dragChecks = drag
@@ -4373,6 +4378,7 @@ function DevWorkflowView({
                       return (
                         <div
                           key={sessionId}
+                          data-motion-key={sessionId}
                           draggable={live}
                           // WebKit otherwise treats dragging selectable card
                           // text as a selection instead of starting HTML5 DnD.
@@ -4586,7 +4592,7 @@ function DevWorkflowView({
                 </div>
                 );
               })}
-            </div>
+            </MotionList>
             {ticketList?.error && (
               <div className="text-[11px] text-[var(--red)]" data-tip={ticketList.error}>
                 tickets could not be loaded — see the app log ({def.tickets?.source})

@@ -1,8 +1,10 @@
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, Fragment, type CSSProperties, type ReactNode } from 'react';
+import { FoldChevron } from './FoldChevron';
+import { MotionList, surfaceRef, usePop } from '../motion';
 import { useIconBag, resolveProcessIcon } from './iconModel';
 import { ContextMenu, menuItemClass } from '../ContextMenu';
 import { broadcastSet, useBroadcastMarked, useBroadcastSet } from './broadcastSet';
-import { Plus, Save, FolderOpen, FolderCog, FolderPlus, Search, Bot, ChevronRight, ChevronDown, ChevronUp, Trash2, SquareTerminal, Copy, Pencil, BrushCleaning, LayoutGrid, X, MoveRight, AppWindow, FileText, PanelLeft, Radio, Check, AlertTriangle, MoreHorizontal, Container } from 'lucide-react';
+import { Plus, Save, FolderOpen, FolderCog, FolderPlus, Search, Bot, ChevronDown, ChevronUp, Trash2, SquareTerminal, Copy, Pencil, BrushCleaning, LayoutGrid, X, MoveRight, AppWindow, FileText, PanelLeft, Radio, Check, AlertTriangle, MoreHorizontal, Container } from 'lucide-react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useSessionBackend, useShellPlatform, useShellServices } from '../services';
 import { pluginSessionFields } from './session-plugins/plugin';
@@ -654,6 +656,7 @@ function WorkspaceHeader({
   return (
     <>
       <div
+        data-motion-key={`workspace:${workspace.id}`}
         className={`group flex h-7 items-center gap-0.5 text-xs text-[var(--text-secondary)]${
           isDragging ? ' opacity-40' : ''
         }`}
@@ -685,7 +688,7 @@ function WorkspaceHeader({
         aria-label={isCollapsed ? 'Expand' : 'Collapse'}
         className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-tertiary)] transition-colors duration-[var(--dur-1)] hover:text-[var(--text-primary)]"
       >
-        {isCollapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+        <FoldChevron open={!isCollapsed} className="h-3.5 w-3.5" />
       </button>
 
       {editing ? (
@@ -1413,6 +1416,7 @@ export function SessionItem({
   const { settings, activeTheme } = useSettings();
   const tagPalette = themeTagPalette(activeTheme);
   const attention = summarizeAttention(sessionAttention(session, plugins));
+  const attentionRef = usePop<HTMLSpanElement>(attention?.level);
   const attentionColor = attention?.level === 'warning' ? 'var(--orange)' : 'var(--attention)';
   const metaLine = sessionMetaLine(session, attention?.title, platform?.remoteMirrorHostId);
   const { t } = useLingui();
@@ -1711,6 +1715,7 @@ export function SessionItem({
     <>
       <div
         ref={itemRef}
+        data-motion-key={`session:${session.id}`}
         onClick={(e) => onSelect(e)}
         onDragOver={onDragOver}
         onDrop={onDrop}
@@ -1749,6 +1754,7 @@ export function SessionItem({
           {/* Icon tile — tinted while selected, coloured (with a soft halo)
               while the session needs attention. */}
           <span
+            ref={attentionRef}
             className={`relative flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[6px] ${
               attention
                 ? ''
@@ -2500,6 +2506,15 @@ export function SessionPanel({
       })
     : workspaces;
 
+  // What the list slides for: blocks and sessions coming, going, changing
+  // places, and blocks folding. Selecting and status updates are not in it.
+  const arrangement = visibleWorkspaces
+    .map((ws) => {
+      if (!filtering && ws.collapsed) return `${ws.id}-`;
+      return `${ws.id}+${sessions.filter((s) => s.workspaceId === ws.id && sessionVisible(s)).map((s) => s.id)}`;
+    })
+    .join('\n');
+
   // The session backend fs calls (listDir/statPath) are routed through:
   // the selected session, else the first — needed by the web folder picker.
   const pickSession =
@@ -2562,6 +2577,7 @@ export function SessionPanel({
         <div className="flex min-w-0 items-center gap-1">
           {appAttention && appAttention.count > 0 && (
             <button
+              ref={surfaceRef('badge')}
               type="button"
               onClick={onShowAttention}
               data-tip={appAttention.title}
@@ -2574,6 +2590,7 @@ export function SessionPanel({
           )}
           {attentionCount > 0 && (
             <button
+              ref={surfaceRef('badge')}
               type="button"
               onClick={() => setAttentionOnly((v) => !v)}
               aria-pressed={attentionOnly}
@@ -2607,8 +2624,10 @@ export function SessionPanel({
 
       {/* panelFontSize scales the list only — the toolbar row must keep its
           native metrics to stay aligned with the window controls. */}
-      <div
-        className="flex-1 overflow-y-auto px-2 pb-2"
+      <MotionList
+        arrangement={arrangement}
+        instantKey={filtering ? `${q}\n${attentionOnly}\n${JSON.stringify(filterValues)}` : ''}
+        className="relative flex-1 overflow-y-auto px-2 pb-2"
         style={{
           // Setting the VAR (not just fontFamily) makes the configured panel
           // font reach font-mono utility classes inside too — otherwise
@@ -2702,7 +2721,11 @@ export function SessionPanel({
                 />
 
               {!isCollapsed && (
-                <div className="mt-0.5 space-y-px">
+                <div
+                  className="mt-0.5 space-y-px"
+                  data-motion-key={`sessions:${workspace.id}`}
+                  data-motion-fold=""
+                >
                   {workspaceSessions.map((session) => {
                     const isSelected = session.id === selectedSessionId;
                     return (
@@ -2773,6 +2796,7 @@ export function SessionPanel({
                   {!filtering && (settings.newSessionButton ?? 'both') !== 'header' && (
                     <button
                       type="button"
+                      data-motion-key={`new:${workspace.id}`}
                       onClick={() => handleAddSession(workspace)}
                       className="flex h-7 w-full items-center gap-2 rounded-[var(--radius-md)] px-2 text-left text-xs text-[var(--text-tertiary)] transition-colors duration-[var(--dur-1)] hover:bg-[var(--fill-1)] hover:text-[var(--text-primary)]"
                     >
@@ -2794,7 +2818,7 @@ export function SessionPanel({
         {filtering && visibleWorkspaces.length === 0 && (
           <div className="px-2 py-1 text-xs text-[var(--text-tertiary)]">No matches</div>
         )}
-      </div>
+      </MotionList>
 
       {/* The status stack: one accordion per rail tool with statistics
           (rail order) and, last, "System" with the machine's own metrics.

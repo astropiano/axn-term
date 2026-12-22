@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes } from 'react';
+import { Children, isValidElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes } from 'react';
+import { MotionList } from '../motion';
 import { useLingui } from '@lingui/react/macro';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
@@ -7,15 +8,18 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
  * horizontally behind chevron buttons and the mouse wheel; the native
  * scrollbar is hidden because the strip doubles as the window's drag
  * region, so grabbing a scrollbar there would move the window instead.
- * Children carrying `data-tab-id === activeTab` are scrolled into view.
+ * Children carrying `data-tab-id === activeTab` are scrolled into view;
+ * those with a `data-motion-key` slide when tabs open, close or change
+ * places, except when `tabSet` changes with them.
  * The bottom divider is an inset shadow: a real border shrinks the content
  * box and a full-height tab would then overflow vertically.
  */
 export function TabStrip({
   activeTab,
+  tabSet,
   children,
   ...rest
-}: HTMLAttributes<HTMLDivElement> & { activeTab: string }) {
+}: HTMLAttributes<HTMLDivElement> & { activeTab: string; tabSet?: string }) {
   const { t } = useLingui();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ left: false, right: false });
@@ -78,8 +82,13 @@ export function TabStrip({
           <ChevronLeft className="h-4 w-4" />
         </button>
       )}
-      <div
-        ref={scrollerRef}
+      <MotionList
+        elementRef={scrollerRef}
+        from="left"
+        instantKey={tabSet}
+        arrangement={Children.toArray(children)
+          .map((c) => (isValidElement(c) ? c.key : ''))
+          .join(' ')}
         onScroll={measure}
         onWheel={(e) => {
           if (e.deltaX === 0 && e.deltaY !== 0) e.currentTarget.scrollLeft += e.deltaY;
@@ -89,7 +98,7 @@ export function TabStrip({
         data-tauri-drag-region
       >
         {children}
-      </div>
+      </MotionList>
       {overflowing && (
         <button
           type="button"
