@@ -6,11 +6,12 @@ import { defaultTabLabel } from './subshellPromote';
 import { parseDiagramPath } from './preview-plugins/diagramRef';
 import { useSettings } from '../SettingsProvider';
 import { tabStripTabClasses } from './tabStyles';
-import { TabStrip } from './TabStrip';
+import { TabStrip, tabProps } from './TabStrip';
 
 /**
  * A session's tab strip: `shell` pinned leftmost, then its sub-view tabs —
- * drag-and-drop reorderable, right-click for the tab menu. A sub-shell tab
+ * drag-and-drop reorderable, right-click (Shift+F10 / the Menu key on a
+ * focused tab) for the tab menu, Delete to close. A sub-shell tab
  * whose agent reports hook status shows it as a dot (red pulsing: blocked),
  * and its on-screen task list as done/total (the list in the tooltip).
  */
@@ -53,6 +54,7 @@ export function SessionTabStrip({
     >
       <button
         type="button"
+        {...tabProps(activeTab === 'shell')}
         data-tab-id="shell"
         onClick={() => onSelect('shell')}
         data-tip={mainView === 'agent' ? t`Agent` : t`Shell`}
@@ -70,6 +72,7 @@ export function SessionTabStrip({
       {editors.map((ed) => (
         <div
           key={ed.id}
+          role="presentation"
           data-tab-id={ed.id}
           data-motion-key={ed.id}
           onContextMenu={(e) => {
@@ -110,6 +113,7 @@ export function SessionTabStrip({
         >
           <button
             type="button"
+            {...tabProps(activeTab === ed.id)}
             onClick={() => onSelect(ed.id)}
             data-tip={
               ed.kind === 'shell' || ed.kind === 'plugin'
@@ -145,7 +149,7 @@ export function SessionTabStrip({
                     : tabFileLabel(ed.path, (name, n) => t`${name} · diagram ${n}`)}
             </span>
             {ed.dirty && (
-              <span className="h-1.5 w-1.5 rounded-full bg-[var(--orange)]" />
+              <span role="img" aria-label={t`Unsaved changes`} className="h-1.5 w-1.5 rounded-full bg-[var(--orange)]" />
             )}
             {(ed.kind === 'shell' || ed.kind === 'acp') && (ed.tasks?.length ?? 0) > 0 && (
             <span
@@ -157,6 +161,10 @@ export function SessionTabStrip({
           )}
           {(ed.kind === 'shell' || ed.kind === 'acp') && ed.hookStatus && ed.hookStatus !== 'idle' && (
               <span
+                role="img"
+                aria-label={
+                  ed.hookStatus === 'blocked' ? t`Blocked` : ed.hookStatus === 'running' ? t`Running` : t`Completed`
+                }
                 data-tip={ed.hookAttention?.message ?? ed.hookStatus}
                 className={`h-1.5 w-1.5 rounded-full ${
                   ed.hookStatus === 'blocked'
@@ -171,8 +179,11 @@ export function SessionTabStrip({
           <button
             type="button"
             onClick={() => onCloseTab(ed.id)}
-            data-tip="Close tab"
-            aria-label="Close tab"
+            data-tip={t`Close tab`}
+            aria-label={t`Close tab`}
+            data-tab-close
+            // One tab stop for the strip, plus the showing tab's close button; Delete closes any focused tab.
+            tabIndex={activeTab === ed.id ? 0 : -1}
             className="ml-1 flex h-[18px] w-[18px] items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-tertiary)] transition-colors duration-[var(--dur-1)] hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)]"
           >
             <X className="h-3 w-3" />

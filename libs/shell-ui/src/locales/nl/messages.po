@@ -2,11 +2,6 @@ msgid ""
 msgstr ""
 "Language: nl\n"
 
-#. placeholder {0}: running.length
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:58
-msgid "{0, plural, one {# running process will be terminated} other {# running processes will be terminated}}"
-msgstr "{0, plural, one {# actief proces wordt beëindigd} other {# actieve processen worden beëindigd}}"
-
 #. placeholder {0}: hiddenRunning.length
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:845
 msgid "{0, plural, one {# running scenario is hidden by the worktree filter — show worktrees} other {# running scenarios are hidden by the worktree filter — show worktrees}}"
@@ -16,11 +11,6 @@ msgstr "{0, plural, one {# lopend scenario is verborgen door het worktree-filter
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:452
 msgid "{0, plural, one {# work item} other {# work items}}"
 msgstr "{0, plural, one {# werkitem} other {# werkitems}}"
-
-#. placeholder {0}: sessions.length
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:49
-msgid "{0, plural, one {This closes # session inside it.} other {This closes # sessions inside it.}}"
-msgstr "{0, plural, one {Hiermee wordt # sessie erin gesloten.} other {Hiermee worden # sessies erin gesloten.}}"
 
 #. placeholder {0}: server.name
 #. placeholder {1}: endpoint.label
@@ -44,7 +34,7 @@ msgid "{0} earlier comments — open in browser"
 msgstr "{0} eerdere reacties — openen in browser"
 
 #. placeholder {0}: found.join(', ')
-#: libs/shell-ui/src/app/ShellApp.tsx:374
+#: libs/shell-ui/src/app/ShellApp.tsx:373
 msgid "{0} found — enable this plugin?"
 msgstr "{0} gevonden — deze plugin inschakelen?"
 
@@ -77,11 +67,11 @@ msgstr "{0} verloren"
 #. placeholder {0}: running.length
 #. placeholder {1}: running.length === 1 ? 'process' : 'processes'
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:60
-#~ msgid "{0} running {1} will be terminated"
-#~ msgstr "{0} actieve {1} worden beëindigd"
+msgid "{0} running {1} will be terminated"
+msgstr "{0} actieve {1} worden beëindigd"
 
 #. placeholder {0}: bulkIds!.length
-#: libs/shell-ui/src/app/SessionPanel.tsx:1004
+#: libs/shell-ui/src/app/SessionPanel.tsx:1048
 msgid "{0} sessions selected"
 msgstr "{0} sessies geselecteerd"
 
@@ -89,7 +79,7 @@ msgstr "{0} sessies geselecteerd"
 msgid "{agent} is running in the main checkout — isolate it in a worktree?"
 msgstr "{agent} draait in de hoofd-checkout — isoleren in een worktree?"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2604
+#: libs/shell-ui/src/app/SessionPanel.tsx:2691
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount} wachtend"
 
@@ -97,11 +87,7 @@ msgstr "{attentionCount} wachtend"
 msgid "{cli} is installed"
 msgstr "{cli} is geïnstalleerd"
 
-#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:73
-msgid "{count, plural, one {# draft older than {ageLabel} in {scope} will be moved to the trash.} other {# drafts older than {ageLabel} in {scope} will be moved to the trash.}}"
-msgstr "{count, plural, one {# concept ouder dan {ageLabel} in {scope} wordt naar de prullenbak verplaatst.} other {# concepten ouder dan {ageLabel} in {scope} worden naar de prullenbak verplaatst.}}"
-
-#: libs/shell-ui/src/app/SettingsModal.tsx:318
+#: libs/shell-ui/src/app/SettingsModal.tsx:364
 msgid "{count, plural, one {# result} other {# results}}"
 msgstr "{count, plural, one {# resultaat} other {# resultaten}}"
 
@@ -173,18 +159,14 @@ msgstr "{n} merge-requests"
 msgid "{n} pull requests"
 msgstr "{n} pull requests"
 
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:145
-#: libs/shell-ui/src/app/ShellApp.tsx:4010
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:149
+#: libs/shell-ui/src/app/ShellApp.tsx:4027
 msgid "{name} · diagram {n}"
 msgstr "{name} · diagram {n}"
 
 #: libs/shell-ui/src/app/settings/PluginSettings.tsx:93
 msgid "{on} of {total} on"
 msgstr "{on} van {total} aan"
-
-#: libs/shell-ui/src/app/CloseConfirmModal.tsx:85
-msgid "{otherWindowCount, plural, one {# other window open} other {# other windows open}}"
-msgstr "{otherWindowCount, plural, one {# ander venster geopend} other {# andere vensters geopend}}"
 
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:79
 msgid "{path} no longer exists"
@@ -194,33 +176,17 @@ msgstr "{path} bestaat niet meer"
 msgid "{procs} processes"
 msgstr "{procs} processen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:945
+#: libs/shell-ui/src/app/SessionPanel.tsx:989
 msgid "{remoteHostName} is still connecting — actions are available once it is up."
 msgstr "{remoteHostName} maakt nog verbinding — acties zijn beschikbaar zodra de verbinding staat."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3885
+#: libs/shell-ui/src/app/ShellApp.tsx:3899
 msgid "{remoteStatusHost} needs sign-in"
 msgstr "{remoteStatusHost} vereist aanmelding"
-
-#: libs/shell-ui/src/app/CloseConfirmModal.tsx:90
-msgid "{runningCount, plural, one {# session has a running process} other {# sessions have a running process}}"
-msgstr "{runningCount, plural, one {# sessie heeft een actief proces} other {# sessies hebben een actief proces}}"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1146
 msgid "{serverLabel} relays your sessions when you are away"
 msgstr "{serverLabel} geeft je sessies door als je weg bent"
-
-#: libs/shell-ui/src/app/CloseConfirmModal.tsx:74
-msgid "{sessionCount, plural, one {# open session in this window} other {# open sessions in this window}}"
-msgstr "{sessionCount, plural, one {# open sessie in dit venster} other {# open sessies in dit venster}}"
-
-#: libs/shell-ui/src/app/CloseConfirmModal.tsx:80
-msgid "{sessionCount, plural, one {# open session} other {# open sessions}}"
-msgstr "{sessionCount, plural, one {# open sessie} other {# open sessies}}"
-
-#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:82
-msgid "{unknown, plural, one {# draft of unknown age is kept.} other {# drafts of unknown age are kept.}}"
-msgstr "{unknown, plural, one {# concept van onbekende leeftijd blijft bewaard.} other {# concepten van onbekende leeftijd blijven bewaard.}}"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/plugin.tsx:58
 msgid "{unread} unread to-dos"
@@ -245,7 +211,7 @@ msgid "<0>{0}</0> is not in this session, and exists in {1} related folders — 
 msgstr "<0>{0}</0> staat niet in deze sessie, maar bestaat in {1} gerelateerde mappen — welke bedoeld is, is onbekend."
 
 #. placeholder {0}: session.process
-#: libs/shell-ui/src/app/SessionPanel.tsx:955
+#: libs/shell-ui/src/app/SessionPanel.tsx:999
 msgid "<0>{0}</0> is still running — it will be terminated."
 msgstr "<0>{0}</0> is nog actief — het wordt beëindigd."
 
@@ -330,11 +296,11 @@ msgstr "Host toevoegen"
 msgid "Add icon"
 msgstr "Icoon toevoegen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1121
+#: libs/shell-ui/src/app/SessionPanel.tsx:1165
 msgid "Add related folder…"
 msgstr "Gerelateerde map toevoegen…"
 
-#: libs/shell-ui/src/app/TagModal.tsx:171
+#: libs/shell-ui/src/app/TagModal.tsx:180
 msgid "Add tag “{typed}”"
 msgstr "Tag “{typed}” toevoegen"
 
@@ -363,11 +329,11 @@ msgstr "Geavanceerd"
 msgid "After a short delay"
 msgstr "Na een korte vertraging"
 
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:68
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:70
 msgid "agent"
 msgstr "agent"
 
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:58
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:60
 msgid "Agent"
 msgstr "Agent"
 
@@ -384,8 +350,8 @@ msgstr "Agents"
 msgid "All"
 msgstr "Alle"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:225
-#: libs/shell-ui/src/app/SettingsModal.tsx:226
+#: libs/shell-ui/src/app/SettingsModal.tsx:271
+#: libs/shell-ui/src/app/SettingsModal.tsx:272
 msgid "All plugins"
 msgstr "Alle plugins"
 
@@ -393,12 +359,8 @@ msgstr "Alle plugins"
 msgid "All sessions"
 msgstr "Alle sessies"
 
-#: libs/shell-ui/src/app/CloseConfirmModal.tsx:96
-msgid "All sessions are idle"
-msgstr "Alle sessies zijn inactief"
-
-#: libs/shell-ui/src/app/SettingsModal.tsx:225
-#: libs/shell-ui/src/app/SettingsModal.tsx:226
+#: libs/shell-ui/src/app/SettingsModal.tsx:271
+#: libs/shell-ui/src/app/SettingsModal.tsx:272
 msgid "All settings"
 msgstr "Alle instellingen"
 
@@ -410,7 +372,7 @@ msgstr "Wordt ook gebruikt als sessiepictogram terwijl dit proces op de voorgron
 msgid "App"
 msgstr "App"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:49
+#: libs/shell-ui/src/app/SettingsModal.tsx:48
 msgid "Appearance"
 msgstr "Weergave"
 
@@ -422,7 +384,7 @@ msgstr "Geldt meteen. De omgevingsvariabele LOG_LEVEL gaat voor."
 #~ msgid "Applies immediately to the running app. Logs rotate in the OS log folder (~/Library/Logs/axn-term); LOG_LEVEL env overrides."
 #~ msgstr "Geldt direct voor de draaiende app. Logs roteren in de OS-logmap (~/Library/Logs/axn-term); de LOG_LEVEL-omgevingsvariabele gaat voor."
 
-#: libs/shell-ui/src/app/TagModal.tsx:181
+#: libs/shell-ui/src/app/TagModal.tsx:194
 msgid "Apply"
 msgstr "Toepassen"
 
@@ -545,6 +507,8 @@ msgid "Binary file"
 msgstr "Binair bestand"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:70
+#: libs/shell-ui/src/app/SessionPanel.tsx:1481
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:166
 msgid "Blocked"
 msgstr "Geblokkeerd"
 
@@ -567,7 +531,7 @@ msgid "Branch"
 msgstr "Branch"
 
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:123
-#: libs/shell-ui/src/app/SessionPanel.tsx:1109
+#: libs/shell-ui/src/app/SessionPanel.tsx:1153
 msgid "Browse folder"
 msgstr "Map bladeren"
 
@@ -581,23 +545,19 @@ msgstr "Ingebouwd lettertype"
 msgid "by {0}"
 msgstr "door {0}"
 
-#: libs/shell-ui/src/app/CloseConfirmModal.tsx:142
-#: libs/shell-ui/src/app/CloseConfirmModal.tsx:148
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:74
-#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:109
-#: libs/shell-ui/src/app/FilePickerModal.tsx:219
-#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:42
-#: libs/shell-ui/src/app/PluginConfirmModal.tsx:33
-#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:96
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:78
+#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:117
+#: libs/shell-ui/src/app/FilePickerModal.tsx:233
+#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:53
+#: libs/shell-ui/src/app/PluginConfirmModal.tsx:38
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:368
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:369
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:212
-#: libs/shell-ui/src/app/SessionPanel.tsx:966
-#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:59
+#: libs/shell-ui/src/app/SessionPanel.tsx:1010
+#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:69
 #: libs/shell-ui/src/app/settings/SessionIconEditor.tsx:99
-#: libs/shell-ui/src/app/TagModal.tsx:178
-#: libs/shell-ui/src/app/useEditorClose.tsx:82
-#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:60
+#: libs/shell-ui/src/app/TagModal.tsx:187
+#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:70
 msgid "Cancel"
 msgstr "Annuleren"
 
@@ -610,11 +570,11 @@ msgstr "Verplaatsen van {0} naar {state} is niet mogelijk"
 msgid "Cannot reach {host}"
 msgstr "{host} is onbereikbaar"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:946
+#: libs/shell-ui/src/app/SessionPanel.tsx:990
 msgid "Cannot reach {remoteHostName} — the session returns when it reconnects."
 msgstr "{remoteHostName} is onbereikbaar — de sessie keert terug zodra de verbinding hersteld is."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3886
+#: libs/shell-ui/src/app/ShellApp.tsx:3900
 msgid "Cannot reach {remoteStatusHost} — retrying"
 msgstr "{remoteStatusHost} is onbereikbaar — opnieuw proberen"
 
@@ -626,11 +586,11 @@ msgstr "{remoteStatusHost} is onbereikbaar — opnieuw proberen"
 msgid "Change"
 msgstr "Wijzigen"
 
-#: libs/shell-ui/src/app/TagModal.tsx:112
+#: libs/shell-ui/src/app/TagModal.tsx:121
 msgid "Change colour"
 msgstr "Kleur wijzigen"
 
-#: libs/shell-ui/src/app/TagModal.tsx:111
+#: libs/shell-ui/src/app/TagModal.tsx:120
 msgid "Change colour of {name}"
 msgstr "Kleur van {name} wijzigen"
 
@@ -684,10 +644,6 @@ msgstr "Kies je {forgeName}-host"
 msgid "CI activity"
 msgstr "CI-activiteit"
 
-#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:54
-msgid "Clean up drafts"
-msgstr "Concepten opruimen"
-
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:258
 msgid "Clean up old drafts…"
 msgstr "Oude concepten opruimen…"
@@ -704,11 +660,11 @@ msgstr "{label} wissen"
 msgid "Clear a filter chip or the search to see more."
 msgstr "Wis een filter of de zoekopdracht om meer te zien."
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:449
+#: libs/shell-ui/src/app/SessionPanel.tsx:461
 msgid "Clear default folder"
 msgstr "Standaardmap wissen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:295
+#: libs/shell-ui/src/app/SessionPanel.tsx:306
 msgid "Clear filter"
 msgstr "Filter wissen"
 
@@ -748,8 +704,6 @@ msgstr "Clients"
 msgid "Clipboard writes from programs"
 msgstr "Klembordschrijfacties van programma's"
 
-#: libs/shell-ui/src/app/AttentionModal.tsx:40
-#: libs/shell-ui/src/app/CloseConfirmModal.tsx:151
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:496
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:497
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:829
@@ -768,48 +722,38 @@ msgstr "Klembordschrijfacties van programma's"
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:217
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:247
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:436
-#: libs/shell-ui/src/app/SessionPanel.tsx:976
-#: libs/shell-ui/src/app/SettingsModal.tsx:151
-#: libs/shell-ui/src/app/SettingsModal.tsx:151
+#: libs/shell-ui/src/app/SessionPanel.tsx:1020
+#: libs/shell-ui/src/app/SettingsModal.tsx:198
+#: libs/shell-ui/src/app/SettingsModal.tsx:198
 msgid "Close"
 msgstr "Sluiten"
 
-#: libs/shell-ui/src/app/CloseConfirmModal.tsx:151
-msgid "Close ({secondsLeft}s)"
-msgstr "Sluiten ({secondsLeft} s)"
-
 #. placeholder {0}: bulkIds!.length
-#: libs/shell-ui/src/app/SessionPanel.tsx:1032
+#: libs/shell-ui/src/app/SessionPanel.tsx:1076
 msgid "Close {0} sessions"
 msgstr "{0} sessies sluiten"
 
-#: libs/shell-ui/src/app/CloseConfirmModal.tsx:135
-msgid "Close all windows & save"
-msgstr "Alle vensters sluiten en opslaan"
-
-#: libs/shell-ui/src/app/CloseConfirmModal.tsx:133
-msgid "Close all windows & save ({secondsLeft}s)"
-msgstr "Alle vensters sluiten en opslaan ({secondsLeft} s)"
-
-#: libs/shell-ui/src/app/ShellApp.tsx:2432
+#: libs/shell-ui/src/app/ShellApp.tsx:2431
 msgid "Close on {host}"
 msgstr "Sluiten op {host}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1215
+#: libs/shell-ui/src/app/SessionPanel.tsx:1259
 msgid "Close session"
 msgstr "Sessie sluiten"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:952
+#: libs/shell-ui/src/app/SessionPanel.tsx:996
 msgid "Close session?"
 msgstr "Sessie sluiten?"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3851
-#: libs/shell-ui/src/app/ShellApp.tsx:4019
-#: libs/shell-ui/src/app/ShellApp.tsx:4020
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:182
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:183
+#: libs/shell-ui/src/app/ShellApp.tsx:3865
+#: libs/shell-ui/src/app/ShellApp.tsx:4036
+#: libs/shell-ui/src/app/ShellApp.tsx:4037
 msgid "Close tab"
 msgstr "Tabblad sluiten"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2430
+#: libs/shell-ui/src/app/ShellApp.tsx:2429
 msgid "Close the session on {host}?"
 msgstr "Sessie op {host} sluiten?"
 
@@ -818,32 +762,9 @@ msgstr "Sessie op {host} sluiten?"
 msgid "Close this view"
 msgstr "Deze weergave sluiten"
 
-#: libs/shell-ui/src/app/CloseConfirmModal.tsx:139
-msgid "Close this window only"
-msgstr "Alleen dit venster sluiten"
-
-#: libs/shell-ui/src/app/CloseConfirmModal.tsx:69
-msgid "Close window?"
-msgstr "Venster sluiten?"
-
-#: libs/shell-ui/src/app/CloseConfirmModal.tsx:116
-msgid "Closing all windows automatically in {secondsLeft}s — Cancel keeps the windows open."
-msgstr "Alle vensters worden over {secondsLeft} s automatisch gesloten — met ‘Annuleren’ blijven ze open."
-
-#: libs/shell-ui/src/app/CloseConfirmModal.tsx:120
-msgid "Closing automatically in {secondsLeft}s — Cancel keeps the window open."
-msgstr "Wordt over {secondsLeft} s automatisch gesloten — met ‘Annuleren’ blijft het venster open."
-
-#: libs/shell-ui/src/app/CloseConfirmModal.tsx:106
-msgid "Closing this window ends its sessions for good. Closing all windows saves every window’s sessions for the next launch."
-msgstr "Als je dit venster sluit, worden de sessies ervan definitief beëindigd. Als je alle vensters sluit, worden de sessies van elk venster bewaard voor de volgende start."
-
-#: libs/shell-ui/src/app/ShellApp.tsx:4282
-msgid "Closing…"
-msgstr "Sluiten…"
-
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:259
-#: libs/shell-ui/src/app/SessionPanel.tsx:687
+#: libs/shell-ui/src/app/SessionPanel.tsx:726
+#: libs/shell-ui/src/app/SessionPanel.tsx:727
 msgid "Collapse"
 msgstr "Inklappen"
 
@@ -854,11 +775,7 @@ msgstr "Inklappen"
 msgid "Collapse {0}"
 msgstr "{0} inklappen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4285
-msgid "Collecting session state from plugins before closing."
-msgstr "Sessiestatus van plugins wordt verzameld voor het sluiten."
-
-#: libs/shell-ui/src/app/TagModal.tsx:121
+#: libs/shell-ui/src/app/TagModal.tsx:130
 msgid "Colour of {name}"
 msgstr "Kleur van {name}"
 
@@ -875,11 +792,16 @@ msgstr "Reageren"
 msgid "Comments"
 msgstr "Reacties"
 
+#: libs/shell-ui/src/app/SessionPanel.tsx:1483
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:166
+msgid "Completed"
+msgstr "Voltooid"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1839
 msgid "Computers sharing with you"
 msgstr "Computers die met je delen"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:53
+#: libs/shell-ui/src/app/SettingsModal.tsx:52
 msgid "Config and logs"
 msgstr "Configuratie en logs"
 
@@ -940,7 +862,7 @@ msgstr "Verbinden met {busyName}…"
 msgid "Connecting to {host}…"
 msgstr "Verbinden met {host}…"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3883
+#: libs/shell-ui/src/app/ShellApp.tsx:3897
 msgid "Connecting to {remoteStatusHost}…"
 msgstr "Verbinden met {remoteStatusHost}…"
 
@@ -953,7 +875,7 @@ msgstr "verbinden…"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1455
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1554
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1916
-#: libs/shell-ui/src/app/SessionPanel.tsx:938
+#: libs/shell-ui/src/app/SessionPanel.tsx:982
 msgid "Connecting…"
 msgstr "Verbinden…"
 
@@ -976,12 +898,12 @@ msgstr "Verbinding met deze host is verbroken"
 msgid "Container"
 msgstr "Container"
 
-#: libs/shell-ui/src/app/PluginConfirmModal.tsx:36
+#: libs/shell-ui/src/app/PluginConfirmModal.tsx:46
 msgid "Continue"
 msgstr "Doorgaan"
 
-#: libs/shell-ui/src/app/pageParts.tsx:229
-#: libs/shell-ui/src/app/pageParts.tsx:234
+#: libs/shell-ui/src/app/pageParts.tsx:221
+#: libs/shell-ui/src/app/pageParts.tsx:226
 msgid "Copied"
 msgstr "Gekopieerd"
 
@@ -1029,7 +951,7 @@ msgstr "Sleutel kopiëren"
 msgid "Copy link"
 msgstr "Link kopiëren"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1146
+#: libs/shell-ui/src/app/SessionPanel.tsx:1190
 msgid "Copy path"
 msgstr "Pad kopiëren"
 
@@ -1106,13 +1028,12 @@ msgstr "{title} verlagen"
 #~ msgid "Decrease line height"
 #~ msgstr "Regelhoogte verkleinen"
 
-#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:39
-#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:51
+#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:44
 msgid "Default folder"
 msgstr "Standaardmap"
 
 #. placeholder {0}: workspace.defaultFolder
-#: libs/shell-ui/src/app/SessionPanel.tsx:387
+#: libs/shell-ui/src/app/SessionPanel.tsx:399
 msgid "default folder: {0}"
 msgstr "standaardmap: {0}"
 
@@ -1125,17 +1046,18 @@ msgstr "Standaard-shell"
 msgid "Delete {0}"
 msgstr "{0} verwijderen"
 
-#: libs/shell-ui/src/app/TagModal.tsx:154
+#: libs/shell-ui/src/app/TagModal.tsx:163
 msgid "Delete {name}"
 msgstr "{name} verwijderen"
 
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:77
-#: libs/shell-ui/src/app/SessionPanel.tsx:730
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:85
+#: libs/shell-ui/src/app/SessionPanel.tsx:772
+#: libs/shell-ui/src/app/SessionPanel.tsx:773
 msgid "Delete workspace"
 msgstr "Workspace verwijderen"
 
 #. placeholder {0}: workspace.name
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:42
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:46
 msgid "Delete workspace “{0}”?"
 msgstr "Workspace “{0}” verwijderen?"
 
@@ -1184,17 +1106,9 @@ msgstr "Direct hosten"
 msgid "Directory"
 msgstr "Map"
 
-#: libs/shell-ui/src/app/FilePickerModal.tsx:72
-msgid "Directory listing is not available on this backend."
-msgstr "Deze backend kan geen mappen weergeven."
-
 #: libs/shell-ui/src/app/SettingsModal.tsx:952
 #~ msgid "disabled"
 #~ msgstr "uitgeschakeld"
-
-#: libs/shell-ui/src/app/useEditorClose.tsx:94
-msgid "Discard"
-msgstr "Negeren"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1916
 msgid "Disconnected"
@@ -1207,7 +1121,7 @@ msgstr "Verbinding met {0} verbroken"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:586
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:586
-#: libs/shell-ui/src/app/ShellApp.tsx:378
+#: libs/shell-ui/src/app/ShellApp.tsx:377
 msgid "Dismiss"
 msgstr "Negeren"
 
@@ -1262,7 +1176,7 @@ msgstr "Hier neerzetten om van {0} naar {state} te verplaatsen"
 msgid "Due"
 msgstr "Deadline"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1074
+#: libs/shell-ui/src/app/SessionPanel.tsx:1118
 msgid "Duplicate session"
 msgstr "Sessie dupliceren"
 
@@ -1282,7 +1196,7 @@ msgstr "Bewerken"
 msgid "Edit icon for {key}"
 msgstr "Pictogram voor {key} bewerken"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1063
+#: libs/shell-ui/src/app/SessionPanel.tsx:1107
 msgid "Edit summary…"
 msgstr "Samenvatting bewerken…"
 
@@ -1294,7 +1208,7 @@ msgstr "Editor"
 msgid "Editor autosave"
 msgstr "Editor automatisch opslaan"
 
-#: libs/shell-ui/src/app/FilePickerModal.tsx:169
+#: libs/shell-ui/src/app/FilePickerModal.tsx:179
 msgid "empty"
 msgstr "leeg"
 
@@ -1302,7 +1216,7 @@ msgstr "leeg"
 msgid "Empty"
 msgstr "Leeg"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:377
+#: libs/shell-ui/src/app/ShellApp.tsx:376
 msgid "Enable"
 msgstr "Inschakelen"
 
@@ -1349,7 +1263,8 @@ msgid "Every desktop found here is already paired."
 msgstr "Elke hier gevonden desktop is al gekoppeld."
 
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:227
-#: libs/shell-ui/src/app/SessionPanel.tsx:687
+#: libs/shell-ui/src/app/SessionPanel.tsx:726
+#: libs/shell-ui/src/app/SessionPanel.tsx:727
 msgid "Expand"
 msgstr "Uitklappen"
 
@@ -1390,7 +1305,7 @@ msgstr "Exporteren…"
 msgid "Exported."
 msgstr "Geëxporteerd."
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1047
+#: libs/shell-ui/src/app/SessionPanel.tsx:1091
 msgid "F2 · double-click"
 msgstr "F2 · dubbelklik"
 
@@ -1413,7 +1328,7 @@ msgstr "Mislukt"
 msgid "Failing"
 msgstr "Mislukt"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1045
+#: libs/shell-ui/src/app/SessionPanel.tsx:1089
 msgid "Faster: F2 on the selected session, or double-click its name"
 msgstr "Sneller: F2 op de geselecteerde sessie of dubbelklik op de naam"
 
@@ -1425,7 +1340,7 @@ msgstr "Sneller: F2 op de geselecteerde sessie of dubbelklik op de naam"
 msgid "File preview"
 msgstr "Bestandsvoorbeeld"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:269
+#: libs/shell-ui/src/app/SettingsModal.tsx:315
 msgid "File previews"
 msgstr "Bestandsvoorbeelden"
 
@@ -1473,7 +1388,7 @@ msgstr "Scenario's filteren…"
 msgid "Filter sessions, processes, stacks…"
 msgstr "Sessies, processen, stacks filteren…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:287
+#: libs/shell-ui/src/app/SessionPanel.tsx:298
 msgid "Filter sessions…"
 msgstr "Sessies filteren…"
 
@@ -1505,7 +1420,7 @@ msgstr "Passend maken (0)"
 msgid "Fit width"
 msgstr "Aanpassen aan breedte"
 
-#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:37
+#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:45
 msgid "Fix the path or open the session in your home folder."
 msgstr "Corrigeer het pad of open de sessie in je homemap."
 
@@ -1575,7 +1490,7 @@ msgstr "uit de map van de sessie"
 msgid "Full width"
 msgstr "Volle breedte"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:48
+#: libs/shell-ui/src/app/SettingsModal.tsx:47
 msgid "General"
 msgstr "Algemeen"
 
@@ -1587,17 +1502,11 @@ msgstr "GitHub gebruikt je gh-login. Voer gh auth login uit, en voor projectbord
 msgid "GitLab uses your glab login. Run glab auth login."
 msgstr "GitLab gebruikt je glab-login. Voer glab auth login uit."
 
-#. placeholder {0}: flag.sessionName
-#: libs/shell-ui/src/app/AttentionModal.tsx:72
-msgid "Go to {0}"
-msgstr "Naar {0}"
-
 #: libs/shell-ui/src/app/preview-plugins/pdf.tsx:331
 #: libs/shell-ui/src/app/preview-plugins/pdf.tsx:332
 msgid "Go to page"
 msgstr "Ga naar pagina"
 
-#: libs/shell-ui/src/app/AttentionModal.tsx:72
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:253
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:410
 msgid "Go to session"
@@ -1644,7 +1553,7 @@ msgstr "Merge requests zonder activiteit gedurende {staleDays} dagen verbergen"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "Pull requests zonder activiteit gedurende {staleDays} dagen verbergen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3262
+#: libs/shell-ui/src/app/ShellApp.tsx:3276
 msgid "Hide sessions"
 msgstr "Sessies verbergen"
 
@@ -1685,7 +1594,7 @@ msgstr "Hub-URL"
 msgid "Icon"
 msgstr "Pictogram"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1133
+#: libs/shell-ui/src/app/SessionPanel.tsx:1177
 msgid "IDE view"
 msgstr "IDE-weergave"
 
@@ -1785,7 +1694,7 @@ msgstr "Interface"
 msgid "Interface font"
 msgstr "Interfacelettertype"
 
-#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:27
+#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:36
 msgid "Invalid default folder"
 msgstr "Ongeldige standaardmap"
 
@@ -1920,7 +1829,7 @@ msgstr "{0} van {1} laden"
 msgid "Loading {0}…"
 msgstr "{0} laden…"
 
-#: libs/shell-ui/src/app/FilePickerModal.tsx:164
+#: libs/shell-ui/src/app/FilePickerModal.tsx:174
 msgid "loading…"
 msgstr "laden…"
 
@@ -2051,11 +1960,7 @@ msgstr "Modus"
 msgid "Move “{sessionName}” to workspace"
 msgstr "„{sessionName}“ naar workspace verplaatsen"
 
-#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:104
-msgid "Move {count} to trash"
-msgstr "{count} naar de prullenbak verplaatsen"
-
-#: libs/shell-ui/src/app/SessionPanel.tsx:545
+#: libs/shell-ui/src/app/SessionPanel.tsx:560
 msgid "Move down"
 msgstr "Omlaag verplaatsen"
 
@@ -2067,25 +1972,17 @@ msgstr "Hierheen verplaatsen"
 msgid "Move to"
 msgstr "Verplaatsen naar"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1195
+#: libs/shell-ui/src/app/SessionPanel.tsx:1239
 msgid "Move to new window"
 msgstr "Naar nieuw venster verplaatsen"
 
-#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:104
-msgid "Move to trash"
-msgstr "Naar de prullenbak verplaatsen"
-
-#: libs/shell-ui/src/app/SessionPanel.tsx:1179
+#: libs/shell-ui/src/app/SessionPanel.tsx:1223
 msgid "Move to workspace…"
 msgstr "Naar workspace verplaatsen…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:534
+#: libs/shell-ui/src/app/SessionPanel.tsx:548
 msgid "Move up"
 msgstr "Omhoog verplaatsen"
-
-#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:104
-msgid "Moving…"
-msgstr "Verplaatsen…"
 
 #: libs/shell-ui/src/app/settings/PluginSettings.tsx:114
 msgid "Needs {needs}"
@@ -2095,15 +1992,11 @@ msgstr "Vereist {needs}"
 msgid "needs attention"
 msgstr "vraagt aandacht"
 
-#: libs/shell-ui/src/app/AttentionModal.tsx:36
-msgid "Needs attention"
-msgstr "Vraagt aandacht"
-
-#: libs/shell-ui/src/app/SessionPanel.tsx:1857
+#: libs/shell-ui/src/app/SessionPanel.tsx:1943
 msgid "Needs you"
 msgstr "Wacht op jou"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:462
+#: libs/shell-ui/src/app/SessionPanel.tsx:474
 msgid "New agent session…"
 msgstr "Nieuwe agent-sessie…"
 
@@ -2119,11 +2012,11 @@ msgstr "Nieuw bestand"
 msgid "New folder"
 msgstr "Nieuwe map"
 
-#: libs/shell-ui/src/app/TagModal.tsx:129
+#: libs/shell-ui/src/app/TagModal.tsx:138
 msgid "New name for {name}"
 msgstr "Nieuwe naam voor {name}"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2806
+#: libs/shell-ui/src/app/SessionPanel.tsx:2906
 msgid "New session"
 msgstr "Nieuwe sessie"
 
@@ -2131,11 +2024,12 @@ msgstr "Nieuwe sessie"
 msgid "New session button"
 msgstr "Knop nieuwe sessie"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2942
+#: libs/shell-ui/src/app/SessionPanel.tsx:3042
 msgid "New session in folder…"
 msgstr "Nieuwe sessie in map…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:716
+#: libs/shell-ui/src/app/SessionPanel.tsx:757
+#: libs/shell-ui/src/app/SessionPanel.tsx:758
 msgid "New session in workspace"
 msgstr "Nieuwe sessie in workspace"
 
@@ -2145,7 +2039,7 @@ msgid "New session with agent…"
 msgstr "Nieuwe sessie met agent…"
 
 #. placeholder {0}: workspace.name
-#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:42
+#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:47
 msgid "New sessions in “{0}” start in this folder. Leave empty for your home directory."
 msgstr "Nieuwe sessies in „{0}“ starten in deze map. Leeg laten voor je homemap."
 
@@ -2153,7 +2047,7 @@ msgstr "Nieuwe sessies in „{0}“ starten in deze map. Leeg laten voor je home
 #~ msgid "New share link"
 #~ msgstr "Nieuwe deellink"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1085
+#: libs/shell-ui/src/app/SessionPanel.tsx:1129
 msgid "New sub-shell"
 msgstr "Nieuwe subshell"
 
@@ -2161,7 +2055,7 @@ msgstr "Nieuwe subshell"
 msgid "New tag colour"
 msgstr "Nieuwe tagkleur"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:308
+#: libs/shell-ui/src/app/SessionPanel.tsx:319
 msgid "New workspace"
 msgstr "Nieuwe workspace"
 
@@ -2208,10 +2102,6 @@ msgstr "Geen desktop gevonden op dit wifi-netwerk. Controleer of Remote aan staa
 #~ msgid "No device connected right now — paired devices appear under \"All\""
 #~ msgstr "Er is nu geen apparaat verbonden — gekoppelde apparaten staan onder „Alle“"
 
-#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:69
-msgid "No drafts older than {ageLabel} in {scope}."
-msgstr "Geen concepten ouder dan {ageLabel} in {scope}."
-
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:314
 msgid "No epic"
 msgstr "Geen epic"
@@ -2233,7 +2123,7 @@ msgstr "Zonder label"
 msgid "No matches"
 msgstr "Geen resultaten"
 
-#: libs/shell-ui/src/app/SearchPickerModal.tsx:118
+#: libs/shell-ui/src/app/SearchPickerModal.tsx:122
 msgid "No matches."
 msgstr "Geen resultaten."
 
@@ -2278,15 +2168,15 @@ msgstr "Geen server verbonden — stel er hieronder een in bij Hosts"
 msgid "No session open"
 msgstr "Geen sessie open"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3873
+#: libs/shell-ui/src/app/ShellApp.tsx:3887
 msgid "No session selected"
 msgstr "Geen sessie geselecteerd"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3873
+#: libs/shell-ui/src/app/ShellApp.tsx:3887
 msgid "No sessions"
 msgstr "Geen sessies"
 
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:47
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:50
 msgid "No sessions inside."
 msgstr "Geen sessies aanwezig."
 
@@ -2294,11 +2184,11 @@ msgstr "Geen sessies aanwezig."
 msgid "No sessions to measure"
 msgstr "Geen sessies om te meten"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:481
+#: libs/shell-ui/src/app/SessionPanel.tsx:494
 msgid "No shells found"
 msgstr "Geen shells gevonden."
 
-#: libs/shell-ui/src/app/FilePickerModal.tsx:128
+#: libs/shell-ui/src/app/FilePickerModal.tsx:138
 msgid "No such path: {path}"
 msgstr "Pad bestaat niet: {path}"
 
@@ -2306,7 +2196,7 @@ msgstr "Pad bestaat niet: {path}"
 msgid "No tags yet — right-click a session or workspace and choose Tag…."
 msgstr "Nog geen tags — rechtsklik op een sessie of werkruimte en kies Taggen…."
 
-#: libs/shell-ui/src/app/TagModal.tsx:93
+#: libs/shell-ui/src/app/TagModal.tsx:102
 msgid "No tags yet — type one above."
 msgstr "Nog geen tags — typ er hierboven een."
 
@@ -2383,7 +2273,7 @@ msgstr "Niets is in uitvoering en geen sessie werkt aan een taak."
 msgid "Nothing is published yet — this fills in when the host comes online."
 msgstr "Er is nog niets gepubliceerd — dit verschijnt zodra de host online komt."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:332
+#: libs/shell-ui/src/app/SettingsModal.tsx:378
 msgid "Nothing matches “{query}”. Try another word, or browse the pages."
 msgstr "Niets gevonden voor ‘{query}’. Probeer een ander woord of blader door de pagina's."
 
@@ -2430,11 +2320,6 @@ msgstr "OIDC-client"
 msgid "OIDC issuer"
 msgstr "OIDC-issuer"
 
-#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:57
-#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:59
-msgid "Older than"
-msgstr "Ouder dan"
-
 #: libs/shell-ui/src/app/settings/PluginSettings.tsx:198
 msgid "On"
 msgstr "Aan"
@@ -2472,8 +2357,7 @@ msgstr "Alleen actieve scenario's tonen"
 #~ msgstr "alleen dit apparaat, geen sessie geopend"
 
 #: libs/shell-ui/src/app/AppContextMenu.tsx:148
-#: libs/shell-ui/src/app/AttentionModal.tsx:85
-#: libs/shell-ui/src/app/FilePickerModal.tsx:237
+#: libs/shell-ui/src/app/FilePickerModal.tsx:251
 #: libs/shell-ui/src/app/session-plugins/mrMap.tsx:178
 #: libs/shell-ui/src/PathActionMenu.tsx:264
 #: libs/shell-ui/src/PathActionMenu.tsx:277
@@ -2485,11 +2369,11 @@ msgstr "Openen"
 msgid "Open {title}"
 msgstr "{title} openen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3874
+#: libs/shell-ui/src/app/ShellApp.tsx:3888
 msgid "Open a new session with + in the session list, or pick one."
 msgstr "Open een nieuwe sessie met + in de sessielijst, of kies er een."
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2922
+#: libs/shell-ui/src/app/SessionPanel.tsx:3022
 msgid "Open a saved workspace set file"
 msgstr "Opgeslagen workspace-setbestand openen"
 
@@ -2502,7 +2386,7 @@ msgstr "Open een sessie en haar processen verschijnen hier met hun verbruik."
 msgid "Open diagram in its own tab"
 msgstr "Diagram in een eigen tab openen"
 
-#: libs/shell-ui/src/app/FilePickerModal.tsx:136
+#: libs/shell-ui/src/app/FilePickerModal.tsx:147
 msgid "Open file"
 msgstr "Bestand openen"
 
@@ -2527,7 +2411,7 @@ msgstr "Openen in {0}"
 msgid "Open in browser"
 msgstr "Openen in browser"
 
-#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:48
+#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:67
 msgid "Open in home folder"
 msgstr "In homemap openen"
 
@@ -2549,8 +2433,8 @@ msgid "Open preview in a tab"
 msgstr "Voorbeeld in een tabblad openen"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:118
-#: libs/shell-ui/src/app/ShellApp.tsx:815
-#: libs/shell-ui/src/app/ShellApp.tsx:3902
+#: libs/shell-ui/src/app/ShellApp.tsx:814
+#: libs/shell-ui/src/app/ShellApp.tsx:3916
 msgid "Open Remote"
 msgstr "Remote openen"
 
@@ -2570,11 +2454,11 @@ msgstr "Sub-shell hier openen"
 msgid "Open the diff in the repo inspect view"
 msgstr "Open de diff in de repo-inspectieweergave"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2930
+#: libs/shell-ui/src/app/SessionPanel.tsx:3030
 msgid "Open workspace set from file…"
 msgstr "Workspace-set uit bestand openen…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2567
+#: libs/shell-ui/src/app/SessionPanel.tsx:2654
 msgid "Open…"
 msgstr "Openen…"
 
@@ -2652,10 +2536,6 @@ msgstr "Geslaagd"
 msgid "Paste"
 msgstr "Plakken"
 
-#: libs/shell-ui/src/app/FilePickerModal.tsx:151
-msgid "Path"
-msgstr "Pad"
-
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1789
 msgid "Pause viewport"
 msgstr "Viewport pauzeren"
@@ -2676,7 +2556,7 @@ msgstr "telefoons en browsers met hetzelfde account kunnen meekijken"
 msgid "Phones and computers you pair appear here. You can revoke any of them."
 msgstr "Telefoons en computers die je koppelt, verschijnen hier. Je kunt ze allemaal intrekken."
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2937
+#: libs/shell-ui/src/app/SessionPanel.tsx:3037
 msgid "Pick a folder — the new session starts in it"
 msgstr "Kies een map — de nieuwe sessie start daarin"
 
@@ -2685,12 +2565,12 @@ msgid "pid"
 msgstr "pid"
 
 #. placeholder {0}: ed.plugin
-#: libs/shell-ui/src/app/ShellApp.tsx:3381
+#: libs/shell-ui/src/app/ShellApp.tsx:3395
 msgid "Plugin '{0}' does not render this tab"
 msgstr "Plugin '{0}' rendert deze tab niet"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:52
-#: libs/shell-ui/src/app/SettingsModal.tsx:329
+#: libs/shell-ui/src/app/SettingsModal.tsx:51
+#: libs/shell-ui/src/app/SettingsModal.tsx:375
 msgid "Plugins"
 msgstr "Plugins"
 
@@ -2879,7 +2759,7 @@ msgid "Reload window"
 msgstr "Venster herladen"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1779
-#: libs/shell-ui/src/app/SettingsModal.tsx:51
+#: libs/shell-ui/src/app/SettingsModal.tsx:50
 msgid "Remote"
 msgstr "Op afstand"
 
@@ -2946,19 +2826,19 @@ msgstr "Gerelateerde map verwijderen"
 msgid "Remove worktree"
 msgstr "Worktree verwijderen"
 
-#: libs/shell-ui/src/app/TagModal.tsx:146
+#: libs/shell-ui/src/app/TagModal.tsx:155
 msgid "Rename {name}"
 msgstr "{name} hernoemen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1794
+#: libs/shell-ui/src/app/SessionPanel.tsx:1876
 msgid "Rename session"
 msgstr "Sessie hernoemen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:413
+#: libs/shell-ui/src/app/SessionPanel.tsx:425
 msgid "Rename workspace…"
 msgstr "Werkruimte hernoemen…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1042
+#: libs/shell-ui/src/app/SessionPanel.tsx:1086
 msgid "Rename…"
 msgstr "Hernoemen…"
 
@@ -2990,13 +2870,18 @@ msgstr "Kleur van {tag} resetten"
 msgid "Reset to {fallback}"
 msgstr "Terugzetten naar {fallback}"
 
+#: libs/shell-ui/src/app/TabContextMenu.tsx:115
+#: libs/shell-ui/src/app/TabContextMenu.tsx:116
+msgid "Reset to default name"
+msgstr "Standaardnaam herstellen"
+
 #. placeholder {0}: tagColor(tag)
 #: libs/shell-ui/src/app/session-plugins/TagColorSettings.tsx:72
 msgid "Reset to derived colour ({0})"
 msgstr "Terug naar afgeleide kleur ({0})"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1010
-#: libs/shell-ui/src/app/SessionPanel.tsx:1011
+#: libs/shell-ui/src/app/SessionPanel.tsx:1054
+#: libs/shell-ui/src/app/SessionPanel.tsx:1055
 msgid "Reset to process name"
 msgstr "Terugzetten naar procesnaam"
 
@@ -3004,7 +2889,7 @@ msgstr "Terugzetten naar procesnaam"
 msgid "Restart the whole stack"
 msgstr "Hele stack herstarten"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:238
+#: libs/shell-ui/src/app/SettingsModal.tsx:284
 msgid "Results for “{q}”"
 msgstr "Resultaten voor ‘{q}’"
 
@@ -3044,7 +2929,7 @@ msgid "Retry"
 msgstr "Opnieuw proberen"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:109
-#: libs/shell-ui/src/app/ShellApp.tsx:3893
+#: libs/shell-ui/src/app/ShellApp.tsx:3907
 msgid "Retry now"
 msgstr "Nu opnieuw proberen"
 
@@ -3097,7 +2982,9 @@ msgid "Run the login in a shell, then check again."
 msgstr "Voer de aanmelding uit in een shell en controleer daarna opnieuw."
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:66
-#: libs/shell-ui/src/app/SessionPanel.tsx:2869
+#: libs/shell-ui/src/app/SessionPanel.tsx:1479
+#: libs/shell-ui/src/app/SessionPanel.tsx:2969
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:166
 msgid "Running"
 msgstr "Actief"
 
@@ -3105,12 +2992,7 @@ msgstr "Actief"
 msgid "Running docker compose stacks that were not started from any session's folders"
 msgstr "Draaiende Docker Compose-stacks die niet vanuit de map van een sessie zijn gestart"
 
-#: libs/shell-ui/src/app/CloseConfirmModal.tsx:101
-msgid "Running processes will be terminated."
-msgstr "Actieve processen worden beëindigd."
-
-#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:40
-#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:52
+#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:45
 msgid "Sandbox container"
 msgstr "Sandbox-container"
 
@@ -3118,35 +3000,26 @@ msgstr "Sandbox-container"
 msgid "sandboxed — no permissions (no shell, files or terminal access)"
 msgstr "gesandboxt — geen machtigingen (geen shell-, bestands- of terminaltoegang)"
 
-#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:112
+#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:124
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:359
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:360
-#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:62
+#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:76
 #: libs/shell-ui/src/app/settings/SessionIconEditor.tsx:102
-#: libs/shell-ui/src/app/useEditorClose.tsx:97
-#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:63
+#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:77
 msgid "Save"
 msgstr "Opslaan"
-
-#: libs/shell-ui/src/app/useEditorClose.tsx:70
-msgid "Save changes before closing?"
-msgstr "Wijzigingen opslaan voor het sluiten?"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:585
 #~ msgid "Save edited files automatically. Unsaved text is always kept while you switch views."
 #~ msgstr "Bewerkte bestanden automatisch opslaan. Niet-opgeslagen tekst blijft altijd behouden als je van weergave wisselt."
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2563
+#: libs/shell-ui/src/app/SessionPanel.tsx:2650
 msgid "Save workspace set"
 msgstr "Workspace-set opslaan"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:515
 msgid "Saved copy · refreshing"
 msgstr "Opgeslagen kopie · vernieuwen"
-
-#: libs/shell-ui/src/app/useEditorClose.tsx:97
-msgid "Saving…"
-msgstr "Opslaan…"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1604
 msgid "Scan QR code"
@@ -3161,11 +3034,11 @@ msgstr "Scan met de axn-term-app"
 msgid "Scratchpad"
 msgstr "Scratchpad"
 
-#: libs/shell-ui/src/app/TabStrip.tsx:79
+#: libs/shell-ui/src/app/TabStrip.tsx:122
 msgid "Scroll tabs left"
 msgstr "Tabs naar links scrollen"
 
-#: libs/shell-ui/src/app/TabStrip.tsx:107
+#: libs/shell-ui/src/app/TabStrip.tsx:153
 msgid "Scroll tabs right"
 msgstr "Tabs naar rechts scrollen"
 
@@ -3175,8 +3048,8 @@ msgstr "Tabs naar rechts scrollen"
 msgid "Search {0}"
 msgstr "{0} zoeken"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:185
-#: libs/shell-ui/src/app/SettingsModal.tsx:185
+#: libs/shell-ui/src/app/SettingsModal.tsx:231
+#: libs/shell-ui/src/app/SettingsModal.tsx:231
 msgid "Search settings"
 msgstr "Instellingen zoeken"
 
@@ -3184,8 +3057,7 @@ msgstr "Instellingen zoeken"
 msgid "Search workspaces or windows…"
 msgstr "Workspaces of vensters zoeken…"
 
-#: libs/shell-ui/src/app/SearchPickerModal.tsx:106
-#: libs/shell-ui/src/app/SearchPickerModal.tsx:109
+#: libs/shell-ui/src/app/SearchPickerModal.tsx:113
 msgid "Search…"
 msgstr "Zoeken…"
 
@@ -3194,11 +3066,11 @@ msgstr "Zoeken…"
 msgid "Select all"
 msgstr "Alles selecteren"
 
-#: libs/shell-ui/src/app/FilePickerModal.tsx:136
+#: libs/shell-ui/src/app/FilePickerModal.tsx:147
 msgid "Select folder"
 msgstr "Map selecteren"
 
-#: libs/shell-ui/src/app/FilePickerModal.tsx:228
+#: libs/shell-ui/src/app/FilePickerModal.tsx:242
 msgid "Select this folder"
 msgstr "Deze map selecteren"
 
@@ -3236,8 +3108,8 @@ msgstr "Serverinstellingen"
 msgid "Session"
 msgstr "Sessie"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1830
-#: libs/shell-ui/src/app/SessionPanel.tsx:1832
+#: libs/shell-ui/src/app/SessionPanel.tsx:1914
+#: libs/shell-ui/src/app/SessionPanel.tsx:1918
 msgid "Session actions"
 msgstr "Sessieacties"
 
@@ -3264,7 +3136,7 @@ msgstr "Sessiepaneel"
 msgid "Session plugin"
 msgstr "Sessie-plugin"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:264
+#: libs/shell-ui/src/app/SettingsModal.tsx:310
 msgid "Session plugins"
 msgstr "Sessie-plugins"
 
@@ -3272,8 +3144,7 @@ msgstr "Sessie-plugins"
 msgid "Session summaries"
 msgstr "Sessiesamenvattingen"
 
-#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:71
-#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:77
+#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:74
 msgid "Session summary"
 msgstr "Sessiesamenvatting"
 
@@ -3284,7 +3155,8 @@ msgstr "Sessie: {0}"
 
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:468
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:289
-#: libs/shell-ui/src/app/SessionPanel.tsx:2864
+#: libs/shell-ui/src/app/SessionPanel.tsx:2719
+#: libs/shell-ui/src/app/SessionPanel.tsx:2964
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx:97
 msgid "Sessions"
 msgstr "Sessies"
@@ -3294,12 +3166,8 @@ msgstr "Sessies"
 #~ msgid "Sessions ({0})"
 #~ msgstr "Sessies ({0})"
 
-#: libs/shell-ui/src/app/useShellSessions.ts:381
-msgid "Sessions and layout could not be saved. Changes will be lost if the app closes — check that the disk is not full."
-msgstr "Sessies en indeling konden niet worden opgeslagen. Wijzigingen gaan verloren als de app wordt gesloten — controleer of de schijf niet vol is."
-
 #. placeholder {0}: workspace.name
-#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:43
+#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:48
 msgid "Sessions in “{0}” run inside this docker container. Leave empty for the host’s configured default."
 msgstr "Sessies in “{0}” draaien in deze docker-container. Laat leeg voor de geconfigureerde standaard van de host."
 
@@ -3319,12 +3187,12 @@ msgstr "Sessies die hieraan werken — kies er één"
 #~ msgid "Set colour"
 #~ msgstr "Kleur instellen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:436
+#: libs/shell-ui/src/app/SessionPanel.tsx:448
 msgid "Set default folder to session dir"
 msgstr "Sessiemap als standaardmap instellen"
 
-#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:45
-#: libs/shell-ui/src/app/SessionPanel.tsx:424
+#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:60
+#: libs/shell-ui/src/app/SessionPanel.tsx:436
 msgid "Set default folder…"
 msgstr "Standaardmap instellen…"
 
@@ -3337,13 +3205,13 @@ msgstr "Stel de Jira-URL, het account-e-mailadres, de projectsleutels en een API
 #~ msgstr "Remote instellen…"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1156
-#: libs/shell-ui/src/app/SettingsModal.tsx:74
-#: libs/shell-ui/src/app/SettingsModal.tsx:173
-#: libs/shell-ui/src/app/ShellApp.tsx:3571
+#: libs/shell-ui/src/app/SettingsModal.tsx:86
+#: libs/shell-ui/src/app/SettingsModal.tsx:220
+#: libs/shell-ui/src/app/ShellApp.tsx:3585
 msgid "Settings"
 msgstr "Instellingen"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:188
+#: libs/shell-ui/src/app/SettingsModal.tsx:234
 msgid "Settings pages"
 msgstr "Instellingenpagina's"
 
@@ -3360,8 +3228,8 @@ msgstr "Gedeeld met {names} — het kleinste scherm bepaalt de grootte"
 #~ msgid "shell"
 #~ msgstr "shell"
 
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:58
-#: libs/shell-ui/src/app/SessionTabStrip.tsx:68
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:60
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:70
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx:315
 msgid "Shell"
 msgstr "Shell"
@@ -3370,7 +3238,7 @@ msgstr "Shell"
 #~ msgid "Shell font"
 #~ msgstr "Shell-lettertype"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2597
+#: libs/shell-ui/src/app/SessionPanel.tsx:2684
 msgid "Show all sessions"
 msgstr "Alle sessies tonen"
 
@@ -3409,7 +3277,7 @@ msgstr "Inactieve merge requests tonen"
 msgid "Show inactive pull requests"
 msgstr "Inactieve pull requests tonen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2597
+#: libs/shell-ui/src/app/SessionPanel.tsx:2684
 msgid "Show only sessions that need you"
 msgstr "Alleen sessies tonen die op jou wachten"
 
@@ -3418,7 +3286,7 @@ msgstr "Alleen sessies tonen die op jou wachten"
 msgid "Show scenarios from linked worktrees"
 msgstr "Scenario's uit gekoppelde worktrees tonen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3262
+#: libs/shell-ui/src/app/ShellApp.tsx:3276
 msgid "Show sessions"
 msgstr "Sessies tonen"
 
@@ -3497,7 +3365,7 @@ msgstr "{0} starten in…"
 msgid "Start hosting automatically"
 msgstr "Hosting automatisch starten"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:473
+#: libs/shell-ui/src/app/SessionPanel.tsx:486
 msgid "Start session with…"
 msgstr "Sessie starten met…"
 
@@ -3574,6 +3442,10 @@ msgstr "Systeem"
 msgid "System font"
 msgstr "Systeemlettertype"
 
+#: libs/shell-ui/src/app/TabStrip.tsx:136
+msgid "Tabs"
+msgstr "Tabbladen"
+
 #. placeholder {0}: scope.targets.length
 #: libs/shell-ui/src/app/session-plugins/tagging.tsx:114
 msgid "Tag {0} sessions"
@@ -3626,7 +3498,7 @@ msgstr "Tags in gebruik in dit venster — maak er een aan via Taggen… op een 
 #~ msgid "Tags without an entry here get a colour derived from their name."
 #~ msgstr "Tags zonder invoer hier krijgen een kleur afgeleid van hun naam."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:50
+#: libs/shell-ui/src/app/SettingsModal.tsx:49
 msgid "Terminal"
 msgstr "Terminal"
 
@@ -3659,19 +3531,15 @@ msgid "The command line tool was not found on this machine. Install it from <0>{
 msgstr "Het opdrachtregelprogramma is niet gevonden op deze computer. Installeer het via <0>{installUrl}</0> en controleer daarna opnieuw."
 
 #. placeholder {0}: workspace.name
-#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:31
+#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:39
 msgid "The default folder of “{0}” does not exist:"
 msgstr "De standaardmap van „{0}“ bestaat niet:"
-
-#: libs/shell-ui/src/app/useEditorClose.tsx:51
-msgid "The file has unsaved changes. Check the editor for a save error and try again."
-msgstr "Het bestand bevat niet-opgeslagen wijzigingen. Controleer de editor op een opslagfout en probeer het opnieuw."
 
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx:290
 msgid "The icon a session shows while a program runs in it."
 msgstr "Het pictogram van een sessie terwijl er een programma in draait."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:876
+#: libs/shell-ui/src/app/ShellApp.tsx:875
 msgid "the remote"
 msgstr "de externe host"
 
@@ -3691,7 +3559,7 @@ msgstr "de externe host"
 msgid "The saved server is not answering — connect again"
 msgstr "De opgeslagen server reageert niet — maak opnieuw verbinding"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:852
+#: libs/shell-ui/src/app/ShellApp.tsx:851
 msgid "The server is reachable, but the remote channel failed."
 msgstr "De server is bereikbaar, maar het remote-kanaal is mislukt."
 
@@ -3722,8 +3590,8 @@ msgstr "Dit bord heeft geen backlog buiten zijn kolommen."
 #. placeholder {0}: sessions.length
 #. placeholder {1}: sessions.length === 1 ? 'session' : 'sessions'
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:52
-#~ msgid "This closes {0} {1} inside it."
-#~ msgstr "Sluit de {0} {1} erin."
+msgid "This closes {0} {1} inside it."
+msgstr "Sluit de {0} {1} erin."
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1204
 msgid "this device"
@@ -3749,11 +3617,7 @@ msgstr "Dit apparaat is privé"
 msgid "This device is shared"
 msgstr "Dit apparaat wordt gedeeld"
 
-#: libs/shell-ui/src/app/useEditorClose.tsx:40
-msgid "This editor is unavailable. Cancel to return to the file, or discard its changes."
-msgstr "Deze editor is niet beschikbaar. Annuleer om terug te gaan naar het bestand, of negeer de wijzigingen."
-
-#: libs/shell-ui/src/app/ShellApp.tsx:2431
+#: libs/shell-ui/src/app/ShellApp.tsx:2430
 msgid "This ends the terminal on that device, not only the view here. Anything still running there is stopped."
 msgstr "Hiermee wordt de terminal op dat apparaat beëindigd, niet alleen de weergave hier. Alles wat daar nog draait, wordt gestopt."
 
@@ -3773,7 +3637,7 @@ msgstr "Deze plugin declareert geen instellingen."
 msgid "This session's remote was forgotten — pair it again or close the session."
 msgstr "De externe host van deze sessie is vergeten — koppel opnieuw of sluit de sessie."
 
-#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:87
+#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:91
 msgid "This text is longer than three lines — it will be shortened in the session list."
 msgstr "Deze tekst is langer dan drie regels — hij wordt ingekort in de sessielijst."
 
@@ -3826,7 +3690,7 @@ msgstr "te doen"
 #~ msgid "Tracker"
 #~ msgstr "Tracker"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1097
+#: libs/shell-ui/src/app/SessionPanel.tsx:1141
 msgid "Turn into workspace"
 msgstr "Omzetten in werkruimte"
 
@@ -3847,8 +3711,7 @@ msgstr "Zet Remote aan in axn-term op je computer en kies die hier."
 msgid "Type"
 msgstr "Type"
 
-#: libs/shell-ui/src/app/TagModal.tsx:76
-#: libs/shell-ui/src/app/TagModal.tsx:85
+#: libs/shell-ui/src/app/TagModal.tsx:94
 msgid "Type a tag…"
 msgstr "Typ een tag…"
 
@@ -3883,9 +3746,14 @@ msgstr "niet vervuld, plugin uitgeschakeld"
 #~ msgstr "onbereikbaar"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1403
-#: libs/shell-ui/src/app/SessionPanel.tsx:940
+#: libs/shell-ui/src/app/SessionPanel.tsx:984
 msgid "Unreachable"
 msgstr "Onbereikbaar"
+
+#: libs/shell-ui/src/app/SessionTabStrip.tsx:152
+#: libs/shell-ui/src/app/ShellApp.tsx:4030
+msgid "Unsaved changes"
+msgstr "Niet-opgeslagen wijzigingen"
 
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx:162
 msgid "Unsaved text is always kept while you switch views."
@@ -3897,10 +3765,6 @@ msgstr "Niet-opgeslagen tekst blijft altijd bewaard als je van weergave wisselt.
 #: libs/shell-ui/src/app/session-plugins/tracker/ListView.tsx:50
 msgid "Untitled"
 msgstr "Zonder titel"
-
-#: libs/shell-ui/src/app/FilePickerModal.tsx:143
-msgid "Up"
-msgstr "Omhoog"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:66
 msgid "Update"

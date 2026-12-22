@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLingui } from '@lingui/react/macro';
 import { BrushCleaning, Copy, FolderSearch, MoveRight, Pencil, SquareTerminal, X } from 'lucide-react';
 import { ContextMenu } from '../ContextMenu';
 import type { EditorTab } from '../types';
@@ -39,6 +40,7 @@ export function TabContextMenu({
   moveTargets?: { id: string; label: string }[];
   onMoveTo?: (targetId: string) => void;
 }) {
+  const { t } = useLingui();
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(tab.label ?? '');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -78,6 +80,7 @@ export function TabContextMenu({
       x={position.x}
       y={position.y}
       onClose={onClose}
+      label={tabLabel}
       className="rounded-[var(--radius-lg)] bg-[var(--elevated)] p-1 shadow-[var(--shadow-pop)]"
     >
       <div className="flex items-center gap-1 pr-1">
@@ -109,8 +112,8 @@ export function TabContextMenu({
         {onRename && tab.label && (
           <button
             type="button"
-            data-tip="Reset to default name"
-            aria-label="Reset to default name"
+            data-tip={t`Reset to default name`}
+            aria-label={t`Reset to default name`}
             onClick={resetLabel}
             className="shrink-0 rounded p-1 text-[var(--text-secondary)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
           >

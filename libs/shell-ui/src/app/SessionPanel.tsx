@@ -30,7 +30,8 @@ import {
   toggleExpandedGroup,
 } from './panelStatus';
 import { orderRailPlugins } from './railOrder';
-import { useContextMenuTrigger } from '../useContextMenuTrigger';
+import { isContextMenuKey, menuPositionAt, useContextMenuTrigger } from '../useContextMenuTrigger';
+import { rovingItem, rovingSub, useRovingList } from './useRovingList';
 import type { MenuPosition } from '../useContextMenuTrigger';
 import type { AgentCli, AttentionLevel, ShellSession, Workspace } from '../types';
 import { sessionDisplayName, ptyIdOf } from '../types';
@@ -57,7 +58,8 @@ interface SessionPanelProps {
   selectedSessionId: string;
   taskState: TaskStateSnapshot | null;
   onSelectWorkspace: (id: string) => void;
-  onSelectSession: (id: string) => void;
+  /** `focus`: the pick came from the keyboard — hand focus to the session's view. */
+  onSelectSession: (id: string, opts?: { focus?: boolean }) => void;
   onAddWorkspace: () => void;
   onSaveWorkspaceSet: () => Promise<void> | void;
   onLoadWorkspaceSet: () => Promise<void> | void;
@@ -203,15 +205,20 @@ export function sessionMetaLine(
 // Inline rename editing for the workspace header — triggered programmatically
 // from the workspace context menu, so it must not swallow pointer events the
 // header needs for click-toggle and drag-and-drop.
-function useEditableName(value: string, onChange: (name: string) => void) {
+function useEditableName(value: string, onChange: (name: string) => void, restoreFocus?: () => void) {
   const [editing, setEditing] = useState(false);
   const [editValue, setEditValue] = useState(value);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Enter/Escape end the edit from the keyboard: focus returns to the row.
+  const refocus = useRef(false);
 
   useEffect(() => {
     if (editing && inputRef.current) {
       inputRef.current.focus();
       inputRef.current.select();
+    } else if (!editing && refocus.current) {
+      refocus.current = false;
+      restoreFocus?.();
     }
   }, [editing]);
 
@@ -233,8 +240,12 @@ function useEditableName(value: string, onChange: (name: string) => void) {
       onChange={(e) => setEditValue(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') commit();
+        if (e.key === 'Enter') {
+          refocus.current = true;
+          commit();
+        }
         if (e.key === 'Escape') {
+          refocus.current = true;
           setEditValue(value);
           setEditing(false);
         }
@@ -373,6 +384,7 @@ function WorkspaceContextMenu({
       x={position.x}
       y={position.y}
       onClose={onClose}
+      label={workspace.name}
       className="rounded-[var(--radius-lg)] bg-[var(--elevated)] p-1 shadow-[var(--shadow-pop)]"
     >
       <div
@@ -467,6 +479,7 @@ function WorkspaceContextMenu({
           <button
             type="button"
             onClick={() => setShellPick((v) => !v)}
+            aria-expanded={shellPick}
             className={itemClass}
           >
             <SquareTerminal className="h-3.5 w-3.5 shrink-0" />
@@ -528,6 +541,7 @@ function WorkspaceContextMenu({
           onMove(-1);
           onClose();
         }}
+        aria-disabled={!canMoveUp}
         className={`${itemClass}${canMoveUp ? '' : disabled}`}
       >
         <ChevronUp className="h-3.5 w-3.5 shrink-0" />
@@ -539,6 +553,7 @@ function WorkspaceContextMenu({
           onMove(1);
           onClose();
         }}
+        aria-disabled={!canMoveDown}
         className={`${itemClass}${canMoveDown ? '' : disabled}`}
       >
         <ChevronDown className="h-3.5 w-3.5 shrink-0" />
@@ -634,12 +649,14 @@ function WorkspaceHeader({
   const { t } = useLingui();
   const { settings } = useSettings();
   const iconBag = useIconBag();
-  const { editing, input, startEdit } = useEditableName(workspace.name, onRename);
+  const headerRef = useRef<HTMLDivElement>(null);
+  const { editing, input, startEdit } = useEditableName(workspace.name, onRename, () => headerRef.current?.focus());
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPos, setMenuPos] = useState<MenuPosition>({ x: 0, y: 0 });
   const { choices: shellChoices, canPick: canPickShell } = useShellChoices(menuOpen);
   const {
     onContextMenu,
+    onKeyDown: onMenuKey,
     onMouseDown,
     onMouseUp: cancelLongPress,
     onMouseLeave,
@@ -656,11 +673,33 @@ function WorkspaceHeader({
   return (
     <>
       <div
+        ref={headerRef}
+        role="treeitem"
+        aria-level={1}
+        aria-expanded={!isCollapsed}
+        aria-label={workspace.name}
+        {...rovingItem(`workspace:${workspace.id}`)}
         data-motion-key={`workspace:${workspace.id}`}
-        className={`group flex h-7 items-center gap-0.5 text-xs text-[var(--text-secondary)]${
+        className={`group flex h-7 items-center gap-0.5 rounded-[var(--radius-sm)] text-xs text-[var(--text-secondary)]${
           isDragging ? ' opacity-40' : ''
         }`}
         onClick={wrapClick(onToggle)}
+        onKeyDown={(e) => {
+          // Keys of the rename field and the buttons inside stay theirs.
+          if (e.target !== e.currentTarget) return;
+          if (isContextMenuKey(e)) return onMenuKey(e);
+          if (e.ctrlKey || e.metaKey || e.altKey) return;
+          const toggles =
+            e.key === 'Enter' ||
+            e.key === ' ' ||
+            (e.key === 'ArrowRight' && isCollapsed) ||
+            (e.key === 'ArrowLeft' && !isCollapsed);
+          if (toggles) onToggle();
+          else if (isRenameShortcut(e)) startEdit();
+          else return;
+          e.preventDefault();
+          e.stopPropagation();
+        }}
         draggable={!editing}
         onDragStart={(e) => {
           // Keep a press-and-hold drag from opening the context menu mid-drag.
@@ -685,7 +724,9 @@ function WorkspaceHeader({
           onToggle();
         }}
         data-tip={isCollapsed ? t`Expand` : t`Collapse`}
-        aria-label={isCollapsed ? 'Expand' : 'Collapse'}
+        aria-label={isCollapsed ? t`Expand` : t`Collapse`}
+        // The header itself is the keyboard's way to open and close it.
+        tabIndex={-1}
         className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-tertiary)] transition-colors duration-[var(--dur-1)] hover:text-[var(--text-primary)]"
       >
         <FoldChevron open={!isCollapsed} className="h-3.5 w-3.5" />
@@ -714,7 +755,8 @@ function WorkspaceHeader({
           onAddSession();
         }}
         data-tip={t`New session in workspace`}
-        aria-label="New session in workspace"
+        aria-label={t`New session in workspace`}
+        {...rovingSub}
         className="flex h-6 w-6 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] opacity-50 transition hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)] group-hover:opacity-100 pointer-coarse:opacity-100"
       >
         <Plus className="h-3.5 w-3.5" />
@@ -728,7 +770,8 @@ function WorkspaceHeader({
             onDelete();
           }}
           data-tip={t`Delete workspace`}
-          aria-label="Delete workspace"
+          aria-label={t`Delete workspace`}
+          {...rovingSub}
           className="flex h-6 w-6 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] opacity-50 transition hover:bg-[var(--fill-2)] hover:text-[var(--red)] group-hover:opacity-100 pointer-coarse:opacity-100"
         >
           <Trash2 className="h-3.5 w-3.5" />
@@ -929,6 +972,7 @@ function SessionContextMenu({
       x={position.x}
       y={position.y}
       onClose={onClose}
+      label={sessionDisplayName(session)}
       className="rounded-[var(--radius-lg)] bg-[var(--elevated)] p-1 shadow-[var(--shadow-pop)]"
     >
       {remoteConnState ? (
@@ -1248,6 +1292,9 @@ export function SessionIcon({
   );
 }
 
+/** The modifier keys a selection reads: Shift = range, Ctrl/⌘ = toggle. */
+type SelectModifiers = Pick<React.MouseEvent, 'shiftKey' | 'metaKey' | 'ctrlKey'>;
+
 export function SessionItem({
   session,
   workspaces,
@@ -1291,7 +1338,8 @@ export function SessionItem({
   /** Active panel filter — matched name substring is highlighted. */
   searchQuery?: string;
   taskState: TaskStateSnapshot | null;
-  onSelect: (e: React.MouseEvent) => void;
+  /** `viaKeyboard`: picked with Enter/Space on the row — focus then follows to the session's view. */
+  onSelect: (e: SelectModifiers, viaKeyboard?: boolean) => void;
   isMultiSel?: boolean;
   /** Collapse task/progress/summary details while a multi-selection is active. */
   suppressDetails?: boolean;
@@ -1377,6 +1425,8 @@ export function SessionItem({
   const [renameValue, setRenameValue] = useState(session.name);
   const renameInputRef = useRef<HTMLInputElement>(null);
   const renameCancelled = useRef(false);
+  // Enter/Escape end the rename from the keyboard: focus returns to the row.
+  const refocusRow = useRef(false);
   const startRename = useCallback(() => {
     renameCancelled.current = false;
     setRenameValue(session.customName ?? session.name);
@@ -1397,6 +1447,9 @@ export function SessionItem({
     if (renaming && renameInputRef.current) {
       renameInputRef.current.focus();
       renameInputRef.current.select();
+    } else if (!renaming && refocusRow.current) {
+      refocusRow.current = false;
+      itemRef.current?.focus();
     }
   }, [renaming]);
   useEffect(() => {
@@ -1420,6 +1473,15 @@ export function SessionItem({
   const attentionColor = attention?.level === 'warning' ? 'var(--orange)' : 'var(--attention)';
   const metaLine = sessionMetaLine(session, attention?.title, platform?.remoteMirrorHostId);
   const { t } = useLingui();
+  // What the row's colour and marks say, for a screen reader.
+  const rowStatus =
+    session.status === 'running'
+      ? t`Running`
+      : session.status === 'blocked'
+        ? t`Blocked`
+        : session.status === 'completed'
+          ? t`Completed`
+          : null;
   const { onContextMenu, onMouseDown, onMouseUp, onMouseLeave, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, wrapClick } =
     useContextMenuTrigger((pos) => {
       setMenuPos(pos);
@@ -1715,8 +1777,28 @@ export function SessionItem({
     <>
       <div
         ref={itemRef}
+        role="treeitem"
+        aria-level={2}
+        aria-selected={isSelected || Boolean(isMultiSel)}
+        aria-current={isSelected ? 'true' : undefined}
+        aria-label={[sessionDisplayName(session), metaLine, rowStatus].filter(Boolean).join(', ')}
+        {...rovingItem(`session:${session.id}`)}
         data-motion-key={`session:${session.id}`}
         onClick={(e) => onSelect(e)}
+        onKeyDown={(e) => {
+          // Keys of the rename field and of controls inside the card stay theirs.
+          if (e.target !== e.currentTarget) return;
+          if (isContextMenuKey(e)) {
+            setMenuPos(menuPositionAt(e.currentTarget.firstElementChild ?? e.currentTarget));
+            setMenuOpen(true);
+          } else if (e.altKey) return;
+          else if (e.key === 'Enter' || e.key === ' ') onSelect(e, true);
+          else if (isRenameShortcut(e)) startRename();
+          else return;
+          e.preventDefault();
+          // Also keeps F2 from reaching the selected session's own listener.
+          e.stopPropagation();
+        }}
         onDragOver={onDragOver}
         onDrop={onDrop}
         className={`relative cursor-pointer rounded-[var(--radius-md)] transition-colors duration-[var(--dur-1)] ${
@@ -1797,8 +1879,10 @@ export function SessionItem({
                 onBlur={commitRename}
                 onKeyDown={(e) => {
                   e.stopPropagation();
+                  if (e.key !== 'Enter' && e.key !== 'Escape') return;
+                  refocusRow.current = true;
                   if (e.key === 'Enter') commitRename();
-                  if (e.key === 'Escape') cancelRename();
+                  else cancelRename();
                 }}
                 onClick={(e) => e.stopPropagation()}
                 onDoubleClick={(e) => e.stopPropagation()}
@@ -1829,6 +1913,8 @@ export function SessionItem({
               type="button"
               aria-label={t`Session actions`}
               aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              {...rovingSub}
               data-tip={t`Session actions`}
               onClick={(e) => {
                 e.stopPropagation();
@@ -2072,8 +2158,9 @@ export function SessionPanel({
   const multiSelIds = useBroadcastSet();
   const setMultiSelIds = (ids: Iterable<string>) => broadcastSet.replaceAll([...ids]);
   const selectAnchorRef = useRef<string | null>(null);
+  const roving = useRovingList();
   const handleSessionSelect = useCallback(
-    (e: React.MouseEvent, sessionId: string, workspaceId: string) => {
+    (e: SelectModifiers, sessionId: string, workspaceId: string, viaKeyboard?: boolean) => {
       const wsIds = sessions
         .filter((s) => s.workspaceId === workspaceId)
         .map((s) => s.id);
@@ -2101,7 +2188,7 @@ export function SessionPanel({
           setMultiSelIds(new Set([sessionId]));
         }
         selectAnchorRef.current = sessionId;
-        onSelectSession(sessionId);
+        onSelectSession(sessionId, viaKeyboard ? { focus: true } : undefined);
         onSelectWorkspace(workspaceId);
       }
     },
@@ -2627,6 +2714,13 @@ export function SessionPanel({
       <MotionList
         arrangement={arrangement}
         instantKey={filtering ? `${q}\n${attentionOnly}\n${JSON.stringify(filterValues)}` : ''}
+        // A tree: workspaces hold sessions. One tab stop, arrow keys between rows.
+        role="tree"
+        aria-label={t`Sessions`}
+        aria-multiselectable
+        elementRef={roving.ref}
+        onKeyDown={roving.onKeyDown}
+        onFocus={roving.onFocus}
         className="relative flex-1 overflow-y-auto px-2 pb-2"
         style={{
           // Setting the VAR (not just fontFamily) makes the configured panel
@@ -2722,6 +2816,7 @@ export function SessionPanel({
 
               {!isCollapsed && (
                 <div
+                  role="group"
                   className="mt-0.5 space-y-px"
                   data-motion-key={`sessions:${workspace.id}`}
                   data-motion-fold=""
@@ -2744,7 +2839,9 @@ export function SessionPanel({
                             : undefined
                         }
                         onBulkClose={(ids) => ids.forEach((id) => onCloseSession(id))}
-                        onSelect={(e) => handleSessionSelect(e, session.id, workspace.id)}
+                        onSelect={(e, viaKeyboard) =>
+                          handleSessionSelect(e, session.id, workspace.id, viaKeyboard)
+                        }
                         onRequestMove={
                           onRequestMoveSession ? () => onRequestMoveSession(session.id) : undefined
                         }
@@ -2796,6 +2893,9 @@ export function SessionPanel({
                   {!filtering && (settings.newSessionButton ?? 'both') !== 'header' && (
                     <button
                       type="button"
+                      role="treeitem"
+                      aria-level={2}
+                      {...rovingItem(`new:${workspace.id}`)}
                       data-motion-key={`new:${workspace.id}`}
                       onClick={() => handleAddSession(workspace)}
                       className="flex h-7 w-full items-center gap-2 rounded-[var(--radius-md)] px-2 text-left text-xs text-[var(--text-tertiary)] transition-colors duration-[var(--dur-1)] hover:bg-[var(--fill-1)] hover:text-[var(--text-primary)]"
