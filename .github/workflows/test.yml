@@ -12,7 +12,12 @@ on:
 
 jobs:
   frontend:
+    name: frontend (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -24,7 +29,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # Root vitest delegates to each package's own config (like nx run-many -t test).
-      - run: pnpm exec vitest run
+      - run: pnpm exec vitest run --shard=${{ matrix.shard }}/2
 
   checks:
     runs-on: ubuntu-latest
