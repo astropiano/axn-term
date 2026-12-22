@@ -3145,6 +3145,10 @@ msgstr "会话"
 #~ msgid "Sessions ({0})"
 #~ msgstr " ({0})"
 
+#: libs/shell-ui/src/app/useShellSessions.ts:381
+msgid "Sessions and layout could not be saved. Changes will be lost if the app closes — check that the disk is not full."
+msgstr "无法保存会话和布局。如果关闭应用，更改将会丢失——请检查磁盘是否已满。"
+
 #. placeholder {0}: workspace.name
 #: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:48
 msgid "Sessions in “{0}” run inside this docker container. Leave empty for the host’s configured default."

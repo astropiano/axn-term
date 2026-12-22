@@ -61,8 +61,11 @@ export const desktopPlatform: ShellPlatform = {
   },
   stateStore: {
     load: (windowId) => invoke<unknown>('load_window_state', { windowId }),
-    save: (windowId, state) =>
-      invoke('save_window_state', { windowId, windowState: state }),
+    // Output lives in ~/.axn-term/scrollback/, one file per session: an
+    // ordinary save sends none of it (see docs/state-and-config.md).
+    splitOutput: true,
+    save: (windowId, state, outputs) =>
+      invoke('save_window_state', { windowId, windowState: state, outputs }),
     delete: (windowId) => invoke('delete_window_state', { windowId }),
   },
   pluginSettingsStore: {

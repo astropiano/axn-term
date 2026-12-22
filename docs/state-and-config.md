@@ -30,12 +30,42 @@ the Unix default makes `*`/`**` never match dot components, so `.env`,
 
 ## `~/.axn-term/`
 
-- `state.json` — persisted windows, workspaces, sessions, selections.
+- `state.json` — persisted windows, workspaces, sessions, selections —
+  everything but the sessions' retained output (see `scrollback/`).
   Structural changes (session/workspace add, close, rename, move, reorder,
   tab open/close, plugin data) call `saveNow` eagerly; runtime churn
-  (status/progress/tasks/output, `pluginState`) stays on the ~2 s dirty
-  flush. Saves serialize through `saveChainRef`; writes go
-  `state.json.tmp` + rename, so a failed save never clobbers good state.
+  (status/progress/tasks, `pluginState`) stays on the ~2 s dirty flush. A
+  patch that changes nothing does not save. Saves never overlap and never
+  queue up: while one is written, all further requests share one more write
+  with the state as it is when that one starts (`requestSave` in
+  `useShellSessions.ts`); its promise resolves when that write is on disk.
+  Writes go `state.json.tmp` + rename, so a failed save never clobbers good
+  state. A failed save is logged (`shell` target); after three in a row a
+  banner tells the user, and it goes away with the next save that works.
+- `scrollback/<session id>.txt` — one file per session with its retained
+  output (plain text, at most 200,000 characters), which a restart shows
+  again. Ordinary saves neither send nor rewrite it: the frontend hands a
+  session's output to `save_window_state` (`outputs`, session id → text)
+  only when that session printed since its last write — every 15 s
+  (`OUTPUT_SAVE_INTERVAL_MS`), before a window closes (so also on quit) or
+  reloads, and with the first save after a session moved in from another
+  window. `load_window_state` puts each file back into its session's
+  `output`. Each file is replaced atomically (`.tmp` + fsync + rename) and
+  written before `state.json`: if one cannot be written the save fails and
+  `state.json` stays as it was. There is no backup copy — plain text cannot
+  fail to parse, and the rename leaves the old or the new text. After each
+  save, files whose session is in no window any more (closed session,
+  removed window) are deleted, as are leftover `.tmp` files; a window only
+  ever writes files of its own sessions. Ids that are not plain lower-case
+  names are hex-encoded behind a `~` (`output_file_name`). An unreadable
+  file is logged and loads as empty output.
+  A `state.json` written before the split carries `output` inline: it loads
+  as before, and the first save of any window moves every session's inline
+  output into its file (a newer file wins) and writes `state.json` without
+  it — `state.json.bak` is then the old file, untouched. Flow tests may
+  still seed `state.json` with inline output. `GET /state` on the control
+  server returns the state with output put back in. The web app keeps output
+  inline in its `localStorage` record (`ShellStateStore.splitOutput` unset).
 - `state.json.bak` — backup of the last valid `state.json`, rotated on each
   save.
 - `state.json.failed` — an unparseable `state.json` is quarantined here
@@ -79,8 +109,9 @@ the Unix default makes `*`/`**` never match dot components, so `.env`,
   [session-internals.md](session-internals.md).
 
 The **axn-term-hmr** dev variant uses `~/.axn-term-hmr` and keeps window
-state in memory (`AppState.mem_shell_state`) — no `state.json` is ever
-written, but a page reload still finds its state.
+state in memory (`AppState.mem_shell_state`), session output included — no
+`state.json` or `scrollback/` is ever written, but a page reload still finds
+its state.
 
 Notable settings: `terminalRenderer`, `defaultShell` (sessions' shell
 program; per-session `session.shell` from the session menu's "Start
