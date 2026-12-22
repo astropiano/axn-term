@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "dependencies": {
-    "@microsoft/signalr": "^9.0.6",
+    "@microsoft/signalr": "^11.0.0",
     "@tauri-apps/api": "^2.12.1",
     "ramphastos-client": "^0.2.0-alpha.1",
     "@tauri-apps/plugin-fs": "^2.6.0",
