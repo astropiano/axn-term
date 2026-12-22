@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import type { Workspace } from '../types';
-import { surfaceRef } from '../motion';
+import {
+  dialogButtonClass,
+  dialogFieldClass,
+  dialogPanelClass,
+  dialogPrimaryButtonClass,
+} from './chromeStyles';
+import { Dialog, DialogDescription, DialogTitle } from './Dialog';
 
 /**
  * "Sandbox container…" from the workspace context menu: the `docker exec`
@@ -20,64 +26,43 @@ export function WorkspaceSandboxModal({
   onSave: (container: string) => void;
   onCancel: () => void;
 }) {
+  const { t } = useLingui();
   const [container, setContainer] = useState(workspace.sandbox?.container ?? '');
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    inputRef.current?.focus();
-    inputRef.current?.select();
-  }, []);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onCancel]);
+  useEffect(() => inputRef.current?.select(), []);
 
   const save = () => onSave(container.trim());
 
   return (
-    <div ref={surfaceRef('dialog')} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="w-96 max-w-[90vw] rounded border border-[var(--border)] bg-[var(--surface)] p-4 shadow-lg">
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-[var(--text-primary)]">
-          <Trans>Sandbox container</Trans>
-        </h2>
-        <p className="mb-3 text-xs text-[var(--text-secondary)]">
-          <Trans>
-            Sessions in “{workspace.name}” run inside this docker container. Leave empty for the
-            host’s configured default.
-          </Trans>
-        </p>
-        <input
-          ref={inputRef}
-          type="text"
-          value={container}
-          onChange={(e) => setContainer(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') save();
-          }}
-          placeholder="axn-sbx"
-          className="mb-3 w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 font-mono text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
-        />
-        <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
-          >
-            <Trans>Cancel</Trans>
-          </button>
-          <button
-            type="button"
-            onClick={save}
-            className="rounded bg-[var(--accent)] px-3 py-1.5 text-xs text-[var(--text-inverted)] hover:opacity-90"
-          >
-            <Trans>Save</Trans>
-          </button>
-        </div>
+    <Dialog onClose={onCancel} onDefaultAction={save} className={`${dialogPanelClass} w-96`}>
+      <DialogTitle>
+        <Trans>Sandbox container</Trans>
+      </DialogTitle>
+      <DialogDescription className="mb-3 text-[13px] text-[var(--text-secondary)]">
+        <Trans>
+          Sessions in “{workspace.name}” run inside this docker container. Leave empty for the
+          host’s configured default.
+        </Trans>
+      </DialogDescription>
+      <input
+        ref={inputRef}
+        data-autofocus
+        type="text"
+        aria-label={t`Sandbox container`}
+        value={container}
+        onChange={(e) => setContainer(e.target.value)}
+        placeholder="axn-sbx"
+        className={`${dialogFieldClass} mb-3 font-mono`}
+      />
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={onCancel} className={dialogButtonClass}>
+          <Trans>Cancel</Trans>
+        </button>
+        <button type="button" onClick={save} className={dialogPrimaryButtonClass}>
+          <Trans>Save</Trans>
+        </button>
       </div>
-    </div>
+    </Dialog>
   );
 }

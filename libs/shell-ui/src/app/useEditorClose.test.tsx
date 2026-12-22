@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { I18nProvider } from '@lingui/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { i18n } from '../i18n';
 import { useEditorClose } from './useEditorClose';
 import type { EditorHandle } from './EditorView';
 import type { EditorTab } from '../types';
@@ -14,7 +16,7 @@ const tab: EditorTab = { id: 'editor', path: '/note.txt', kind: 'editor', dirty:
 function Harness() { guard = useEditorClose(); return guard.dialog; }
 async function mount(handle?: Pick<EditorHandle, 'isDirty' | 'save'>) {
   root = createRoot(container);
-  await act(async () => root.render(<Harness />));
+  await act(async () => root.render(<I18nProvider i18n={i18n}><Harness /></I18nProvider>));
   if (handle) guard.registerEditor(tab.id, { focus: () => {}, find: () => {}, discard: () => {}, ...handle });
 }
 async function click(label: string) {
@@ -28,7 +30,7 @@ it('closes clean editors and non-editor tabs immediately', async () => {
   await act(async () => guard.requestClose(tab, close));
   await act(async () => guard.requestClose({ ...tab, kind: 'shell' }, close));
   expect(close).toHaveBeenCalledTimes(2);
-  expect(container.querySelector('[role=dialog]')).toBeNull();
+  expect(container.querySelector('[role=alertdialog]')).toBeNull();
 });
 
 it.each(['Cancel', 'Discard'])('%s handles dirty edits without writing', async (choice) => {
@@ -87,7 +89,7 @@ it('treats Escape as cancel', async () => {
   const close = vi.fn();
   await mount({ isDirty: () => true, save: vi.fn() });
   await act(async () => guard.requestClose(tab, close));
-  await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+  await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
   expect(close).not.toHaveBeenCalled();
-  expect(container.querySelector('[role=dialog]')).toBeNull();
+  expect(container.querySelector('[role=alertdialog]')).toBeNull();
 });

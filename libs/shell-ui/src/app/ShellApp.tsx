@@ -160,7 +160,8 @@ import { RailItem, RailShortcutContext } from './RailItem';
 import { nextKeptViews } from './keptViews';
 import { publishActiveView, registerViewHost, setFrameOriginAllower, useRuntimeViews } from './viewHost';
 import type { RailEntry } from './session-plugins/plugin';
-import { ghostButtonClass } from './chromeStyles';
+import { dialogPanelClass, ghostButtonClass } from './chromeStyles';
+import { Dialog, DialogDescription, DialogTitle } from './Dialog';
 import { MobileKeyBar } from './MobileKeyBar';
 import { LONG_PRESS_MS } from '../useContextMenuTrigger';
 import { useCoarsePointer, useVisualViewportSize } from '../useMediaQuery';
@@ -4271,31 +4272,40 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         />
       )}
       {closing && (
-        <div ref={surfaceRef('dialog')} className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40">
-          <div className="w-80 max-w-[90vw] rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]">
-            <h2 className="mb-2 text-sm font-semibold text-[var(--text-primary)]">
-              Closing…
-            </h2>
-            <p className="text-[13px] text-[var(--text-secondary)]">
-              Collecting session state from plugins before closing.
-            </p>
-            {closingProgress && (
-              <div className="mt-3 flex items-center gap-2">
-                <div className="h-1.5 flex-1 overflow-hidden rounded bg-[var(--bg)]">
-                  <div
-                    className="h-full bg-[var(--accent)] transition-all"
-                    style={{
-                      width: `${Math.min(100, Math.round((closingProgress.done / closingProgress.total) * 100))}%`,
-                    }}
-                  />
-                </div>
-                <span className="text-[11px] text-[var(--text-secondary)]">
-                  {Math.min(100, Math.round((closingProgress.done / closingProgress.total) * 100))}%
-                </span>
+        // Not to be dismissed: the window closes when the plugins are done.
+        <Dialog
+          closeOnEscape={false}
+          backdropClassName="fixed inset-0 z-[60] flex items-center justify-center bg-black/40"
+          className={`${dialogPanelClass} w-80`}
+        >
+          <DialogTitle className="mb-2 text-sm font-semibold text-[var(--text-primary)]">
+            <Trans>Closing…</Trans>
+          </DialogTitle>
+          <DialogDescription className="text-[13px] text-[var(--text-secondary)]">
+            <Trans>Collecting session state from plugins before closing.</Trans>
+          </DialogDescription>
+          {closingProgress && (
+            <div className="mt-3 flex items-center gap-2">
+              <div
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.min(100, Math.round((closingProgress.done / closingProgress.total) * 100))}
+                className="h-1.5 flex-1 overflow-hidden rounded bg-[var(--bg)]"
+              >
+                <div
+                  className="h-full bg-[var(--accent)] transition-all"
+                  style={{
+                    width: `${Math.min(100, Math.round((closingProgress.done / closingProgress.total) * 100))}%`,
+                  }}
+                />
               </div>
-            )}
-          </div>
-        </div>
+              <span className="text-[11px] text-[var(--text-secondary)]">
+                {Math.min(100, Math.round((closingProgress.done / closingProgress.total) * 100))}%
+              </span>
+            </div>
+          )}
+        </Dialog>
       )}
       {pluginConfirm && (
         <PluginConfirmModal

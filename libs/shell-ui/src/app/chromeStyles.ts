@@ -36,3 +36,36 @@ export const quietButtonClass =
 /** Single-line text field. */
 export const fieldClass =
   'h-7 min-w-0 rounded-[var(--radius-md)] bg-[var(--bg)] px-2 text-xs text-[var(--text-primary)] outline-none shadow-[inset_0_0_0_1px_var(--hairline-strong)] placeholder:text-[var(--text-tertiary)] focus:shadow-[inset_0_0_0_1px_var(--accent),0_0_0_3px_var(--ring)]';
+
+/** The scrim of a `Dialog`, with the box in the middle. */
+export const dialogBackdropClass = 'fixed inset-0 z-50 flex items-center justify-center bg-black/40';
+
+/** The scrim of a picker: the box hangs from the upper part of the window. */
+export const dialogBackdropTopClass = 'fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[15vh]';
+
+/** The box of a `Dialog`; add a width (`w-80`, `w-96`). */
+export const dialogPanelClass =
+  'max-w-[90vw] rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]';
+
+/** The heading of a `Dialog`. */
+export const dialogTitleClass = 'mb-3 text-sm font-semibold text-[var(--text-primary)]';
+
+const dialogButtonBase =
+  'rounded px-3 py-1.5 text-[13px] transition-[background-color,opacity] duration-[var(--dur-1)] disabled:pointer-events-none disabled:opacity-40';
+
+/** Dialog action: the neutral choice (Cancel, a second option). */
+export const dialogButtonClass = `${dialogButtonBase} border border-[var(--border)] bg-[var(--bg)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)]`;
+
+/** Dialog action: the one that goes ahead. */
+export const dialogPrimaryButtonClass = `${dialogButtonBase} bg-[var(--accent)] text-[var(--text-inverted)] hover:opacity-90`;
+
+/** Dialog action that deletes, closes or ends something. */
+export const dialogDangerButtonClass = `${dialogButtonBase} bg-[var(--red)] text-[var(--text-inverted)] hover:opacity-90`;
+
+/** Dialog action without a fill, under a stack of filled ones. */
+export const dialogQuietButtonClass =
+  'rounded px-3 py-1 text-[13px] text-[var(--text-secondary)] transition-colors duration-[var(--dur-1)] hover:text-[var(--text-primary)] disabled:pointer-events-none disabled:opacity-40';
+
+/** Text field of a dialog; add `font-mono` for a path or a name of code. */
+export const dialogFieldClass =
+  'w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 text-[13px] text-[var(--text-primary)] outline-none focus:border-[var(--accent)]';

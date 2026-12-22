@@ -27,11 +27,21 @@ afterEach(() => {
 const render = (node: ReactNode) =>
   act(() => root.render(<I18nProvider i18n={i18n}>{node}</I18nProvider>));
 
-const renderModal = (onConfirm = vi.fn(), onCancel = vi.fn()) => {
+const button = (label: string) =>
+  [...container.querySelectorAll('button')].find((b) => b.textContent?.startsWith(label)) as HTMLButtonElement;
+
+/** Enter on whatever has the focus, as the browser sends it. */
+const pressEnter = () => {
+  const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+  act(() => void document.activeElement!.dispatchEvent(event));
+  return event;
+};
+
+const renderModal = (runningCount = 0, onConfirm = vi.fn(), onCancel = vi.fn()) => {
   render(
     <CloseConfirmModal
       sessionCount={3}
-      runningCount={1}
+      runningCount={runningCount}
       onCancel={onCancel}
       onConfirm={onConfirm}
     />,
@@ -56,35 +66,48 @@ describe('CloseConfirmModal auto-close countdown', () => {
 
   it('confirms immediately on Enter without waiting for the countdown', () => {
     const { onConfirm } = renderModal();
-    act(() => {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-    });
+    // The focus starts on Close, so Enter is that button's own click.
+    expect(document.activeElement).toBe(button('Close'));
+    // From the dialog's text it is the dialog's default.
+    container.querySelector<HTMLElement>('[role="alertdialog"]')!.focus();
+    pressEnter();
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
-  it('Enter on the focused Cancel button does not confirm', () => {
-    // Regression: the document-level Enter handler confirmed whatever was
-    // focused, so tabbing to Cancel and pressing Enter closed the window.
+  it('Enter on Cancel does not close the window', () => {
     const { onConfirm } = renderModal();
-    const [cancel, confirm] = [...container.querySelectorAll('button')];
-    expect(cancel.textContent).toBe('Cancel');
-    const enter = () => new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
-    act(() => void cancel.dispatchEvent(enter()));
-    // On the confirm button its own click confirms — the handler must not
-    // add a second confirm on top.
-    act(() => void confirm.dispatchEvent(enter()));
+    button('Cancel').focus();
+    expect(pressEnter().defaultPrevented).toBe(false);
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
-  it('Enter with the focus behind the dialog confirms without activating what is focused', () => {
-    const { onConfirm } = renderModal();
-    const behind = document.createElement('button');
-    document.body.appendChild(behind);
-    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
-    act(() => void behind.dispatchEvent(enter));
-    behind.remove();
+  it('does not count down or close on its own while a process is running', () => {
+    const { onConfirm } = renderModal(2);
+    expect(container.textContent).toContain('2 sessions have a running process');
+    expect(container.textContent).toContain('Running processes will be terminated.');
+    expect(container.textContent).not.toContain('automatically');
+    expect(button('Close').textContent).toBe('Close');
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(onConfirm).not.toHaveBeenCalled();
+    act(() => button('Close').click());
     expect(onConfirm).toHaveBeenCalledTimes(1);
-    expect(enter.defaultPrevented).toBe(true);
+  });
+
+  it('is a named alertdialog that says what closes', () => {
+    renderModal(1);
+    const dialog = container.querySelector('[role="alertdialog"]')!;
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)!.textContent).toBe('Close window?');
+    const description = document.getElementById(dialog.getAttribute('aria-describedby')!)!.textContent;
+    expect(description).toContain('3 open sessions');
+    expect(description).toContain('1 session has a running process');
+  });
+
+  it('counts one session as one', () => {
+    render(<CloseConfirmModal sessionCount={1} runningCount={0} onCancel={() => {}} onConfirm={() => {}} />);
+    expect(container.textContent).toContain('1 open session');
+    expect(container.textContent).not.toContain('1 open sessions');
+    expect(container.textContent).toContain('All sessions are idle');
   });
 
   it('cancels on Escape and never auto-confirms once unmounted', () => {
@@ -101,14 +124,14 @@ describe('CloseConfirmModal auto-close countdown', () => {
 });
 
 describe('CloseConfirmModal with other windows open', () => {
-  const renderMulti = () => {
+  const renderMulti = (runningCount = 0) => {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();
     const onCloseThisWindow = vi.fn();
     render(
       <CloseConfirmModal
         sessionCount={3}
-        runningCount={1}
+        runningCount={runningCount}
         otherWindowCount={2}
         onCancel={onCancel}
         onCloseThisWindow={onCloseThisWindow}
@@ -138,6 +161,16 @@ describe('CloseConfirmModal with other windows open', () => {
     const { onConfirm, onCloseThisWindow } = renderMulti();
     act(() => vi.advanceTimersByTime(10_000));
     expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(onCloseThisWindow).not.toHaveBeenCalled();
+  });
+
+  it('waits for a choice while a process is running', () => {
+    const { onConfirm, onCloseThisWindow } = renderMulti(1);
+    expect(container.textContent).not.toContain('automatically');
+    expect(container.textContent).toContain('Close all windows & save');
+    expect(container.textContent).not.toContain('(10s)');
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(onConfirm).not.toHaveBeenCalled();
     expect(onCloseThisWindow).not.toHaveBeenCalled();
   });
 

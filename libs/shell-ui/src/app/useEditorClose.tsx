@@ -1,10 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { Trans, useLingui } from '@lingui/react/macro';
 import type { EditorTab } from '../types';
 import type { EditorHandle } from './EditorView';
-import { surfaceRef } from '../motion';
+import {
+  dialogButtonClass,
+  dialogDangerButtonClass,
+  dialogPanelClass,
+  dialogPrimaryButtonClass,
+} from './chromeStyles';
+import { Dialog, DialogDescription, DialogTitle } from './Dialog';
 
 /** Shared by session tabs and plugin-hosted editors. */
 export function useEditorClose() {
+  const { t } = useLingui();
   const editors = useRef(new Map<string, EditorHandle>());
   const [pending, setPending] = useState<{ tab: EditorTab; close: () => void } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -25,23 +33,11 @@ export function useEditorClose() {
     setError(null);
     setPending({ tab, close });
   }, []);
-  useEffect(() => {
-    if (!pending) return;
-    const key = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        if (!busy.current) setPending(null);
-      }
-    };
-    window.addEventListener('keydown', key, true);
-    return () => window.removeEventListener('keydown', key, true);
-  }, [pending]);
   const saveAndClose = async () => {
     if (!pending || busy.current) return;
     const handle = editors.current.get(pending.tab.id);
     if (!handle) {
-      setError('This editor is unavailable. Cancel to return to the file, or discard its changes.');
+      setError(t`This editor is unavailable. Cancel to return to the file, or discard its changes.`);
       return;
     }
     busy.current = true;
@@ -52,7 +48,7 @@ export function useEditorClose() {
         pending.close();
         setPending(null);
       } else {
-        setError('The file has unsaved changes. Check the editor for a save error and try again.');
+        setError(t`The file has unsaved changes. Check the editor for a save error and try again.`);
       }
     } catch (e) {
       setError(String(e));
@@ -62,27 +58,46 @@ export function useEditorClose() {
     }
   };
   const dialog = pending && (
-    <div ref={surfaceRef('dialog')} className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50">
-      <div role="dialog" aria-modal="true" aria-labelledby="unsaved-editor-title"
-        className="w-full max-w-md rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)] p-5 text-[var(--text-primary)] shadow-xl"
-        onKeyDown={(event) => {
-          if (event.key !== 'Tab') return;
-          const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
-          const first = buttons[0];
-          const last = buttons[buttons.length - 1];
-          if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-          else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-        }}>
-        <h2 id="unsaved-editor-title" className="font-semibold">Save changes before closing?</h2>
-        <p className="my-3 break-all text-sm">{pending.tab.path}</p>
-        {error && <p role="alert" className="my-3 text-sm text-[var(--red)]">{error}</p>}
-        <div className="flex justify-end gap-3 text-sm">
-          <button autoFocus disabled={saving} onClick={() => setPending(null)}>Cancel</button>
-          <button disabled={saving} onClick={() => { editors.current.get(pending.tab.id)?.discard(); pending.close(); setPending(null); }}>Discard</button>
-          <button disabled={saving} onClick={() => void saveAndClose()}>{saving ? 'Saving…' : 'Save'}</button>
-        </div>
+    <Dialog
+      role="alertdialog"
+      // Not while the save runs: its result decides whether the tab closes.
+      closeOnEscape={!saving}
+      onClose={() => setPending(null)}
+      backdropClassName="fixed inset-0 z-[100] flex items-center justify-center bg-black/50"
+      className={`${dialogPanelClass} w-[28rem]`}
+    >
+      <DialogTitle>
+        <Trans>Save changes before closing?</Trans>
+      </DialogTitle>
+      <DialogDescription className="mb-3 break-all text-[13px] text-[var(--text-primary)]">
+        {pending.tab.path}
+      </DialogDescription>
+      {error && (
+        <p role="alert" className="mb-3 text-[13px] text-[var(--red)]">
+          {error}
+        </p>
+      )}
+      <div className="flex justify-end gap-2">
+        <button type="button" data-autofocus disabled={saving} onClick={() => setPending(null)} className={dialogButtonClass}>
+          <Trans>Cancel</Trans>
+        </button>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => {
+            editors.current.get(pending.tab.id)?.discard();
+            pending.close();
+            setPending(null);
+          }}
+          className={dialogDangerButtonClass}
+        >
+          <Trans>Discard</Trans>
+        </button>
+        <button type="button" disabled={saving} onClick={() => void saveAndClose()} className={dialogPrimaryButtonClass}>
+          {saving ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
+        </button>
       </div>
-    </div>
+    </Dialog>
   );
   return { registerEditor, requestClose, dialog };
 }

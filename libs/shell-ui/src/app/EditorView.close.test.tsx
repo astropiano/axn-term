@@ -2,7 +2,9 @@
 import { editors } from './EditorView.testkit';
 import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { I18nProvider } from '@lingui/react';
 import { expect, it } from 'vitest';
+import { i18n } from '../i18n';
 import { EditorView } from './EditorView';
 import { useEditorClose } from './useEditorClose';
 
@@ -32,7 +34,7 @@ it('keeps a real editor open for edits made during Save-and-close, then saves an
     await act(async () => Array.from(container.querySelectorAll('button')).find((b) => b.textContent === label)!.click());
   };
   try {
-    await act(async () => root.render(<Harness />));
+    await act(async () => root.render(<I18nProvider i18n={i18n}><Harness /></I18nProvider>));
     const editor = editors[editors.length - 1];
     await act(async () => editor.setValue('A'));
     await click('Close tab');
@@ -41,12 +43,12 @@ it('keeps a real editor open for edits made during Save-and-close, then saves an
     await act(async () => finish());
     expect(disk).toBe('A');
     expect(editor.dispose).not.toHaveBeenCalled();
-    expect(container.querySelector('[role=dialog]')).not.toBeNull();
+    expect(container.querySelector('[role=alertdialog]')).not.toBeNull();
     await click('Save');
     await act(async () => finish());
     expect(disk).toBe('B');
     expect(editor.dispose).toHaveBeenCalledOnce();
-    expect(container.querySelector('[role=dialog]')).toBeNull();
+    expect(container.querySelector('[role=alertdialog]')).toBeNull();
   } finally {
     await act(async () => root.unmount());
     editors.length = 0;

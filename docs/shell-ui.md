@@ -8,6 +8,20 @@ is absent — never stub a no-op).
 
 ## Shared building blocks
 
+- `Dialog` (`app/Dialog.tsx`) — every modal. It is the scrim and the box:
+  `role="dialog"` (`alertdialog` for a confirmation), `aria-modal`, named by
+  its `<DialogTitle>` (or `label`) and described by its
+  `<DialogDescription>`. The focus moves in on open (`data-autofocus`, else
+  the first control), stays inside on Tab, and returns to where it was on
+  close; everything behind is `inert`, so no key or click reaches a terminal
+  under the scrim. Escape closes (`closeOnEscape`), a scrim click only with
+  `closeOnScrim`. Enter activates the focused control — `onDefaultAction`
+  runs only from the box, its text or a text field (⌘/Ctrl+Enter in a
+  textarea), never while another button has the focus. Never add a
+  document-level `keydown` listener for Enter or Escape to a modal. Box and
+  buttons come from `chromeStyles.ts`: `dialogPanelClass`, `dialogTitleClass`,
+  `dialogButtonClass`, `dialogPrimaryButtonClass`, `dialogDangerButtonClass`,
+  `dialogQuietButtonClass`, `dialogFieldClass`.
 - `SearchPickerModal` — the shared searchable list picker (grouped,
   disabled/badged rows, optional create row); also behind `pickFromList()`
   from `app/pickerHost.tsx`, which in-process plugins await from a menu row.
@@ -195,7 +209,7 @@ pages, both on `--ease-out`.
 
 | Use | For |
 | --- | --- |
-| `ref={surfaceRef('dialog')}` | an element that mounts and unmounts: `dialog` (put it on the backdrop), `notice`, `sidePanel`, `rightPane`, `fade`, `popover`, `page`, `content`, `badge` |
+| `ref={surfaceRef('dialog')}` | an element that mounts and unmounts: `dialog` (the backdrop — `Dialog` does this), `notice`, `sidePanel`, `rightPane`, `fade`, `popover`, `page`, `content`, `badge` |
 | `useSurface(ref, 'menu', placed, origin)` | the same for something measured before it is shown |
 | `<MotionList arrangement=…>` | rows that come, go or change places; mark them `data-motion-key`, folding parts also `data-motion-fold` |
 | `<Fold open=…>` | a section that owns its open state |

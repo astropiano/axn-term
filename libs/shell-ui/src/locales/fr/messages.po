@@ -2,6 +2,11 @@ msgid ""
 msgstr ""
 "Language: fr\n"
 
+#. placeholder {0}: running.length
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:58
+msgid "{0, plural, one {# running process will be terminated} other {# running processes will be terminated}}"
+msgstr "{0, plural, one {# processus en cours sera arrêté} other {# processus en cours seront arrêtés}}"
+
 #. placeholder {0}: hiddenRunning.length
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:845
 msgid "{0, plural, one {# running scenario is hidden by the worktree filter — show worktrees} other {# running scenarios are hidden by the worktree filter — show worktrees}}"
@@ -11,6 +16,11 @@ msgstr "{0, plural, one {# scénario en cours est masqué par le filtre de workt
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:452
 msgid "{0, plural, one {# work item} other {# work items}}"
 msgstr "{0, plural, one {# élément de travail} other {# éléments de travail}}"
+
+#. placeholder {0}: sessions.length
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:49
+msgid "{0, plural, one {This closes # session inside it.} other {This closes # sessions inside it.}}"
+msgstr "{0, plural, one {Cela ferme # session qu’il contient.} other {Cela ferme les # sessions qu’il contient.}}"
 
 #. placeholder {0}: server.name
 #. placeholder {1}: endpoint.label
@@ -34,7 +44,7 @@ msgid "{0} earlier comments — open in browser"
 msgstr "{0} commentaires plus anciens — ouvrir dans le navigateur"
 
 #. placeholder {0}: found.join(', ')
-#: libs/shell-ui/src/app/ShellApp.tsx:373
+#: libs/shell-ui/src/app/ShellApp.tsx:374
 msgid "{0} found — enable this plugin?"
 msgstr "{0} trouvé — activer ce plugin ?"
 
@@ -66,9 +76,9 @@ msgstr "{0} perdues"
 
 #. placeholder {0}: running.length
 #. placeholder {1}: running.length === 1 ? 'process' : 'processes'
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:55
-msgid "{0} running {1} will be terminated"
-msgstr "{0} {1} en cours seront terminés"
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:60
+#~ msgid "{0} running {1} will be terminated"
+#~ msgstr "{0} {1} en cours seront terminés"
 
 #. placeholder {0}: bulkIds!.length
 #: libs/shell-ui/src/app/SessionPanel.tsx:1004
@@ -87,7 +97,11 @@ msgstr "{attentionCount} en attente"
 msgid "{cli} is installed"
 msgstr "{cli} est installé"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:364
+#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:73
+msgid "{count, plural, one {# draft older than {ageLabel} in {scope} will be moved to the trash.} other {# drafts older than {ageLabel} in {scope} will be moved to the trash.}}"
+msgstr "{count, plural, one {# brouillon de plus de {ageLabel} dans {scope} sera placé dans la corbeille.} other {# brouillons de plus de {ageLabel} dans {scope} seront placés dans la corbeille.}}"
+
+#: libs/shell-ui/src/app/SettingsModal.tsx:318
 msgid "{count, plural, one {# result} other {# results}}"
 msgstr "{count, plural, one {# résultat} other {# résultats}}"
 
@@ -160,13 +174,17 @@ msgid "{n} pull requests"
 msgstr "{n} pull requests"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:145
-#: libs/shell-ui/src/app/ShellApp.tsx:4009
+#: libs/shell-ui/src/app/ShellApp.tsx:4010
 msgid "{name} · diagram {n}"
 msgstr "{name} · diagramme {n}"
 
 #: libs/shell-ui/src/app/settings/PluginSettings.tsx:93
 msgid "{on} of {total} on"
 msgstr "{on} sur {total} activés"
+
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:85
+msgid "{otherWindowCount, plural, one {# other window open} other {# other windows open}}"
+msgstr "{otherWindowCount, plural, one {# autre fenêtre ouverte} other {# autres fenêtres ouvertes}}"
 
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:79
 msgid "{path} no longer exists"
@@ -180,13 +198,29 @@ msgstr "{procs} processus"
 msgid "{remoteHostName} is still connecting — actions are available once it is up."
 msgstr "{remoteHostName} est encore en cours de connexion — les actions seront disponibles une fois connecté."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3884
+#: libs/shell-ui/src/app/ShellApp.tsx:3885
 msgid "{remoteStatusHost} needs sign-in"
 msgstr "{remoteStatusHost} nécessite une connexion"
+
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:90
+msgid "{runningCount, plural, one {# session has a running process} other {# sessions have a running process}}"
+msgstr "{runningCount, plural, one {# session a un processus en cours} other {# sessions ont un processus en cours}}"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1146
 msgid "{serverLabel} relays your sessions when you are away"
 msgstr "{serverLabel} relaie vos sessions quand vous êtes ailleurs"
+
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:74
+msgid "{sessionCount, plural, one {# open session in this window} other {# open sessions in this window}}"
+msgstr "{sessionCount, plural, one {# session ouverte dans cette fenêtre} other {# sessions ouvertes dans cette fenêtre}}"
+
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:80
+msgid "{sessionCount, plural, one {# open session} other {# open sessions}}"
+msgstr "{sessionCount, plural, one {# session ouverte} other {# sessions ouvertes}}"
+
+#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:82
+msgid "{unknown, plural, one {# draft of unknown age is kept.} other {# drafts of unknown age are kept.}}"
+msgstr "{unknown, plural, one {# brouillon d’âge inconnu est conservé.} other {# brouillons d’âge inconnu sont conservés.}}"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/plugin.tsx:58
 msgid "{unread} unread to-dos"
@@ -300,7 +334,7 @@ msgstr "Ajouter une icône"
 msgid "Add related folder…"
 msgstr "Ajouter un dossier lié…"
 
-#: libs/shell-ui/src/app/TagModal.tsx:180
+#: libs/shell-ui/src/app/TagModal.tsx:171
 msgid "Add tag “{typed}”"
 msgstr "Ajouter le tag « {typed} »"
 
@@ -350,8 +384,8 @@ msgstr "Agents"
 msgid "All"
 msgstr "Tous"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:271
-#: libs/shell-ui/src/app/SettingsModal.tsx:272
+#: libs/shell-ui/src/app/SettingsModal.tsx:225
+#: libs/shell-ui/src/app/SettingsModal.tsx:226
 msgid "All plugins"
 msgstr "Tous les plugins"
 
@@ -359,8 +393,12 @@ msgstr "Tous les plugins"
 msgid "All sessions"
 msgstr "Toutes les sessions"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:271
-#: libs/shell-ui/src/app/SettingsModal.tsx:272
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:96
+msgid "All sessions are idle"
+msgstr "Toutes les sessions sont inactives"
+
+#: libs/shell-ui/src/app/SettingsModal.tsx:225
+#: libs/shell-ui/src/app/SettingsModal.tsx:226
 msgid "All settings"
 msgstr "Tous les réglages"
 
@@ -372,7 +410,7 @@ msgstr "Également utilisé comme icône de session lorsque ce processus est au 
 msgid "App"
 msgstr "Application"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:48
+#: libs/shell-ui/src/app/SettingsModal.tsx:49
 msgid "Appearance"
 msgstr "Apparence"
 
@@ -384,7 +422,7 @@ msgstr "S'applique immédiatement. La variable d'environnement LOG_LEVEL est pri
 #~ msgid "Applies immediately to the running app. Logs rotate in the OS log folder (~/Library/Logs/axn-term); LOG_LEVEL env overrides."
 #~ msgstr "S'applique immédiatement à l'application en cours. Les journaux tournent dans le dossier des journaux du système (~/Library/Logs/axn-term) ; la variable d'environnement LOG_LEVEL est prioritaire."
 
-#: libs/shell-ui/src/app/TagModal.tsx:194
+#: libs/shell-ui/src/app/TagModal.tsx:181
 msgid "Apply"
 msgstr "Appliquer"
 
@@ -543,19 +581,23 @@ msgstr "Police intégrée"
 msgid "by {0}"
 msgstr "par {0}"
 
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:73
-#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:117
-#: libs/shell-ui/src/app/FilePickerModal.tsx:233
-#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:53
-#: libs/shell-ui/src/app/PluginConfirmModal.tsx:35
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:142
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:148
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:74
+#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:109
+#: libs/shell-ui/src/app/FilePickerModal.tsx:219
+#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:42
+#: libs/shell-ui/src/app/PluginConfirmModal.tsx:33
+#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:96
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:368
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:369
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:212
 #: libs/shell-ui/src/app/SessionPanel.tsx:966
-#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:69
+#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:59
 #: libs/shell-ui/src/app/settings/SessionIconEditor.tsx:99
-#: libs/shell-ui/src/app/TagModal.tsx:187
-#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:70
+#: libs/shell-ui/src/app/TagModal.tsx:178
+#: libs/shell-ui/src/app/useEditorClose.tsx:82
+#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:60
 msgid "Cancel"
 msgstr "Annuler"
 
@@ -572,7 +614,7 @@ msgstr "Impossible de joindre {host}"
 msgid "Cannot reach {remoteHostName} — the session returns when it reconnects."
 msgstr "Impossible de joindre {remoteHostName} — la session reviendra à la reconnexion."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3885
+#: libs/shell-ui/src/app/ShellApp.tsx:3886
 msgid "Cannot reach {remoteStatusHost} — retrying"
 msgstr "Impossible de joindre {remoteStatusHost} — nouvelle tentative en cours"
 
@@ -584,11 +626,11 @@ msgstr "Impossible de joindre {remoteStatusHost} — nouvelle tentative en cours
 msgid "Change"
 msgstr "Changer"
 
-#: libs/shell-ui/src/app/TagModal.tsx:121
+#: libs/shell-ui/src/app/TagModal.tsx:112
 msgid "Change colour"
 msgstr "Changer la couleur"
 
-#: libs/shell-ui/src/app/TagModal.tsx:120
+#: libs/shell-ui/src/app/TagModal.tsx:111
 msgid "Change colour of {name}"
 msgstr "Changer la couleur de {name}"
 
@@ -641,6 +683,10 @@ msgstr "Choisissez votre hôte {forgeName}"
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:60
 msgid "CI activity"
 msgstr "Activité CI"
+
+#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:54
+msgid "Clean up drafts"
+msgstr "Nettoyer les brouillons"
 
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:258
 msgid "Clean up old drafts…"
@@ -702,6 +748,8 @@ msgstr "Clients"
 msgid "Clipboard writes from programs"
 msgstr "Écritures du presse-papiers par les programmes"
 
+#: libs/shell-ui/src/app/AttentionModal.tsx:40
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:151
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:496
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:497
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:829
@@ -721,17 +769,29 @@ msgstr "Écritures du presse-papiers par les programmes"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:247
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:436
 #: libs/shell-ui/src/app/SessionPanel.tsx:976
-#: libs/shell-ui/src/app/SettingsModal.tsx:198
-#: libs/shell-ui/src/app/SettingsModal.tsx:198
+#: libs/shell-ui/src/app/SettingsModal.tsx:151
+#: libs/shell-ui/src/app/SettingsModal.tsx:151
 msgid "Close"
 msgstr "Fermer"
+
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:151
+msgid "Close ({secondsLeft}s)"
+msgstr "Fermer ({secondsLeft} s)"
 
 #. placeholder {0}: bulkIds!.length
 #: libs/shell-ui/src/app/SessionPanel.tsx:1032
 msgid "Close {0} sessions"
 msgstr "Fermer {0} sessions"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2431
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:135
+msgid "Close all windows & save"
+msgstr "Fermer toutes les fenêtres et enregistrer"
+
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:133
+msgid "Close all windows & save ({secondsLeft}s)"
+msgstr "Fermer toutes les fenêtres et enregistrer ({secondsLeft} s)"
+
+#: libs/shell-ui/src/app/ShellApp.tsx:2432
 msgid "Close on {host}"
 msgstr "Fermer sur {host}"
 
@@ -743,13 +803,13 @@ msgstr "Fermer la session"
 msgid "Close session?"
 msgstr "Fermer la session ?"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3850
-#: libs/shell-ui/src/app/ShellApp.tsx:4018
+#: libs/shell-ui/src/app/ShellApp.tsx:3851
 #: libs/shell-ui/src/app/ShellApp.tsx:4019
+#: libs/shell-ui/src/app/ShellApp.tsx:4020
 msgid "Close tab"
 msgstr "Fermer l'onglet"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2429
+#: libs/shell-ui/src/app/ShellApp.tsx:2430
 msgid "Close the session on {host}?"
 msgstr "Fermer la session sur {host} ?"
 
@@ -757,6 +817,30 @@ msgstr "Fermer la session sur {host} ?"
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:183
 msgid "Close this view"
 msgstr "Fermer cette vue"
+
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:139
+msgid "Close this window only"
+msgstr "Fermer uniquement cette fenêtre"
+
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:69
+msgid "Close window?"
+msgstr "Fermer la fenêtre ?"
+
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:116
+msgid "Closing all windows automatically in {secondsLeft}s — Cancel keeps the windows open."
+msgstr "Toutes les fenêtres se fermeront automatiquement dans {secondsLeft} s — « Annuler » les garde ouvertes."
+
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:120
+msgid "Closing automatically in {secondsLeft}s — Cancel keeps the window open."
+msgstr "Fermeture automatique dans {secondsLeft} s — « Annuler » garde la fenêtre ouverte."
+
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:106
+msgid "Closing this window ends its sessions for good. Closing all windows saves every window’s sessions for the next launch."
+msgstr "Fermer cette fenêtre met fin à ses sessions pour de bon. Fermer toutes les fenêtres enregistre les sessions de chaque fenêtre pour le prochain lancement."
+
+#: libs/shell-ui/src/app/ShellApp.tsx:4282
+msgid "Closing…"
+msgstr "Fermeture…"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:259
 #: libs/shell-ui/src/app/SessionPanel.tsx:687
@@ -770,7 +854,11 @@ msgstr "Replier"
 msgid "Collapse {0}"
 msgstr "Replier {0}"
 
-#: libs/shell-ui/src/app/TagModal.tsx:130
+#: libs/shell-ui/src/app/ShellApp.tsx:4285
+msgid "Collecting session state from plugins before closing."
+msgstr "Collecte de l’état des sessions auprès des plugins avant la fermeture."
+
+#: libs/shell-ui/src/app/TagModal.tsx:121
 msgid "Colour of {name}"
 msgstr "Couleur de {name}"
 
@@ -791,7 +879,7 @@ msgstr "Commentaires"
 msgid "Computers sharing with you"
 msgstr "Ordinateurs partagés avec vous"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:52
+#: libs/shell-ui/src/app/SettingsModal.tsx:53
 msgid "Config and logs"
 msgstr "Configuration et journaux"
 
@@ -852,7 +940,7 @@ msgstr "Connexion à {busyName}…"
 msgid "Connecting to {host}…"
 msgstr "Connexion à {host}…"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3882
+#: libs/shell-ui/src/app/ShellApp.tsx:3883
 msgid "Connecting to {remoteStatusHost}…"
 msgstr "Connexion à {remoteStatusHost}…"
 
@@ -888,7 +976,7 @@ msgstr "La connexion à cet hôte est interrompue"
 msgid "Container"
 msgstr "Conteneur"
 
-#: libs/shell-ui/src/app/PluginConfirmModal.tsx:43
+#: libs/shell-ui/src/app/PluginConfirmModal.tsx:36
 msgid "Continue"
 msgstr "Continuer"
 
@@ -1018,7 +1106,8 @@ msgstr "Diminuer : {title}"
 #~ msgid "Decrease line height"
 #~ msgstr "Réduire la hauteur de ligne"
 
-#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:44
+#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:39
+#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:51
 msgid "Default folder"
 msgstr "Dossier par défaut"
 
@@ -1036,17 +1125,17 @@ msgstr "Shell par défaut"
 msgid "Delete {0}"
 msgstr "Supprimer {0}"
 
-#: libs/shell-ui/src/app/TagModal.tsx:163
+#: libs/shell-ui/src/app/TagModal.tsx:154
 msgid "Delete {name}"
 msgstr "Supprimer {name}"
 
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:80
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:77
 #: libs/shell-ui/src/app/SessionPanel.tsx:730
 msgid "Delete workspace"
 msgstr "Supprimer le workspace"
 
 #. placeholder {0}: workspace.name
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:41
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:42
 msgid "Delete workspace “{0}”?"
 msgstr "Supprimer le workspace « {0} » ?"
 
@@ -1095,9 +1184,17 @@ msgstr "Hébergement direct"
 msgid "Directory"
 msgstr "Répertoire"
 
+#: libs/shell-ui/src/app/FilePickerModal.tsx:72
+msgid "Directory listing is not available on this backend."
+msgstr "Ce backend ne permet pas de lister les dossiers."
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:952
 #~ msgid "disabled"
 #~ msgstr "désactivé"
+
+#: libs/shell-ui/src/app/useEditorClose.tsx:94
+msgid "Discard"
+msgstr "Ignorer"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1916
 msgid "Disconnected"
@@ -1110,7 +1207,7 @@ msgstr "Déconnecté de {0}"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:586
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:586
-#: libs/shell-ui/src/app/ShellApp.tsx:377
+#: libs/shell-ui/src/app/ShellApp.tsx:378
 msgid "Dismiss"
 msgstr "Ignorer"
 
@@ -1197,7 +1294,7 @@ msgstr "Éditeur"
 msgid "Editor autosave"
 msgstr "Enregistrement automatique de l’éditeur"
 
-#: libs/shell-ui/src/app/FilePickerModal.tsx:179
+#: libs/shell-ui/src/app/FilePickerModal.tsx:169
 msgid "empty"
 msgstr "vide"
 
@@ -1205,7 +1302,7 @@ msgstr "vide"
 msgid "Empty"
 msgstr "Vide"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:376
+#: libs/shell-ui/src/app/ShellApp.tsx:377
 msgid "Enable"
 msgstr "Activer"
 
@@ -1328,7 +1425,7 @@ msgstr "Plus rapide : F2 sur la session sélectionnée ou double-clic sur son no
 msgid "File preview"
 msgstr "Aperçu de fichier"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:315
+#: libs/shell-ui/src/app/SettingsModal.tsx:269
 msgid "File previews"
 msgstr "Aperçus de fichiers"
 
@@ -1408,7 +1505,7 @@ msgstr "Ajuster à la vue (0)"
 msgid "Fit width"
 msgstr "Ajuster à la largeur"
 
-#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:45
+#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:37
 msgid "Fix the path or open the session in your home folder."
 msgstr "Corrigez le chemin ou ouvrez la session dans votre dossier personnel."
 
@@ -1478,7 +1575,7 @@ msgstr "depuis le dossier de la session"
 msgid "Full width"
 msgstr "Pleine largeur"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:47
+#: libs/shell-ui/src/app/SettingsModal.tsx:48
 msgid "General"
 msgstr "Général"
 
@@ -1490,11 +1587,17 @@ msgstr "GitHub utilise votre connexion gh. Lancez gh auth login, puis gh auth re
 msgid "GitLab uses your glab login. Run glab auth login."
 msgstr "GitLab utilise votre connexion glab. Lancez glab auth login."
 
+#. placeholder {0}: flag.sessionName
+#: libs/shell-ui/src/app/AttentionModal.tsx:72
+msgid "Go to {0}"
+msgstr "Aller à {0}"
+
 #: libs/shell-ui/src/app/preview-plugins/pdf.tsx:331
 #: libs/shell-ui/src/app/preview-plugins/pdf.tsx:332
 msgid "Go to page"
 msgstr "Aller à la page"
 
+#: libs/shell-ui/src/app/AttentionModal.tsx:72
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:253
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:410
 msgid "Go to session"
@@ -1541,7 +1644,7 @@ msgstr "Masquer les demandes de fusion sans activité depuis {staleDays} jours"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "Masquer les demandes de tirage sans activité depuis {staleDays} jours"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3261
+#: libs/shell-ui/src/app/ShellApp.tsx:3262
 msgid "Hide sessions"
 msgstr "Masquer les sessions"
 
@@ -1682,7 +1785,7 @@ msgstr "Interface"
 msgid "Interface font"
 msgstr "Police de l'interface"
 
-#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:36
+#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:27
 msgid "Invalid default folder"
 msgstr "Dossier par défaut invalide"
 
@@ -1817,7 +1920,7 @@ msgstr "Chargement de {0} sur {1}"
 msgid "Loading {0}…"
 msgstr "Chargement de {0}…"
 
-#: libs/shell-ui/src/app/FilePickerModal.tsx:174
+#: libs/shell-ui/src/app/FilePickerModal.tsx:164
 msgid "loading…"
 msgstr "chargement…"
 
@@ -1948,6 +2051,10 @@ msgstr "Mode"
 msgid "Move “{sessionName}” to workspace"
 msgstr "Déplacer « {sessionName} » vers le workspace"
 
+#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:104
+msgid "Move {count} to trash"
+msgstr "Placer {count} dans la corbeille"
+
 #: libs/shell-ui/src/app/SessionPanel.tsx:545
 msgid "Move down"
 msgstr "Descendre"
@@ -1964,6 +2071,10 @@ msgstr "Déplacer vers"
 msgid "Move to new window"
 msgstr "Déplacer vers une nouvelle fenêtre"
 
+#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:104
+msgid "Move to trash"
+msgstr "Placer dans la corbeille"
+
 #: libs/shell-ui/src/app/SessionPanel.tsx:1179
 msgid "Move to workspace…"
 msgstr "Déplacer vers le workspace…"
@@ -1972,6 +2083,10 @@ msgstr "Déplacer vers le workspace…"
 msgid "Move up"
 msgstr "Monter"
 
+#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:104
+msgid "Moving…"
+msgstr "Déplacement…"
+
 #: libs/shell-ui/src/app/settings/PluginSettings.tsx:114
 msgid "Needs {needs}"
 msgstr "Nécessite {needs}"
@@ -1979,6 +2094,10 @@ msgstr "Nécessite {needs}"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:532
 msgid "needs attention"
 msgstr "à vérifier"
+
+#: libs/shell-ui/src/app/AttentionModal.tsx:36
+msgid "Needs attention"
+msgstr "Demande votre attention"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:1857
 msgid "Needs you"
@@ -2000,7 +2119,7 @@ msgstr "Nouveau fichier"
 msgid "New folder"
 msgstr "Nouveau dossier"
 
-#: libs/shell-ui/src/app/TagModal.tsx:138
+#: libs/shell-ui/src/app/TagModal.tsx:129
 msgid "New name for {name}"
 msgstr "Nouveau nom pour {name}"
 
@@ -2026,7 +2145,7 @@ msgid "New session with agent…"
 msgstr "Nouvelle session avec agent…"
 
 #. placeholder {0}: workspace.name
-#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:47
+#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:42
 msgid "New sessions in “{0}” start in this folder. Leave empty for your home directory."
 msgstr "Les nouvelles sessions dans « {0} » démarrent dans ce dossier. Laissez vide pour votre dossier personnel."
 
@@ -2089,6 +2208,10 @@ msgstr "Aucun bureau trouvé sur ce Wi-Fi. Vérifiez que Remote est activé et q
 #~ msgid "No device connected right now — paired devices appear under \"All\""
 #~ msgstr "Aucun appareil connecté pour le moment — les appareils appairés sont sous « Tous »"
 
+#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:69
+msgid "No drafts older than {ageLabel} in {scope}."
+msgstr "Aucun brouillon de plus de {ageLabel} dans {scope}."
+
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:314
 msgid "No epic"
 msgstr "Pas d’epic"
@@ -2110,7 +2233,7 @@ msgstr "Sans libellé"
 msgid "No matches"
 msgstr "Aucun résultat"
 
-#: libs/shell-ui/src/app/SearchPickerModal.tsx:122
+#: libs/shell-ui/src/app/SearchPickerModal.tsx:118
 msgid "No matches."
 msgstr "Aucun résultat."
 
@@ -2155,15 +2278,15 @@ msgstr "Aucun serveur connecté — configurez-en un sous Hôtes ci-dessous"
 msgid "No session open"
 msgstr "Aucune session ouverte"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3872
+#: libs/shell-ui/src/app/ShellApp.tsx:3873
 msgid "No session selected"
 msgstr "Aucune session sélectionnée"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3872
+#: libs/shell-ui/src/app/ShellApp.tsx:3873
 msgid "No sessions"
 msgstr "Aucune session"
 
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:45
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:47
 msgid "No sessions inside."
 msgstr "Aucune session à l'intérieur."
 
@@ -2175,7 +2298,7 @@ msgstr "Aucune session à mesurer"
 msgid "No shells found"
 msgstr "Aucun shell trouvé."
 
-#: libs/shell-ui/src/app/FilePickerModal.tsx:138
+#: libs/shell-ui/src/app/FilePickerModal.tsx:128
 msgid "No such path: {path}"
 msgstr "Chemin introuvable : {path}"
 
@@ -2183,7 +2306,7 @@ msgstr "Chemin introuvable : {path}"
 msgid "No tags yet — right-click a session or workspace and choose Tag…."
 msgstr "Aucun tag pour l’instant — faites un clic droit sur une session ou un espace de travail et choisissez Taguer…."
 
-#: libs/shell-ui/src/app/TagModal.tsx:102
+#: libs/shell-ui/src/app/TagModal.tsx:93
 msgid "No tags yet — type one above."
 msgstr "Aucun tag pour le moment — saisissez-en un ci-dessus."
 
@@ -2260,7 +2383,7 @@ msgstr "Rien n’est en cours et aucune session ne travaille sur une tâche."
 msgid "Nothing is published yet — this fills in when the host comes online."
 msgstr "Rien n'est encore publié — le contenu apparaîtra ici quand l'hôte sera en ligne."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:378
+#: libs/shell-ui/src/app/SettingsModal.tsx:332
 msgid "Nothing matches “{query}”. Try another word, or browse the pages."
 msgstr "Aucun résultat pour « {query} ». Essayez un autre mot ou parcourez les pages."
 
@@ -2307,6 +2430,11 @@ msgstr "Client OIDC"
 msgid "OIDC issuer"
 msgstr "Émetteur OIDC"
 
+#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:57
+#: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:59
+msgid "Older than"
+msgstr "Plus anciens que"
+
 #: libs/shell-ui/src/app/settings/PluginSettings.tsx:198
 msgid "On"
 msgstr "Activé"
@@ -2344,7 +2472,8 @@ msgstr "N'afficher que les scénarios en cours"
 #~ msgstr "uniquement cet appareil, aucune session affichée"
 
 #: libs/shell-ui/src/app/AppContextMenu.tsx:148
-#: libs/shell-ui/src/app/FilePickerModal.tsx:251
+#: libs/shell-ui/src/app/AttentionModal.tsx:85
+#: libs/shell-ui/src/app/FilePickerModal.tsx:237
 #: libs/shell-ui/src/app/session-plugins/mrMap.tsx:178
 #: libs/shell-ui/src/PathActionMenu.tsx:264
 #: libs/shell-ui/src/PathActionMenu.tsx:277
@@ -2356,7 +2485,7 @@ msgstr "Ouvrir"
 msgid "Open {title}"
 msgstr "Ouvrir {title}"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3873
+#: libs/shell-ui/src/app/ShellApp.tsx:3874
 msgid "Open a new session with + in the session list, or pick one."
 msgstr "Ouvrez une nouvelle session avec + dans la liste des sessions, ou choisissez-en une."
 
@@ -2373,7 +2502,7 @@ msgstr "Ouvrez une session : ses processus apparaissent ici avec leur consommati
 msgid "Open diagram in its own tab"
 msgstr "Ouvrir le diagramme dans son propre onglet"
 
-#: libs/shell-ui/src/app/FilePickerModal.tsx:147
+#: libs/shell-ui/src/app/FilePickerModal.tsx:136
 msgid "Open file"
 msgstr "Ouvrir un fichier"
 
@@ -2398,7 +2527,7 @@ msgstr "Ouvrir dans {0}"
 msgid "Open in browser"
 msgstr "Ouvrir dans le navigateur"
 
-#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:67
+#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:48
 msgid "Open in home folder"
 msgstr "Ouvrir dans le dossier personnel"
 
@@ -2420,8 +2549,8 @@ msgid "Open preview in a tab"
 msgstr "Ouvrir l'aperçu dans un onglet"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:118
-#: libs/shell-ui/src/app/ShellApp.tsx:814
-#: libs/shell-ui/src/app/ShellApp.tsx:3901
+#: libs/shell-ui/src/app/ShellApp.tsx:815
+#: libs/shell-ui/src/app/ShellApp.tsx:3902
 msgid "Open Remote"
 msgstr "Ouvrir Remote"
 
@@ -2523,6 +2652,10 @@ msgstr "Réussies"
 msgid "Paste"
 msgstr "Coller"
 
+#: libs/shell-ui/src/app/FilePickerModal.tsx:151
+msgid "Path"
+msgstr "Chemin"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1789
 msgid "Pause viewport"
 msgstr "Mettre la vue en pause"
@@ -2552,12 +2685,12 @@ msgid "pid"
 msgstr "pid"
 
 #. placeholder {0}: ed.plugin
-#: libs/shell-ui/src/app/ShellApp.tsx:3380
+#: libs/shell-ui/src/app/ShellApp.tsx:3381
 msgid "Plugin '{0}' does not render this tab"
 msgstr "Le plugin '{0}' ne rend pas cet onglet"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:51
-#: libs/shell-ui/src/app/SettingsModal.tsx:375
+#: libs/shell-ui/src/app/SettingsModal.tsx:52
+#: libs/shell-ui/src/app/SettingsModal.tsx:329
 msgid "Plugins"
 msgstr "Plugins"
 
@@ -2746,7 +2879,7 @@ msgid "Reload window"
 msgstr "Recharger la fenêtre"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1779
-#: libs/shell-ui/src/app/SettingsModal.tsx:50
+#: libs/shell-ui/src/app/SettingsModal.tsx:51
 msgid "Remote"
 msgstr "Distant"
 
@@ -2813,7 +2946,7 @@ msgstr "Retirer le dossier lié"
 msgid "Remove worktree"
 msgstr "Supprimer le worktree"
 
-#: libs/shell-ui/src/app/TagModal.tsx:155
+#: libs/shell-ui/src/app/TagModal.tsx:146
 msgid "Rename {name}"
 msgstr "Renommer {name}"
 
@@ -2871,7 +3004,7 @@ msgstr "Rétablir le nom du processus"
 msgid "Restart the whole stack"
 msgstr "Redémarrer toute la pile"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:284
+#: libs/shell-ui/src/app/SettingsModal.tsx:238
 msgid "Results for “{q}”"
 msgstr "Résultats pour « {q} »"
 
@@ -2911,7 +3044,7 @@ msgid "Retry"
 msgstr "Réessayer"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:109
-#: libs/shell-ui/src/app/ShellApp.tsx:3892
+#: libs/shell-ui/src/app/ShellApp.tsx:3893
 msgid "Retry now"
 msgstr "Réessayer"
 
@@ -2972,7 +3105,12 @@ msgstr "Actives"
 msgid "Running docker compose stacks that were not started from any session's folders"
 msgstr "Piles Docker Compose en cours qui n'ont pas été lancées depuis le dossier d'une session"
 
-#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:45
+#: libs/shell-ui/src/app/CloseConfirmModal.tsx:101
+msgid "Running processes will be terminated."
+msgstr "Les processus en cours seront arrêtés."
+
+#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:40
+#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:52
 msgid "Sandbox container"
 msgstr "Conteneur sandbox"
 
@@ -2980,14 +3118,19 @@ msgstr "Conteneur sandbox"
 msgid "sandboxed — no permissions (no shell, files or terminal access)"
 msgstr "sandboxé — aucune permission (pas d'accès shell, fichiers ou terminal)"
 
-#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:124
+#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:112
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:359
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:360
-#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:76
+#: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:62
 #: libs/shell-ui/src/app/settings/SessionIconEditor.tsx:102
-#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:77
+#: libs/shell-ui/src/app/useEditorClose.tsx:97
+#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:63
 msgid "Save"
 msgstr "Enregistrer"
+
+#: libs/shell-ui/src/app/useEditorClose.tsx:70
+msgid "Save changes before closing?"
+msgstr "Enregistrer les modifications avant de fermer ?"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:585
 #~ msgid "Save edited files automatically. Unsaved text is always kept while you switch views."
@@ -3000,6 +3143,10 @@ msgstr "Enregistrer le jeu de workspaces"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:515
 msgid "Saved copy · refreshing"
 msgstr "Copie enregistrée · actualisation"
+
+#: libs/shell-ui/src/app/useEditorClose.tsx:97
+msgid "Saving…"
+msgstr "Enregistrement…"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1604
 msgid "Scan QR code"
@@ -3028,8 +3175,8 @@ msgstr "Faire défiler les onglets vers la droite"
 msgid "Search {0}"
 msgstr "Rechercher {0}"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:231
-#: libs/shell-ui/src/app/SettingsModal.tsx:231
+#: libs/shell-ui/src/app/SettingsModal.tsx:185
+#: libs/shell-ui/src/app/SettingsModal.tsx:185
 msgid "Search settings"
 msgstr "Rechercher un réglage"
 
@@ -3037,7 +3184,8 @@ msgstr "Rechercher un réglage"
 msgid "Search workspaces or windows…"
 msgstr "Rechercher des workspaces ou fenêtres…"
 
-#: libs/shell-ui/src/app/SearchPickerModal.tsx:113
+#: libs/shell-ui/src/app/SearchPickerModal.tsx:106
+#: libs/shell-ui/src/app/SearchPickerModal.tsx:109
 msgid "Search…"
 msgstr "Rechercher…"
 
@@ -3046,11 +3194,11 @@ msgstr "Rechercher…"
 msgid "Select all"
 msgstr "Tout sélectionner"
 
-#: libs/shell-ui/src/app/FilePickerModal.tsx:147
+#: libs/shell-ui/src/app/FilePickerModal.tsx:136
 msgid "Select folder"
 msgstr "Sélectionner un dossier"
 
-#: libs/shell-ui/src/app/FilePickerModal.tsx:242
+#: libs/shell-ui/src/app/FilePickerModal.tsx:228
 msgid "Select this folder"
 msgstr "Sélectionner ce dossier"
 
@@ -3116,7 +3264,7 @@ msgstr "Panneau de session"
 msgid "Session plugin"
 msgstr "Plugin de session"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:310
+#: libs/shell-ui/src/app/SettingsModal.tsx:264
 msgid "Session plugins"
 msgstr "Plugins de session"
 
@@ -3124,7 +3272,8 @@ msgstr "Plugins de session"
 msgid "Session summaries"
 msgstr "Résumés de session"
 
-#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:74
+#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:71
+#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:77
 msgid "Session summary"
 msgstr "Résumé de la session"
 
@@ -3150,7 +3299,7 @@ msgid "Sessions and layout could not be saved. Changes will be lost if the app c
 msgstr "Les sessions et la disposition n'ont pas pu être enregistrées. Les modifications seront perdues si l'application se ferme — vérifiez que le disque n'est pas plein."
 
 #. placeholder {0}: workspace.name
-#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:48
+#: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:43
 msgid "Sessions in “{0}” run inside this docker container. Leave empty for the host’s configured default."
 msgstr "Les sessions dans « {0} » s’exécutent dans ce conteneur docker. Laisser vide pour utiliser la valeur par défaut configurée sur l’hôte."
 
@@ -3174,7 +3323,7 @@ msgstr "Sessions qui y travaillent — en choisir une"
 msgid "Set default folder to session dir"
 msgstr "Définir le dossier de la session comme dossier par défaut"
 
-#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:60
+#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:45
 #: libs/shell-ui/src/app/SessionPanel.tsx:424
 msgid "Set default folder…"
 msgstr "Définir le dossier par défaut…"
@@ -3188,13 +3337,13 @@ msgstr "Renseignez l'URL Jira, l'e-mail du compte, les clés de projet et un jet
 #~ msgstr "Configurer le distant…"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1156
-#: libs/shell-ui/src/app/SettingsModal.tsx:86
-#: libs/shell-ui/src/app/SettingsModal.tsx:220
-#: libs/shell-ui/src/app/ShellApp.tsx:3570
+#: libs/shell-ui/src/app/SettingsModal.tsx:74
+#: libs/shell-ui/src/app/SettingsModal.tsx:173
+#: libs/shell-ui/src/app/ShellApp.tsx:3571
 msgid "Settings"
 msgstr "Réglages"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:234
+#: libs/shell-ui/src/app/SettingsModal.tsx:188
 msgid "Settings pages"
 msgstr "Pages de réglages"
 
@@ -3269,7 +3418,7 @@ msgstr "Afficher uniquement les sessions qui vous attendent"
 msgid "Show scenarios from linked worktrees"
 msgstr "Afficher les scénarios des worktrees liés"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3261
+#: libs/shell-ui/src/app/ShellApp.tsx:3262
 msgid "Show sessions"
 msgstr "Afficher les sessions"
 
@@ -3477,7 +3626,7 @@ msgstr "Tags utilisés dans cette fenêtre — créez-en un via Taguer… sur un
 #~ msgid "Tags without an entry here get a colour derived from their name."
 #~ msgstr "Les tags sans entrée ici reçoivent une couleur dérivée de leur nom."
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:49
+#: libs/shell-ui/src/app/SettingsModal.tsx:50
 msgid "Terminal"
 msgstr "Terminal"
 
@@ -3510,15 +3659,19 @@ msgid "The command line tool was not found on this machine. Install it from <0>{
 msgstr "L'outil en ligne de commande est introuvable sur cette machine. Installez-le depuis <0>{installUrl}</0>, puis vérifiez à nouveau."
 
 #. placeholder {0}: workspace.name
-#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:39
+#: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:31
 msgid "The default folder of “{0}” does not exist:"
 msgstr "Le dossier par défaut de « {0} » n'existe pas :"
+
+#: libs/shell-ui/src/app/useEditorClose.tsx:51
+msgid "The file has unsaved changes. Check the editor for a save error and try again."
+msgstr "Le fichier contient des modifications non enregistrées. Vérifiez si l’éditeur signale une erreur d’enregistrement, puis réessayez."
 
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx:290
 msgid "The icon a session shows while a program runs in it."
 msgstr "L'icône d'une session pendant qu'un programme s'y exécute."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:875
+#: libs/shell-ui/src/app/ShellApp.tsx:876
 msgid "the remote"
 msgstr "l'hôte distant"
 
@@ -3538,7 +3691,7 @@ msgstr "l'hôte distant"
 msgid "The saved server is not answering — connect again"
 msgstr "Le serveur enregistré ne répond pas — reconnectez-vous"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:851
+#: libs/shell-ui/src/app/ShellApp.tsx:852
 msgid "The server is reachable, but the remote channel failed."
 msgstr "Le serveur est joignable, mais le canal distant a échoué."
 
@@ -3568,9 +3721,9 @@ msgstr "Ce tableau n’a pas de backlog en dehors de ses colonnes."
 
 #. placeholder {0}: sessions.length
 #. placeholder {1}: sessions.length === 1 ? 'session' : 'sessions'
-#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:47
-msgid "This closes {0} {1} inside it."
-msgstr "Cela ferme les {0} {1} qu'il contient."
+#: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:52
+#~ msgid "This closes {0} {1} inside it."
+#~ msgstr "Cela ferme les {0} {1} qu'il contient."
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1204
 msgid "this device"
@@ -3596,7 +3749,11 @@ msgstr "Cet appareil est privé"
 msgid "This device is shared"
 msgstr "Cet appareil est partagé"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2430
+#: libs/shell-ui/src/app/useEditorClose.tsx:40
+msgid "This editor is unavailable. Cancel to return to the file, or discard its changes."
+msgstr "Cet éditeur n’est pas disponible. Annulez pour revenir au fichier, ou ignorez ses modifications."
+
+#: libs/shell-ui/src/app/ShellApp.tsx:2431
 msgid "This ends the terminal on that device, not only the view here. Anything still running there is stopped."
 msgstr "Cela ferme le terminal sur cet appareil, pas seulement la vue ici. Tout ce qui y tourne encore est arrêté."
 
@@ -3616,7 +3773,7 @@ msgstr "Ce plugin ne déclare aucun réglage."
 msgid "This session's remote was forgotten — pair it again or close the session."
 msgstr "L'hôte distant de cette session a été oublié — associez-le à nouveau ou fermez la session."
 
-#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:91
+#: libs/shell-ui/src/app/EditSessionSummaryModal.tsx:87
 msgid "This text is longer than three lines — it will be shortened in the session list."
 msgstr "Ce texte dépasse trois lignes — il sera raccourci dans la liste des sessions."
 
@@ -3690,7 +3847,8 @@ msgstr "Activez Remote dans axn-term sur votre ordinateur, puis choisissez-le ic
 msgid "Type"
 msgstr "Type"
 
-#: libs/shell-ui/src/app/TagModal.tsx:94
+#: libs/shell-ui/src/app/TagModal.tsx:76
+#: libs/shell-ui/src/app/TagModal.tsx:85
 msgid "Type a tag…"
 msgstr "Saisir un tag…"
 
@@ -3739,6 +3897,10 @@ msgstr "Le texte non enregistré est toujours conservé quand vous changez de vu
 #: libs/shell-ui/src/app/session-plugins/tracker/ListView.tsx:50
 msgid "Untitled"
 msgstr "Sans titre"
+
+#: libs/shell-ui/src/app/FilePickerModal.tsx:143
+msgid "Up"
+msgstr "Dossier parent"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:66
 msgid "Update"
