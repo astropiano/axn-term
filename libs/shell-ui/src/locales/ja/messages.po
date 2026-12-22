@@ -87,7 +87,7 @@ msgstr "{attentionCount} 件待機中"
 msgid "{cli} is installed"
 msgstr "{cli} はインストール済みです"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:349
+#: libs/shell-ui/src/app/SettingsModal.tsx:351
 msgid "{count, plural, one {# result} other {# results}}"
 msgstr "{count, plural, other {# 件の結果}}"
 
@@ -350,8 +350,8 @@ msgstr "エージェント"
 msgid "All"
 msgstr "すべて"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:260
-#: libs/shell-ui/src/app/SettingsModal.tsx:261
+#: libs/shell-ui/src/app/SettingsModal.tsx:262
+#: libs/shell-ui/src/app/SettingsModal.tsx:263
 msgid "All plugins"
 msgstr "すべてのプラグイン"
 
@@ -359,8 +359,8 @@ msgstr "すべてのプラグイン"
 msgid "All sessions"
 msgstr "すべてのセッション"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:260
-#: libs/shell-ui/src/app/SettingsModal.tsx:261
+#: libs/shell-ui/src/app/SettingsModal.tsx:262
+#: libs/shell-ui/src/app/SettingsModal.tsx:263
 msgid "All settings"
 msgstr "すべての設定"
 
@@ -1328,7 +1328,7 @@ msgstr "より速く: 選択中のセッションで F2、または名前をダ�
 msgid "File preview"
 msgstr "ファイルプレビュー"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:300
+#: libs/shell-ui/src/app/SettingsModal.tsx:302
 msgid "File previews"
 msgstr "ファイルプレビュー"
 
@@ -1420,7 +1420,7 @@ msgstr "パスを修正するか、ホームフォルダでセッションを開
 #~ msgid "Font for the session/workspace panel. Size scales it relative to the 12px default."
 #~ msgstr "セッション/ワークスペースパネルのフォント。サイズはデフォルト 12px 基準でスケールします。"
 
-#: libs/shell-ui/src/app/FontPicker.tsx:272
+#: libs/shell-ui/src/app/FontPicker.tsx:273
 msgid "Font not installed — keeping the previous font."
 msgstr "フォントがインストールされていません — 前のフォントを維持します。"
 
@@ -2114,7 +2114,7 @@ msgstr "一致なし"
 msgid "No matches."
 msgstr "一致する項目がありません。"
 
-#: libs/shell-ui/src/app/FontPicker.tsx:249
+#: libs/shell-ui/src/app/FontPicker.tsx:250
 msgid "No matching font"
 msgstr "一致するフォントがありません"
 
@@ -2260,7 +2260,7 @@ msgstr "進行中のものも、作業中のセッションもありません。
 msgid "Nothing is published yet — this fills in when the host comes online."
 msgstr "まだ何も公開されていません — ホストがオンラインになるとここに表示されます。"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:363
+#: libs/shell-ui/src/app/SettingsModal.tsx:365
 msgid "Nothing matches “{query}”. Try another word, or browse the pages."
 msgstr "「{query}」に一致する項目はありません。別の言葉で検索するか、各ページをご覧ください。"
 
@@ -2557,7 +2557,7 @@ msgid "Plugin '{0}' does not render this tab"
 msgstr "プラグイン '{0}' はこのタブを描画できません"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:50
-#: libs/shell-ui/src/app/SettingsModal.tsx:360
+#: libs/shell-ui/src/app/SettingsModal.tsx:362
 msgid "Plugins"
 msgstr "プラグイン"
 
@@ -2569,7 +2569,7 @@ msgstr "電話のカメラをこのコードに向けてください — どこ�
 msgid "Press / to focus. Qualifiers: assignee:@me, label:, repo:, type:, status:, is:open|closed|pr|issue — prefix - to exclude."
 msgstr "/ でフォーカス。修飾子: assignee:@me, label:, repo:, type:, status:, is:open|closed|pr|issue — 先頭の - で除外。"
 
-#: libs/shell-ui/src/app/FontPicker.tsx:265
+#: libs/shell-ui/src/app/FontPicker.tsx:266
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:451
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:452
 #: libs/shell-ui/src/PathActionMenu.tsx:298
@@ -2871,7 +2871,7 @@ msgstr "プロセス名に戻す"
 msgid "Restart the whole stack"
 msgstr "スタック全体を再起動"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:273
+#: libs/shell-ui/src/app/SettingsModal.tsx:275
 msgid "Results for “{q}”"
 msgstr "「{q}」の検索結果"
 
@@ -3028,8 +3028,8 @@ msgstr "タブを右にスクロール"
 msgid "Search {0}"
 msgstr "{0} を検索"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:220
-#: libs/shell-ui/src/app/SettingsModal.tsx:220
+#: libs/shell-ui/src/app/SettingsModal.tsx:222
+#: libs/shell-ui/src/app/SettingsModal.tsx:222
 msgid "Search settings"
 msgstr "設定を検索"
 
@@ -3116,7 +3116,7 @@ msgstr "セッションパネル"
 msgid "Session plugin"
 msgstr "セッションプラグイン"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:295
+#: libs/shell-ui/src/app/SettingsModal.tsx:297
 msgid "Session plugins"
 msgstr "セッションプラグイン"
 
@@ -3185,12 +3185,12 @@ msgstr "設定 → プラグインの jira セクションで、Jira の URL、�
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1153
 #: libs/shell-ui/src/app/SettingsModal.tsx:81
-#: libs/shell-ui/src/app/SettingsModal.tsx:209
+#: libs/shell-ui/src/app/SettingsModal.tsx:211
 #: libs/shell-ui/src/app/ShellApp.tsx:3574
 msgid "Settings"
 msgstr "設定"
 
-#: libs/shell-ui/src/app/SettingsModal.tsx:223
+#: libs/shell-ui/src/app/SettingsModal.tsx:225
 msgid "Settings pages"
 msgstr "設定ページ"
 

@@ -207,7 +207,8 @@ export function FontPicker({
               }
             }}
             placeholder={placeholder}
-            className={`${fieldClass} w-full pr-7 pointer-coarse:h-10 ${
+            // The placeholder names the font in use, so it must be readable.
+            className={`${fieldClass} w-full pr-7 placeholder:text-[var(--text-secondary)]! pointer-coarse:h-10 ${
               missing ? 'shadow-[inset_0_0_0_1px_var(--orange)]' : ''
             }`}
           />
@@ -255,7 +256,7 @@ export function FontPicker({
 
         <div
           aria-hidden
-          className={`min-w-0 flex-1 rounded-[var(--radius-md)] bg-[var(--fill-1)] px-2 py-1 text-[13px] leading-5 text-[var(--text-secondary)] ${
+          className={`min-w-0 flex-1 rounded-[var(--radius-md)] bg-[var(--fill-1)] px-2 py-1 text-[13px] leading-5 text-[var(--text-primary)] ${
             kind === 'ui' ? 'truncate' : 'whitespace-pre-wrap break-words'
           }`}
           style={{
