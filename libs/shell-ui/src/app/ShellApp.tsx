@@ -3,7 +3,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ErrorBoundary } from './ErrorBoundary';
 import { dump } from 'js-yaml';
-import { PanelLeft, X, Settings, FileText, Folder, Eye, TerminalSquare } from 'lucide-react';
+import { PanelLeft, X, Settings, FileText, Folder, Eye, Plus, Search, TerminalSquare } from 'lucide-react';
 import { ShellTerminal, splitAnsiTail, stripAnsi } from '../ShellTerminal';
 import {
   SessionBackendProvider,
@@ -131,6 +131,9 @@ import {
 import { applySharedState, openSessionSink, RAIL_ORDER_SHARED_KEY } from './sharedStateApply';
 import { ptyIdOf } from '../types';
 import { CloseConfirmModal } from './CloseConfirmModal';
+import { useAppCommands } from './useAppCommands';
+import type { SettingsPage } from './settings/pages';
+import { KeyCap } from './SearchPickerModal';
 import { PluginConfirmModal } from './PluginConfirmModal';
 import { TabContextMenu } from './TabContextMenu';
 import { tabFsPath } from './tabPaths';
@@ -160,7 +163,13 @@ import { RailItem, RailShortcutContext } from './RailItem';
 import { nextKeptViews } from './keptViews';
 import { publishActiveView, registerViewHost, setFrameOriginAllower, useRuntimeViews } from './viewHost';
 import type { RailEntry } from './session-plugins/plugin';
-import { dialogPanelClass, ghostButtonClass } from './chromeStyles';
+import {
+  dialogPanelClass,
+  ghostButtonClass,
+  primaryButtonClass,
+  quietButtonClass,
+  secondaryButtonClass,
+} from './chromeStyles';
 import { Dialog, DialogDescription, DialogTitle } from './Dialog';
 import { MobileKeyBar } from './MobileKeyBar';
 import { LONG_PRESS_MS } from '../useContextMenuTrigger';
@@ -660,6 +669,8 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   );
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // The page Settings opens on, when a command asked for one.
+  const [settingsPage, setSettingsPage] = useState<SettingsPage | undefined>(undefined);
   const [sidebarOpen, setSidebarOpen] = useState(
     () => typeof window === 'undefined' || !window.matchMedia(SMALL_SCREEN_QUERY).matches
   );
@@ -2544,17 +2555,6 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     platform.window?.close?.();
   }, [loaded, sessions.length, platform, awaitingAdoption, otherWindowWorkspaces, removeAndClose, windowId]);
 
-  useEffect(() => {
-    const handler = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'n') {
-        event.preventDefault();
-        platform.window?.createWindow?.();
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, []);
-
   // ---- App-wide right-click menu + window reload. The native webview menu
   // never shows: any right-click no view handled itself (they all
   // preventDefault) opens AppContextMenu — copy/paste for terminals and text
@@ -3172,6 +3172,68 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     return () => setFrameOriginAllower(null);
   }, [platform]);
 
+  // The command registry: the palette, and the shortcuts for new/close
+  // session and tab, search sessions and new window (⌘N / Ctrl+N). Every
+  // entry calls the callbacks the menus and buttons of this component use.
+  const appCommands = useAppCommands({
+    backend,
+    copyText: services.copyText,
+    windowKeys: platform.windowShortcuts === true,
+    sessions,
+    workspaces,
+    session: viewPlugin ? undefined : (selectedSession ?? undefined),
+    selectedWorkspaceId,
+    activeView: effectiveViewKey,
+    railViews: visibleRailViews.flatMap((key) => {
+      const found = resolveView(key);
+      return found ? [{ key, title: found.entry?.title ?? found.plugin.title }] : [];
+    }),
+    plugins: enabledPlugins,
+    pluginSettings,
+    buildPluginApi,
+    updateWorkspace,
+    confirm: confirmForPlugin,
+    runSessionCommand: handleSessionCommand,
+    openSession,
+    selectSession: handleSelectSession,
+    closeSession: closeSessionGracefully,
+    duplicateSession,
+    renameSession,
+    updateSession,
+    requestMoveSession: setMoveDialogSessionId,
+    tearOffSession: canTearOff ? tearOffSession : undefined,
+    turnIntoWorkspace,
+    openBrowser,
+    openIde,
+    openSubShell,
+    closeTab,
+    selectAdjacentSession: (direction) => {
+      setActivePluginView(null);
+      (direction > 0 ? selectNextSession : selectPrevSession)();
+    },
+    selectAdjacentWorkspace: (direction) => {
+      setActivePluginView(null);
+      (direction > 0 ? selectNextWorkspace : selectPrevWorkspace)();
+    },
+    selectAdjacentTab,
+    addWorkspace: () => addWorkspace(),
+    renameWorkspace,
+    saveWorkspaceSet: handleSaveWorkspaces,
+    loadWorkspaceSet: handleLoadWorkspaces,
+    openView: setActivePluginView,
+    openSettings: (page) => {
+      setSettingsPage(page);
+      setSettingsOpen(true);
+    },
+    togglePanel: () => setSidebarOpen((open) => !open),
+    reloadWindow,
+    newWindow: platform.window?.createWindow ? () => platform.window?.createWindow?.() : undefined,
+    focusSessionView: () => {
+      const session = selectedSessionRef.current;
+      return !session || activePluginViewRef.current !== null || focusActiveSessionView(session);
+    },
+  });
+
   // The PTY the touch key bar targets: the session's live main PTY on the
   // shell tab, the tab's own PTY on sub-shell tabs — nothing on non-terminal
   // tabs (editors/browsers have their own input) or plugin views.
@@ -3576,6 +3638,18 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         />
         {/* Settings is not a tool — a hairline sets it apart from them. */}
         <div className="mb-0.5 h-px w-5 shrink-0 bg-[var(--hairline)]" />
+        {/* The one way to the palette without a keyboard: touch screens, and
+            a browser that keeps the shortcut for itself. */}
+        <RailShortcutContext.Provider
+          value={(() => {
+            const label = appCommands.shortcut('palette.open');
+            return label ? { label, aria: appCommands.ariaShortcut('palette.open') } : undefined;
+          })()}
+        >
+          <RailItem title={t`Command palette`} onClick={() => appCommands.openPalette()}>
+            <Search />
+          </RailItem>
+        </RailShortcutContext.Provider>
         <RailItem
           title={t`Settings`}
           onClick={() => setSettingsOpen((v) => !v)}
@@ -3879,9 +3953,48 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
           <div className="flex h-full w-full flex-col items-center justify-center gap-3">
             <EmptyState
               icon={<TerminalSquare />}
-              title={sessions.length === 0 ? t`No sessions` : t`No session selected`}
-              description={t`Open a new session with + in the session list, or pick one.`}
-            />
+              title={sessions.length === 0 ? t`No sessions yet` : t`No session selected`}
+              description={
+                sessions.length === 0
+                  ? t`A session is a terminal of its own, with tabs for sub-shells, files and tools. Start one here, or with + in the session list.`
+                  : t`Pick a session in the list, find one by name, or start a new one.`
+              }
+              footer={(() => {
+                const keys = appCommands.shortcut('palette.open');
+                return keys ? (
+                  <Trans>
+                    Every action is in the command palette: press <KeyCap>{keys}</KeyCap>.
+                  </Trans>
+                ) : undefined;
+              })()}
+            >
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  data-empty-action="new-session"
+                  aria-keyshortcuts={appCommands.ariaShortcut('session.new')}
+                  onClick={() => openSession()}
+                  className={primaryButtonClass}
+                >
+                  <Plus aria-hidden className="h-3.5 w-3.5" />
+                  <Trans>New session</Trans>
+                </button>
+                {appCommands.shortcut('session.new') && <KeyCap>{appCommands.shortcut('session.new')}</KeyCap>}
+                {sessions.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => appCommands.openPalette('@')}
+                    className={secondaryButtonClass}
+                  >
+                    <Search aria-hidden className="h-3.5 w-3.5" />
+                    <Trans>Search sessions</Trans>
+                  </button>
+                )}
+                <button type="button" onClick={() => appCommands.openPalette()} className={quietButtonClass}>
+                  <Trans>All commands</Trans>
+                </button>
+              </div>
+            </EmptyState>
             {remoteStatus && (
               <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
                 <span aria-hidden className="relative flex h-2 w-2">
@@ -4197,11 +4310,16 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       )}
       <SettingsModal
         open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
+        onClose={() => {
+          setSettingsOpen(false);
+          setSettingsPage(undefined);
+        }}
+        page={settingsPage}
         sessions={sessions}
         workspaces={workspaces}
       />
       <PickerHost />
+      {appCommands.ui}
       <TagHost />
       {appMenu && (
         <AppContextMenu

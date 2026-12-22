@@ -157,3 +157,50 @@ it('keeps both plugin-hosted tabs when two are opened before a re-render', async
   const tabs = container.querySelectorAll('[data-plugin-id="tab-test"][data-tab-id]');
   expect(tabs).toHaveLength(2);
 });
+
+it('says what to do when there is no session: the new-session action and the way to the palette', async () => {
+  // An attach-only store never makes up a first session.
+  const platform: ShellPlatform = {
+    ...storyPlatform,
+    windowShortcuts: true,
+    stateStore: { ...storyPlatform.stateStore, attachOnly: true, load: () => Promise.resolve(null) },
+  };
+  await mountApp(platform);
+  await act(async () => new Promise((r) => setTimeout(r, 0)));
+
+  expect(container.textContent).toContain('No sessions yet');
+  const newSession = container.querySelector<HTMLButtonElement>('[data-empty-action="new-session"]')!;
+  expect(newSession.textContent).toBe('New session');
+  // Its shortcut, and the palette's, as this platform writes them.
+  const keys = [...container.querySelectorAll('kbd')].map((k) => k.textContent);
+  expect(keys).toHaveLength(2);
+  expect(newSession.getAttribute('aria-keyshortcuts')).toMatch(/Shift\+(Meta\+)?N$/);
+  expect(container.textContent).toContain('Every action is in the command palette');
+
+  // The palette opens from here, from the rail, and with its key.
+  const palette = () => document.querySelector('[data-testid="command-palette"]');
+  const allCommands = [...container.querySelectorAll('button')].find((b) => b.textContent === 'All commands')!;
+  await act(async () => allCommands.click());
+  expect(palette()).not.toBeNull();
+  await act(async () => {
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  });
+  expect(palette()).toBeNull();
+  const rail = container.querySelector<HTMLButtonElement>('button[aria-label^="Command palette"]');
+  expect(rail).not.toBeNull();
+  await act(async () => rail!.click());
+  expect(palette()).not.toBeNull();
+});
+
+it('shows no shortcut for an action the browser keeps the key of', async () => {
+  const platform: ShellPlatform = {
+    ...storyPlatform,
+    stateStore: { ...storyPlatform.stateStore, attachOnly: true, load: () => Promise.resolve(null) },
+  };
+  await mountApp(platform);
+  await act(async () => new Promise((r) => setTimeout(r, 0)));
+  const newSession = container.querySelector<HTMLButtonElement>('[data-empty-action="new-session"]')!;
+  expect(newSession.hasAttribute('aria-keyshortcuts')).toBe(false);
+  // Only the palette's key is left.
+  expect(container.querySelectorAll('kbd')).toHaveLength(1);
+});

@@ -5,6 +5,7 @@ import { SettingsProvider } from '../SettingsProvider';
 import { SessionBackendProvider, ShellPlatformProvider } from '../services';
 import { storyBackend, storyPlatform } from './storyMocks';
 import type { ShellPlatform } from '../platform';
+import type { SettingsPage } from './settings/pages';
 
 const CONFIG = `darkTheme: axn-dark
 lightTheme: axn-light
@@ -36,6 +37,8 @@ const desktop = {
     Promise.resolve(['Inter', 'Noto Sans', 'Fira Code', 'JetBrainsMono Nerd Font', 'Monaspace Neon', 'DejaVu Sans Mono']),
   openLogDir: () => {},
   host: {},
+  // The app owns the window's keys: new/close session and tab are bound.
+  windowShortcuts: true,
 } as unknown as ShellPlatform;
 
 function Settings({
@@ -43,8 +46,11 @@ function Settings({
   web,
   config = CONFIG,
   language,
+  page,
 }: {
   embedded?: boolean;
+  /** The page to open on. */
+  page?: SettingsPage;
   /** Browser app: no fonts list, log folder or hosting, settings in localStorage. */
   web?: boolean;
   config?: string;
@@ -55,7 +61,7 @@ function Settings({
   const configStore = { load: () => Promise.resolve(yaml), save: () => Promise.resolve() };
   const pluginStore = { read: () => Promise.resolve(PLUGINS), write: () => Promise.resolve() };
   const platform = web ? storyPlatform : { ...desktop, configStore };
-  const view = <SettingsModal open embedded={embedded} onClose={() => {}} />;
+  const view = <SettingsModal open embedded={embedded} page={page} onClose={() => {}} />;
   return (
     <SessionBackendProvider backend={storyBackend}>
       <ShellPlatformProvider platform={platform}>
@@ -86,3 +92,13 @@ export const Web: Story = { args: { web: true } };
 export const German: Story = { args: { language: 'de' } };
 
 export const Japanese: Story = { args: { language: 'ja' } };
+
+/**
+ * Every shortcut, from the table in `app/shortcuts.ts`, written the way of
+ * the platform the story runs on. Read-only. Found by the search too: try
+ * "palette" or a key ("shift").
+ */
+export const KeyboardShortcuts: Story = { args: { page: 'shortcuts' } };
+
+/** In a browser the tab and window chords are the browser's: those rows are gone. */
+export const KeyboardShortcutsWeb: Story = { args: { page: 'shortcuts', web: true } };

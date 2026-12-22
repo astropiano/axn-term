@@ -23,8 +23,15 @@ is absent — never stub a no-op).
   `dialogButtonClass`, `dialogPrimaryButtonClass`, `dialogDangerButtonClass`,
   `dialogQuietButtonClass`, `dialogFieldClass`.
 - `SearchPickerModal` — the shared searchable list picker (grouped,
-  disabled/badged rows, optional create row); also behind `pickFromList()`
-  from `app/pickerHost.tsx`, which in-process plugins await from a menu row.
+  disabled/badged rows, a shortcut per row, optional create row); also
+  behind `pickFromList()` from `app/pickerHost.tsx`, which in-process
+  plugins await from a menu row, and behind the command palette. The field
+  is a `combobox` that keeps the focus; the rows are a `listbox` of
+  `option`s reached with `aria-activedescendant` (↑ ↓ PageUp PageDown Home
+  End, Enter picks). `filter` replaces the built-in substring filter and
+  returns the rows in the order to show; `instant` (also on `Dialog`) drops
+  the entrance motion for a surface that must be there on the key press.
+  `KeyCap` is the key label used in rows, the shortcuts page and hints.
 - `ContextMenu` — fixed-position popup portalled into `document.body` (the
   panel's CSS `zoom` and ancestor overflow can't offset or clip it), placed
   by `placeMenu`: opens at the click, flips up/left near window edges,
@@ -211,6 +218,13 @@ lazily (`lazyViews.tsx`).
   the row.
 - Sections, cards and switches come from `app/pageParts.tsx`, shared with
   the Remote view.
+- The pages are listed in `app/settings/pages.ts` (`SETTINGS_PAGES`); the
+  palette offers one command per page from the same list, and
+  `<SettingsModal page>` opens on one.
+- "Keyboard shortcuts" (`app/settings/shortcutSettings.tsx`) is read-only
+  and generated from `APP_SHORTCUTS`: one row per shortcut bound on this
+  platform, its keys as key caps, found by search by title and by key
+  ("ctrl+shift+p"). Nothing is listed there by hand.
 
 ## Motion
 
@@ -278,10 +292,98 @@ in `ShellTerminal.tsx`/`SubShellView.tsx`):
   Enter/Space switch, Delete presses the tab's `data-tab-close` button,
   Shift+F10 / the Menu key open the tab's right-click menu. Status dots
   carry their meaning as `role="img"` labels.
+- The command shortcuts below, dispatched by `useAppCommands`.
 - The Remote plugin's rail box (globe + `Local`/host entries) is a
   remote-context switcher: an entry selects which remote you're working
   on — it never spawns a session. Contract and architecture:
   [remote.md](remote.md).
+
+### The shortcut table
+
+`APP_SHORTCUTS` in `app/shortcuts.ts` is the one list of the app's
+shortcuts: id, translated title, group, and `chords(env)` — the key
+combinations for `env = { mac, windowKeys }`. The Settings page, the key
+shown beside a palette row, the rail tooltip, `aria-keyshortcuts` and the
+handler all read it (`shortcutLabels`, `shortcutAria`, `shortcutMatches`),
+so a binding is changed in one place. `windowKeys` is
+`platform.windowShortcuts`: true only where the app owns its window (the
+desktop app). In a browser tab the tab and window chords belong to the
+browser, never reach the page, and are left unbound — not listed, not
+shown, not handled.
+
+A chord has a `scope`: `everywhere`, `outsideEditor` (not while a Monaco
+editor has the focus, which uses the chord itself), `outsideTerminal` (not
+in a terminal), `outsideText` (not in a terminal or a text field). Matching
+is by the produced key for printable ASCII and by the physical key
+otherwise, so a non-Latin layout still works.
+
+| Action | macOS app | Linux/Windows app | Browser |
+| --- | --- | --- | --- |
+| Command palette | `⌘K`, `⇧⌘P` | `Ctrl+Shift+P`; `Ctrl+K` outside terminals and text fields | as the OS column |
+| Search sessions | `⇧⌘O` | `Ctrl+Shift+O` | as the OS column |
+| New session | `⇧⌘N` | `Ctrl+Shift+N` | — |
+| Close session | `⇧⌘W` | `Ctrl+Shift+Q` | — |
+| New sub-shell tab | `⌘T` | `Ctrl+Shift+T` | — |
+| Close tab | `⌥⌘W` | `Ctrl+Shift+W` | — |
+| New window | `⌘N` | `Ctrl+N` outside terminals | — |
+
+Why these:
+
+- On Linux and Windows a terminal owns every `Ctrl+letter` (`Ctrl+K` kills
+  to the end of the line, `Ctrl+T`/`Ctrl+W`/`Ctrl+N`/`Ctrl+P` are readline
+  and editor keys), and a terminal cannot tell `Ctrl+Shift+letter` from
+  `Ctrl+letter`, so the app takes `Ctrl+Shift+letter` — the convention of
+  every Linux terminal — and the plain `Ctrl+K` only where no terminal or
+  text field has the focus. On macOS `⌘` never reaches the shell.
+- `⌘W` is Close Window and `⌘Q`/`⌘H`/`⌘M` are the app menu's on macOS (the
+  default Tauri menu): the page never sees them. Close tab is `⌥⌘W`, close
+  session `⇧⌘W`.
+- `⌘N`/`Ctrl+N` was already New window, so New session is the shifted one.
+- `Ctrl+Shift+C`/`V` (copy/paste), `Ctrl+Shift+R` (reload), `Ctrl+Shift+S`
+  (panel) and `Ctrl+Shift+I` (dev tools) were taken; `Ctrl+Alt+letter` is
+  AltGr on Windows keyboards and is not used for letters.
+- A browser keeps `Ctrl/⌘+T`, `N`, `W` and their shifted forms: those
+  actions have no key there. Firefox also keeps `Ctrl/⌘+Shift+P` (private
+  window); `Ctrl/⌘+K` outside a terminal and the rail's button still open
+  the palette.
+
+Tests (`shortcuts.table.test.ts`) hold the table to it: no two actions on
+one chord in any environment, none on a chord the shell, the OS or the
+webview owns, and none of the window chords bound when `windowKeys` is off.
+
+### Commands and the palette
+
+`APP_COMMANDS` in `app/commands.ts` is the registry: `{ id, title, group,
+shortcut?, builtin?, keywords?, when?, enabled?, input?, run(app, text?) }`.
+A command acts through `CommandContext` — the handful of app actions
+`useAppCommands` hands it — never through ShellApp's state. `shortcut`
+names a row of the shortcut table (the title is then the table's);
+`builtin` names the hidden `axn-*` command the palette row runs through the
+same dispatcher as a typed one (its echo reply is dropped: nothing is
+typed into the terminal). `when` hides a command that makes no sense here,
+`enabled` greys one that cannot run now, `input` asks for a line of text
+first (rename). Built on top: one command per rail view, per Settings page
+and per theme, and what the enabled plugins contribute for the selected
+session — their `sessionMenuItems`, `workspaceMenuItems`, `workspaceActions`
+and their `commands` that take no argument — under the plugin's name.
+
+`useAppCommands` (one call in ShellApp) builds the context, handles the
+command shortcuts on `window` (capture; not while another modal is open,
+not on key repeat), hosts the palette and keeps the recently used commands
+(`localStorage`, `axn-term:palette-recent`). A destructive command goes
+the mouse's way: closing a session with a running process asks first.
+
+The palette (`app/CommandPalette.tsx`, `SearchPickerModal` underneath)
+lists the commands by group, recently used first, fuzzy-filtered
+(`app/commandSearch.ts`: letters in order, word starts and runs score
+higher, a group stays together). `@` switches to the sessions, by
+workspace — "Search sessions" opens it that way. It opens without motion,
+and closing it puts the focus back in the session. It is also on the rail
+(above Settings) — the way in on a phone, where there are no keys.
+
+To add a command: add it to `APP_COMMANDS` (and a row to `APP_SHORTCUTS`
+if it gets a key, then `COMMAND_SHORTCUTS` for `useAppCommands` to handle
+it). The palette, the shortcuts page and the tests pick it up.
 
 ## Session panel
 

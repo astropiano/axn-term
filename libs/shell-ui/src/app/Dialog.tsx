@@ -51,6 +51,11 @@ export interface DialogProps {
   testId?: string;
   /** Keys the content handles itself (arrow keys in a list, …). */
   onKeyDown?: (event: ReactKeyboardEvent<HTMLDivElement>) => void;
+  /**
+   * Appears and goes without motion: for a dialog that is typed into from
+   * the first frame (the command palette).
+   */
+  instant?: boolean;
 }
 
 interface DialogParts {
@@ -145,8 +150,8 @@ function isolate(el: HTMLElement): () => void {
  * - Enter activates the focused control. `onDefaultAction` runs only from a
  *   place that has no use for Enter — never from another button.
  *
- * It plays in and out through the motion layer's `dialog` surface. Render it
- * only while it is open.
+ * It plays in and out through the motion layer's `dialog` surface (not with
+ * `instant`). Render it only while it is open.
  */
 export function Dialog({
   children,
@@ -161,6 +166,7 @@ export function Dialog({
   backdropClassName = dialogBackdropClass,
   testId,
   onKeyDown,
+  instant = false,
 }: DialogProps) {
   const box = useRef<HTMLDivElement>(null);
   // Read while rendering: a child's `autoFocus` moves the focus before any
@@ -250,7 +256,7 @@ export function Dialog({
 
   return (
     <div
-      ref={surfaceRef('dialog')}
+      ref={instant ? undefined : surfaceRef('dialog')}
       className={backdropClassName}
       data-testid={testId}
       onMouseDown={(e) => {

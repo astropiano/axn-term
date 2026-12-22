@@ -10,6 +10,9 @@ import { SessionBackendProvider, ShellPlatformProvider } from '../services';
 import { StoryShellProviders, storyBackend, storyPlatform } from './storyMocks';
 import type { ShellPlatform } from '../platform';
 import { load as loadYaml } from 'js-yaml';
+import { isMac } from '../platform';
+import type { SettingsPage } from './settings/pages';
+import { APP_SHORTCUTS, SHORTCUT_GROUPS, shortcutLabels } from './shortcuts';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -101,7 +104,8 @@ async function renderWithFiles({
   config = '',
   plugins = '',
   platform = {},
-}: { config?: string; plugins?: string; platform?: Partial<ShellPlatform> } = {}) {
+  page,
+}: { config?: string; plugins?: string; platform?: Partial<ShellPlatform>; page?: SettingsPage } = {}) {
   const saved = { config, plugins };
   const configStore = {
     load: () => Promise.resolve(config || 'theme: dark\n'),
@@ -126,7 +130,7 @@ async function renderWithFiles({
         <ShellPlatformProvider platform={{ ...storyPlatform, ...platform }}>
           <SettingsProvider configStore={configStore}>
             <PluginSettingsProvider store={pluginStore}>
-              <SettingsModal open onClose={() => {}} />
+              <SettingsModal open onClose={() => {}} page={page} />
             </PluginSettingsProvider>
           </SettingsProvider>
         </ShellPlatformProvider>
@@ -418,13 +422,64 @@ it('takes the focus into the dialog and gives it back', async () => {
 
 it('every control has a name', async () => {
   const el = await render();
-  for (const page of ['general', 'appearance', 'terminal', 'remote', 'plugins', 'files']) {
+  for (const page of ['general', 'appearance', 'terminal', 'shortcuts', 'remote', 'plugins', 'files']) {
     await openPage(page);
     for (const control of el.querySelectorAll<HTMLInputElement>('button, input, select, textarea')) {
       const name = control.getAttribute('aria-label') || control.textContent || control.labels?.[0]?.textContent;
       expect(name?.trim(), `${page}: ${control.outerHTML.slice(0, 120)}`).toBeTruthy();
     }
   }
+});
+
+describe('keyboard shortcuts', () => {
+  const keysOf = (id: string) =>
+    [...$(`[data-setting="shortcut-${id}"]`).querySelectorAll('kbd')].map((k) => k.textContent);
+
+  it.each([
+    ['in a browser', false],
+    ['on the desktop', true],
+  ])('lists every shortcut of the table that is bound %s, by group, with its keys', async (_name, windowKeys) => {
+    await renderWithFiles({ platform: { windowShortcuts: windowKeys } });
+    await openPage('shortcuts');
+    const env = { mac: isMac, windowKeys };
+    const bound = APP_SHORTCUTS.filter((s) => s.chords(env).length > 0);
+    // In table order within the groups' order: nothing added, nothing left out.
+    const expected = SHORTCUT_GROUPS.flatMap((g) => bound.filter((s) => s.group === g.id).map((s) => `shortcut-${s.id}`));
+    expect(rows()).toEqual(expected);
+    for (const shortcut of bound) expect(keysOf(shortcut.id), shortcut.id).toEqual(shortcutLabels(shortcut.id, env));
+    // The shortcuts a browser keeps for itself are listed only where they work.
+    expect(rows().includes('shortcut-session.new')).toBe(windowKeys);
+    expect(rows().includes('shortcut-tab.close')).toBe(windowKeys);
+    expect(rows()).toContain('shortcut-palette.open');
+    const headings = [...container.querySelectorAll('[data-settings-page] h3')].map((h) => h.textContent);
+    expect(headings).toEqual(expect.arrayContaining(['General', 'Sessions and workspaces', 'Tabs', 'Views']));
+  });
+
+  it('names each shortcut and only shows it: nothing to change', async () => {
+    await renderWithFiles({ platform: { windowShortcuts: true } });
+    await openPage('shortcuts');
+    expect($('[data-setting="shortcut-palette.open"]').textContent).toContain('Open the command palette');
+    expect($('[data-setting="shortcut-session.new"]').textContent).toContain('New session');
+    expect(container.querySelectorAll('[data-settings-page] :is(input, select, textarea, button)')).toHaveLength(0);
+  });
+
+  it('opens on the page it is asked for', async () => {
+    await renderWithFiles({ page: 'shortcuts' });
+    expect($('[data-page="shortcuts"]').getAttribute('aria-current')).toBe('page');
+    expect(rows()).toContain('shortcut-palette.open');
+  });
+
+  it('is covered by the settings search: by what a shortcut does, and by its keys', async () => {
+    await renderWithFiles({ platform: { windowShortcuts: true } });
+    await type(SEARCH, 'command palette');
+    expect(rows()).toEqual(['shortcut-palette.open']);
+    const keys = shortcutLabels('tab.new', { mac: isMac, windowKeys: true })[0];
+    await type(SEARCH, keys);
+    expect(rows()).toEqual(['shortcut-tab.new']);
+    await type(SEARCH, 'keyboard shortcuts');
+    expect(rows().length).toBeGreaterThan(10);
+    expect(rows().every((id) => id?.startsWith('shortcut-'))).toBe(true);
+  });
 });
 
 describe('motion', () => {

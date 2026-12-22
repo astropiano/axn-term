@@ -148,6 +148,8 @@ export const desktopPlatform: ShellPlatform = {
     },
   },
   autoCloseWhenEmpty: true,
+  // No browser around the page: ⌘T, Ctrl+Shift+W and the like are the app's.
+  windowShortcuts: true,
   listFonts: () => invoke<string[]>('list_fonts'),
   window: {
     id: appWindow.label,
