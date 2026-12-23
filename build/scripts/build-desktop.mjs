@@ -9,6 +9,8 @@
 // `hmr` builds the axn-term-hmr dev variant against tauri.term-hmr.conf.json.
 // The docker desktop builder runs this same wrapper (build-desktop.sh).
 import { spawnSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { publishHostSidecar } from "./publish-host-sidecar.mjs";
 
 const platform = process.platform;
@@ -31,7 +33,16 @@ if (hmr) {
 }
 if (!publishHostSidecar()) {
   // No sidecar published → clear externalBin so the bundle still ships.
-  build.push("-c", JSON.stringify({ bundle: { externalBin: [] } }));
+  // `-c` accepts a JSON string or a path to a JSON file; an inline JSON
+  // string goes through cmd when `pnpm` is spawned with `shell: true` on
+  // Windows and loses its quotes, so write a file inside the app package
+  // and pass a space-free relative path instead.
+  const overrideFile = "tauri.no-sidecar.conf.json";
+  writeFileSync(
+    join("apps", "desktop", overrideFile),
+    JSON.stringify({ bundle: { externalBin: [] } }),
+  );
+  build.push("-c", overrideFile);
 }
 
 run("pnpm", build);
