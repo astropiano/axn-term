@@ -1,6 +1,6 @@
 import { spawn, execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, readFileSync, realpathSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
@@ -185,6 +185,12 @@ async function waitForOutput(env, sessionId, predicate, timeoutMs = 20000) {
   throw new Error("timeout waiting for output");
 }
 
+/** The child was spawned detached: on POSIX kill its group, on win32 itself. */
+function killApp(child) {
+  try { process.kill(process.platform === "win32" ? child.pid : -child.pid); }
+  catch { /* already gone */ }
+}
+
 async function waitForProcessExit(child, timeoutMs = 120000) {
   if (child.exitCode !== null || child.signalCode !== null) {
     if (child.exitCode !== 0) throw new Error(`axn-term exited unexpectedly: ${child.signalCode ?? child.exitCode}`);
@@ -232,6 +238,10 @@ async function startApp(env) {
   let binary = env.AXN_TERM_BINARY && isAbsolute(env.AXN_TERM_BINARY)
     ? resolve(env.AXN_TERM_BINARY)
     : resolve(__dirname, "../..", env.AXN_TERM_BINARY ?? "target/release/axn-term");
+  // Flow XML spells the binary without an extension; ConPTY builds carry .exe.
+  if (process.platform === "win32" && !binary.endsWith(".exe") && !existsSync(binary)) {
+    binary += ".exe";
+  }
   // A bare binary cannot host WKWebView on macOS — the web content process
   // dies at window creation and the frontend never runs. Prefer the bundled
   // .app binary from the same target dir when one exists.
@@ -257,13 +267,16 @@ async function startApp(env) {
       AXN_TERM_REMOTE_CONTROL_PORT: env.AXN_TERM_REMOTE_CONTROL_PORT,
       AXN_TERM_REMOTE_CONTROL_TOKEN: env.AXN_TERM_REMOTE_CONTROL_TOKEN,
       LOG_LEVEL: "debug",
-      PATH: `${binDir}:${process.env.PATH}`,
+      PATH: `${binDir}${delimiter}${process.env.PATH}`,
       // Agent hook installs write here instead of the user's ~/.claude etc.
       ...(env.AXN_TERM_AGENT_CONFIG_ROOT ? { AXN_TERM_AGENT_CONFIG_ROOT: env.AXN_TERM_AGENT_CONFIG_ROOT } : {}),
-      ...(env.AXN_TERM_SHELL_PATH
-        ? { SHELL: env.AXN_TERM_SHELL_PATH }
-        : existsSync(shellShim) ? { SHELL: shellShim } : {}),
-      ...(env.AXN_TERM_INPUTRC ? { INPUTRC: env.AXN_TERM_INPUTRC } : {}),
+      // SHELL/INPUTRC are POSIX-shell knobs — meaningless to a ConPTY spawn.
+      ...(process.platform !== "win32" ? {
+        ...(env.AXN_TERM_SHELL_PATH
+          ? { SHELL: env.AXN_TERM_SHELL_PATH }
+          : existsSync(shellShim) ? { SHELL: shellShim } : {}),
+        ...(env.AXN_TERM_INPUTRC ? { INPUTRC: env.AXN_TERM_INPUTRC } : {}),
+      } : {}),
       // Host sidecar: AXN_HOST_DLL points host.rs at a locally built
       // AxnTerm.Host.dll instead of a bundled binary.
       ...(env.AXN_HOST_DLL
@@ -305,7 +318,7 @@ async function startApp(env) {
     try {
       assertNoErrorBoundary(env, "app start");
     } catch (error) {
-      try { process.kill(-child.pid); } catch { /* already gone */ }
+      killApp(child);
       throw error;
     }
     if (Date.now() - start > 5000 && (Date.now() - start) % 3000 < 200) {
@@ -547,7 +560,7 @@ async function prepare(env) {
         "(unset it, e.g. `env -u AXN_TERM_STATE_DIR axn-dev flow …`, to use a temp dir)",
     );
   }
-  const stateDir = env.AXN_TERM_STATE_DIR ?? mkdtempSync(join("/tmp", "axn-term-restore-"));
+  const stateDir = env.AXN_TERM_STATE_DIR ?? mkdtempSync(join(tmpdir(), "axn-term-restore-"));
   if (env.AXN_TERM_STATE_DIR) mkdirSync(stateDir, { recursive: true });
   env.AXN_TERM_STATE_DIR = stateDir;
   env.AXN_TERM_TEST_VARIANT = variant;
@@ -567,7 +580,9 @@ async function prepare(env) {
   env.AXN_TERM_BCAST_MARK = bcastMark;
 
   const useRealDevin = env.AXN_TERM_USE_REAL_DEVIN === "true";
-  if (!useRealDevin) {
+  // The fake binaries are #!/bin/sh scripts — ConPTY can't run them; flows
+  // that need them are POSIX-only for now.
+  if (!useRealDevin && process.platform !== "win32") {
     const fakeDevin = join(binDir, "devin");
     // A /bin/sh script: foreground-process detection unwraps interpreter
     // argv (`sh /path/devin` → "devin"), while a python3 script reports
@@ -748,16 +763,18 @@ axn.on('line', async ({ sessionId, line }) => {
     writeFileSync(env.AXN_TERM_INPUTRC, "set enable-bracketed-paste off\n");
   }
 
-  // A $SHELL shim: command sub-shells (`sh -c <command>`) run with the
-  // PATH captured by login_shell_path() — `$SHELL -l -i -c env` — not the
-  // app's own env PATH, so the fake `devin` would otherwise be invisible.
-  // The shim answers that probe with the flow's bin dir prepended and
-  // delegates everything else to the real login shell.
-  const realShell = process.env.SHELL && existsSync(process.env.SHELL)
-    ? process.env.SHELL
-    : "/bin/zsh";
-  const isZsh = realShell.endsWith("zsh");
-  let shimBody = `#!/bin/sh
+  if (process.platform !== "win32") {
+    // A $SHELL shim: command sub-shells (`sh -c <command>`) run with the
+    // PATH captured by login_shell_path() — `$SHELL -l -i -c env` — not the
+    // app's own env PATH, so the fake `devin` would otherwise be invisible.
+    // The shim answers that probe with the flow's bin dir prepended and
+    // delegates everything else to the real login shell. POSIX only — the
+    // ConPTY spawn path has no login-shell probe to shim.
+    const realShell = process.env.SHELL && existsSync(process.env.SHELL)
+      ? process.env.SHELL
+      : "/bin/zsh";
+    const isZsh = realShell.endsWith("zsh");
+    let shimBody = `#!/bin/sh
 if [ "$1" = "-l" ] && [ "$2" = "-i" ] && [ "$3" = "-c" ] && [ "$4" = "env" ]; then
   __env="$(${realShell} -l -i -c env </dev/null 2>/dev/null)"
   printf '%s\n' "$__env" | grep -v '^PATH='
@@ -765,26 +782,27 @@ if [ "$1" = "-l" ] && [ "$2" = "-i" ] && [ "$3" = "-c" ] && [ "$4" = "env" ]; th
   exit 0
 fi
 `;
-  if (isZsh) {
-    // Profiles rebuild PATH (e.g. .zshrc prepends ~/.local/bin), which would
-    // shadow the fake binaries — route startup through a proxy ZDOTDIR that
-    // re-sources the user's real dotfiles and then re-prepends the bin dir.
-    const zdotDir = join(stateDir, "zdot");
-    mkdirSync(zdotDir, { recursive: true });
-    for (const f of [".zshenv", ".zprofile", ".zlogin"]) {
-      writeFileSync(join(zdotDir, f), `[ -f "$HOME/${f}" ] && . "$HOME/${f}"\ntrue\n`);
+    if (isZsh) {
+      // Profiles rebuild PATH (e.g. .zshrc prepends ~/.local/bin), which would
+      // shadow the fake binaries — route startup through a proxy ZDOTDIR that
+      // re-sources the user's real dotfiles and then re-prepends the bin dir.
+      const zdotDir = join(stateDir, "zdot");
+      mkdirSync(zdotDir, { recursive: true });
+      for (const f of [".zshenv", ".zprofile", ".zlogin"]) {
+        writeFileSync(join(zdotDir, f), `[ -f "$HOME/${f}" ] && . "$HOME/${f}"\ntrue\n`);
+      }
+      writeFileSync(
+        join(zdotDir, ".zshrc"),
+        `[ -f "$HOME/.zshrc" ] && . "$HOME/.zshrc"\nexport PATH="${binDir}:$PATH"\n`,
+      );
+      shimBody += `exec env ZDOTDIR="${zdotDir}" ${realShell} "$@"
+`;
+    } else {
+      shimBody += `exec env PATH="${binDir}:$PATH" ${realShell} "$@"
+`;
     }
-    writeFileSync(
-      join(zdotDir, ".zshrc"),
-      `[ -f "$HOME/.zshrc" ] && . "$HOME/.zshrc"\nexport PATH="${binDir}:$PATH"\n`,
-    );
-    shimBody += `exec env ZDOTDIR="${zdotDir}" ${realShell} "$@"
-`;
-  } else {
-    shimBody += `exec env PATH="${binDir}:$PATH" ${realShell} "$@"
-`;
+    writeFileSync(join(binDir, "axn-login-shell"), shimBody, { mode: 0o755 });
   }
-  writeFileSync(join(binDir, "axn-login-shell"), shimBody, { mode: 0o755 });
 
   let plugins = `devin:
   enabled: true
@@ -1929,6 +1947,85 @@ async function gitRestoreDeleted(env) {
 }
 
 /**
+ * Windows regression (ConPTY): a shell emits ESC[6n before its first
+ * prompt and blocks until the terminal answers — the reply must reach the
+ * PTY no matter which xterm parsed the query. Probes the seeded shell,
+ * then runs `axn-session create` — the "second session is a blank screen"
+ * path — and `axn-session create --background`, whose PTY spawns with no
+ * view ever mounted (only the session buffer parses its output — the
+ * deterministic case). `echo` markers are shell-agnostic (powershell,
+ * cmd, git-bash all answer them), and an unanswered shell can never
+ * produce one.
+ */
+async function verifySecondShell(env) {
+  // The PTY may not exist yet on the first write (the session-level spawn
+  // paces itself through the restore queue) — retry until the marker
+  // lands, like broadcastCheck's probe.
+  const probe = async (id, tag) => {
+    const marker = `FLOW_${tag}_${randomBytes(3).toString("hex")}`;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      await writeToSession(env, id, `echo ${marker}\r`).catch(() => {});
+      try {
+        await waitForOutput(env, id, (o) => o.includes(marker), 4000);
+        return marker;
+      } catch { /* PTY not up yet, or the shell is parked — retry */ }
+    }
+    const tail = (await getSessionOutput(env, id)).slice(-300);
+    throw new Error(
+      `session ${id} never ran 'echo ${marker}' — the shell is parked ` +
+        `(unanswered ESC[6n?); output tail: ${JSON.stringify(tail)}`,
+    );
+  };
+
+  const state = readStateFile(env);
+  const s1 = (state.windows ?? []).flatMap((w) => w.sessions ?? [])[0];
+  if (!s1) throw new Error("no seeded session in state.json");
+
+  // The seeded session is selected at start — its view mounted and spawned
+  // the PTY already. An echo marker only appears once a real shell reads
+  // and runs input.
+  const m1 = await probe(s1.id, "ONE");
+
+  const awaitSession = async (notId) => {
+    const st = await waitForState(
+      env,
+      (s) =>
+        (s.windows ?? []).flatMap((w) => w.sessions ?? []).some((x) => x.id !== notId),
+      15000,
+    ).catch(() => {
+      throw new Error(`axn-session create produced no new session; ${logTail(env)}`);
+    });
+    return st.windows.flatMap((w) => w.sessions ?? []).find((x) => x.id !== notId);
+  };
+
+  // The user-facing repro: create a second session while the app is warm.
+  // openSession selects it, its view mounts, its PTY spawns — that spawn's
+  // DSR is the one that used to land before any answer path existed.
+  await sendCommand(env, s1.id, "axn-session create -n flow-two");
+  const s2 = await awaitSession(s1.id);
+  const m2 = await probe(s2.id, "TWO");
+
+  // A session nobody ever selects never mounts a view — its PTY is fed only
+  // to the session-level headless buffer. Parked shells here could never be
+  // rescued by view timing: the buffer must answer the query itself.
+  await sendCommand(env, s2.id, "axn-session create -n flow-bg --background");
+  const known = new Set([s1.id, s2.id]);
+  const stBg = await waitForState(
+    env,
+    (s) =>
+      (s.windows ?? []).flatMap((w) => w.sessions ?? []).some((x) => !known.has(x.id)),
+    15000,
+  ).catch(() => {
+    throw new Error(`axn-session create --background produced no session; ${logTail(env)}`);
+  });
+  const s3 = stBg.windows.flatMap((w) => w.sessions ?? []).find((x) => !known.has(x.id));
+  const m3 = await probe(s3.id, "BG");
+
+  assertNoErrorBoundary(env, "verifySecondShell");
+  return `all shells answer: s1 ${m1}, s2 ${m2}, bg ${m3}`;
+}
+
+/**
  * Broadcast fan-out: mark both seeded shells (axn-broadcast-add), list
  * targets (axn-broadcasts), send `axn-broadcast ls` and verify the marker
  * file lands in BOTH PTYs, then axn-focus the second session and verify
@@ -2496,6 +2593,7 @@ export async function run(step, env) {
 
     case "checkAlive":
     case "broadcastCheck":
+    case "verifySecondShell":
     case "oscRestoreDevin":
     case "oscDevinStorm":
     case "oscRealDevin":
@@ -2507,7 +2605,7 @@ export async function run(step, env) {
     case "openGitInspect":
     case "gitRestoreDeleted": {
       const steps = {
-        checkAlive, broadcastCheck, oscRestoreDevin, oscDevinStorm, oscRealDevin, oscCheck, floodBaseline, floodAfterClose, pasteLine, editorReadFail, openGitInspect, gitRestoreDeleted,
+        checkAlive, broadcastCheck, verifySecondShell, oscRestoreDevin, oscDevinStorm, oscRealDevin, oscCheck, floodBaseline, floodAfterClose, pasteLine, editorReadFail, openGitInspect, gitRestoreDeleted,
       };
       try {
         return await steps[action](env);

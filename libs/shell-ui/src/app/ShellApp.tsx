@@ -58,7 +58,7 @@ import { dropSessionBuffer, keepPtyAlive, setBufferPriority, writeSessionBuffer,
 import { acquirePty, syncRetainedPtys } from '../ptyLifetime';
 import { foregroundStatusPatch } from '../foregroundStatus';
 import { agentInputPluginFor } from './session-plugins/agentHookBridge';
-import { safely } from '../terminalRenderer';
+import { createTerminalInput, OSC_REPORT_RAW_WAIT_MS, oscReportTarget, safely } from '../terminalRenderer';
 import { createFileDrop } from './fileDrop';
 import { MoveToWorkspaceModal } from './MoveToWorkspaceModal';
 import { runSubShellClosers } from './subShellAgents';
@@ -1456,10 +1456,22 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       live.add(sessionId);
       // The headless buffer keeps the session's screen current while no
       // view is mounted — plugins read it via getScreenLines, a remount
-      // serializes it for the repaint.
+      // serializes it for the repaint. It also answers terminal queries
+      // (ConPTY shells block on the startup cursor-position query); those
+      // replies are PTY input like any other, so they go through the same
+      // ordered writer rather than a bare backend.write.
+      const bufferInput = createTerminalInput(
+        (d) => backend.write(ptyId, d),
+        backend.writeWhenRaw ? (d) => backend.writeWhenRaw!(ptyId, d, OSC_REPORT_RAW_WAIT_MS) : undefined,
+        oscReportTarget(
+          backend.getForegroundProcess ? (id) => backend.getForegroundProcess!(id) : undefined,
+          ptyId,
+        ),
+      );
       trackSessionBuffer(sessionId, {
         pause: () => setPtyPaused(backend, ptyId, 'buffer', true),
         resume: () => setPtyPaused(backend, ptyId, 'buffer', false),
+        write: (d) => bufferInput.send(d),
       });
       const decoder = new TextDecoder();
       // PTY chunks split escape sequences mid-way — hold back a trailing
