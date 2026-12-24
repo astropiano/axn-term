@@ -67,6 +67,9 @@ export class RoutingBackend implements SessionBackend {
         this.for(id).writeWhenRaw?.(id, data, timeoutMs) ?? Promise.resolve(false);
     if (local.pause) this.pause = (id) => this.for(id).pause?.(id);
     if (local.resume) this.resume = (id) => this.for(id).resume?.(id);
+    if (local.setStayAwake)
+      this.setStayAwake = (id, on) =>
+        this.for(id).setStayAwake?.(id, on) ?? Promise.resolve(false);
     if (local.getForegroundProcess)
       this.getForegroundProcess = (id) =>
         this.for(id).getForegroundProcess?.(id) ?? Promise.resolve(null);
@@ -207,6 +210,7 @@ export class RoutingBackend implements SessionBackend {
   writeWhenRaw?: (sessionId: string, data: string, timeoutMs?: number) => Promise<boolean>;
   pause?: (sessionId: string) => void;
   resume?: (sessionId: string) => void;
+  setStayAwake?: (sessionId: string, on: boolean) => Promise<boolean>;
   getForegroundProcess?: (sessionId: string) => Promise<string | null>;
   getTty?: (sessionId: string) => Promise<string | null>;
   getCwd?: (sessionId: string) => Promise<string | null>;

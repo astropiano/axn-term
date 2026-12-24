@@ -22,6 +22,7 @@ import { axnDevPlugin } from './axnDev';
 import { worktreesPlugin } from './worktrees';
 import { scratchpadPlugin } from './scratchpad';
 import { remoteLinkPlugin } from './remoteLink';
+import { stayAlivePlugin } from './stayAlive';
 import { agentsPlugin } from './agents';
 import { taggingPlugin } from './tagging';
 import { externalViewsPlugin } from './externalViews';
@@ -63,6 +64,7 @@ export { scratchpadPlugin } from './scratchpad';
 export { agentsPlugin } from './agents';
 export { taggingPlugin } from './tagging';
 export { remoteLinkPlugin } from './remoteLink';
+export { stayAlivePlugin } from './stayAlive';
 export { parsePersonas, resolvePersona, listPersonas, registerPersonas } from './agentRegistry';
 export type { AgentPersona } from './agentRegistry';
 
@@ -94,6 +96,7 @@ const defaultPlugins: SessionViewPlugin[] = [
   taggingPlugin,
   externalViewsPlugin,
   remoteLinkPlugin,
+  stayAlivePlugin,
 ];
 
 let plugins: SessionViewPlugin[] = [...defaultPlugins];

@@ -3272,6 +3272,10 @@ msgstr "Nu opnieuw proberen"
 #~ msgid "Retrying…"
 #~ msgstr "Opnieuw verbinden…"
 
+#: libs/shell-ui/src/app/session-plugins/stayAlive.tsx:72
+msgid "Revert stay alive"
+msgstr "Wakker houden opheffen"
+
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1606
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2124
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:26
@@ -3781,6 +3785,18 @@ msgstr "Status"
 #: libs/shell-ui/src/app/settings/PluginSettings.tsx:165
 msgid "Status display"
 msgstr "Statusweergave"
+
+#: libs/shell-ui/src/app/session-plugins/stayAlive.tsx:72
+msgid "Stay alive"
+msgstr "Wakker houden"
+
+#: libs/shell-ui/src/app/session-plugins/stayAlive.tsx:41
+msgid "Stay alive: keeping the machine awake while this session runs"
+msgstr "Wakker houden: de machine blijft wakker zolang deze sessie loopt"
+
+#: libs/shell-ui/src/app/session-plugins/stayAlive.tsx:29
+msgid "Stay alive: this machine cannot inhibit sleep"
+msgstr "Wakker houden: deze machine kan slaapstand niet verhinderen"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1032
 #~ msgid "Stop hosting"

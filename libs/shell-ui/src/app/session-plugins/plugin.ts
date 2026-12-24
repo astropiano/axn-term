@@ -237,6 +237,14 @@ export interface PluginApi extends PluginViewApi {
     line: string,
   ) => Promise<string | false | undefined>;
   /**
+   * Inhibit system/display sleep while this session's PTY runs, toggled by
+   * `on`. The backend binds the inhibitor to the PTY's lifetime, so a dead
+   * session never holds the machine awake. Resolves whether the inhibitor
+   * is held after the call — callers should undo their state on `false`.
+   * Absent on backends that cannot inhibit sleep; hide the feature then.
+   */
+  setStayAwake?: (on: boolean) => Promise<boolean>;
+  /**
    * Bring a session tab to the front: `'shell'` for the main terminal, else
    * a sub-view tab matched by id, kind (`git`, `editor`, `shell`,
    * `preview`, `browser`), 1-based index, or label text. Also selects the
@@ -1377,6 +1385,9 @@ export function createPluginApi(
     getWorkspace: () =>
       deps.getWorkspaces?.().find((w) => w.id === session.workspaceId),
     getWorkspaces: () => deps.getWorkspaces?.() ?? [],
+    setStayAwake: deps.backend.setStayAwake
+      ? (on: boolean) => deps.backend.setStayAwake!(ptyIdOf(live()), on)
+      : undefined,
     runCommand: (line: string) => dispatchSessionCommand(session.id, line, ptyId),
     activateTab: (tabId: string) =>
       dispatchSessionCommand(session.id, `axn-focus ${tabId}`, ptyId).then(

@@ -513,6 +513,7 @@
     "allow-dev-hmr-open-main",
     "allow-perf-mark",
     "allow-acp-close",
-    "allow-get-session-processes"
+    "allow-get-session-processes",
+    "allow-set-stay-awake"
   ]
 }
