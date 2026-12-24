@@ -52,7 +52,8 @@ kind+path), `repoMenuItems(repo)`, `setBanner`, `setAttention`,
 `setRestoring`, `appState`/`updateAppState` (app-level counterpart of
 pluginState, backed by window state `pluginData.<settingsKey>` — how
 `axn-awesome` keeps its list outside the plugin view), `openSubShell`,
-`openSession`, `getWorkspace`/`getWorkspaces`, `runCommand`, `activateTab`.
+`openSession`, `getWorkspace`/`getWorkspaces`, `runCommand`, `activateTab`,
+`setStayAwake` (absent where the backend cannot inhibit sleep).
 
 ### Lifecycle hooks and command outcomes
 
@@ -797,6 +798,20 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   every arc drawn (slivers get a hoverable minimum), click or tap pins an
   info popover (Zoom in / Go to session for sessions), responsive with a
   folding legend. Stories (`RamView.stories.tsx`) use invented projects only.
+- **stay-alive** — keeps the machine from sleeping while a marked session
+  runs. The session menu toggles "Stay alive" ↔ "Revert stay alive" (a
+  multi-select applies it to every target), a coffee chip marks the title
+  row, and `axn-stay-alive [on|off]` toggles it from the shell or a script.
+  The flag persists in `pluginState` and re-asserts on spawn, so a
+  restarted app keeps protecting its restored sessions. The inhibitor is
+  held by the backend keyed to the session's main PTY
+  (`SessionBackend.setStayAwake` → desktop `set_stay_awake`: macOS
+  `caffeinate -dims -w <pid>`, Windows `SetThreadExecutionState`, Linux
+  `systemd-inhibit … tail --pid=<pid>`); the PTY exit watcher drops the
+  claim, so a stopped session can never hold the machine awake — and each
+  guard is tied to the app's pid, so a crash can't orphan it. Backends
+  without the capability (remote PTYs) hide the row; the web backend
+  claims a `navigator.wakeLock` screen lock instead.
 
 The rail slot under the hamburger is a permanent `active/total` session
 counter; raised flags render pulsing-dot + level icon inside the same
