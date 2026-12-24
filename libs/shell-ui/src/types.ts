@@ -346,8 +346,9 @@ export interface ShellSession {
   /**
    * The shell program this session's main PTY spawns (absolute path, e.g.
    * `C:\Program Files\PowerShell\7\pwsh.exe`) — set by "Start session
-   * with…"; absent falls back to the `defaultShell` setting. Persisted so a
-   * restored session reopens with the same shell.
+   * with…" or stamped with the resolved shell at first spawn, so a
+   * restored session reopens with the same shell it actually ran rather
+   * than re-resolving `defaultShell`.
    */
   shell?: string;
   /**

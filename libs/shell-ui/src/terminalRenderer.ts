@@ -265,6 +265,31 @@ export function isUserInput(data: string): boolean {
   return data.replace(TERMINAL_REPLY_RE, '') !== '';
 }
 
+/**
+ * Take over Device Status Report handling (`ESC [ Ps n` and the DEC
+ * private `ESC [ ? Ps n` form) on a terminal. With `write`, replies are
+ * emitted through it from the terminal's own cursor position — the
+ * cursor-position query (param 6) is what ConPTY shells (PSReadLine,
+ * Git Bash) block on until answered, so whichever parser sees the PTY's
+ * bytes must answer even before a view's `onData` listener is wired.
+ * Without `write` the query is consumed silently — for a view whose
+ * session buffer already answers: two parsers see the same bytes and the
+ * PTY must get exactly one answer, never two.
+ */
+export function registerDeviceStatus(term: Terminal, write?: (data: string) => void): void {
+  const handler = (decPrivate: boolean) => (params: (number | number[])[]) => {
+    const p = params[0];
+    const buffer = term.buffer.active;
+    if (p === 5 && !decPrivate) write?.('\x1b[0n');
+    else if (p === 6) {
+      write?.(`\x1b[${decPrivate ? '?' : ''}${buffer.baseY + buffer.cursorY + 1};${buffer.cursorX + 1}R`);
+    }
+    return true;
+  };
+  term.parser.registerCsiHandler({ final: 'n' }, handler(false));
+  term.parser.registerCsiHandler({ prefix: '?', final: 'n' }, handler(true));
+}
+
 export interface TerminalInput {
   /** Terminal input (xterm `onData`, key bar): OSC color reports are gated. */
   send: (data: string) => void;
