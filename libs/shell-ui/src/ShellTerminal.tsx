@@ -27,6 +27,8 @@ import {
 } from './terminalLinks';
 import { agentInputPluginFor, agentInputPluginForTitle } from './app/session-plugins/agentHookBridge';
 import { createHiddenCommandInput } from './app/hiddenCommands';
+import { processCwdTracksLocation } from './app/shellTitle';
+import { stampSpawnedShell } from './app/spawnedShell';
 import { isAppChromeShortcut, isAppNavigationShortcut, isReloadShortcut } from './app/shortcuts';
 import { useShellServices } from './services';
 import { axnLog } from './app/log';
@@ -692,10 +694,22 @@ export function ShellTerminal({
         const spawned = await pty.start();
         if (!active) return;
 
-        if (spawned) onSessionReadyRef.current?.(sessionRef.current);
+        if (spawned) {
+          onSessionReadyRef.current?.(sessionRef.current);
+          void stampSpawnedShell({
+            backend,
+            session: sessionRef.current,
+            defaultShell: settings.defaultShell,
+            update: (patch) => updateSession?.(sessionRef.current.id, patch),
+          });
+        }
 
         const pollCwd = async () => {
           try {
+            // PowerShell/pwsh never move their process cwd — the backend's
+            // PEB read stays at the spawn dir; their prompt title reports
+            // the cwd instead (handled at session level).
+            if (!processCwdTracksLocation(sessionRef.current.shell)) return;
             const cwd = (await backend.getCwd?.(ptyId)) ?? null;
             if (!active) return;
             if (cwd && cwd !== cwdRef.current) {

@@ -923,6 +923,60 @@ dev-workflow:
 
   const devinSessionName = env.AXN_TERM_DEVIN_SESSION ?? "green-aurora";
   const state = buildInitialState(stateDir, sessionCwd, variant, devinSessionName);
+  if (variant === "win-shells") {
+    if (process.platform !== "win32") {
+      throw new Error("the win-shells flow is Windows-only");
+    }
+    const comspec =
+      process.env.ComSpec && existsSync(process.env.ComSpec)
+        ? process.env.ComSpec
+        : "C:\\Windows\\System32\\cmd.exe";
+    const powershell = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe";
+    const gitBash = [
+      process.env.ProgramFiles && join(process.env.ProgramFiles, "Git", "bin", "bash.exe"),
+      process.env["ProgramFiles(x86)"] &&
+        join(process.env["ProgramFiles(x86)"], "Git", "bin", "bash.exe"),
+    ]
+      .filter(Boolean)
+      .find(existsSync);
+    for (const [label, p] of [
+      ["cmd.exe", comspec],
+      ["powershell.exe", powershell],
+      ["Git Bash", gitBash],
+    ]) {
+      if (!p || !existsSync(p)) {
+        throw new Error(`win-shells needs ${label} (${p ?? "not found"})`);
+      }
+    }
+    // Four sessions in the same start dir: powershell, cmd and git-bash
+    // with an explicit `shell` (like "Start session with…"), and one with
+    // none — its spawn must stamp the resolved defaultShell back into
+    // state. Each then cd's into its own target dir; the cwd must be
+    // tracked and the session must restore into it under the same shell.
+    const plan = [
+      { name: "flow-ps", kind: "powershell", shell: powershell, target: join(stateDir, "target-ps") },
+      { name: "flow-cmd", kind: "cmd", shell: comspec, target: join(stateDir, "target-cmd") },
+      { name: "flow-bash", kind: "bash", shell: gitBash, target: join(stateDir, "target-bash") },
+      { name: "flow-def", kind: "powershell", target: join(stateDir, "target-def") },
+    ].map((s) => ({ ...s, id: randomUUID() }));
+    for (const s of plan) mkdirSync(s.target, { recursive: true });
+    env.AXN_TERM_DEFAULT_SHELL = powershell;
+    env.AXN_TERM_WIN_SHELL_PLAN = JSON.stringify(plan);
+    // Single-quoted YAML scalar — backslashes are literal.
+    writeFileSync(join(stateDir, "config.yaml"), `defaultShell: '${powershell}'\n`);
+    const w = state.windows[0];
+    const wsId = w.workspaces[0].id;
+    w.sessions = plan.map((s) => ({
+      id: s.id,
+      workspaceId: wsId,
+      name: s.name,
+      topic: s.name,
+      output: "",
+      cwd: sessionCwd,
+      ...(s.shell ? { shell: s.shell } : {}),
+    }));
+    w.selectedSessionId = plan[0].id;
+  }
   if (variant === "devin-storm") {
     // Many devin-active sessions restored at once — the concurrent
     // spawn/probe load is what can stretch a gated OSC report's
@@ -2025,6 +2079,130 @@ async function verifySecondShell(env) {
   return `all shells answer: s1 ${m1}, s2 ${m2}, bg ${m3}`;
 }
 
+/** `C:\a\b` and `C:/a/b/` compare equal; Windows paths are case-insensitive. */
+const normWinPath = (p) => (p ?? "").replace(/\//g, "\\").replace(/\\+$/, "").toLowerCase();
+/** `C:\a\b` → `/c/a/b` for MSYS shells. */
+const msysPath = (p) => `/${p[0].toLowerCase()}${p.slice(2).replace(/\\/g, "/")}`;
+
+const WIN_SHELL_INPUT = {
+  // One command line that echoes a marker and prints the live cwd — the
+  // separator differs per shell (cmd: `&`, PS 5.1: `;`, bash: `;`).
+  cmd: { cd: (t) => `cd /d "${t}"`, show: (m) => `echo ${m} & cd` },
+  powershell: { cd: (t) => `cd "${t}"`, show: (m) => `echo ${m}; (Get-Location).Path` },
+  bash: { cd: (t) => `cd "${msysPath(t)}"`, show: (m) => `echo ${m}; pwd -W` },
+};
+
+function winShellPlan(env) {
+  const raw = env.AXN_TERM_WIN_SHELL_PLAN;
+  if (!raw) throw new Error("AXN_TERM_WIN_SHELL_PLAN not set — prepare with variant=win-shells");
+  return JSON.parse(raw);
+}
+
+const sessionById = (state, id) =>
+  (state.windows ?? []).flatMap((w) => w.sessions ?? []).find((s) => s.id === id);
+
+/** Write an echo marker until the session's shell answers (the PTY may not be spawned yet). */
+async function probeShellAlive(env, id, tag) {
+  const marker = `FLOW_${tag}_${randomBytes(3).toString("hex")}`;
+  for (let attempt = 0; attempt < 20; attempt++) {
+    await writeToSession(env, id, `echo ${marker}\r`).catch(() => {});
+    try {
+      await waitForOutput(env, id, (o) => o.includes(marker), 4000);
+      return;
+    } catch {
+      /* PTY not up yet — retry */
+    }
+  }
+  const tail = (await getSessionOutput(env, id)).slice(-300);
+  throw new Error(`session ${id} never answered 'echo ${marker}'; output tail: ${JSON.stringify(tail)}`);
+}
+
+/**
+ * First-run half of the win-shells flow: every session must be stamped
+ * with the shell it spawned (flow-def resolves config's `defaultShell`),
+ * then `cd` into its own target dir and let the tracker — the prompt's
+ * OSC 0 title report for cmd/PowerShell/Git-Bash, the process-cwd poll
+ * for the rest — record the move into state.json.
+ */
+async function verifyShellCwds(env) {
+  const plan = winShellPlan(env);
+  const stamped = await waitForState(
+    env,
+    (state) => plan.every((p) => sessionById(state, p.id)?.shell?.trim()),
+    30000,
+  ).catch(() => {
+    const got = plan.map((p) => `${p.name}=${sessionById(readStateFile(env), p.id)?.shell}`);
+    throw new Error(`not all sessions were stamped with a shell: ${got.join(", ")}`);
+  });
+  for (const p of plan) {
+    const s = sessionById(stamped, p.id);
+    const want = normWinPath(p.shell ?? env.AXN_TERM_DEFAULT_SHELL);
+    if (normWinPath(s.shell) !== want) {
+      throw new Error(`${p.name}: shell ${JSON.stringify(s.shell)}, expected ${p.shell ?? env.AXN_TERM_DEFAULT_SHELL}`);
+    }
+  }
+  for (const p of plan) {
+    await probeShellAlive(env, p.id, p.name.toUpperCase());
+    await writeToSession(env, p.id, `${WIN_SHELL_INPUT[p.kind].cd(p.target)}\r`);
+    await waitForState(
+      env,
+      (state) => normWinPath(sessionById(state, p.id)?.cwd) === normWinPath(p.target),
+      30000,
+    ).catch(() => {
+      const got = sessionById(readStateFile(env), p.id)?.cwd;
+      throw new Error(`${p.name}: session.cwd never became ${p.target} — got ${JSON.stringify(got)}; ${logTail(env)}`);
+    });
+  }
+  assertNoErrorBoundary(env, "verifyShellCwds");
+  return `shells stamped and cwd tracked: ${plan.map((p) => `${p.name}→${p.target}`).join(", ")}`;
+}
+
+/**
+ * Second-run half: the persisted `shell`/`cwd` must respawn each session
+ * under the same shell in the folder it had moved to — verified inside
+ * the shell itself (`cd`/`Get-Location`/`pwd -W` print the live cwd).
+ */
+async function reopenShellCwds(env) {
+  const plan = winShellPlan(env);
+  await startApp(env);
+  try {
+    for (const p of plan) {
+      await waitForState(env, (state) => !!sessionById(state, p.id), 20000);
+      await probeShellAlive(env, p.id, `RE_${p.name.toUpperCase()}`);
+      const io = WIN_SHELL_INPUT[p.kind];
+      const mark = `CWD_${p.name}_${randomBytes(3).toString("hex")}`;
+      await writeToSession(env, p.id, `${io.show(mark)}\r`);
+      try {
+        await waitForOutput(
+          env,
+          p.id,
+          (o) => {
+            const after = o.slice(o.lastIndexOf(mark));
+            return normWinPath(after).includes(normWinPath(p.target));
+          },
+          20000,
+        );
+      } catch {
+        const tail = (await getSessionOutput(env, p.id)).slice(-400);
+        throw new Error(
+          `${p.name}: restored shell is not in ${p.target}; output tail: ${JSON.stringify(tail)}`,
+        );
+      }
+      const saved = sessionById(readStateFile(env), p.id);
+      if (normWinPath(saved?.cwd) !== normWinPath(p.target)) {
+        throw new Error(`${p.name}: persisted cwd ${JSON.stringify(saved?.cwd)}, expected ${p.target}`);
+      }
+      if (normWinPath(saved?.shell) !== normWinPath(p.shell ?? env.AXN_TERM_DEFAULT_SHELL)) {
+        throw new Error(`${p.name}: persisted shell ${JSON.stringify(saved?.shell)} changed`);
+      }
+    }
+    assertNoErrorBoundary(env, "reopenShellCwds");
+    return `all ${plan.length} sessions restored under their shell in ${plan.map((p) => basename(p.target)).join(", ")}`;
+  } finally {
+    await closeApp(env);
+  }
+}
+
 /**
  * Broadcast fan-out: mark both seeded shells (axn-broadcast-add), list
  * targets (axn-broadcasts), send `axn-broadcast ls` and verify the marker
@@ -2594,6 +2772,8 @@ export async function run(step, env) {
     case "checkAlive":
     case "broadcastCheck":
     case "verifySecondShell":
+    case "verifyShellCwds":
+    case "reopenShellCwds":
     case "oscRestoreDevin":
     case "oscDevinStorm":
     case "oscRealDevin":
@@ -2605,7 +2785,7 @@ export async function run(step, env) {
     case "openGitInspect":
     case "gitRestoreDeleted": {
       const steps = {
-        checkAlive, broadcastCheck, verifySecondShell, oscRestoreDevin, oscDevinStorm, oscRealDevin, oscCheck, floodBaseline, floodAfterClose, pasteLine, editorReadFail, openGitInspect, gitRestoreDeleted,
+        checkAlive, broadcastCheck, verifySecondShell, verifyShellCwds, reopenShellCwds, oscRestoreDevin, oscDevinStorm, oscRealDevin, oscCheck, floodBaseline, floodAfterClose, pasteLine, editorReadFail, openGitInspect, gitRestoreDeleted,
       };
       try {
         return await steps[action](env);

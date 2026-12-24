@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Windows session restore — shell + cwd. PowerShell keeps its location as
+  per-runspace state and never moves the process cwd the backend reads from
+  the PEB, so its restored folder used to freeze at the spawn dir. The
+  injected OSC 0 prompt title (cmd's $E]0;$P, the PowerShell prompt
+  function) now reports the live cwd for Windows shells, and the spawn
+  stamps the resolved shell into state so a default-created session
+  restores the shell it actually ran.
+
+  Four seeded sessions — PowerShell, cmd.exe, Git Bash (explicit `shell`)
+  and one with no `shell` (config's defaultShell) — each cd into its own
+  target dir. After close+reopen every session must be back under the same
+  shell in that folder, proven inside the shell (cd / Get-Location /
+  pwd -W), not just in state.json.
+-->
+<flows>
+  <flow name="axn-term - windows restore keeps shell and cwd">
+    <description>
+      Windows-only: PowerShell, CMD, Git Bash and a default-shell session
+      each move into their own folder, then the app restarts and every
+      session must report the same shell and the moved cwd.
+    </description>
+    <tags>
+      <tag>axn-term</tag>
+      <tag>pty</tag>
+      <tag>windows</tag>
+    </tags>
+    <setup>
+      <env>
+        <var name="AXN_TERM_BINARY" value="${AXN_TERM_BINARY:-target/release/axn-term}" />
+        <var name="AXN_TERM_TEST_VARIANT" value="win-shells" />
+      </env>
+    </setup>
+    <steps>
+      <step adapter="axn-term" action="prepare" description="Temp state: four sessions — powershell, cmd, git-bash, unstamped default">
+        <assert that="contains" value="state dir prepared" />
+      </step>
+      <step adapter="axn-term" action="start" description="Launch axn-term">
+        <assert that="contains" value="app started" />
+      </step>
+      <step adapter="axn-term" action="verifyShellCwds" description="Every session is stamped with its shell; each cd's into its target dir and the tracker records it">
+        <assert that="contains" value="shells stamped and cwd tracked" />
+      </step>
+      <step adapter="axn-term" action="close" description="Close axn-term so state is persisted">
+        <assert that="contains" value="app closed" />
+      </step>
+      <step adapter="axn-term" action="reopenShellCwds" description="Reopen: each shell prints its restored cwd — must be its own target dir under the same shell">
+        <assert that="contains" value="restored under their shell" />
+      </step>
+    </steps>
+  </flow>
+</flows>
