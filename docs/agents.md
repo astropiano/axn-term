@@ -134,6 +134,11 @@ program use `axn-term session …` above:
   message not delivered`) — typed text could run there as a command. From inside a session:
   `"$AXN_TERM_CLI" session command "axn-tell <name> <message>"`.
 - `axn-session-up/down`, `axn-workspace-up/down` — reorder sessions/workspaces.
+- `axn-stay-alive [on|off]` — keep this machine awake (no idle/display
+  sleep) while the session runs; bare toggles, `on`/`off` set it. The lock
+  dies with the session's PTY — a stopped session never holds the machine
+  awake — and it is dropped on session close. As a running agent:
+  `"$AXN_TERM_CLI" session command "axn-stay-alive on"`.
 - `axn-focus [tab]` — bring a session view to the front: bare or `shell`
   selects the main terminal; otherwise a sub-view tab matched by index,
   kind (`git`, `editor`, `shell`, `preview`, `browser`), id prefix, or

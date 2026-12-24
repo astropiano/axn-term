@@ -1,5 +1,6 @@
 export * from './types';
 export * from './WsBackend';
+export * from './wakeLock';
 export * from './RoutingBackend';
 export * from './browserServices';
 export * from './serverDiscovery';

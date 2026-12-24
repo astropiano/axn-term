@@ -72,6 +72,7 @@ export const DEFAULT_SESSION_CARD: ResolvedCardLayout = {
     'worktrees.worktree',
     'agents.persona',
     'remote-link.viewers',
+    'stay-alive.indicator',
     'core.status',
   ],
   always: [['core.summary']],

@@ -3274,6 +3274,10 @@ msgstr "지금 다시 시도"
 #~ msgid "Retrying…"
 #~ msgstr "재시도 중…"
 
+#: libs/shell-ui/src/app/session-plugins/stayAlive.tsx:72
+msgid "Revert stay alive"
+msgstr "절전 방지 해제"
+
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1606
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2124
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:26
@@ -3783,6 +3787,18 @@ msgstr "상태"
 #: libs/shell-ui/src/app/settings/PluginSettings.tsx:165
 msgid "Status display"
 msgstr "상태 표시"
+
+#: libs/shell-ui/src/app/session-plugins/stayAlive.tsx:72
+msgid "Stay alive"
+msgstr "절전 방지"
+
+#: libs/shell-ui/src/app/session-plugins/stayAlive.tsx:41
+msgid "Stay alive: keeping the machine awake while this session runs"
+msgstr "절전 방지: 이 세션이 실행되는 동안 컴퓨터를 깨어 있게 합니다"
+
+#: libs/shell-ui/src/app/session-plugins/stayAlive.tsx:29
+msgid "Stay alive: this machine cannot inhibit sleep"
+msgstr "절전 방지: 이 컴퓨터에서는 절전을 막을 수 없습니다"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1032
 #~ msgid "Stop hosting"

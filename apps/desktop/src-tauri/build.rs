@@ -81,6 +81,7 @@ const APP_COMMANDS: &[&str] = &[
     "remote_eval_result",
     "remote_fetch",
     "remote_announce",
+    "set_stay_awake",
     "secure_set",
     "host_status",
     "host_start",

@@ -704,6 +704,11 @@ pub(crate) fn spawn_pty(
                     return;
                 }
             }
+            // A dead PTY must never keep the machine awake — drop its
+            // stay-awake claim no matter how it ended.
+            if let Ok(mut awake) = state.stay_awake.lock() {
+                awake.release(&session_id_exit);
+            }
         }
         // Read the parent link at exit time: a promoted or detached
         // sub-shell reports `session-exited`, a demoted main shell or

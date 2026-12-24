@@ -1,5 +1,6 @@
 mod acp;
 mod announce;
+mod awake;
 pub mod cli;
 pub mod control;
 mod devhmr;
@@ -84,6 +85,8 @@ pub(crate) struct AppState {
     pub(crate) mem_shell_state: Mutex<persist::ShellState>,
     /// The standalone host sidecar ("Share this device").
     pub(crate) host: std::sync::Arc<host::HostChild>,
+    /// PTY-keyed sleep-inhibition holders (stay-alive plugin).
+    pub(crate) stay_awake: Mutex<awake::StayAwake>,
 }
 
 pub(crate) type OutputChannels = Arc<Mutex<HashMap<String, OutputSink>>>;
@@ -112,6 +115,7 @@ impl AppState {
             output_channels: Arc::default(),
             mem_shell_state: Mutex::new(persist::ShellState::default()),
             host: std::sync::Arc::new(host::HostChild::new()),
+            stay_awake: Mutex::new(awake::StayAwake::new()),
         }
     }
 }
@@ -501,6 +505,7 @@ pub fn run() {
             acp::acp_spawn,
             acp::acp_write,
             acp::acp_close,
+            awake::set_stay_awake,
         ])
         .on_page_load(|webview, payload| {
             let name = match payload.event() {
@@ -560,6 +565,9 @@ pub(crate) fn shutdown_children(app: &tauri::AppHandle) {
     // First, and quick: an orphaned sidecar would keep serving /ws and
     // /pair on every interface. The PTY pass below can take `CLOSE_GRACE`.
     host::stop(&state.host);
+    if let Ok(mut awake) = state.stay_awake.lock() {
+        awake.clear();
+    }
     acp::kill_all();
     if let Some(dev) = app.try_state::<devhmr::DevHmrState>() {
         devhmr::stop_vite(&dev);

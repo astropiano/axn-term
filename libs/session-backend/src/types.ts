@@ -279,6 +279,15 @@ export interface SessionBackend {
    */
   pause?(sessionId: string): void;
   resume?(sessionId: string): void;
+  /**
+   * Inhibit system/display sleep on the machine this PTY runs on while
+   * `on`, released when toggled off or when the PTY exits — the backend
+   * binds the inhibitor to the PTY's lifetime, so a dead session can never
+   * hold the machine awake. Resolves whether the inhibitor is held after
+   * the call, so callers can undo their state when the platform refuses.
+   * Absent on backends that cannot inhibit sleep (UI hides the feature).
+   */
+  setStayAwake?(ptyId: string, on: boolean): Promise<boolean>;
   /** A session's main PTY exited (payload: the PTY id). */
   onSessionExit?(cb: (ptyId: string) => void): Unsubscribe;
   /** A sub-shell PTY exited (payload: tab/PTY id + exit code when known). */

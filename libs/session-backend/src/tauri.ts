@@ -134,6 +134,10 @@ export class TauriBackend implements SessionBackend {
     invoke('resume_session', { sessionId }).catch(() => {});
   }
 
+  setStayAwake(ptyId: string, on: boolean): Promise<boolean> {
+    return invoke<boolean>('set_stay_awake', { ptyId, on });
+  }
+
   close(sessionId: string): void {
     invoke('close_session', { sessionId }).catch(() => {});
   }
