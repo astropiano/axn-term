@@ -5,6 +5,7 @@ import { TooltipHost } from '../Tooltip';
 import { StoryShellProviders } from '../storyMocks';
 import { FlowsView, type FlowsViewActions } from './axnFlowsView';
 import type { FlowEntry, FlowReport, FlowReportFile, FlowsData } from './axnFlows';
+import { fixtureEvidenceBytes } from './AxnFlows.evidence.fixture';
 
 const FLOWS: FlowEntry[] = [
   {
@@ -147,9 +148,26 @@ export const REPORT_DETAIL: FlowReport = {
         { id: 'login', name: 'duration', value: 4210, unit: 'ms' },
         { id: 'create', name: 'duration', value: 980, unit: 'ms' },
       ],
+      manualSteps: [
+        {
+          stepIndex: 0,
+          stepType: 'check',
+          stepDescription: 'log in through Keycloak',
+          response: 'logged in as alex',
+          passed: true,
+        },
+        {
+          stepIndex: 1,
+          stepType: 'check',
+          stepDescription: 'move the event to a later time',
+          response: 'event moved',
+          passed: true,
+          notes: 'dragged from 10:00 to 13:00',
+        },
+      ],
       evidence: [
-        { kind: 'picture', name: 'after-login', path: '/repo/flows/.reports/evidence/e2e-2026-12-24T09-57-38-027Z/000-after-login.png' },
-        { kind: 'video', name: 'move-event', path: '/repo/flows/.reports/evidence/e2e-2026-12-24T09-57-38-027Z/move-event.webm' },
+        { kind: 'picture', name: 'after-login', path: '/repo/flows/.reports/evidence/e2e-2026-12-24T09-57-38-027Z/000-after-login.png', stepIndex: 0 },
+        { kind: 'video', name: 'move-event', path: '/repo/flows/.reports/evidence/e2e-2026-12-24T09-57-38-027Z/move-event.webm', stepIndex: 1 },
         { kind: 'trace', name: 'trace', path: '/repo/flows/.reports/evidence/e2e-2026-12-24T09-57-38-027Z/trace.zip' },
       ],
     },
@@ -223,6 +241,7 @@ function Example({
     onOpenReport: select,
     onOpenReportFile: fn(),
     onOpenEvidence: fn(),
+    readEvidenceBytes: fixtureEvidenceBytes,
     onRefresh: fn(),
   };
   return (

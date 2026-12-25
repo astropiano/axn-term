@@ -31,6 +31,7 @@ import {
   parseFlowReport,
   probeFromCtx,
   type FlowEntry,
+  type FlowEvidence,
   type FlowProbe,
   type FlowReport,
   type FlowReportEntry,
@@ -312,18 +313,39 @@ function AssertionTable({ entry }: { entry: FlowReportEntry }) {
   );
 }
 
+const PICTURE_MIME: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+};
+const VIDEO_MIME: Record<string, string> = {
+  webm: 'video/webm',
+  mp4: 'video/mp4',
+  m4v: 'video/mp4',
+  mov: 'video/quicktime',
+};
+
+function evidenceMime(e: FlowEvidence): string {
+  const ext = e.path.split('.').pop()?.toLowerCase() ?? '';
+  return PICTURE_MIME[ext] ?? VIDEO_MIME[ext] ?? 'application/octet-stream';
+}
+
+/** Chip for non-visual evidence (trace archives, captions, other files). */
 function EvidenceChip({
   evidence,
   onOpen,
 }: {
-  evidence: { kind: string; name: string; path: string; stepIndex?: number };
-  onOpen: (path: string) => void;
+  evidence: FlowEvidence;
+  onOpen: (e: FlowEvidence) => void;
 }) {
-  const Icon = evidence.kind === 'video' ? Video : evidence.kind === 'picture' ? Image : FileDown;
+  const Icon = FileDown;
   return (
     <button
       type="button"
-      onClick={() => onOpen(evidence.path)}
+      onClick={() => onOpen(evidence)}
       className="flex items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--raised)] px-2 py-1 text-left text-[11px] text-[var(--text-primary)] shadow-[0_0_0_1px_var(--hairline)] transition-colors hover:text-[var(--accent)]"
       data-tip={evidence.path}
     >
@@ -339,15 +361,110 @@ function EvidenceChip({
   );
 }
 
+/**
+ * Picture/video evidence as an inline thumbnail — the same artifact the
+ * run captured, so the report shows the moment instead of a filename.
+ * Videos show their final frame (the recorded outcome); clicking opens the
+ * artifact in a preview tab via `onOpen`.
+ */
+function EvidenceThumb({
+  evidence,
+  readBytes,
+  onOpen,
+}: {
+  evidence: FlowEvidence;
+  readBytes?: (path: string) => Promise<Uint8Array>;
+  onOpen: (e: FlowEvidence) => void;
+}) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!readBytes) return;
+    let live = true;
+    let objectUrl: string | null = null;
+    readBytes(evidence.path)
+      .then((bytes) => {
+        if (!live) return;
+        objectUrl = URL.createObjectURL(
+          new Blob([bytes as BlobPart], { type: evidenceMime(evidence) }),
+        );
+        setUrl(objectUrl);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [evidence, readBytes]);
+  const Icon = evidence.kind === 'video' ? Video : Image;
+  return (
+    <figure className="w-24 shrink-0">
+      <button
+        type="button"
+        onClick={() => onOpen(evidence)}
+        data-tip={evidence.path}
+        aria-label={evidence.name}
+        className="relative flex h-16 w-24 items-center justify-center overflow-hidden rounded-[var(--radius-md)] bg-[var(--raised)] shadow-[0_0_0_1px_var(--hairline)] transition-shadow hover:shadow-[0_0_0_1px_var(--accent)]"
+      >
+        {url && evidence.kind === 'picture' && (
+          <img src={url} alt={evidence.name} className="h-full w-full object-cover" />
+        )}
+        {url && evidence.kind === 'video' && (
+          <video
+            src={url}
+            muted
+            playsInline
+            preload="metadata"
+            className="h-full w-full object-cover"
+            onLoadedMetadata={(e) => {
+              const v = e.currentTarget;
+              // Show the final frame — the recorded outcome. Recorded webms
+              // can report Infinity duration; a huge seek clamps to the end.
+              v.currentTime =
+                Number.isFinite(v.duration) && v.duration > 0
+                  ? Math.max(0, v.duration - 0.05)
+                  : 1e10;
+            }}
+          />
+        )}
+        {!url && <Icon className="h-4 w-4 text-[var(--text-tertiary)]" />}
+        {evidence.kind === 'video' && (
+          <span className="absolute inset-0 flex items-center justify-center">
+            <Play className="h-4 w-4 rounded-full bg-[color-mix(in_srgb,var(--bg)_70%,transparent)] p-0.5 text-[var(--text-primary)]" />
+          </span>
+        )}
+      </button>
+      <figcaption className="mt-0.5 truncate text-[10px] text-[var(--text-tertiary)]" data-tip={evidence.path}>
+        {evidence.name}
+      </figcaption>
+    </figure>
+  );
+}
+
 function ReportEntrySection({
   entry,
+  readBytes,
   onOpenEvidence,
 }: {
   entry: FlowReportEntry;
-  onOpenEvidence: (path: string) => void;
+  readBytes?: (path: string) => Promise<Uint8Array>;
+  onOpenEvidence: (e: FlowEvidence) => void;
 }) {
   const [showResponse, setShowResponse] = useState(false);
   const modelLabel = [entry.model?.provider, entry.model?.name].filter(Boolean).join('/');
+  // Evidence the manual runner stamped with a step index renders at that
+  // step (serve's evidence column); the rest floats in the grid below.
+  const stepEvidence = new Map<number, FlowEvidence[]>();
+  const looseEvidence: FlowEvidence[] = [];
+  const manualStepIndexes = new Set((entry.manualSteps ?? []).map((s) => s.stepIndex));
+  for (const e of entry.evidence ?? []) {
+    if (e.stepIndex !== undefined && manualStepIndexes.has(e.stepIndex)) {
+      const list = stepEvidence.get(e.stepIndex) ?? [];
+      list.push(e);
+      stepEvidence.set(e.stepIndex, list);
+    } else {
+      looseEvidence.push(e);
+    }
+  }
   return (
     <div className="border-b border-[var(--hairline)] pb-2">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 pt-2">
@@ -385,6 +502,7 @@ function ReportEntrySection({
                 <th className="px-2 py-1 font-semibold">#</th>
                 <th className="px-2 py-1 font-semibold"><Trans>Step</Trans></th>
                 <th className="px-2 py-1 font-semibold"><Trans>Notes</Trans></th>
+                <th className="px-2 py-1 font-semibold"><Trans>Evidence</Trans></th>
                 <th className="px-2 py-1 font-semibold"><Trans>Result</Trans></th>
               </tr>
             </thead>
@@ -400,6 +518,26 @@ function ReportEntrySection({
                     {s.notes ?? '—'}
                   </td>
                   <td className="px-2 py-1 align-top">
+                    {(stepEvidence.get(s.stepIndex)?.length ?? 0) > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {(stepEvidence.get(s.stepIndex) ?? []).map((e, i) =>
+                          e.kind === 'picture' || e.kind === 'video' ? (
+                            <EvidenceThumb
+                              key={`${e.path}:${i}`}
+                              evidence={e}
+                              readBytes={readBytes}
+                              onOpen={onOpenEvidence}
+                            />
+                          ) : (
+                            <EvidenceChip key={`${e.path}:${i}`} evidence={e} onOpen={onOpenEvidence} />
+                          ),
+                        )}
+                      </div>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                  <td className="px-2 py-1 align-top">
                     <StatusPill passed={s.passed} />
                   </td>
                 </tr>
@@ -408,11 +546,20 @@ function ReportEntrySection({
           </table>
         </div>
       )}
-      {(entry.evidence?.length ?? 0) > 0 && (
+      {looseEvidence.length > 0 && (
         <div className="mx-3 mt-1.5 flex flex-wrap gap-1.5">
-          {(entry.evidence ?? []).map((e, i) => (
-            <EvidenceChip key={`${e.path}:${i}`} evidence={e} onOpen={onOpenEvidence} />
-          ))}
+          {looseEvidence.map((e, i) =>
+            e.kind === 'picture' || e.kind === 'video' ? (
+              <EvidenceThumb
+                key={`${e.path}:${i}`}
+                evidence={e}
+                readBytes={readBytes}
+                onOpen={onOpenEvidence}
+              />
+            ) : (
+              <EvidenceChip key={`${e.path}:${i}`} evidence={e} onOpen={onOpenEvidence} />
+            ),
+          )}
         </div>
       )}
       {entry.error && (
@@ -451,7 +598,10 @@ export interface FlowsViewActions {
   onOpenFlowFile: (flow: FlowEntry) => void;
   onOpenReport: (report: FlowReportFile, flowName?: string) => void;
   onOpenReportFile: (report: FlowReportFile) => void;
-  onOpenEvidence: (path: string) => void;
+  /** Open one evidence artifact — preview tab for visuals, reveal for archives. */
+  onOpenEvidence: (e: FlowEvidence) => void;
+  /** Binary read for inline evidence thumbnails — absent without backend support. */
+  readEvidenceBytes?: (path: string) => Promise<Uint8Array>;
   onRefresh: () => void;
 }
 
@@ -579,6 +729,7 @@ export function FlowsView({
                 <ReportEntrySection
                   key={`${entry.flow}:${i}`}
                   entry={entry}
+                  readBytes={actions.readEvidenceBytes}
                   onOpenEvidence={actions.onOpenEvidence}
                 />
               ));
@@ -782,10 +933,19 @@ export function AxnFlowsView({ ctx }: { ctx: SessionViewContext & PluginApi }) {
       onOpenFlowFile: (flow) => ctx.openTab({ path: flow.file, kind: 'editor' }),
       onOpenReport: openReport,
       onOpenReportFile: (report) => ctx.openTab({ path: report.file, kind: 'editor' }),
-      onOpenEvidence: (path) => ctx.openTab({ path, kind: 'preview' }),
+      // Visual artifacts open in a preview tab; archives (playwright
+      // trace .zip) reveal in the file browser, where a text preview
+      // would just show binary.
+      onOpenEvidence: (e) =>
+        ctx.openTab(
+          e.kind === 'trace'
+            ? { path: e.path.replace(/\/[^/]*$/, '') || '/', kind: 'browser' }
+            : { path: e.path, kind: 'preview' },
+        ),
+      readEvidenceBytes: probe.readBytes ? (p) => probe.readBytes!(p) : undefined,
       onRefresh: () => void refresh(),
     }),
-    [ctx, openReport, refresh],
+    [ctx, probe, openReport, refresh],
   );
 
   return (
