@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Tag,
   Video,
+  X,
   FileDown,
 } from 'lucide-react';
 import { ghostButtonClass } from '../chromeStyles';
@@ -113,7 +114,7 @@ function FlowRow({
   lastReport: FlowReportFile | null;
   onRun: (flow: FlowEntry) => void;
   onOpenFile: (flow: FlowEntry) => void;
-  onLatestReport: (report: FlowReportFile) => void;
+  onLatestReport: (report: FlowReportFile, flowName?: string) => void;
 }) {
   const lastPassed = lastReport ? lastReport.passed === lastReport.total : null;
   return (
@@ -175,7 +176,7 @@ function FlowRow({
           {lastReport && (
             <button
               type="button"
-              onClick={() => onLatestReport(lastReport)}
+              onClick={() => onLatestReport(lastReport, flow.name)}
               data-tip={t`Open latest report for this flow`}
               aria-label={t`Latest report`}
               className={iconBtn}
@@ -448,7 +449,7 @@ function ReportEntrySection({
 export interface FlowsViewActions {
   onRunFlow: (flow: FlowEntry) => void;
   onOpenFlowFile: (flow: FlowEntry) => void;
-  onOpenReport: (report: FlowReportFile) => void;
+  onOpenReport: (report: FlowReportFile, flowName?: string) => void;
   onOpenReportFile: (report: FlowReportFile) => void;
   onOpenEvidence: (path: string) => void;
   onRefresh: () => void;
@@ -458,6 +459,7 @@ export function FlowsView({
   data,
   loading,
   selectedReport,
+  selectedFlowName,
   reportDetail,
   reportDetailLoading,
   onSelectReport,
@@ -468,9 +470,11 @@ export function FlowsView({
   loading: boolean;
   /** Currently open report (file summary) — report detail mode when set. */
   selectedReport: FlowReportFile | null;
+  /** Optional flow filter — serve's `&flow=` param on the report page. */
+  selectedFlowName: string | null;
   reportDetail: FlowReport | null;
   reportDetailLoading: boolean;
-  onSelectReport: (report: FlowReportFile | null) => void;
+  onSelectReport: (report: FlowReportFile | null, flowName?: string) => void;
   onBack: () => void;
   actions: FlowsViewActions;
 }) {
@@ -505,6 +509,20 @@ export function FlowsView({
             <Trans>Flow report</Trans>
           </span>
           <MetaBadge tip={selectedReport.file}>{selectedReport.fileName}</MetaBadge>
+          {selectedFlowName && (
+            <span className="flex shrink-0 items-center gap-0.5 rounded bg-[var(--surface)] px-1 font-mono text-[11px] text-[var(--text-secondary)]">
+              {selectedFlowName}
+              <button
+                type="button"
+                onClick={() => onSelectReport(selectedReport)}
+                data-tip={t`Show all entries in this report`}
+                aria-label={t`Clear flow filter`}
+                className="text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          )}
           {reportDetail?.label && (
             <span className="shrink-0 rounded bg-[color-mix(in_srgb,var(--violet)_15%,transparent)] px-1 text-[11px] text-[var(--violet)]">
               {reportDetail.label}
@@ -552,13 +570,19 @@ export function FlowsView({
               <Loader2 className="h-3.5 w-3.5 animate-spin" /> <Trans>loading report…</Trans>
             </div>
           ) : reportDetail ? (
-            reportDetail.flows.map((entry, i) => (
-              <ReportEntrySection
-                key={`${entry.flow}:${i}`}
-                entry={entry}
-                onOpenEvidence={actions.onOpenEvidence}
-              />
-            ))
+            (() => {
+              const filteredEntries = selectedFlowName
+                ? reportDetail.flows.filter((e) => e.flow === selectedFlowName)
+                : reportDetail.flows;
+              const entries = filteredEntries.length > 0 ? filteredEntries : reportDetail.flows;
+              return entries.map((entry, i) => (
+                <ReportEntrySection
+                  key={`${entry.flow}:${i}`}
+                  entry={entry}
+                  onOpenEvidence={actions.onOpenEvidence}
+                />
+              ));
+            })()
           ) : (
             <div className="p-4 text-xs italic text-[var(--text-secondary)]">
               <Trans>report could not be read</Trans>
@@ -712,6 +736,7 @@ export function AxnFlowsView({ ctx }: { ctx: SessionViewContext & PluginApi }) {
   const [data, setData] = useState<FlowsData>({ flows: [], reports: [], repoScenarios: [], scannedRoots: [] });
   const [loading, setLoading] = useState(false);
   const [selectedReport, setSelectedReport] = useState<FlowReportFile | null>(null);
+  const [selectedFlowName, setSelectedFlowName] = useState<string | null>(null);
   const [reportDetail, setReportDetail] = useState<FlowReport | null>(null);
   const [reportDetailLoading, setReportDetailLoading] = useState(false);
 
@@ -736,8 +761,9 @@ export function AxnFlowsView({ ctx }: { ctx: SessionViewContext & PluginApi }) {
   }, [refresh]);
 
   const openReport = useCallback(
-    (report: FlowReportFile | null) => {
+    (report: FlowReportFile | null, flowName?: string) => {
       setSelectedReport(report);
+      setSelectedFlowName(flowName ?? null);
       setReportDetail(null);
       if (!report) return;
       setReportDetailLoading(true);
@@ -767,6 +793,7 @@ export function AxnFlowsView({ ctx }: { ctx: SessionViewContext & PluginApi }) {
       data={data}
       loading={loading}
       selectedReport={selectedReport}
+      selectedFlowName={selectedFlowName}
       reportDetail={reportDetail}
       reportDetailLoading={reportDetailLoading}
       onSelectReport={openReport}
