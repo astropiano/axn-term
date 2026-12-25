@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { TooltipHost } from '../Tooltip';
 import { StoryShellProviders } from '../storyMocks';
 import { FlowsView, type FlowsViewActions } from './axnFlowsView';
-import type { FlowEntry, FlowReport, FlowReportFile, FlowsData, FlowStep } from './axnFlows';
+import { parseFlowSteps } from './axnFlows';
+import type { FlowEntry, FlowReport, FlowReportFile, FlowsData } from './axnFlows';
 import { fixtureEvidenceBytes } from './AxnFlows.evidence.fixture';
 
 const FLOWS: FlowEntry[] = [
@@ -206,86 +207,54 @@ export const REPORT_DETAIL: FlowReport = {
   ],
 };
 
-/** Ordered `<steps>` of the e2e.xml fixture — every step kind in one flow. */
-const STEPS: Record<string, FlowStep[]> = {
-  'TCalendar E2E (login, create, move)': [
-    {
-      type: 'usermessage',
-      value: 'Log in to the calendar app, create an event this week, then move it to a later slot.',
-      description: 'what the agent should do',
-    },
-    {
-      type: 'step',
-      adapter: 'axn-term',
-      description: 'Launch the app under test',
-      args: { action: 'start' },
-    },
-    {
-      type: 'script',
-      src: 'steps/login.ts',
-      lang: 'ts',
-      description: 'log in through Keycloak',
-    },
-    {
-      type: 'video',
-      name: 'move-event',
-      children: [
-        { type: 'script', src: 'steps/create-event.ts', description: 'create the event' },
-        { type: 'script', src: 'steps/move-event.ts', description: 'drag it to a later slot' },
-        {
-          type: 'assertions',
-          assertions: [{ that: 'contains', value: 'event moved' }],
-        },
-      ],
-    },
-    {
-      type: 'picture',
-      name: 'after-move',
-      selector: '.calendar-week',
-      fullPage: true,
-      description: 'week view with the moved event',
-    },
-    {
-      type: 'repeat',
-      num: 3,
-      success: 1,
-      children: [
-        { type: 'script', src: 'steps/reload.ts', description: 'reload the week view' },
-      ],
-    },
-    {
-      type: 'metric',
-      name: 'move',
-      collect: ['duration'],
-      children: [{ type: 'script', src: 'steps/move-event.ts' }],
-    },
-    {
-      type: 'extract',
-      name: 'weekLabel',
-      selector: '.week-title',
-      attr: 'text',
-      description: 'the week label for the final check',
-    },
-    {
-      type: 'script',
-      src: 'steps/verify-moved.ts',
-      description: 'event moved to the later slot',
-      assertions: [
-        { that: 'exit', value: '0' },
-        { that: 'contains', value: 'moved', description: 'the log line proves the move' },
-      ],
-    },
-    {
-      type: 'assertions',
-      description: 'final checks over the whole transcript',
-      assertions: [
-        { that: 'num_responses', value: '1' },
-        { that: 'contains', value: 'event created' },
-        { that: 'script', value: 'steps/verify-moved.ts', description: 'exit 0' },
-      ],
-    },
-  ],
-};
+/** The e2e.xml fixture as real XML — the story runs the production
+ *  `parseFlowSteps`, so the flow view shows exactly what the plugin
+ *  renders: every step kind, step-scoped + in-steps assertions, and a
+ *  tship-style <assertions> block after </steps> (flow-level placement). */
+const E2E_XML = `<?xml version="1.0"?>
+<flows>
+  <flow name="TCalendar E2E (login, create, move)" orchestrator="orchestrators/steps.ts">
+    <description>Full e2e: agent logs in, creates an event, drags it to a later slot.</description>
+    <scenarios>
+      <scenario name="tcal1-full" service="web" adapter="axn-term">
+        <readiness path="/" expected="200"/>
+      </scenario>
+    </scenarios>
+    <steps>
+      <usermessage desc="what the agent should do">Log in to the calendar app, create an event this week, then move it to a later slot.</usermessage>
+      <step adapter="axn-term" action="start" desc="Launch the app under test"/>
+      <script src="steps/login.ts" lang="ts" desc="log in through Keycloak"/>
+      <video name="move-event">
+        <script src="steps/create-event.ts" desc="create the event"/>
+        <script src="steps/move-event.ts" desc="drag it to a later slot"/>
+        <assertions><assert that="contains" value="event moved"/></assertions>
+      </video>
+      <picture name="after-move" selector=".calendar-week" fullPage="true" desc="week view with the moved event"/>
+      <repeat num="3" success="100%">
+        <script src="steps/reload.ts" desc="reload the week view"/>
+      </repeat>
+      <metric name="move" collect="duration">
+        <script src="steps/move-event.ts"/>
+      </metric>
+      <extract name="weekLabel" selector=".week-title" attr="text" desc="the week label for the final check"/>
+      <script src="steps/verify-moved.ts" desc="event moved to the later slot">
+        <assert that="exit" value="0"/>
+        <assert that="contains" value="moved">the log line proves the move</assert>
+      </script>
+      <assertions description="final checks over the whole transcript">
+        <assert that="num_responses" value="1"/>
+        <assert that="contains" value="event created"/>
+        <assert that="script" value="steps/verify-moved.ts">exit 0</assert>
+      </assertions>
+    </steps>
+    <assertions desc="flow-level post checks">
+      <assert that="exitCode" value="0"/>
+      <assert that="contains" value="TCalendar E2E passed"/>
+    </assertions>
+  </flow>
+</flows>`;
+
+const STEPS = parseFlowSteps(E2E_XML);
 
 const baseData: FlowsData = {
   cwd: '/repo',
@@ -343,7 +312,7 @@ function Example({
             onSelectReport={select}
             onBack={() => setSelected(null)}
             selectedFlow={selectedEntry}
-            flowSteps={selectedEntry ? (STEPS[selectedEntry.name] ?? null) : null}
+            flowSteps={selectedEntry ? (STEPS?.get(selectedEntry.name) ?? null) : null}
             flowStepsLoading={false}
             onSelectFlow={setSelectedEntry}
             actions={actions}

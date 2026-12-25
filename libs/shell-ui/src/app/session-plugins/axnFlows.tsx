@@ -494,47 +494,32 @@ function parseStepEl(el: Element): FlowStep {
   return step;
 }
 
-/** Flow-level children that are metadata, never steps — everything else
- *  renders in document order, `<steps>` unwrapping its children in place.
- *  That covers both authored placements of <assertions>: inside <steps>
- *  and as a legacy direct <flow> child (which the engine's ordered parse
- *  ignores — a viewer still shows what was written). */
-const FLOW_META_TAGS = new Set([
-  'steps-meta',
-  'description',
-  'scenarios',
-  'scenario',
-  'setup',
-  'models',
-  'model',
-  'env',
-  'var',
-  'tags',
-  'tag',
-  'readiness',
-  'orchestrator',
-]);
-
+/**
+ * Ordered step stream of one `<flow>` — mirrors axn-dev's
+ * `orderedStepsChildren` (post fix/flow-level-assertions): `<steps>`
+ * unwraps its children in place; `<assertions>`/`<assert>` written
+ * directly under `<flow>` join the stream at their document position;
+ * every other flow-level element is metadata, not a step.
+ */
 function flowStepsOf(flow: Element): FlowStep[] {
   const out: FlowStep[] = [];
   for (const c of Array.from(flow.children)) {
     const tag = c.tagName.toLowerCase();
     if (tag === 'steps') {
       for (const s of Array.from(c.children)) out.push(parseStepEl(s));
-    } else if (FLOW_META_TAGS.has(tag) || tag.endsWith('-settings')) {
-      continue;
+    } else if (tag === 'assertions') {
+      out.push(parseStepEl(c));
     } else if (tag === 'assert') {
       out.push({ type: 'assertions', assertions: [parseAssertEl(c)] });
-    } else {
-      out.push(parseStepEl(c));
     }
   }
   return out;
 }
 
 /**
- * Ordered step stream per `<flow name>` — `<steps>` children plus any
- * step-like elements written directly under `<flow>`, in document order.
+ * Ordered step stream per `<flow name>` — `<steps>` children plus
+ * `<assertions>`/`<assert>` blocks written directly under `<flow>`,
+ * in document order.
  * `null` when DOMParser is unavailable or the file isn't well-formed XML.
  */
 export function parseFlowSteps(text: string): Map<string, FlowStep[]> | null {
