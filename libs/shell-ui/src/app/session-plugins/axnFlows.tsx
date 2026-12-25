@@ -351,6 +351,162 @@ export function probeFromCtx(ctx: SessionViewContext & PluginApi): FlowProbe {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Ordered step parsing — the flow-definition view, mirroring serve's /flow.
+// DOM-based (flow XML is authored well-formed); returns null where DOMParser
+// is missing or the file is malformed — the view then shows no steps.
+// ---------------------------------------------------------------------------
+
+/** One `<assert>` — `that` is the predicate kind, `value` the expected value. */
+export interface FlowStepAssertion {
+  that: string;
+  value: string;
+  description?: string;
+}
+
+/** One element of `<steps>` in document order — subset of ParsedStep. */
+export interface FlowStep {
+  /** Tag name: usermessage|step|script|assertions|picture|video|repeat|
+   *  metric|stopwatch|extract — or a custom adapter tag. */
+  type: string;
+  description?: string;
+  value?: string;
+  src?: string;
+  lang?: string;
+  runner?: string;
+  adapter?: string;
+  name?: string;
+  selector?: string;
+  fullPage?: boolean;
+  num?: number;
+  /** repeat success rate, normalized to 0..1 */
+  success?: number;
+  attr?: string;
+  url?: string;
+  collect?: string[];
+  /** Pass-through per-step args (action=, file=, adapter keys, …). */
+  args?: Record<string, string>;
+  /** `assertions` blocks: the asserts; other steps: their step-scoped asserts. */
+  assertions?: FlowStepAssertion[];
+  /** Container steps (video/repeat/metric/stopwatch): the enclosed steps. */
+  children?: FlowStep[];
+}
+
+const CONTAINER_STEP_TAGS = new Set(['video', 'repeat', 'metric', 'stopwatch']);
+const STEP_ARG_SKIP = new Set([
+  'src', 'script', 'description', 'desc', 'adapter', 'value', 'name',
+  'selector', 'fullpage', 'full-page', 'num', 'success', 'attr', 'url',
+  'collect', 'lang', 'runner', 'trace',
+]);
+
+/** Direct text of an element — a step's inline code/message, excluding child elements. */
+function directText(el: Element): string {
+  let out = '';
+  el.childNodes.forEach((n) => {
+    if (n.nodeType === 3 || n.nodeType === 4) out += n.textContent;
+  });
+  return out.trim();
+}
+
+function parseAssertEl(el: Element, blockDesc?: string): FlowStepAssertion {
+  return {
+    that: el.getAttribute('that') ?? '',
+    value: el.getAttribute('value') ?? '',
+    description:
+      (el.getAttribute('description') ??
+        el.getAttribute('desc') ??
+        directText(el)) ||
+      blockDesc,
+  };
+}
+
+function collectAsserts(el: Element): FlowStepAssertion[] {
+  const asserts: FlowStepAssertion[] = [];
+  for (const c of Array.from(el.children)) {
+    const tag = c.tagName.toLowerCase();
+    if (tag === 'assert') asserts.push(parseAssertEl(c));
+    else if (tag === 'assertions') {
+      const desc =
+        (c.getAttribute('description') ?? c.getAttribute('desc') ?? directText(c)) || undefined;
+      for (const a of Array.from(c.children)) {
+        if (a.tagName.toLowerCase() === 'assert') asserts.push(parseAssertEl(a, desc));
+      }
+    }
+  }
+  return asserts;
+}
+
+function parseStepEl(el: Element): FlowStep {
+  const type = el.tagName.toLowerCase();
+  const g = (n: string) => el.getAttribute(n) ?? undefined;
+  const step: FlowStep = {
+    type,
+    description: g('description') ?? g('desc'),
+    src: g('src') ?? g('script'),
+    lang: g('lang'),
+    runner: g('runner'),
+    adapter: g('adapter'),
+    name: g('name'),
+    selector: g('selector'),
+    attr: g('attr'),
+    url: g('url'),
+  };
+  if (el.hasAttribute('fullpage') || el.hasAttribute('full-page')) step.fullPage = true;
+  const num = g('num');
+  if (num !== undefined) {
+    const n = parseInt(num, 10);
+    if (!isNaN(n)) step.num = n;
+  }
+  const success = g('success');
+  if (success !== undefined) {
+    const n = Number(success.replace(/%$/, ''));
+    if (!isNaN(n)) step.success = n > 1 ? n / 100 : n;
+  }
+  const collect = g('collect');
+  if (collect) step.collect = collect.split(',').map((s) => s.trim()).filter(Boolean);
+  const text = directText(el);
+  if (text) step.value = g('value') ?? text;
+  else if (g('value') !== undefined) step.value = g('value');
+  const args: Record<string, string> = {};
+  for (const a of Array.from(el.attributes)) {
+    if (!STEP_ARG_SKIP.has(a.name)) args[a.name] = a.value;
+  }
+  if (Object.keys(args).length > 0) step.args = args;
+  if (CONTAINER_STEP_TAGS.has(type)) {
+    // In a container, <assertions> is a verify child step like anywhere in
+    // <steps>; on producing steps it is a step-scoped assert instead.
+    const children = Array.from(el.children)
+      .filter((c) => {
+        const tag = c.tagName.toLowerCase();
+        return !tag.endsWith('-settings') && tag !== 'settings';
+      })
+      .map(parseStepEl);
+    if (children.length > 0) step.children = children;
+  } else {
+    const asserts = collectAsserts(el);
+    if (asserts.length > 0) step.assertions = asserts;
+  }
+  return step;
+}
+
+/**
+ * Ordered `<steps>` children per `<flow name>` — the definition view's data.
+ * `null` when DOMParser is unavailable or the file isn't well-formed XML.
+ */
+export function parseFlowSteps(text: string): Map<string, FlowStep[]> | null {
+  if (typeof DOMParser === 'undefined') return null;
+  const doc = new DOMParser().parseFromString(text, 'text/xml');
+  if (doc.querySelector('parsererror')) return null;
+  const out = new Map<string, FlowStep[]>();
+  for (const flow of Array.from(doc.querySelectorAll('flow'))) {
+    const name = flow.getAttribute('name')?.trim();
+    if (!name) continue;
+    const steps = Array.from(flow.children).find((c) => c.tagName.toLowerCase() === 'steps');
+    out.set(name, Array.from(steps?.children ?? []).map(parseStepEl));
+  }
+  return out;
+}
+
 export interface FlowsData {
   /** Session cwd the discovery ran from. */
   cwd?: string;

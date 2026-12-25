@@ -29,9 +29,12 @@ import {
   formatFlowTimestamp,
   latestReportFor,
   parseFlowReport,
+  parseFlowSteps,
   probeFromCtx,
   type FlowEntry,
   type FlowEvidence,
+  type FlowStep,
+  type FlowStepAssertion,
   type FlowProbe,
   type FlowReport,
   type FlowReportEntry,
@@ -109,12 +112,14 @@ function FlowRow({
   lastReport,
   onRun,
   onOpenFile,
+  onOpenFlow,
   onLatestReport,
 }: {
   flow: FlowEntry;
   lastReport: FlowReportFile | null;
   onRun: (flow: FlowEntry) => void;
   onOpenFile: (flow: FlowEntry) => void;
+  onOpenFlow: (flow: FlowEntry) => void;
   onLatestReport: (report: FlowReportFile, flowName?: string) => void;
 }) {
   const lastPassed = lastReport ? lastReport.passed === lastReport.total : null;
@@ -123,9 +128,13 @@ function FlowRow({
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-            <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
+            <button
+              type="button"
+              onClick={() => onOpenFlow(flow)}
+              className="text-left font-mono text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent)]"
+            >
               {flow.name}
-            </span>
+            </button>
             <MetaBadge tip={flow.file}>{flow.fileName}</MetaBadge>
             {flow.scope === 'global' && <MetaBadge tip={flow.root}>{flow.rootName}</MetaBadge>}
             <ScopeBadge scope={flow.scope} related={flow.related} />
@@ -440,6 +449,161 @@ function EvidenceThumb({
   );
 }
 
+// ---------------------------------------------------------------------------
+// Flow definition — serve's /flow page: ordered step cards, assertions in place
+// ---------------------------------------------------------------------------
+
+/** serve's stepKindLabel: engine tags map to badges, scripts sniff the lang. */
+function stepKindLabel(step: FlowStep): string {
+  if (step.type === 'message' || step.type === 'usermessage') return 'usermessage';
+  if (step.type === 'assertions') return 'verify';
+  if (step.type === 'picture') return 'picture';
+  if (step.type === 'video') return 'video';
+  if (step.type === 'repeat') return 'repeat';
+  if (step.type === 'metric' || step.type === 'stopwatch') return 'metric';
+  if (step.type === 'extract') return 'extract';
+  const isTs =
+    step.lang === 'ts' ||
+    step.lang === 'typescript' ||
+    step.runner === 'tsx' ||
+    (step.src?.endsWith('.ts') ?? false) ||
+    (!step.src && !!step.value && step.type !== 'script');
+  return isTs ? 'typescript' : step.lang || step.runner || step.type;
+}
+
+const stepKindBadgeClass: Record<string, string> = {
+  typescript: 'bg-[color-mix(in_srgb,var(--blue)_18%,transparent)] text-[var(--blue)]',
+  usermessage: 'bg-[color-mix(in_srgb,var(--violet)_18%,transparent)] text-[var(--violet)]',
+  verify: 'bg-[color-mix(in_srgb,var(--green)_18%,transparent)] text-[var(--green)]',
+};
+
+function StepKindBadge({ step }: { step: FlowStep }) {
+  const label = stepKindLabel(step);
+  return (
+    <span
+      className={`shrink-0 rounded px-1 font-mono text-[11px] ${stepKindBadgeClass[label] ?? 'bg-[var(--surface)] text-[var(--text-secondary)]'}`}
+    >
+      {label}
+    </span>
+  );
+}
+
+function AssertList({ asserts }: { asserts: FlowStepAssertion[] }) {
+  return (
+    <ul className="mt-1 space-y-0.5">
+      {asserts.map((a, i) => (
+        <li key={i} className="text-[11px]">
+          <code className="font-mono text-[var(--violet)]">{a.that}</code>
+          <span className="text-[var(--text-tertiary)]"> = </span>
+          <code className="font-mono text-[var(--text-primary)]">{a.value}</code>
+          {a.description && (
+            <span className="ml-1 text-[var(--text-secondary)]">— {a.description}</span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function StepChildren({ children }: { children: FlowStep[] }) {
+  return (
+    <ul className="mt-1 space-y-0.5 border-l border-[var(--hairline)] pl-2">
+      {children.map((c, i) => (
+        <li key={i} className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px]">
+          <StepKindBadge step={c} />
+          {c.src && <code className="font-mono">{c.src}</code>}
+          {c.adapter && <span className="text-[var(--text-tertiary)]">{c.adapter}</span>}
+          {c.args?.action && <code className="font-mono text-[var(--text-secondary)]">{c.args.action}</code>}
+          {c.description ? (
+            <span className="text-[var(--text-secondary)]">{c.description}</span>
+          ) : c.value ? (
+            <code className="max-w-96 truncate font-mono text-[var(--text-secondary)]">{c.value}</code>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** One step of the flow definition — serve's `.step-card`. */
+function StepCard({ step, index }: { step: FlowStep; index: number }) {
+  const argEntries = Object.entries(step.args ?? {});
+  return (
+    <div className="mx-3 mt-1.5 rounded-[var(--radius-md)] bg-[var(--raised)] px-2.5 py-1.5 shadow-[0_0_0_1px_var(--hairline)]">
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+        <span className="w-5 shrink-0 text-center font-mono text-[11px] text-[var(--text-tertiary)]">
+          {index + 1}
+        </span>
+        <StepKindBadge step={step} />
+        {step.src && <code className="font-mono text-[11px]">{step.src}</code>}
+        {step.adapter && (
+          <span className="text-[11px] text-[var(--text-tertiary)]">
+            <Trans>adapter:</Trans> <code className="font-mono">{step.adapter}</code>
+          </span>
+        )}
+        {step.runner && (
+          <span className="text-[11px] text-[var(--text-tertiary)]">
+            <Trans>runner:</Trans> <code className="font-mono">{step.runner}</code>
+          </span>
+        )}
+        {step.lang && (
+          <span className="text-[11px] text-[var(--text-tertiary)]">
+            <Trans>lang:</Trans> <code className="font-mono">{step.lang}</code>
+          </span>
+        )}
+        {argEntries.map(([k, v]) => (
+          <span key={k} className="text-[11px] text-[var(--text-tertiary)]">
+            {k}: <code className="font-mono">{v}</code>
+          </span>
+        ))}
+      </div>
+      {step.description && (
+        <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">{step.description}</div>
+      )}
+      {step.value && (
+        <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap rounded bg-[var(--bg)] p-1.5 font-mono text-[11px] text-[var(--text-secondary)]">
+          {step.value}
+        </pre>
+      )}
+      {step.assertions && step.assertions.length > 0 && <AssertList asserts={step.assertions} />}
+      {step.type === 'picture' && (
+        <div className="mt-0.5 flex flex-wrap gap-x-2 text-[11px] text-[var(--text-tertiary)]">
+          {step.name && <code className="font-mono">{step.name}</code>}
+          {step.selector && (
+            <span>
+              <Trans>selector:</Trans> <code className="font-mono">{step.selector}</code>
+            </span>
+          )}
+          {step.fullPage && <span>fullPage</span>}
+        </div>
+      )}
+      {step.type === 'video' && (
+        <div className="mt-0.5 text-[11px] text-[var(--text-tertiary)]">
+          {step.name && <code className="mr-1.5 font-mono">{step.name}</code>}
+          <Trans>records the enclosed steps</Trans>
+          {step.children && <StepChildren children={step.children} />}
+        </div>
+      )}
+      {step.type === 'repeat' && (
+        <div className="mt-0.5 text-[11px] text-[var(--text-tertiary)]">
+          <Trans>
+            runs {step.num ?? '?'}× — block passes at ≥{Math.round((step.success ?? 1) * 100)}%
+            success
+          </Trans>
+          {step.children && <StepChildren children={step.children} />}
+        </div>
+      )}
+      {(step.type === 'metric' || step.type === 'stopwatch') && (
+        <div className="mt-0.5 text-[11px] text-[var(--text-tertiary)]">
+          {step.name && <code className="mr-1.5 font-mono">{step.name}</code>}
+          <Trans>collects {(step.collect ?? ['duration']).join(', ')} over the enclosed steps</Trans>
+          {step.children && <StepChildren children={step.children} />}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ReportEntrySection({
   entry,
   readBytes,
@@ -614,6 +778,10 @@ export function FlowsView({
   reportDetailLoading,
   onSelectReport,
   onBack,
+  selectedFlow,
+  flowSteps,
+  flowStepsLoading,
+  onSelectFlow,
   actions,
 }: {
   data: FlowsData;
@@ -626,9 +794,15 @@ export function FlowsView({
   reportDetailLoading: boolean;
   onSelectReport: (report: FlowReportFile | null, flowName?: string) => void;
   onBack: () => void;
+  /** Drill into a flow definition — serve's /flow page. */
+  selectedFlow: FlowEntry | null;
+  flowSteps: FlowStep[] | null;
+  flowStepsLoading: boolean;
+  onSelectFlow: (flow: FlowEntry | null) => void;
   actions: FlowsViewActions;
 }) {
   const [query, setQuery] = useState('');
+  const [detailTab, setDetailTab] = useState<'flow' | 'reports'>('flow');
   const flowsCollapsed = useCollapsedGroup('axn-flows:flows');
   const reportsCollapsed = useCollapsedGroup('axn-flows:reports');
 
@@ -744,6 +918,138 @@ export function FlowsView({
     );
   }
 
+  // ── Flow detail mode — serve's /flow page ────────────────────────────────
+  if (selectedFlow) {
+    const lastReport = latestReportFor(selectedFlow, data.reports);
+    const lastPassed = lastReport ? lastReport.passed === lastReport.total : null;
+    const flowReports = data.reports.filter((r) => r.flowNames.includes(selectedFlow.name));
+    const tabBtn = (tab: 'flow' | 'reports', label: React.ReactNode) => (
+      <button
+        type="button"
+        onClick={() => setDetailTab(tab)}
+        className={`px-2 py-0.5 text-[11px] font-semibold ${
+          detailTab === tab
+            ? 'border-b-2 border-[var(--accent)] text-[var(--text-primary)]'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+        }`}
+      >
+        {label}
+      </button>
+    );
+    return (
+      <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
+        <div className="flex items-center gap-2 border-b border-[var(--hairline)] px-3 py-2">
+          <button
+            type="button"
+            onClick={() => onSelectFlow(null)}
+            data-tip={t`Back to flows`}
+            aria-label={t`Back`}
+            className={ghostButtonClass}
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+          </button>
+          <FlaskConical className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
+          <span className="truncate font-mono text-xs font-semibold text-[var(--text-primary)]">
+            {selectedFlow.name}
+          </span>
+          <MetaBadge tip={selectedFlow.file}>{selectedFlow.fileName}</MetaBadge>
+          {selectedFlow.scope === 'global' && (
+            <MetaBadge tip={selectedFlow.root}>{selectedFlow.rootName}</MetaBadge>
+          )}
+          <ScopeBadge scope={selectedFlow.scope} related={selectedFlow.related} />
+          {selectedFlow.adapters.map((a) => (
+            <span
+              key={a}
+              className="shrink-0 rounded bg-[var(--surface)] px-1 font-mono text-[11px] text-[var(--text-secondary)]"
+            >
+              {a}
+            </span>
+          ))}
+          <StatusPill
+            passed={lastPassed}
+            label={lastPassed === null ? t`never run` : undefined}
+          />
+          <span className="ml-auto flex items-center gap-1">
+            {lastReport && (
+              <button
+                type="button"
+                onClick={() => onSelectReport(lastReport, selectedFlow.name)}
+                data-tip={t`Open latest report for this flow`}
+                aria-label={t`Latest report`}
+                className={ghostButtonClass}
+              >
+                <FileJson className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => actions.onOpenFlowFile(selectedFlow)}
+              data-tip={t`Open flow file`}
+              aria-label={t`Open file`}
+              className={ghostButtonClass}
+            >
+              <FileCode className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => actions.onRunFlow(selectedFlow)}
+              data-tip={`axn-dev flow -f ${selectedFlow.fileName} -t ${selectedFlow.name}`}
+              aria-label={t`Run flow`}
+              className={`${ghostButtonClass} hover:text-[var(--green)]`}
+            >
+              <Play className="h-3.5 w-3.5" />
+            </button>
+          </span>
+        </div>
+        {selectedFlow.description && (
+          <div className="px-3 pt-1.5 text-[11px] text-[var(--text-secondary)]">
+            {selectedFlow.description}
+          </div>
+        )}
+        <div className="flex items-center gap-1 border-b border-[var(--hairline)] px-3 pt-1">
+          {tabBtn('flow', <Trans>Flow</Trans>)}
+          {tabBtn(
+            'reports',
+            <>
+              <Trans>Reports</Trans>
+              {flowReports.length > 0 && (
+                <span className="ml-0.5 font-normal">({flowReports.length})</span>
+              )}
+            </>,
+          )}
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto pb-2">
+          {detailTab === 'flow' ? (
+            flowStepsLoading ? (
+              <div className="flex items-center gap-2 p-4 text-xs text-[var(--text-secondary)]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> <Trans>loading flow…</Trans>
+              </div>
+            ) : flowSteps && flowSteps.length > 0 ? (
+              flowSteps.map((step, i) => <StepCard key={i} step={step} index={i} />)
+            ) : (
+              <div className="p-4 text-xs italic text-[var(--text-secondary)]">
+                <Trans>no steps parsed</Trans>
+              </div>
+            )
+          ) : flowReports.length === 0 ? (
+            <div className="p-3 text-xs italic text-[var(--text-secondary)]">
+              <Trans>no reports yet</Trans>
+            </div>
+          ) : (
+            flowReports.map((r, i) => (
+              <ReportRow
+                key={r.file}
+                report={r}
+                latest={i === 0}
+                onOpen={(rep) => onSelectReport(rep, selectedFlow.name)}
+              />
+            ))
+          )}
+        </div>
+      </div>
+    );
+  }
+
   // ── List mode ───────────────────────────────────────────────────────────
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
@@ -812,6 +1118,7 @@ export function FlowsView({
                       lastReport={latestReportFor(f, data.reports)}
                       onRun={actions.onRunFlow}
                       onOpenFile={actions.onOpenFlowFile}
+                      onOpenFlow={onSelectFlow}
                       onLatestReport={onSelectReport}
                     />
                   ))}
@@ -827,6 +1134,7 @@ export function FlowsView({
                           lastReport={latestReportFor(f, data.reports)}
                           onRun={actions.onRunFlow}
                           onOpenFile={actions.onOpenFlowFile}
+                          onOpenFlow={onSelectFlow}
                           onLatestReport={onSelectReport}
                         />
                       ))}
@@ -890,6 +1198,9 @@ export function AxnFlowsView({ ctx }: { ctx: SessionViewContext & PluginApi }) {
   const [selectedFlowName, setSelectedFlowName] = useState<string | null>(null);
   const [reportDetail, setReportDetail] = useState<FlowReport | null>(null);
   const [reportDetailLoading, setReportDetailLoading] = useState(false);
+  const [selectedFlow, setSelectedFlow] = useState<FlowEntry | null>(null);
+  const [flowSteps, setFlowSteps] = useState<FlowStep[] | null>(null);
+  const [flowStepsLoading, setFlowStepsLoading] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -927,6 +1238,21 @@ export function AxnFlowsView({ ctx }: { ctx: SessionViewContext & PluginApi }) {
     [probe],
   );
 
+  const openFlow = useCallback(
+    (flow: FlowEntry | null) => {
+      setSelectedFlow(flow);
+      setFlowSteps(null);
+      if (!flow || flow.file.endsWith('.feature')) return;
+      setFlowStepsLoading(true);
+      void probe
+        .readFile(flow.file)
+        .then((text) => setFlowSteps(parseFlowSteps(text)?.get(flow.name) ?? null))
+        .catch(() => setFlowSteps(null))
+        .finally(() => setFlowStepsLoading(false));
+    },
+    [probe],
+  );
+
   const actions: FlowsViewActions = useMemo(
     () => ({
       onRunFlow: (flow) => ctx.openSubShell(flowRunCommand(flow), flow.root, flow.name),
@@ -958,6 +1284,10 @@ export function AxnFlowsView({ ctx }: { ctx: SessionViewContext & PluginApi }) {
       reportDetailLoading={reportDetailLoading}
       onSelectReport={openReport}
       onBack={() => setSelectedReport(null)}
+      selectedFlow={selectedFlow}
+      flowSteps={flowSteps}
+      flowStepsLoading={flowStepsLoading}
+      onSelectFlow={openFlow}
       actions={actions}
     />
   );

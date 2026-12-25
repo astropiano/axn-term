@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import type { DirEntry } from '@axn-term/session-backend';
 import {
@@ -9,6 +10,7 @@ import {
   isFlowFileName,
   latestReportFor,
   parseFlowFeature,
+  parseFlowSteps,
   parseFlowXml,
   type FlowProbe,
 } from './axnFlows';
@@ -311,5 +313,47 @@ describe('discoverFlows', () => {
     expect(data.repoScenarios).toEqual(['qa-scenario']);
     // The local override means the default flows/ dir is not scanned twice.
     expect(data.flows.filter((f) => f.scope === 'project')).toHaveLength(2);
+  });
+});
+
+describe('parseFlowSteps', () => {
+  it('keeps <assertions> blocks in document order as verify steps', () => {
+    const steps = parseFlowSteps(XML)!;
+    const flow = steps.get('example - how late is it')!;
+    expect(flow.map((s) => s.type)).toEqual(['usermessage', 'assertions']);
+    expect(flow[0].value).toBe('What time is it?');
+    expect(flow[1].assertions).toEqual([
+      { that: 'num_responses', value: '1', description: undefined },
+      { that: 'contains', value: 'time', description: undefined },
+    ]);
+  });
+
+  it('keeps per-step args and adapter', () => {
+    const step = parseFlowSteps(XML)!.get('second flow')![0];
+    expect(step.adapter).toBe('x');
+    expect(step.args).toEqual({ action: 'y' });
+  });
+
+  it('groups container children and step-scoped asserts', () => {
+    const xml = `<flows><flow name="containers"><steps>
+      <video name="seg">
+        <step src="a.ts"/>
+        <assertions><assert that="contains" value="ok"/></assertions>
+      </video>
+      <script src="check.ts"><assert that="exit" value="0"/></script>
+      <repeat num="3" success="80%"><step src="b.ts"/></repeat>
+      <metric name="m" collect="duration, heap"><stopwatch name="inner"><step src="c.ts"/></stopwatch></metric>
+    </steps></flow></flows>`;
+    const steps = parseFlowSteps(xml)!.get('containers')!;
+    expect(steps.map((s) => s.type)).toEqual(['video', 'script', 'repeat', 'metric']);
+    expect(steps[0].children!.map((c) => c.type)).toEqual(['step', 'assertions']);
+    expect(steps[1].assertions).toEqual([{ that: 'exit', value: '0', description: undefined }]);
+    expect(steps[2]).toMatchObject({ num: 3, success: 0.8 });
+    expect(steps[3].collect).toEqual(['duration', 'heap']);
+    expect(steps[3].children![0].type).toBe('stopwatch');
+  });
+
+  it('returns null on malformed XML', () => {
+    expect(parseFlowSteps('<flows><flow name="x"><steps><step></flows>')).toBeNull();
   });
 });
