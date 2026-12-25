@@ -2,6 +2,11 @@ msgid ""
 msgstr ""
 "Language: ja\n"
 
+#. placeholder {0}: reportDetail.flows.length
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:537
+msgid "{0, plural, one {# entry} other {# entries}}"
+msgstr "{0, plural, other {# 件}}"
+
 #. placeholder {0}: hiddenRunning.length
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:849
 msgid "{0, plural, one {# running scenario is hidden by the worktree filter — show worktrees} other {# running scenarios are hidden by the worktree filter — show worktrees}}"
@@ -238,6 +243,10 @@ msgstr "セッションが作業中"
 msgid "Active"
 msgstr "アクティブ"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:269
+msgid "Actual"
+msgstr "実際"
+
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:189
 msgid "Actual size"
 msgstr "実寸"
@@ -344,6 +353,10 @@ msgstr "既定の <0>{asked}</0> に問い合わせています。セルフホ�
 msgid "Asking <0>{asked}</0>."
 msgstr "<0>{asked}</0> に問い合わせています。"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:267
+msgid "Assertion"
+msgstr "アサーション"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:345
 msgid "Assign me"
 msgstr "自分に割り当て"
@@ -397,6 +410,10 @@ msgstr "外出中ですか？スマートフォンとこのコンピューター
 msgid "Awesome list"
 msgstr "Awesome リスト"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:578
+msgid "axn-dev flows"
+msgstr "axn-dev フロー"
+
 #: libs/shell-ui/src/app/ErrorBoundary.tsx:61
 msgid "axn-term hit an unexpected error"
 msgstr "axn-term で予期しないエラーが発生しました"
@@ -409,6 +426,10 @@ msgstr "現在あちらの端末では axn-term が実行されていません �
 #~ msgid "axn-term-desktop (default)"
 #~ msgstr "axn-term-desktop（デフォルト）"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:498
+msgid "Back"
+msgstr "戻る"
+
 #: libs/shell-ui/src/app/session-plugins/mrMap.tsx:459
 msgid "Back to all repositories"
 msgstr "すべてのリポジトリに戻る"
@@ -416,6 +437,10 @@ msgstr "すべてのリポジトリに戻る"
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:371
 msgid "Back to all sessions"
 msgstr "すべてのセッションに戻る"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:497
+msgid "Back to flows"
+msgstr "フロー一覧へ戻る"
 
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:189
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:189
@@ -1067,6 +1092,10 @@ msgstr "セッション一覧の末尾"
 #~ msgid "Enter code {0} in the browser to finish sign-in."
 #~ msgstr "ブラウザでコード {0} を入力してサインインを完了してください。"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:419
+msgid "Error:"
+msgstr "エラー:"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:41
 msgid "Estimate"
 msgstr "見積もり"
@@ -1086,6 +1115,10 @@ msgstr "展開"
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:223
 msgid "Expand {0}"
 msgstr "{0} を展開"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:268
+msgid "Expected"
+msgstr "期待値"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1128
 msgid "expired"
@@ -1119,6 +1152,10 @@ msgstr "F2 · ダブルクリック"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:714
 msgid "failed"
 msgstr "失敗"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:613
+msgid "failed to load flows"
+msgstr "フローの読み込みに失敗しました"
 
 #. placeholder {0}: s.error ?? ''
 #: libs/shell-ui/src/app/SettingsModal.tsx:1247
@@ -1164,6 +1201,10 @@ msgstr "コンテナーを絞り込み…"
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:234
 msgid "Filter drafts…"
 msgstr "下書きを絞り込み…"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:582
+msgid "Filter flows…"
+msgstr "フローをフィルター…"
 
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1985
 msgid "Filter merge requests…"
@@ -1220,6 +1261,19 @@ msgstr "幅に合わせる"
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:44
 msgid "Fix the path or open the session in your home folder."
 msgstr "パスを修正するか、ホームフォルダでセッションを開いてください。"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:90
+msgid "flow declared in this repo"
+msgstr "このリポジトリで宣言されたフロー"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:505
+msgid "Flow report"
+msgstr "フローレポート"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlows.tsx:564
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:628
+msgid "Flows"
+msgstr "フロー"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:493
 msgid "Font for the rail, session panel, tabs and dialogs. Empty uses the system font."
@@ -1283,6 +1337,18 @@ msgstr "GitHub は gh のログインを使います。gh auth login を実行�
 #: libs/shell-ui/src/app/session-plugins/glabIssues.tsx:135
 msgid "GitLab uses your glab login. Run glab auth login."
 msgstr "GitLab は glab のログインを使います。glab auth login を実行してください。"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:93
+msgid "global flow from an integration repo"
+msgstr "統合リポジトリのグローバルフロー"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:92
+msgid "global flow that uses this repo"
+msgstr "このリポジトリを使うグローバルフロー"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:646
+msgid "Global flows using this repo"
+msgstr "このリポジトリを使うグローバルフロー"
 
 #: libs/shell-ui/src/app/preview-plugins/pdf.tsx:331
 #: libs/shell-ui/src/app/preview-plugins/pdf.tsx:332
@@ -1486,6 +1552,15 @@ msgstr "言語"
 msgid "last seen {0}"
 msgstr "最終確認 {0}"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:236
+msgid "latest"
+msgstr "最新"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:180
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:596
+msgid "Latest report"
+msgstr "最新レポート"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:454
 msgid "Layout"
 msgstr "レイアウト"
@@ -1562,7 +1637,12 @@ msgstr "{1} 件中 {0} 件を読み込み中"
 msgid "Loading {0}…"
 msgstr "{0} 件を読み込み中…"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:552
+msgid "loading report…"
+msgstr "レポートを読み込み中…"
+
 #: libs/shell-ui/src/app/FilePickerModal.tsx:173
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:662
 msgid "loading…"
 msgstr "読み込み中…"
 
@@ -1599,6 +1679,10 @@ msgstr "…"
 #: libs/shell-ui/src/app/MoveToWorkspaceModal.tsx:38
 msgid "Main window"
 msgstr "メインウィンドウ"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:359
+msgid "manual run"
+msgstr "手動実行"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1476
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1994
@@ -1657,6 +1741,10 @@ msgstr "マージリクエスト"
 msgid "Merge requests by repository"
 msgstr "リポジトリ別マージリクエスト"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:370
+msgid "metrics:"
+msgstr "メトリクス:"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:33
 msgid "Milestone"
 msgstr "マイルストーン"
@@ -1664,6 +1752,10 @@ msgstr "マイルストーン"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:469
 msgid "Mine"
 msgstr "自分"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:167
+msgid "models:"
+msgstr "モデル:"
 
 #: libs/shell-ui/src/app/MoveToWorkspaceModal.tsx:58
 msgid "Move “{sessionName}” to workspace"
@@ -1700,6 +1792,10 @@ msgstr "要対応"
 #: libs/shell-ui/src/app/SessionPanel.tsx:1847
 msgid "Needs you"
 msgstr "要対応"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:149
+msgid "never run"
+msgstr "未実行"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:456
 msgid "New agent session…"
@@ -1810,6 +1906,10 @@ msgstr "現在接続中のデバイスはありません — ペアリング済�
 msgid "No epic"
 msgstr "エピックなし"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:662
+msgid "no flows found"
+msgstr "フローが見つかりません"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:1276
 msgid "No icons configured — every session shows the default terminal icon."
 msgstr "アイコン未設定 — すべてのセッションにデフォルトのターミナルアイコンが表示されます。"
@@ -1817,6 +1917,10 @@ msgstr "アイコン未設定 — すべてのセッションにデフォルト�
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:488
 msgid "No label"
 msgstr "ラベルなし"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:662
+msgid "no matches"
+msgstr "一致なし"
 
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:568
 #: libs/shell-ui/src/app/session-plugins/tracker/FilterBar.tsx:124
@@ -1850,6 +1954,10 @@ msgstr "プロジェクトなし"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1846
 msgid "No remote hosts — pair one or connect a server."
 msgstr "リモートホストなし — ペアリングするかサーバーに接続してください。"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:684
+msgid "no reports yet"
+msgstr "レポートはまだありません"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1195
 msgid "No server connected — connect one under Hosts below"
@@ -1951,6 +2059,10 @@ msgstr "未サインイン"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:714
 msgid "not yet"
 msgstr "まだ"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:386
+msgid "Notes"
+msgstr "メモ"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:288
 msgid "Nothing here"
@@ -2061,8 +2173,14 @@ msgid "Open diagram in its own tab"
 msgstr "図を別のタブで開く"
 
 #: libs/shell-ui/src/app/FilePickerModal.tsx:146
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:190
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:525
 msgid "Open file"
 msgstr "ファイルを開く"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:189
+msgid "Open flow file"
+msgstr "フローファイルを開く"
 
 #: libs/shell-ui/src/app/preview-plugins/html.tsx:285
 #: libs/shell-ui/src/app/preview-plugins/html.tsx:286
@@ -2093,6 +2211,10 @@ msgstr "ホームフォルダで開く"
 msgid "Open in workspace"
 msgstr "ワークスペースで開く"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:179
+msgid "Open latest report for this flow"
+msgstr "このフローの最新レポートを開く"
+
 #: libs/shell-ui/src/app/AppContextMenu.tsx:143
 #: libs/shell-ui/src/app/TargetCard.tsx:71
 msgid "Open link"
@@ -2115,6 +2237,10 @@ msgstr "Remote を開く"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1413
 msgid "Open remote session"
 msgstr "リモートセッションを開く"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:524
+msgid "Open report JSON in the editor"
+msgstr "レポート JSON をエディタで開く"
 
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:110
 msgid "Open sub-shell here"
@@ -2342,6 +2468,8 @@ msgstr "自動的に再接続します"
 
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:824
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:825
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:602
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:603
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:411
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:412
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1528
@@ -2465,6 +2593,14 @@ msgstr "名前を変更…"
 msgid "Render session summaries (set via axn-session-summary)"
 msgstr "セッションサマリーを表示（axn-session-summary で設定）"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:564
+msgid "report could not be read"
+msgstr "レポートを読み取れませんでした"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:677
+msgid "Reports"
+msgstr "レポート"
+
 #: libs/shell-ui/src/app/session-plugins/mrMap.tsx:136
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:493
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx:436
@@ -2491,9 +2627,18 @@ msgstr "派生色に戻す ({0})"
 msgid "Reset to process name"
 msgstr "プロセス名に戻す"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:431
+msgid "Response"
+msgstr "レスポンス"
+
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:524
 msgid "Restart the whole stack"
 msgstr "スタック全体を再起動"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:270
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:387
+msgid "Result"
+msgstr "結果"
 
 #: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:74
 msgid "Resume"
@@ -2575,6 +2720,10 @@ msgstr "取り消す"
 msgid "revoked"
 msgstr "取り消し済み"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:199
+msgid "Run flow"
+msgstr "フローを実行"
+
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:226
 msgid "Run in a shell tab"
 msgstr "シェルタブで実行"
@@ -2620,6 +2769,10 @@ msgstr "ワークスペースセットを保存"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:514
 msgid "Saved copy · refreshing"
 msgstr "保存済みのコピー · 更新中"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:161
+msgid "scenarios:"
+msgstr "シナリオ:"
 
 #: libs/shell-ui/src/app/session-plugins/scratchpad.tsx:774
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:232
@@ -2930,6 +3083,14 @@ msgstr "ステータス"
 #: libs/shell-ui/src/app/SettingsModal.tsx:1035
 msgid "Status display"
 msgstr "ステータス表示"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:334
+msgid "step"
+msgstr "ステップ"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:385
+msgid "Step"
+msgstr "ステップ"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1032
 msgid "Stop hosting"

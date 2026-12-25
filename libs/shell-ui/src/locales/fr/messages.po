@@ -2,6 +2,11 @@ msgid ""
 msgstr ""
 "Language: fr\n"
 
+#. placeholder {0}: reportDetail.flows.length
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:537
+msgid "{0, plural, one {# entry} other {# entries}}"
+msgstr "{0, plural, one {# entrée} other {# entrées}}"
+
 #. placeholder {0}: hiddenRunning.length
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:849
 msgid "{0, plural, one {# running scenario is hidden by the worktree filter — show worktrees} other {# running scenarios are hidden by the worktree filter — show worktrees}}"
@@ -238,6 +243,10 @@ msgstr "Une session y travaille"
 msgid "Active"
 msgstr "Actifs"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:269
+msgid "Actual"
+msgstr "Réel"
+
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:189
 msgid "Actual size"
 msgstr "Taille réelle"
@@ -344,6 +353,10 @@ msgstr "Hôte interrogé : <0>{asked}</0>, la valeur par défaut. Saisissez un a
 msgid "Asking <0>{asked}</0>."
 msgstr "Hôte interrogé : <0>{asked}</0>."
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:267
+msgid "Assertion"
+msgstr "Assertion"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:345
 msgid "Assign me"
 msgstr "M'assigner"
@@ -397,6 +410,10 @@ msgstr "Pas chez vous ? Mettez le téléphone et cet ordinateur sur le même ré
 msgid "Awesome list"
 msgstr "Liste awesome"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:578
+msgid "axn-dev flows"
+msgstr "flux axn-dev"
+
 #: libs/shell-ui/src/app/ErrorBoundary.tsx:61
 msgid "axn-term hit an unexpected error"
 msgstr "axn-term a rencontré une erreur inattendue"
@@ -409,6 +426,10 @@ msgstr "axn-term ne tourne pas sur cet appareil pour le moment — les sessions 
 #~ msgid "axn-term-desktop (default)"
 #~ msgstr "axn-term-desktop (par défaut)"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:498
+msgid "Back"
+msgstr "Retour"
+
 #: libs/shell-ui/src/app/session-plugins/mrMap.tsx:459
 msgid "Back to all repositories"
 msgstr "Retour à tous les dépôts"
@@ -416,6 +437,10 @@ msgstr "Retour à tous les dépôts"
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:371
 msgid "Back to all sessions"
 msgstr "Retour à toutes les sessions"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:497
+msgid "Back to flows"
+msgstr "Retour aux flux"
 
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:189
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:189
@@ -1067,6 +1092,10 @@ msgstr "Fin de la liste des sessions"
 #~ msgid "Enter code {0} in the browser to finish sign-in."
 #~ msgstr "Saisissez le code {0} dans le navigateur pour terminer la connexion."
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:419
+msgid "Error:"
+msgstr "Erreur :"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:41
 msgid "Estimate"
 msgstr "Estimation"
@@ -1086,6 +1115,10 @@ msgstr "Déplier"
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:223
 msgid "Expand {0}"
 msgstr "Déplier {0}"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:268
+msgid "Expected"
+msgstr "Attendu"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1128
 msgid "expired"
@@ -1119,6 +1152,10 @@ msgstr "F2 · double-clic"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:714
 msgid "failed"
 msgstr "échec"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:613
+msgid "failed to load flows"
+msgstr "échec du chargement des flux"
 
 #. placeholder {0}: s.error ?? ''
 #: libs/shell-ui/src/app/SettingsModal.tsx:1247
@@ -1164,6 +1201,10 @@ msgstr "Filtrer les conteneurs…"
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:234
 msgid "Filter drafts…"
 msgstr "Filtrer les brouillons…"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:582
+msgid "Filter flows…"
+msgstr "Filtrer les flux…"
 
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1985
 msgid "Filter merge requests…"
@@ -1220,6 +1261,19 @@ msgstr "Ajuster à la largeur"
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:44
 msgid "Fix the path or open the session in your home folder."
 msgstr "Corrigez le chemin ou ouvrez la session dans votre dossier personnel."
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:90
+msgid "flow declared in this repo"
+msgstr "flux déclaré dans ce dépôt"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:505
+msgid "Flow report"
+msgstr "Rapport de flux"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlows.tsx:564
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:628
+msgid "Flows"
+msgstr "Flux"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:493
 msgid "Font for the rail, session panel, tabs and dialogs. Empty uses the system font."
@@ -1283,6 +1337,18 @@ msgstr "GitHub utilise votre connexion gh. Lancez gh auth login, puis gh auth re
 #: libs/shell-ui/src/app/session-plugins/glabIssues.tsx:135
 msgid "GitLab uses your glab login. Run glab auth login."
 msgstr "GitLab utilise votre connexion glab. Lancez glab auth login."
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:93
+msgid "global flow from an integration repo"
+msgstr "flux global d’un dépôt d’intégration"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:92
+msgid "global flow that uses this repo"
+msgstr "flux global qui utilise ce dépôt"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:646
+msgid "Global flows using this repo"
+msgstr "Flux globaux utilisant ce dépôt"
 
 #: libs/shell-ui/src/app/preview-plugins/pdf.tsx:331
 #: libs/shell-ui/src/app/preview-plugins/pdf.tsx:332
@@ -1486,6 +1552,15 @@ msgstr "Langue"
 msgid "last seen {0}"
 msgstr "vu pour la dernière fois {0}"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:236
+msgid "latest"
+msgstr "dernier"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:180
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:596
+msgid "Latest report"
+msgstr "Dernier rapport"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:454
 msgid "Layout"
 msgstr "Affichage"
@@ -1562,7 +1637,12 @@ msgstr "Chargement de {0} sur {1}"
 msgid "Loading {0}…"
 msgstr "Chargement de {0}…"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:552
+msgid "loading report…"
+msgstr "chargement du rapport…"
+
 #: libs/shell-ui/src/app/FilePickerModal.tsx:173
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:662
 msgid "loading…"
 msgstr "chargement…"
 
@@ -1599,6 +1679,10 @@ msgstr "Recherche de bureaux…"
 #: libs/shell-ui/src/app/MoveToWorkspaceModal.tsx:38
 msgid "Main window"
 msgstr "Fenêtre principale"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:359
+msgid "manual run"
+msgstr "exécution manuelle"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1476
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1994
@@ -1657,6 +1741,10 @@ msgstr "Merge requests"
 msgid "Merge requests by repository"
 msgstr "Merge requests par dépôt"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:370
+msgid "metrics:"
+msgstr "métriques :"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:33
 msgid "Milestone"
 msgstr "Jalon"
@@ -1664,6 +1752,10 @@ msgstr "Jalon"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:469
 msgid "Mine"
 msgstr "Les miens"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:167
+msgid "models:"
+msgstr "modèles :"
 
 #: libs/shell-ui/src/app/MoveToWorkspaceModal.tsx:58
 msgid "Move “{sessionName}” to workspace"
@@ -1700,6 +1792,10 @@ msgstr "à vérifier"
 #: libs/shell-ui/src/app/SessionPanel.tsx:1847
 msgid "Needs you"
 msgstr "Vous attend"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:149
+msgid "never run"
+msgstr "jamais exécuté"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:456
 msgid "New agent session…"
@@ -1810,6 +1906,10 @@ msgstr "Aucun appareil connecté pour le moment — les appareils appairés sont
 msgid "No epic"
 msgstr "Pas d’epic"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:662
+msgid "no flows found"
+msgstr "aucun flux trouvé"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx:1276
 msgid "No icons configured — every session shows the default terminal icon."
 msgstr "Aucune icône configurée — chaque session affiche l'icône de terminal par défaut."
@@ -1817,6 +1917,10 @@ msgstr "Aucune icône configurée — chaque session affiche l'icône de termina
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:488
 msgid "No label"
 msgstr "Sans libellé"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:662
+msgid "no matches"
+msgstr "aucune correspondance"
 
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:568
 #: libs/shell-ui/src/app/session-plugins/tracker/FilterBar.tsx:124
@@ -1850,6 +1954,10 @@ msgstr "Pas de projet"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1846
 msgid "No remote hosts — pair one or connect a server."
 msgstr "Aucun hôte distant — appairez-en un ou connectez un serveur."
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:684
+msgid "no reports yet"
+msgstr "pas encore de rapports"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1195
 msgid "No server connected — connect one under Hosts below"
@@ -1951,6 +2059,10 @@ msgstr "Non connecté"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:714
 msgid "not yet"
 msgstr "pas encore"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:386
+msgid "Notes"
+msgstr "Notes"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:288
 msgid "Nothing here"
@@ -2061,8 +2173,14 @@ msgid "Open diagram in its own tab"
 msgstr "Ouvrir le diagramme dans son propre onglet"
 
 #: libs/shell-ui/src/app/FilePickerModal.tsx:146
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:190
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:525
 msgid "Open file"
 msgstr "Ouvrir un fichier"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:189
+msgid "Open flow file"
+msgstr "Ouvrir le fichier de flux"
 
 #: libs/shell-ui/src/app/preview-plugins/html.tsx:285
 #: libs/shell-ui/src/app/preview-plugins/html.tsx:286
@@ -2093,6 +2211,10 @@ msgstr "Ouvrir dans le dossier personnel"
 msgid "Open in workspace"
 msgstr "Ouvrir dans le workspace"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:179
+msgid "Open latest report for this flow"
+msgstr "Ouvrir le dernier rapport de ce flux"
+
 #: libs/shell-ui/src/app/AppContextMenu.tsx:143
 #: libs/shell-ui/src/app/TargetCard.tsx:71
 msgid "Open link"
@@ -2115,6 +2237,10 @@ msgstr "Ouvrir Remote"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1413
 msgid "Open remote session"
 msgstr "Ouvrir une session distante"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:524
+msgid "Open report JSON in the editor"
+msgstr "Ouvrir le JSON du rapport dans l’éditeur"
 
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:110
 msgid "Open sub-shell here"
@@ -2342,6 +2468,8 @@ msgstr "Reconnexion automatique"
 
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:824
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:825
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:602
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:603
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:411
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:412
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1528
@@ -2465,6 +2593,14 @@ msgstr "Renommer…"
 msgid "Render session summaries (set via axn-session-summary)"
 msgstr "Afficher les résumés de session (via axn-session-summary)"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:564
+msgid "report could not be read"
+msgstr "le rapport n’a pas pu être lu"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:677
+msgid "Reports"
+msgstr "Rapports"
+
 #: libs/shell-ui/src/app/session-plugins/mrMap.tsx:136
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:493
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx:436
@@ -2491,9 +2627,18 @@ msgstr "Revenir à la couleur dérivée ({0})"
 msgid "Reset to process name"
 msgstr "Rétablir le nom du processus"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:431
+msgid "Response"
+msgstr "Réponse"
+
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:524
 msgid "Restart the whole stack"
 msgstr "Redémarrer toute la pile"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:270
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:387
+msgid "Result"
+msgstr "Résultat"
 
 #: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx:74
 msgid "Resume"
@@ -2575,6 +2720,10 @@ msgstr "Révoquer"
 msgid "revoked"
 msgstr "révoqué"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:199
+msgid "Run flow"
+msgstr "Exécuter le flux"
+
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:226
 msgid "Run in a shell tab"
 msgstr "Exécuter dans un onglet shell"
@@ -2620,6 +2769,10 @@ msgstr "Enregistrer le jeu de workspaces"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:514
 msgid "Saved copy · refreshing"
 msgstr "Copie enregistrée · actualisation"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:161
+msgid "scenarios:"
+msgstr "scénarios :"
 
 #: libs/shell-ui/src/app/session-plugins/scratchpad.tsx:774
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:232
@@ -2930,6 +3083,14 @@ msgstr "Statut"
 #: libs/shell-ui/src/app/SettingsModal.tsx:1035
 msgid "Status display"
 msgstr "Affichage du statut"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:334
+msgid "step"
+msgstr "étape"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:385
+msgid "Step"
+msgstr "Étape"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1032
 msgid "Stop hosting"
