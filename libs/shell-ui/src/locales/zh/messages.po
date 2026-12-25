@@ -3,7 +3,7 @@ msgstr ""
 "Language: zh\n"
 
 #. placeholder {0}: reportDetail.flows.length
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:537
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:555
 msgid "{0, plural, one {# entry} other {# entries}}"
 msgstr "{0, plural, other {# 条}}"
 
@@ -243,7 +243,7 @@ msgstr "有会话正在处理"
 msgid "Active"
 msgstr "已连接"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:269
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:270
 msgid "Actual"
 msgstr "实际"
 
@@ -353,7 +353,7 @@ msgstr "正在查询默认主机 <0>{asked}</0>。如果使用自托管实例，
 msgid "Asking <0>{asked}</0>."
 msgstr "正在查询 <0>{asked}</0>。"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:267
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:268
 msgid "Assertion"
 msgstr "断言"
 
@@ -410,7 +410,7 @@ msgstr "不在家？让手机和这台电脑加入同一个 Tailscale 网络—�
 msgid "Awesome list"
 msgstr "Awesome 列表"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:578
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:602
 msgid "axn-dev flows"
 msgstr "axn-dev 流程"
 
@@ -426,7 +426,7 @@ msgstr "该设备上的 axn-term 目前未在运行 — 恢复后会话将原样
 #~ msgid "axn-term-desktop (default)"
 #~ msgstr "axn-term-desktop（默认）"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:498
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:502
 msgid "Back"
 msgstr "返回"
 
@@ -438,7 +438,7 @@ msgstr "返回所有仓库"
 msgid "Back to all sessions"
 msgstr "返回所有会话"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:497
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:501
 msgid "Back to flows"
 msgstr "返回流程列表"
 
@@ -601,6 +601,10 @@ msgstr "清除默认文件夹"
 #: libs/shell-ui/src/app/SessionPanel.tsx:289
 msgid "Clear filter"
 msgstr "清除筛选"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:519
+msgid "Clear flow filter"
+msgstr "清除流程筛选"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:843
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1003
@@ -1092,7 +1096,7 @@ msgstr "会话列表末尾"
 #~ msgid "Enter code {0} in the browser to finish sign-in."
 #~ msgstr "在浏览器中输入代码 {0} 以完成登录。"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:419
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:420
 msgid "Error:"
 msgstr "错误："
 
@@ -1116,7 +1120,7 @@ msgstr "展开"
 msgid "Expand {0}"
 msgstr "展开 {0}"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:268
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:269
 msgid "Expected"
 msgstr "期望值"
 
@@ -1153,7 +1157,7 @@ msgstr "F2 · 双击"
 msgid "failed"
 msgstr "失败"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:613
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:637
 msgid "failed to load flows"
 msgstr "加载流程失败"
 
@@ -1202,7 +1206,7 @@ msgstr "筛选容器…"
 msgid "Filter drafts…"
 msgstr "筛选草稿…"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:582
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:606
 msgid "Filter flows…"
 msgstr "筛选流程…"
 
@@ -1262,16 +1266,16 @@ msgstr "适应宽度"
 msgid "Fix the path or open the session in your home folder."
 msgstr "修正路径，或在主文件夹中打开会话。"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:90
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:91
 msgid "flow declared in this repo"
 msgstr "此仓库中声明的流程"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:505
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:509
 msgid "Flow report"
 msgstr "流程报告"
 
 #: libs/shell-ui/src/app/session-plugins/axnFlows.tsx:564
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:628
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:652
 msgid "Flows"
 msgstr "流程"
 
@@ -1338,15 +1342,15 @@ msgstr "GitHub 使用你的 gh 登录。运行 gh auth login，项目看板还�
 msgid "GitLab uses your glab login. Run glab auth login."
 msgstr "GitLab 使用你的 glab 登录。运行 glab auth login。"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:93
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:94
 msgid "global flow from an integration repo"
 msgstr "来自集成仓库的全局流程"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:92
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:93
 msgid "global flow that uses this repo"
 msgstr "使用此仓库的全局流程"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:646
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:670
 msgid "Global flows using this repo"
 msgstr "使用此仓库的全局流程"
 
@@ -1552,12 +1556,12 @@ msgstr "语言"
 msgid "last seen {0}"
 msgstr "最后在线 {0}"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:236
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:237
 msgid "latest"
 msgstr "最新"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:180
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:596
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:181
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:620
 msgid "Latest report"
 msgstr "最新报告"
 
@@ -1637,12 +1641,12 @@ msgstr "正在加载 {0} / {1}"
 msgid "Loading {0}…"
 msgstr "正在加载 {0}…"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:552
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:570
 msgid "loading report…"
 msgstr "正在加载报告…"
 
 #: libs/shell-ui/src/app/FilePickerModal.tsx:173
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:662
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:686
 msgid "loading…"
 msgstr "加载中…"
 
@@ -1680,7 +1684,7 @@ msgstr "…"
 msgid "Main window"
 msgstr "主窗口"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:359
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:360
 msgid "manual run"
 msgstr "手动运行"
 
@@ -1741,7 +1745,7 @@ msgstr "合并请求"
 msgid "Merge requests by repository"
 msgstr "按仓库分列的合并请求"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:370
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:371
 msgid "metrics:"
 msgstr "指标："
 
@@ -1753,7 +1757,7 @@ msgstr "里程碑"
 msgid "Mine"
 msgstr "我的"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:167
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:168
 msgid "models:"
 msgstr "模型："
 
@@ -1793,7 +1797,7 @@ msgstr "需要处理"
 msgid "Needs you"
 msgstr "需要处理"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:149
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:150
 msgid "never run"
 msgstr "从未运行"
 
@@ -1906,7 +1910,7 @@ msgstr "当前没有已连接的设备 — 已配对的设备显示在“全部�
 msgid "No epic"
 msgstr "无史诗"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:662
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:686
 msgid "no flows found"
 msgstr "未找到流程"
 
@@ -1918,7 +1922,7 @@ msgstr "未配置图标 — 每个会话都显示默认终端图标。"
 msgid "No label"
 msgstr "无标签"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:662
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:686
 msgid "no matches"
 msgstr "无匹配"
 
@@ -1955,7 +1959,7 @@ msgstr "无项目"
 msgid "No remote hosts — pair one or connect a server."
 msgstr "无远程主机 — 配对一台或连接服务器。"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:684
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:708
 msgid "no reports yet"
 msgstr "尚无报告"
 
@@ -2060,7 +2064,7 @@ msgstr "未登录"
 msgid "not yet"
 msgstr "尚未"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:386
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:387
 msgid "Notes"
 msgstr "备注"
 
@@ -2173,12 +2177,12 @@ msgid "Open diagram in its own tab"
 msgstr "在单独的标签页中打开图"
 
 #: libs/shell-ui/src/app/FilePickerModal.tsx:146
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:190
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:525
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:191
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:543
 msgid "Open file"
 msgstr "打开文件"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:189
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:190
 msgid "Open flow file"
 msgstr "打开流程文件"
 
@@ -2211,7 +2215,7 @@ msgstr "在主文件夹中打开"
 msgid "Open in workspace"
 msgstr "在工作区中打开"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:179
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:180
 msgid "Open latest report for this flow"
 msgstr "打开此流程的最新报告"
 
@@ -2238,7 +2242,7 @@ msgstr "打开 Remote"
 msgid "Open remote session"
 msgstr "打开远程会话"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:524
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:542
 msgid "Open report JSON in the editor"
 msgstr "在编辑器中打开报告 JSON"
 
@@ -2468,8 +2472,8 @@ msgstr "将自动重新连接"
 
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:824
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:825
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:602
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:603
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:626
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:627
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:411
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:412
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1528
@@ -2593,11 +2597,11 @@ msgstr "重命名…"
 msgid "Render session summaries (set via axn-session-summary)"
 msgstr "显示会话摘要（通过 axn-session-summary 设置）"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:564
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:588
 msgid "report could not be read"
 msgstr "无法读取报告"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:677
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:701
 msgid "Reports"
 msgstr "报告"
 
@@ -2627,7 +2631,7 @@ msgstr "恢复为推导颜色 ({0})"
 msgid "Reset to process name"
 msgstr "重置为进程名"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:431
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:432
 msgid "Response"
 msgstr "响应"
 
@@ -2635,8 +2639,8 @@ msgstr "响应"
 msgid "Restart the whole stack"
 msgstr "重启整个堆栈"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:270
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:387
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:271
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:388
 msgid "Result"
 msgstr "结果"
 
@@ -2720,7 +2724,7 @@ msgstr "撤销"
 msgid "revoked"
 msgstr "已撤销"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:199
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:200
 msgid "Run flow"
 msgstr "运行流程"
 
@@ -2770,7 +2774,7 @@ msgstr "保存工作区集"
 msgid "Saved copy · refreshing"
 msgstr "已保存的副本 · 正在刷新"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:161
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:162
 msgid "scenarios:"
 msgstr "场景："
 
@@ -2939,6 +2943,10 @@ msgstr "Shell"
 msgid "Shell font"
 msgstr "Shell 字体"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:518
+msgid "Show all entries in this report"
+msgstr "显示此报告中的所有条目"
+
 #: libs/shell-ui/src/app/SessionPanel.tsx:2576
 msgid "Show all sessions"
 msgstr "显示所有会话"
@@ -3084,11 +3092,11 @@ msgstr "状态"
 msgid "Status display"
 msgstr "状态显示"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:334
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:335
 msgid "step"
 msgstr "步骤"
 
-#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:385
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:386
 msgid "Step"
 msgstr "步骤"
 

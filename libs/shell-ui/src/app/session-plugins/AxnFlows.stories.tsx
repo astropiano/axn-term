@@ -201,19 +201,26 @@ const baseData: FlowsData = {
 function Example({
   data = baseData,
   report = null,
+  flow = null,
   detail = REPORT_DETAIL,
   width = 960,
 }: {
   data?: FlowsData;
   report?: FlowReportFile | null;
+  flow?: string | null;
   detail?: FlowReport | null;
   width?: number;
 }) {
   const [selected, setSelected] = useState<FlowReportFile | null>(report);
+  const [selectedFlow, setSelectedFlow] = useState<string | null>(flow);
+  const select = (r: FlowReportFile | null, flowName?: string) => {
+    setSelected(r);
+    setSelectedFlow(flowName ?? null);
+  };
   const actions: FlowsViewActions = {
     onRunFlow: fn(),
     onOpenFlowFile: fn(),
-    onOpenReport: setSelected,
+    onOpenReport: select,
     onOpenReportFile: fn(),
     onOpenEvidence: fn(),
     onRefresh: fn(),
@@ -227,9 +234,10 @@ function Example({
             data={data}
             loading={false}
             selectedReport={selected}
+            selectedFlowName={selectedFlow}
             reportDetail={detail}
             reportDetailLoading={false}
-            onSelectReport={setSelected}
+            onSelectReport={select}
             onBack={() => setSelected(null)}
             actions={actions}
           />
@@ -256,6 +264,11 @@ export const Narrow: Story = { args: { width: 520 } };
 /** Clicking a report row opens the serve-style detail: per-flow sections with the assertion table, metrics, evidence chips and the error block. */
 export const ReportDetail: Story = {
   args: { report: REPORTS[0] },
+};
+
+/** Clicking a flow row's latest-report chip opens the same report filtered to that single flow — serve's `/flow-report?file=…&flow=…`. The header chip clears the filter. */
+export const ReportDetailFiltered: Story = {
+  args: { report: REPORTS[0], flow: 'TCalendar E2E (login, create, move)' },
 };
 
 export const NoFlows: Story = {
