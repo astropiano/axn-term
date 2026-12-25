@@ -353,6 +353,25 @@ describe('parseFlowSteps', () => {
     expect(steps[3].children![0].type).toBe('stopwatch');
   });
 
+  it('keeps <assertions> written directly under <flow>, in document order', () => {
+    const xml = `<flows><flow name="flow-level asserts">
+      <description>d</description>
+      <scenarios><scenario name="s" adapter="x"/></scenarios>
+      <assertions><assert that="contains" value="early"/></assertions>
+      <steps><step src="a.ts"/></steps>
+      <assertions desc="post"><assert that="exitCode" value="0"/><assert that="contains" value="done"/></assertions>
+      <assert that="contains" value="loose"/>
+    </flow></flows>`;
+    const steps = parseFlowSteps(xml)!.get('flow-level asserts')!;
+    expect(steps.map((s) => s.type)).toEqual(['assertions', 'step', 'assertions', 'assertions']);
+    expect(steps[0].assertions).toEqual([{ that: 'contains', value: 'early', description: undefined }]);
+    expect(steps[2].assertions).toEqual([
+      { that: 'exitCode', value: '0', description: 'post' },
+      { that: 'contains', value: 'done', description: 'post' },
+    ]);
+    expect(steps[3].assertions).toEqual([{ that: 'contains', value: 'loose', description: undefined }]);
+  });
+
   it('returns null on malformed XML', () => {
     expect(parseFlowSteps('<flows><flow name="x"><steps><step></flows>')).toBeNull();
   });
