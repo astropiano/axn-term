@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { TooltipHost } from '../Tooltip';
 import { StoryShellProviders } from '../storyMocks';
 import { FlowsView, type FlowsViewActions } from './axnFlowsView';
-import type { FlowEntry, FlowReport, FlowReportFile, FlowsData } from './axnFlows';
+import type { FlowEntry, FlowReport, FlowReportFile, FlowsData, FlowStep } from './axnFlows';
 import { fixtureEvidenceBytes } from './AxnFlows.evidence.fixture';
 
 const FLOWS: FlowEntry[] = [
@@ -206,6 +206,87 @@ export const REPORT_DETAIL: FlowReport = {
   ],
 };
 
+/** Ordered `<steps>` of the e2e.xml fixture — every step kind in one flow. */
+const STEPS: Record<string, FlowStep[]> = {
+  'TCalendar E2E (login, create, move)': [
+    {
+      type: 'usermessage',
+      value: 'Log in to the calendar app, create an event this week, then move it to a later slot.',
+      description: 'what the agent should do',
+    },
+    {
+      type: 'step',
+      adapter: 'axn-term',
+      description: 'Launch the app under test',
+      args: { action: 'start' },
+    },
+    {
+      type: 'script',
+      src: 'steps/login.ts',
+      lang: 'ts',
+      description: 'log in through Keycloak',
+    },
+    {
+      type: 'video',
+      name: 'move-event',
+      children: [
+        { type: 'script', src: 'steps/create-event.ts', description: 'create the event' },
+        { type: 'script', src: 'steps/move-event.ts', description: 'drag it to a later slot' },
+        {
+          type: 'assertions',
+          assertions: [{ that: 'contains', value: 'event moved' }],
+        },
+      ],
+    },
+    {
+      type: 'picture',
+      name: 'after-move',
+      selector: '.calendar-week',
+      fullPage: true,
+      description: 'week view with the moved event',
+    },
+    {
+      type: 'repeat',
+      num: 3,
+      success: 1,
+      children: [
+        { type: 'script', src: 'steps/reload.ts', description: 'reload the week view' },
+      ],
+    },
+    {
+      type: 'metric',
+      name: 'move',
+      collect: ['duration'],
+      children: [{ type: 'script', src: 'steps/move-event.ts' }],
+    },
+    {
+      type: 'extract',
+      name: 'weekLabel',
+      selector: '.week-title',
+      attr: 'text',
+      description: 'the week label for the final check',
+    },
+    {
+      type: 'script',
+      src: 'steps/verify-moved.ts',
+      description: 'event moved to the later slot',
+      assertions: [
+        { that: 'exit', value: '0' },
+        { that: 'contains', value: 'moved', description: 'the log line proves the move' },
+      ],
+    },
+    {
+      type: 'assertions',
+      description: 'final checks over the whole transcript',
+      assertions: [
+        { that: 'num_responses', value: '1' },
+        { that: 'contains', value: 'event created' },
+        { that: 'script', value: 'steps/verify-moved.ts', description: 'exit 0' },
+      ],
+    },
+  ],
+};
+
 const baseData: FlowsData = {
   cwd: '/repo',
   root: '/repo',
@@ -220,17 +301,20 @@ function Example({
   data = baseData,
   report = null,
   flow = null,
+  flowEntry = null,
   detail = REPORT_DETAIL,
   width = 960,
 }: {
   data?: FlowsData;
   report?: FlowReportFile | null;
   flow?: string | null;
+  flowEntry?: FlowEntry | null;
   detail?: FlowReport | null;
   width?: number;
 }) {
   const [selected, setSelected] = useState<FlowReportFile | null>(report);
   const [selectedFlow, setSelectedFlow] = useState<string | null>(flow);
+  const [selectedEntry, setSelectedEntry] = useState<FlowEntry | null>(flowEntry);
   const select = (r: FlowReportFile | null, flowName?: string) => {
     setSelected(r);
     setSelectedFlow(flowName ?? null);
@@ -258,6 +342,10 @@ function Example({
             reportDetailLoading={false}
             onSelectReport={select}
             onBack={() => setSelected(null)}
+            selectedFlow={selectedEntry}
+            flowSteps={selectedEntry ? (STEPS[selectedEntry.name] ?? null) : null}
+            flowStepsLoading={false}
+            onSelectFlow={setSelectedEntry}
             actions={actions}
           />
         </div>
@@ -288,6 +376,11 @@ export const ReportDetail: Story = {
 /** Clicking a flow row's latest-report chip opens the same report filtered to that single flow — serve's `/flow-report?file=…&flow=…`. The header chip clears the filter. */
 export const ReportDetailFiltered: Story = {
   args: { report: REPORTS[0], flow: 'TCalendar E2E (login, create, move)' },
+};
+
+/** Clicking a flow's name opens serve's /flow page: ordered step cards — usermessage, adapter steps, typescript, containers (video/repeat/metric) with children, picture meta, and `<assertions>` blocks + step-scoped asserts in place. */
+export const FlowDetail: Story = {
+  args: { flowEntry: FLOWS[0] },
 };
 
 export const NoFlows: Story = {
