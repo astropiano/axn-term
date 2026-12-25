@@ -63,6 +63,15 @@ export interface FlowAssertionResult {
   repeat?: { runs: number; succeeded: number; needed: number; failures: string[] };
 }
 
+/** One artifact a flow run produced — `kind` is `picture`, `video`, `trace`, `captions`, … */
+export interface FlowEvidence {
+  kind: string;
+  name: string;
+  path: string;
+  /** Manual-step index this artifact was captured at (manual runs only). */
+  stepIndex?: number;
+}
+
 export interface FlowReportEntry {
   flow: string;
   model?: { provider?: string; name?: string };
@@ -73,7 +82,7 @@ export interface FlowReportEntry {
   exitCode?: number;
   durationMs?: number;
   metrics?: { id: string; name: string; value: number; unit?: string }[];
-  evidence?: { kind: string; name: string; path: string; stepIndex?: number }[];
+  evidence?: FlowEvidence[];
   manualSteps?: {
     stepIndex: number;
     stepDescription?: string;
@@ -328,6 +337,8 @@ export function flowMatches(f: FlowEntry, query: string): boolean {
 export interface FlowProbe {
   exec: (command: string, cwd?: string) => Promise<string>;
   readFile: (path: string, cwd?: string) => Promise<string>;
+  /** Binary read for evidence thumbnails — absent on backends without it. */
+  readBytes?: (path: string, cwd?: string) => Promise<Uint8Array>;
   listDir: (path: string, cwd?: string) => Promise<DirEntry[] | null>;
 }
 
@@ -335,6 +346,7 @@ export function probeFromCtx(ctx: SessionViewContext & PluginApi): FlowProbe {
   return {
     exec: (command, cwd) => ctx.exec(command, cwd),
     readFile: (path, cwd) => ctx.readFile(path, cwd),
+    readBytes: ctx.readBytes ? (path, cwd) => ctx.readBytes!(path, cwd) : undefined,
     listDir: (path, cwd) => ctx.listDir(path, cwd),
   };
 }

@@ -253,6 +253,11 @@ export interface PluginApi extends PluginViewApi {
    */
   readFile: (path: string, cwd?: string) => Promise<string>;
   /**
+   * Read a file as raw bytes in the session's filesystem — same resolution
+   * rules as `readFile`. Absent when the backend cannot read binary files.
+   */
+  readBytes?: (path: string, cwd?: string) => Promise<Uint8Array>;
+  /**
    * Write a text file in the session's filesystem — same resolution rules
    * as `readFile`. Rejects when the backend cannot write files.
    */
@@ -1384,6 +1389,10 @@ export function createPluginApi(
       ),
     readFile: (path, cwd) =>
       backendFileService(deps.backend, ptyId).readFile(path, cwd ?? session.cwd),
+    readBytes: deps.backend.readBytes
+      ? (path, cwd) =>
+          deps.backend.readBytes!(ptyId, resolvePath(cwd ?? session.cwd, path))
+      : undefined,
     writeFile: (path, contents, cwd) =>
       backendFileService(deps.backend, ptyId).writeFile(path, cwd ?? session.cwd, contents),
     statPath: (path, cwd) =>
