@@ -1,0 +1,777 @@
+import { t } from '@lingui/core/macro';
+import { Trans, Plural } from '@lingui/react/macro';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  ChevronRight,
+  FileCode,
+  FileJson,
+  FlaskConical,
+  GitBranch,
+  Image,
+  Loader2,
+  Play,
+  RefreshCw,
+  Tag,
+  Video,
+  FileDown,
+} from 'lucide-react';
+import { ghostButtonClass } from '../chromeStyles';
+import { PanelSearch } from '../SessionPanel';
+import { toggleCollapsedGroup, useCollapsedGroup } from '../collapsedGroups';
+import type { SessionViewContext, PluginApi } from './plugin';
+import {
+  discoverFlows,
+  flowMatches,
+  flowRunCommand,
+  formatDuration,
+  formatFlowTimestamp,
+  latestReportFor,
+  parseFlowReport,
+  probeFromCtx,
+  type FlowEntry,
+  type FlowProbe,
+  type FlowReport,
+  type FlowReportEntry,
+  type FlowReportFile,
+  type FlowsData,
+} from './axnFlows';
+
+// ---------------------------------------------------------------------------
+// Shared bits
+// ---------------------------------------------------------------------------
+
+const iconBtn =
+  'rounded p-0.5 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] disabled:opacity-40';
+
+function StatusPill({ passed, label }: { passed: boolean | null; label?: string }) {
+  if (passed === null) {
+    return (
+      <span className="shrink-0 rounded bg-[var(--surface)] px-1.5 text-[11px] text-[var(--text-secondary)]">
+        {label ?? '—'}
+      </span>
+    );
+  }
+  return (
+    <span
+      className={`shrink-0 rounded px-1.5 text-[11px] font-semibold ${
+        passed
+          ? 'bg-[color-mix(in_srgb,var(--green)_15%,transparent)] text-[var(--green)]'
+          : 'bg-[color-mix(in_srgb,var(--red)_15%,transparent)] text-[var(--red)]'
+      }`}
+    >
+      {label ?? (passed ? 'passed' : 'failed')}
+    </span>
+  );
+}
+
+function MetaBadge({ children, tip }: { children: React.ReactNode; tip?: string }) {
+  return (
+    <span
+      className="flex shrink-0 items-center gap-0.5 rounded bg-[var(--surface)] px-1 font-mono text-[11px] text-[var(--text-secondary)]"
+      data-tip={tip}
+    >
+      {children}
+    </span>
+  );
+}
+
+function ScopeBadge({ scope, related }: { scope: 'project' | 'global'; related?: boolean }) {
+  const isProject = scope === 'project';
+  return (
+    <span
+      className={`shrink-0 rounded px-1 text-[11px] ${
+        isProject
+          ? 'bg-[color-mix(in_srgb,var(--accent)_15%,transparent)] text-[var(--accent)]'
+          : 'bg-[color-mix(in_srgb,var(--violet)_15%,transparent)] text-[var(--violet)]'
+      }`}
+      data-tip={
+        isProject
+          ? t`flow declared in this repo`
+          : related
+            ? t`global flow that uses this repo`
+            : t`global flow from an integration repo`
+      }
+    >
+      {isProject ? 'project' : related ? 'global · related' : 'global'}
+    </span>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Flows section — serve's table, as rows
+// ---------------------------------------------------------------------------
+
+function FlowRow({
+  flow,
+  lastReport,
+  onRun,
+  onOpenFile,
+  onLatestReport,
+}: {
+  flow: FlowEntry;
+  lastReport: FlowReportFile | null;
+  onRun: (flow: FlowEntry) => void;
+  onOpenFile: (flow: FlowEntry) => void;
+  onLatestReport: (report: FlowReportFile) => void;
+}) {
+  const lastPassed = lastReport ? lastReport.passed === lastReport.total : null;
+  return (
+    <div className="group px-3 py-1.5 hover:bg-[var(--surface)]">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+            <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
+              {flow.name}
+            </span>
+            <MetaBadge tip={flow.file}>{flow.fileName}</MetaBadge>
+            {flow.scope === 'global' && <MetaBadge tip={flow.root}>{flow.rootName}</MetaBadge>}
+            <ScopeBadge scope={flow.scope} related={flow.related} />
+            {flow.adapters.map((a) => (
+              <span
+                key={a}
+                className="shrink-0 rounded bg-[var(--surface)] px-1 font-mono text-[11px] text-[var(--text-secondary)]"
+              >
+                {a}
+              </span>
+            ))}
+            {flow.tags.map((tag) => (
+              <span
+                key={tag}
+                className="flex shrink-0 items-center gap-0.5 rounded bg-[var(--surface)] px-1 text-[11px] text-[var(--text-secondary)]"
+              >
+                <Tag className="h-2 w-2" />
+                {tag}
+              </span>
+            ))}
+            <StatusPill
+              passed={lastPassed}
+              label={lastPassed === null ? t`never run` : undefined}
+            />
+          </div>
+          {flow.description && (
+            <div className="mt-0.5 break-words text-[11px] text-[var(--text-secondary)]">
+              {flow.description}
+            </div>
+          )}
+          {(flow.scenarioNames.length > 0 || flow.models.length > 0) && (
+            <div className="mt-0.5 flex flex-wrap gap-x-3 text-[11px] text-[var(--text-tertiary)]">
+              {flow.scenarioNames.length > 0 && (
+                <span>
+                  <Trans>scenarios:</Trans>{' '}
+                  <code className="font-mono">{flow.scenarioNames.join(', ')}</code>
+                </span>
+              )}
+              {flow.models.length > 0 && (
+                <span>
+                  <Trans>models:</Trans>{' '}
+                  <code className="font-mono">{flow.models.join(', ')}</code>
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+        <span className="mt-0.5 flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+          {lastReport && (
+            <button
+              type="button"
+              onClick={() => onLatestReport(lastReport)}
+              data-tip={t`Open latest report for this flow`}
+              aria-label={t`Latest report`}
+              className={iconBtn}
+            >
+              <FileJson className="h-3 w-3" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onOpenFile(flow)}
+            data-tip={t`Open flow file`}
+            aria-label={t`Open file`}
+            className={iconBtn}
+          >
+            <FileCode className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onRun(flow)}
+            data-tip={`axn-dev flow -f ${flow.fileName} -t ${flow.name}`}
+            aria-label={t`Run flow`}
+            className={`${iconBtn} hover:text-[var(--green)]`}
+          >
+            <Play className="h-3 w-3" />
+          </button>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Reports section
+// ---------------------------------------------------------------------------
+
+function ReportRow({
+  report,
+  latest,
+  onOpen,
+}: {
+  report: FlowReportFile;
+  latest: boolean;
+  onOpen: (report: FlowReportFile) => void;
+}) {
+  const passed = report.passed === report.total;
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(report)}
+      className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[var(--surface)]"
+    >
+      <ChevronRight className="h-3 w-3 shrink-0 text-[var(--text-tertiary)]" />
+      <span className="shrink-0 font-mono text-xs text-[var(--text-primary)]">
+        {formatFlowTimestamp(report.timestamp)}
+      </span>
+      {latest && (
+        <span className="shrink-0 rounded bg-[var(--fill-accent)] px-1 text-[11px] font-semibold text-[var(--accent)]">
+          <Trans>latest</Trans>
+        </span>
+      )}
+      <StatusPill passed={passed} label={`${report.passed}/${report.total}`} />
+      {report.label && (
+        <span className="shrink-0 rounded bg-[color-mix(in_srgb,var(--violet)_15%,transparent)] px-1 text-[11px] text-[var(--violet)]">
+          {report.label}
+        </span>
+      )}
+      <span className="min-w-0 flex-1 truncate text-[11px] text-[var(--text-secondary)]">
+        {report.flowNames.join(', ')}
+      </span>
+      <span className="shrink-0 font-mono text-[11px] text-[var(--text-tertiary)]">
+        {report.fileName}
+      </span>
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Report detail — serve's /flow-report view
+// ---------------------------------------------------------------------------
+
+function AssertionTable({ entry }: { entry: FlowReportEntry }) {
+  const assertions = entry.assertions ?? [];
+  if (assertions.length === 0) return null;
+  return (
+    <div className="mx-3 mt-1 overflow-hidden rounded-[var(--radius-md)] shadow-[0_0_0_1px_var(--hairline)]">
+      <table className="w-full text-left text-[11px]">
+        <thead>
+          <tr className="bg-[var(--raised)] text-[var(--text-secondary)]">
+            <th className="px-2 py-1 font-semibold"><Trans>Assertion</Trans></th>
+            <th className="px-2 py-1 font-semibold"><Trans>Expected</Trans></th>
+            <th className="px-2 py-1 font-semibold"><Trans>Actual</Trans></th>
+            <th className="px-2 py-1 font-semibold"><Trans>Result</Trans></th>
+          </tr>
+        </thead>
+        <tbody>
+          {assertions.map((a, i) => (
+            <tr key={i} className="border-t border-[var(--hairline)]">
+              <td className="px-2 py-1 align-top">
+                {a.description && (
+                  <div className="mb-0.5 text-[var(--text-secondary)]">{a.description}</div>
+                )}
+                <code className="font-mono text-[var(--text-primary)]">{a.that}</code>
+              </td>
+              <td className="max-w-48 break-words px-2 py-1 align-top">
+                <code className="font-mono">{a.value}</code>
+              </td>
+              <td className="max-w-48 break-words px-2 py-1 align-top">
+                {a.actual !== undefined ? <code className="font-mono">{a.actual}</code> : '—'}
+                {a.repeat && (
+                  <div className="mt-0.5 text-[var(--text-secondary)]">
+                    repeat: {a.repeat.succeeded}/{a.repeat.runs} ok (needed {a.repeat.needed})
+                    {a.repeat.failures.length > 0 && (
+                      <ul className="ml-3 list-disc">
+                        {a.repeat.failures.map((f, j) => (
+                          <li key={j}>
+                            <code className="font-mono">{f}</code>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+                {a.notes && <div className="mt-0.5 text-[var(--text-secondary)]">{a.notes}</div>}
+              </td>
+              <td className="px-2 py-1 align-top">
+                <StatusPill passed={a.passed} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function EvidenceChip({
+  evidence,
+  onOpen,
+}: {
+  evidence: { kind: string; name: string; path: string; stepIndex?: number };
+  onOpen: (path: string) => void;
+}) {
+  const Icon = evidence.kind === 'video' ? Video : evidence.kind === 'picture' ? Image : FileDown;
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(evidence.path)}
+      className="flex items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--raised)] px-2 py-1 text-left text-[11px] text-[var(--text-primary)] shadow-[0_0_0_1px_var(--hairline)] transition-colors hover:text-[var(--accent)]"
+      data-tip={evidence.path}
+    >
+      <Icon className="h-3 w-3 shrink-0 text-[var(--text-secondary)]" />
+      <span className="font-mono">{evidence.name}</span>
+      <span className="text-[var(--text-tertiary)]">{evidence.kind}</span>
+      {evidence.stepIndex !== undefined && (
+        <span className="rounded bg-[var(--surface)] px-1 text-[var(--text-secondary)]">
+          <Trans>step</Trans> {evidence.stepIndex + 1}
+        </span>
+      )}
+    </button>
+  );
+}
+
+function ReportEntrySection({
+  entry,
+  onOpenEvidence,
+}: {
+  entry: FlowReportEntry;
+  onOpenEvidence: (path: string) => void;
+}) {
+  const [showResponse, setShowResponse] = useState(false);
+  const modelLabel = [entry.model?.provider, entry.model?.name].filter(Boolean).join('/');
+  return (
+    <div className="border-b border-[var(--hairline)] pb-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 pt-2">
+        <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
+          {entry.flow}
+        </span>
+        {modelLabel && <MetaBadge>{modelLabel}</MetaBadge>}
+        <StatusPill passed={entry.passed} />
+        <span className="text-[11px] text-[var(--text-secondary)]">
+          {entry.model?.provider === 'manual' ? t`manual run` : formatDuration(entry.durationMs)}
+        </span>
+        {entry.exitCode !== undefined && (
+          <span className="text-[11px] text-[var(--text-secondary)]">
+            exit {entry.exitCode}
+          </span>
+        )}
+      </div>
+      <AssertionTable entry={entry} />
+      {(entry.metrics?.length ?? 0) > 0 && (
+        <div className="mx-3 mt-1 text-[11px] text-[var(--text-secondary)]">
+          <Trans>metrics:</Trans>{' '}
+          {(entry.metrics ?? []).map((m, i) => (
+            <code key={i} className="mr-2 font-mono">
+              {m.id} {m.name}={m.value}
+              {m.unit ?? ''}
+            </code>
+          ))}
+        </div>
+      )}
+      {(entry.manualSteps?.length ?? 0) > 0 && (
+        <div className="mx-3 mt-1 overflow-hidden rounded-[var(--radius-md)] shadow-[0_0_0_1px_var(--hairline)]">
+          <table className="w-full text-left text-[11px]">
+            <thead>
+              <tr className="bg-[var(--raised)] text-[var(--text-secondary)]">
+                <th className="px-2 py-1 font-semibold">#</th>
+                <th className="px-2 py-1 font-semibold"><Trans>Step</Trans></th>
+                <th className="px-2 py-1 font-semibold"><Trans>Notes</Trans></th>
+                <th className="px-2 py-1 font-semibold"><Trans>Result</Trans></th>
+              </tr>
+            </thead>
+            <tbody>
+              {(entry.manualSteps ?? []).map((s) => (
+                <tr key={s.stepIndex} className="border-t border-[var(--hairline)]">
+                  <td className="px-2 py-1 align-top">{s.stepIndex + 1}</td>
+                  <td className="max-w-64 break-words px-2 py-1 align-top">
+                    {s.stepType && <code className="mr-1 font-mono">{s.stepType}</code>}
+                    {s.stepDescription ?? '—'}
+                  </td>
+                  <td className="max-w-48 break-words px-2 py-1 align-top text-[var(--text-secondary)]">
+                    {s.notes ?? '—'}
+                  </td>
+                  <td className="px-2 py-1 align-top">
+                    <StatusPill passed={s.passed} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {(entry.evidence?.length ?? 0) > 0 && (
+        <div className="mx-3 mt-1.5 flex flex-wrap gap-1.5">
+          {(entry.evidence ?? []).map((e, i) => (
+            <EvidenceChip key={`${e.path}:${i}`} evidence={e} onOpen={onOpenEvidence} />
+          ))}
+        </div>
+      )}
+      {entry.error && (
+        <div className="mx-3 mt-1.5 rounded-[var(--radius-md)] bg-[color-mix(in_srgb,var(--red)_10%,transparent)] px-2.5 py-1.5 text-[11px] text-[var(--red)] shadow-[0_0_0_1px_var(--hairline)]">
+          <span className="font-semibold"><Trans>Error:</Trans></span>
+          <pre className="mt-0.5 whitespace-pre-wrap font-mono">{entry.error}</pre>
+        </div>
+      )}
+      {entry.response && (
+        <div className="mx-3 mt-1.5">
+          <button
+            type="button"
+            onClick={() => setShowResponse((s) => !s)}
+            className="flex items-center gap-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          >
+            <ChevronRight className={`h-3 w-3 transition-transform ${showResponse ? 'rotate-90' : ''}`} />
+            <Trans>Response</Trans>
+          </button>
+          {showResponse && (
+            <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded-[var(--radius-md)] bg-[var(--raised)] p-2 font-mono text-[11px] text-[var(--text-secondary)] shadow-[0_0_0_1px_var(--hairline)]">
+              {entry.response}
+            </pre>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The view — data flows in as props so stories feed fixtures directly
+// ---------------------------------------------------------------------------
+
+export interface FlowsViewActions {
+  onRunFlow: (flow: FlowEntry) => void;
+  onOpenFlowFile: (flow: FlowEntry) => void;
+  onOpenReport: (report: FlowReportFile) => void;
+  onOpenReportFile: (report: FlowReportFile) => void;
+  onOpenEvidence: (path: string) => void;
+  onRefresh: () => void;
+}
+
+export function FlowsView({
+  data,
+  loading,
+  selectedReport,
+  reportDetail,
+  reportDetailLoading,
+  onSelectReport,
+  onBack,
+  actions,
+}: {
+  data: FlowsData;
+  loading: boolean;
+  /** Currently open report (file summary) — report detail mode when set. */
+  selectedReport: FlowReportFile | null;
+  reportDetail: FlowReport | null;
+  reportDetailLoading: boolean;
+  onSelectReport: (report: FlowReportFile | null) => void;
+  onBack: () => void;
+  actions: FlowsViewActions;
+}) {
+  const [query, setQuery] = useState('');
+  const flowsCollapsed = useCollapsedGroup('axn-flows:flows');
+  const reportsCollapsed = useCollapsedGroup('axn-flows:reports');
+
+  const filtered = useMemo(
+    () => data.flows.filter((f) => flowMatches(f, query)),
+    [data.flows, query],
+  );
+  const projectFlows = filtered.filter((f) => f.scope === 'project');
+  const globalFlows = filtered.filter((f) => f.scope === 'global');
+  const latestReport = data.reports[0] ?? null;
+
+  // ── Report detail mode ──────────────────────────────────────────────────
+  if (selectedReport) {
+    return (
+      <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
+        <div className="flex items-center gap-2 border-b border-[var(--hairline)] px-3 py-2">
+          <button
+            type="button"
+            onClick={onBack}
+            data-tip={t`Back to flows`}
+            aria-label={t`Back`}
+            className={ghostButtonClass}
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+          </button>
+          <FlaskConical className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
+          <span className="truncate text-xs font-semibold text-[var(--text-primary)]">
+            <Trans>Flow report</Trans>
+          </span>
+          <MetaBadge tip={selectedReport.file}>{selectedReport.fileName}</MetaBadge>
+          {reportDetail?.label && (
+            <span className="shrink-0 rounded bg-[color-mix(in_srgb,var(--violet)_15%,transparent)] px-1 text-[11px] text-[var(--violet)]">
+              {reportDetail.label}
+            </span>
+          )}
+          {reportDetail?.git && (
+            <MetaBadge tip={reportDetail.git.commit}>
+              <GitBranch className="h-2.5 w-2.5" />
+              {reportDetail.git.branch ?? 'detached'}@{reportDetail.git.commit.slice(0, 8)}
+              {reportDetail.git.clean ? '' : ' · dirty'}
+            </MetaBadge>
+          )}
+          <span className="ml-auto flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => actions.onOpenReportFile(selectedReport)}
+              data-tip={t`Open report JSON in the editor`}
+              aria-label={t`Open file`}
+              className={ghostButtonClass}
+            >
+              <FileJson className="h-3.5 w-3.5" />
+            </button>
+          </span>
+        </div>
+        <div className="px-3 pt-1.5 text-[11px] text-[var(--text-secondary)]">
+          {formatFlowTimestamp(selectedReport.timestamp)}
+          {reportDetail && (
+            <>
+              {' · '}
+              <Plural
+                value={reportDetail.flows.length}
+                one="# entry"
+                other="# entries"
+              />
+              {reportDetail.durationMs !== undefined && ` · ${formatDuration(reportDetail.durationMs)}`}
+            </>
+          )}
+        </div>
+        <div className="mx-3 mt-1 truncate font-mono text-[11px] text-[var(--text-tertiary)]" data-tip={selectedReport.file}>
+          {selectedReport.file}
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto pb-2">
+          {reportDetailLoading ? (
+            <div className="flex items-center gap-2 p-4 text-xs text-[var(--text-secondary)]">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" /> <Trans>loading report…</Trans>
+            </div>
+          ) : reportDetail ? (
+            reportDetail.flows.map((entry, i) => (
+              <ReportEntrySection
+                key={`${entry.flow}:${i}`}
+                entry={entry}
+                onOpenEvidence={actions.onOpenEvidence}
+              />
+            ))
+          ) : (
+            <div className="p-4 text-xs italic text-[var(--text-secondary)]">
+              <Trans>report could not be read</Trans>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ── List mode ───────────────────────────────────────────────────────────
+  return (
+    <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
+      <div className="flex items-center gap-2 border-b border-[var(--hairline)] px-3 py-2">
+        <FlaskConical className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
+        <span className="truncate text-xs font-semibold text-[var(--text-primary)]">
+          <Trans>axn-dev flows</Trans>
+        </span>
+        {data.repoName && <MetaBadge tip={data.root}>{data.repoName}</MetaBadge>}
+        <div className="min-w-0 flex-1">
+          <PanelSearch value={query} onChange={setQuery} placeholder={t`Filter flows…`} />
+        </div>
+        {latestReport && (
+          <button
+            type="button"
+            onClick={() => onSelectReport(latestReport)}
+            data-tip={formatFlowTimestamp(latestReport.timestamp)}
+            className={`flex h-7 shrink-0 items-center gap-1 rounded-[var(--radius-md)] px-2 text-xs transition-colors duration-[var(--dur-1)] ${
+              latestReport.passed === latestReport.total
+                ? 'bg-[color-mix(in_srgb,var(--green)_15%,transparent)] text-[var(--green)]'
+                : 'bg-[color-mix(in_srgb,var(--red)_15%,transparent)] text-[var(--red)]'
+            }`}
+          >
+            <FileJson className="h-3 w-3" />
+            <Trans>Latest report</Trans>
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={actions.onRefresh}
+          data-tip={t`Refresh`}
+          aria-label={t`Refresh`}
+          className={ghostButtonClass}
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto py-1">
+        {data.error ? (
+          <div className="m-3 rounded-[var(--radius-lg)] bg-[var(--raised)] p-3.5 text-xs leading-relaxed text-[var(--text-primary)] shadow-[0_0_0_1px_var(--hairline)]">
+            <div className="mb-1 font-semibold text-[var(--red)]">
+              <Trans>failed to load flows</Trans>
+            </div>
+            <div className="text-[var(--text-secondary)]">{data.error}</div>
+          </div>
+        ) : (
+          <>
+            <div>
+              <button
+                type="button"
+                onClick={() => toggleCollapsedGroup('axn-flows:flows')}
+                className="flex w-full items-center gap-1 px-2 pb-0.5 pt-1 text-[11px] font-semibold text-[var(--text-secondary)]"
+              >
+                <ChevronRight
+                  className={`h-3 w-3 transition-transform ${flowsCollapsed ? '' : 'rotate-90'}`}
+                />
+                <Trans>Flows</Trans>
+                <span className="font-normal">{filtered.length}</span>
+              </button>
+              {!flowsCollapsed && (
+                <div className="border-l border-[var(--border)]" style={{ marginLeft: '14px' }}>
+                  {projectFlows.map((f) => (
+                    <FlowRow
+                      key={f.key}
+                      flow={f}
+                      lastReport={latestReportFor(f, data.reports)}
+                      onRun={actions.onRunFlow}
+                      onOpenFile={actions.onOpenFlowFile}
+                      onLatestReport={onSelectReport}
+                    />
+                  ))}
+                  {globalFlows.length > 0 && (
+                    <>
+                      <div className="px-3 pt-1.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+                        <Trans>Global flows using this repo</Trans>
+                      </div>
+                      {globalFlows.map((f) => (
+                        <FlowRow
+                          key={f.key}
+                          flow={f}
+                          lastReport={latestReportFor(f, data.reports)}
+                          onRun={actions.onRunFlow}
+                          onOpenFile={actions.onOpenFlowFile}
+                          onLatestReport={onSelectReport}
+                        />
+                      ))}
+                    </>
+                  )}
+                  {filtered.length === 0 && (
+                    <div className="p-3 text-xs italic text-[var(--text-secondary)]">
+                      {loading ? t`loading…` : query ? t`no matches` : t`no flows found`}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+            <div>
+              <button
+                type="button"
+                onClick={() => toggleCollapsedGroup('axn-flows:reports')}
+                className="flex w-full items-center gap-1 px-2 pb-0.5 pt-1.5 text-[11px] font-semibold text-[var(--text-secondary)]"
+              >
+                <ChevronRight
+                  className={`h-3 w-3 transition-transform ${reportsCollapsed ? '' : 'rotate-90'}`}
+                />
+                <Trans>Reports</Trans>
+                <span className="font-normal">{data.reports.length}</span>
+              </button>
+              {!reportsCollapsed && (
+                <div className="border-l border-[var(--border)]" style={{ marginLeft: '14px' }}>
+                  {data.reports.length === 0 ? (
+                    <div className="p-3 text-xs italic text-[var(--text-secondary)]">
+                      <Trans>no reports yet</Trans>
+                    </div>
+                  ) : (
+                    data.reports.map((r, i) => (
+                      <ReportRow
+                        key={r.file}
+                        report={r}
+                        latest={i === 0}
+                        onOpen={onSelectReport}
+                      />
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Session-bound wrapper — loads through the session's backend (remote-aware)
+// ---------------------------------------------------------------------------
+
+export function AxnFlowsView({ ctx }: { ctx: SessionViewContext & PluginApi }) {
+  const probe: FlowProbe = useMemo(() => probeFromCtx(ctx), [ctx]);
+  const [data, setData] = useState<FlowsData>({ flows: [], reports: [], repoScenarios: [], scannedRoots: [] });
+  const [loading, setLoading] = useState(false);
+  const [selectedReport, setSelectedReport] = useState<FlowReportFile | null>(null);
+  const [reportDetail, setReportDetail] = useState<FlowReport | null>(null);
+  const [reportDetailLoading, setReportDetailLoading] = useState(false);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    try {
+      const cwd = (await ctx.getCwd()) ?? ctx.getSession().cwd;
+      setData(await discoverFlows(probe, { cwd }));
+    } catch (e) {
+      setData((d) => ({
+        ...d,
+        error: e instanceof Error ? e.message : String(e),
+      }));
+    } finally {
+      setLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [probe]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const openReport = useCallback(
+    (report: FlowReportFile | null) => {
+      setSelectedReport(report);
+      setReportDetail(null);
+      if (!report) return;
+      setReportDetailLoading(true);
+      void probe
+        .readFile(report.file)
+        .then((text) => setReportDetail(parseFlowReport(text)))
+        .catch(() => setReportDetail(null))
+        .finally(() => setReportDetailLoading(false));
+    },
+    [probe],
+  );
+
+  const actions: FlowsViewActions = useMemo(
+    () => ({
+      onRunFlow: (flow) => ctx.openSubShell(flowRunCommand(flow), flow.root, flow.name),
+      onOpenFlowFile: (flow) => ctx.openTab({ path: flow.file, kind: 'editor' }),
+      onOpenReport: openReport,
+      onOpenReportFile: (report) => ctx.openTab({ path: report.file, kind: 'editor' }),
+      onOpenEvidence: (path) => ctx.openTab({ path, kind: 'preview' }),
+      onRefresh: () => void refresh(),
+    }),
+    [ctx, openReport, refresh],
+  );
+
+  return (
+    <FlowsView
+      data={data}
+      loading={loading}
+      selectedReport={selectedReport}
+      reportDetail={reportDetail}
+      reportDetailLoading={reportDetailLoading}
+      onSelectReport={openReport}
+      onBack={() => setSelectedReport(null)}
+      actions={actions}
+    />
+  );
+}
