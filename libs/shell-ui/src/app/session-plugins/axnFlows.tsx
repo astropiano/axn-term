@@ -422,9 +422,14 @@ function parseAssertEl(el: Element, blockDesc?: string): FlowStepAssertion {
 
 function collectAsserts(el: Element): FlowStepAssertion[] {
   const asserts: FlowStepAssertion[] = [];
+  // When el itself is an <assertions> block, its desc labels the group.
+  const ownDesc =
+    el.tagName.toLowerCase() === 'assertions'
+      ? ((el.getAttribute('description') ?? el.getAttribute('desc') ?? directText(el)) || undefined)
+      : undefined;
   for (const c of Array.from(el.children)) {
     const tag = c.tagName.toLowerCase();
-    if (tag === 'assert') asserts.push(parseAssertEl(c));
+    if (tag === 'assert') asserts.push(parseAssertEl(c, ownDesc));
     else if (tag === 'assertions') {
       const desc =
         (c.getAttribute('description') ?? c.getAttribute('desc') ?? directText(c)) || undefined;
@@ -489,8 +494,47 @@ function parseStepEl(el: Element): FlowStep {
   return step;
 }
 
+/** Flow-level children that are metadata, never steps — everything else
+ *  renders in document order, `<steps>` unwrapping its children in place.
+ *  That covers both authored placements of <assertions>: inside <steps>
+ *  and as a legacy direct <flow> child (which the engine's ordered parse
+ *  ignores — a viewer still shows what was written). */
+const FLOW_META_TAGS = new Set([
+  'steps-meta',
+  'description',
+  'scenarios',
+  'scenario',
+  'setup',
+  'models',
+  'model',
+  'env',
+  'var',
+  'tags',
+  'tag',
+  'readiness',
+  'orchestrator',
+]);
+
+function flowStepsOf(flow: Element): FlowStep[] {
+  const out: FlowStep[] = [];
+  for (const c of Array.from(flow.children)) {
+    const tag = c.tagName.toLowerCase();
+    if (tag === 'steps') {
+      for (const s of Array.from(c.children)) out.push(parseStepEl(s));
+    } else if (FLOW_META_TAGS.has(tag) || tag.endsWith('-settings')) {
+      continue;
+    } else if (tag === 'assert') {
+      out.push({ type: 'assertions', assertions: [parseAssertEl(c)] });
+    } else {
+      out.push(parseStepEl(c));
+    }
+  }
+  return out;
+}
+
 /**
- * Ordered `<steps>` children per `<flow name>` — the definition view's data.
+ * Ordered step stream per `<flow name>` — `<steps>` children plus any
+ * step-like elements written directly under `<flow>`, in document order.
  * `null` when DOMParser is unavailable or the file isn't well-formed XML.
  */
 export function parseFlowSteps(text: string): Map<string, FlowStep[]> | null {
@@ -501,8 +545,7 @@ export function parseFlowSteps(text: string): Map<string, FlowStep[]> | null {
   for (const flow of Array.from(doc.querySelectorAll('flow'))) {
     const name = flow.getAttribute('name')?.trim();
     if (!name) continue;
-    const steps = Array.from(flow.children).find((c) => c.tagName.toLowerCase() === 'steps');
-    out.set(name, Array.from(steps?.children ?? []).map(parseStepEl));
+    out.set(name, flowStepsOf(flow));
   }
   return out;
 }
