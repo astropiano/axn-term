@@ -2,6 +2,11 @@ msgid ""
 msgstr ""
 "Language: ko\n"
 
+#. placeholder {0}: reportDetail.flows.length
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:879
+msgid "{0, plural, one {# entry} other {# entries}}"
+msgstr "{0, plural, other {# 개}}"
+
 #. placeholder {0}: running.length
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:58
 msgid "{0, plural, one {# running process will be terminated} other {# running processes will be terminated}}"
@@ -304,9 +309,17 @@ msgstr "세션이 작업 중"
 msgid "Active"
 msgstr "활성"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:280
+msgid "Actual"
+msgstr "실제"
+
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:189
 msgid "Actual size"
 msgstr "실제 크기"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:541
+msgid "adapter:"
+msgstr "어댑터:"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1537
 msgid "Add a computer"
@@ -463,6 +476,10 @@ msgstr "기본값인 <0>{asked}</0>에 요청합니다. 자체 호스팅 인스�
 msgid "Asking <0>{asked}</0>."
 msgstr "<0>{asked}</0>에 요청합니다."
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:278
+msgid "Assertion"
+msgstr "어설션"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:347
 msgid "Assign me"
 msgstr "나에게 할당"
@@ -524,6 +541,10 @@ msgstr "집 밖에 있나요? 휴대폰과 이 컴퓨터를 같은 Tailscale 네
 msgid "Awesome list"
 msgstr "Awesome 목록"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:1059
+msgid "axn-dev flows"
+msgstr "axn-dev 플로우"
+
 #: libs/shell-ui/src/app/ErrorBoundary.tsx:61
 msgid "axn-term hit an unexpected error"
 msgstr "axn-term에서 예기치 않은 오류가 발생했습니다"
@@ -536,6 +557,11 @@ msgstr "현재 해당 기기에서 axn-term이 실행 중이 아닙니다 — �
 #~ msgid "axn-term-desktop (default)"
 #~ msgstr "axn-term-desktop (기본값)"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:826
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:946
+msgid "Back"
+msgstr "뒤로"
+
 #: libs/shell-ui/src/app/session-plugins/mrMap.tsx:462
 msgid "Back to all repositories"
 msgstr "모든 리포지토리로 돌아가기"
@@ -543,6 +569,11 @@ msgstr "모든 리포지토리로 돌아가기"
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:373
 msgid "Back to all sessions"
 msgstr "모든 세션으로 돌아가기"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:825
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:945
+msgid "Back to flows"
+msgstr "플로우 목록으로"
 
 #: libs/shell-ui/src/app/commands.ts:439
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:189
@@ -740,6 +771,10 @@ msgstr "기본 폴더 지우기"
 msgid "Clear filter"
 msgstr "필터 지우기"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:843
+msgid "Clear flow filter"
+msgstr "플로우 필터 지우기"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:849
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1111
 msgid "Click to enlarge for scanning"
@@ -892,6 +927,11 @@ msgstr "{0} 접기"
 #: libs/shell-ui/src/app/ShellApp.tsx:4417
 msgid "Collecting session state from plugins before closing."
 msgstr "닫기 전에 플러그인에서 세션 상태를 수집하고 있습니다."
+
+#. placeholder {0}: (step.collect ?? ['duration']).join(', ')
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:599
+msgid "collects {0} over the enclosed steps"
+msgstr "포함된 스텝에서 {0} 수집"
 
 #: libs/shell-ui/src/app/TagModal.tsx:121
 msgid "Colour of {name}"
@@ -1400,6 +1440,10 @@ msgstr "세션 목록 끝"
 #~ msgid "Enter code {0} in the browser to finish sign-in."
 #~ msgstr "브라우저에서 코드 {0}을(를) 입력하여 로그인을 완료하세요."
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:731
+msgid "Error:"
+msgstr "오류:"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:42
 msgid "Estimate"
 msgstr "추정"
@@ -1411,6 +1455,10 @@ msgstr "모든 동작은 명령 팔레트에 있습니다: <0>{keys}</0>을(를)
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1586
 msgid "Every desktop found here is already paired."
 msgstr "여기에서 발견된 데스크톱은 모두 이미 페어링되어 있습니다."
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:669
+msgid "Evidence"
+msgstr "증거 자료"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:227
 #: libs/shell-ui/src/app/SessionPanel.tsx:726
@@ -1424,6 +1472,10 @@ msgstr "펼치기"
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:227
 msgid "Expand {0}"
 msgstr "{0} 펼치기"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:279
+msgid "Expected"
+msgstr "기대값"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1246
 msgid "expired"
@@ -1468,6 +1520,10 @@ msgstr "실패"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1456
 msgid "Failed"
 msgstr "실패"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:1094
+msgid "failed to load flows"
+msgstr "플로우를 불러오지 못했습니다"
 
 #. placeholder {0}: s.error ?? ''
 #: libs/shell-ui/src/app/SettingsModal.tsx:1247
@@ -1521,6 +1577,10 @@ msgstr "컨테이너 필터…"
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:236
 msgid "Filter drafts…"
 msgstr "초안 필터…"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:1063
+msgid "Filter flows…"
+msgstr "플로우 필터…"
 
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1989
 msgid "Filter merge requests…"
@@ -1581,6 +1641,23 @@ msgstr "너비에 맞추기"
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx:37
 msgid "Fix the path or open the session in your home folder."
 msgstr "경로를 수정하거나 홈 폴더에서 세션을 여세요."
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:1010
+msgid "Flow"
+msgstr "플로우"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:95
+msgid "flow declared in this repo"
+msgstr "이 저장소에 선언된 플로우"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:833
+msgid "Flow report"
+msgstr "플로우 리포트"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlows.tsx:760
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:1109
+msgid "Flows"
+msgstr "플로우"
 
 #: libs/shell-ui/src/app/commands.ts:491
 msgid "Follow the system's light or dark mode"
@@ -1664,6 +1741,18 @@ msgstr "GitHub는 gh 로그인을 사용합니다. gh auth login을 실행하고
 #: libs/shell-ui/src/app/session-plugins/glabIssues.tsx:135
 msgid "GitLab uses your glab login. Run glab auth login."
 msgstr "GitLab은 glab 로그인을 사용합니다. glab auth login을 실행하세요."
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:98
+msgid "global flow from an integration repo"
+msgstr "통합 저장소의 글로벌 플로우"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:97
+msgid "global flow that uses this repo"
+msgstr "이 저장소를 사용하는 글로벌 플로우"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:1128
+msgid "Global flows using this repo"
+msgstr "이 저장소를 사용하는 글로벌 플로우"
 
 #. placeholder {0}: flag.sessionName
 #: libs/shell-ui/src/app/AttentionModal.tsx:72
@@ -1909,6 +1998,10 @@ msgstr "레이블 (선택)"
 msgid "Labels"
 msgstr "라벨"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:551
+msgid "lang:"
+msgstr "언어:"
+
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx:84
 msgid "Language"
 msgstr "언어"
@@ -1922,6 +2015,16 @@ msgstr "마지막 확인 {0}"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1195
 msgid "Last seen {0}"
 msgstr "마지막 접속: {0}"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:247
+msgid "latest"
+msgstr "최신"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:191
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:978
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:1077
+msgid "Latest report"
+msgstr "최신 리포트"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:455
 msgid "Layout"
@@ -2007,7 +2110,16 @@ msgstr "{1}개 중 {0}개 불러오는 중"
 msgid "Loading {0}…"
 msgstr "{0}개 불러오는 중…"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:1025
+msgid "loading flow…"
+msgstr "플로우 로드 중…"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:894
+msgid "loading report…"
+msgstr "리포트 로드 중…"
+
 #: libs/shell-ui/src/app/FilePickerModal.tsx:164
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:1145
 msgid "loading…"
 msgstr "로딩 중…"
 
@@ -2064,6 +2176,10 @@ msgstr "내가 연결하는 컴퓨터"
 #: libs/shell-ui/src/app/MoveToWorkspaceModal.tsx:38
 msgid "Main window"
 msgstr "메인 창"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:641
+msgid "manual run"
+msgstr "수동 실행"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1480
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1998
@@ -2122,6 +2238,10 @@ msgstr "머지 요청"
 msgid "Merge requests by repository"
 msgstr "리포지토리별 머지 요청"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:652
+msgid "metrics:"
+msgstr "메트릭:"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:34
 msgid "Milestone"
 msgstr "마일스톤"
@@ -2133,6 +2253,10 @@ msgstr "내 항목"
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx:189
 msgid "Mode"
 msgstr "모드"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:178
+msgid "models:"
+msgstr "모델:"
 
 #: libs/shell-ui/src/app/MoveToWorkspaceModal.tsx:58
 msgid "Move “{sessionName}” to workspace"
@@ -2213,6 +2337,11 @@ msgstr "확인이 필요함"
 #: libs/shell-ui/src/app/SessionPanel.tsx:1943
 msgid "Needs you"
 msgstr "확인 필요"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:160
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:970
+msgid "never run"
+msgstr "실행한 적 없음"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:474
 msgid "New agent session…"
@@ -2364,6 +2493,10 @@ msgstr "{scope}에 {ageLabel}보다 오래된 초안이 없습니다."
 msgid "No epic"
 msgstr "에픽 없음"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:1145
+msgid "no flows found"
+msgstr "플로우 없음"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1930
 msgid "No hosts yet. Add one to open its sessions from here."
 msgstr "아직 호스트가 없습니다. 추가하면 여기서 세션을 열 수 있습니다."
@@ -2375,6 +2508,10 @@ msgstr "설정된 아이콘이 없습니다 — 모든 세션에 기본 터미�
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:489
 msgid "No label"
 msgstr "레이블 없음"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:1145
+msgid "no matches"
+msgstr "일치 없음"
 
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:570
 #: libs/shell-ui/src/app/session-plugins/tracker/FilterBar.tsx:124
@@ -2408,6 +2545,11 @@ msgstr "프로젝트 없음"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1846
 #~ msgid "No remote hosts — pair one or connect a server."
 #~ msgstr "원격 호스트 없음 — 페어링하거나 서버에 연결하세요."
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:1036
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:1167
+msgid "no reports yet"
+msgstr "아직 리포트 없음"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1195
 #~ msgid "No server connected — connect one under Hosts below"
@@ -2457,6 +2599,10 @@ msgstr "아직 세션이 없습니다."
 #: libs/shell-ui/src/app/SessionPanel.tsx:494
 msgid "No shells found"
 msgstr "셸을 찾을 수 없습니다."
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:1031
+msgid "no steps parsed"
+msgstr "파싱된 스텝 없음"
 
 #: libs/shell-ui/src/app/FilePickerModal.tsx:128
 msgid "No such path: {path}"
@@ -2531,6 +2677,10 @@ msgstr "로그인되지 않음"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:730
 msgid "not yet"
 msgstr "아직 아님"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:668
+msgid "Notes"
+msgstr "노트"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:290
 msgid "Nothing here"
@@ -2664,8 +2814,16 @@ msgid "Open diagram in its own tab"
 msgstr "다이어그램을 별도 탭에서 열기"
 
 #: libs/shell-ui/src/app/FilePickerModal.tsx:136
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:201
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:867
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:988
 msgid "Open file"
 msgstr "파일 열기"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:200
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:987
+msgid "Open flow file"
+msgstr "플로우 파일 열기"
 
 #: libs/shell-ui/src/app/commands.ts:286
 msgid "Open IDE view"
@@ -2700,6 +2858,11 @@ msgstr "홈 폴더에서 열기"
 msgid "Open in workspace"
 msgstr "워크스페이스에서 열기"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:190
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:977
+msgid "Open latest report for this flow"
+msgstr "이 플로우의 최신 리포트 열기"
+
 #: libs/shell-ui/src/app/AppContextMenu.tsx:143
 #: libs/shell-ui/src/app/TargetCard.tsx:71
 msgid "Open link"
@@ -2722,6 +2885,10 @@ msgstr "Remote 열기"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1413
 #~ msgid "Open remote session"
 #~ msgstr "원격 세션 열기"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:866
+msgid "Open report JSON in the editor"
+msgstr "리포트 JSON을 에디터에서 열기"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1417
 msgid "Open session"
@@ -3034,8 +3201,14 @@ msgstr "최근 사용"
 msgid "Reconnects automatically"
 msgstr "자동으로 다시 연결됩니다"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:583
+msgid "records the enclosed steps"
+msgstr "포함된 스텝을 기록"
+
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:820
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:821
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:1083
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:1084
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:411
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:412
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1532
@@ -3179,6 +3352,15 @@ msgstr "이름 바꾸기…"
 #~ msgid "Render session summaries (set via axn-session-summary)"
 #~ msgstr "세션 요약 표시 (axn-session-summary로 설정)"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:913
+msgid "report could not be read"
+msgstr "리포트를 읽을 수 없습니다"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:1014
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:1160
+msgid "Reports"
+msgstr "리포트"
+
 #: libs/shell-ui/src/app/session-plugins/mrMap.tsx:139
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:494
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx:436
@@ -3222,9 +3404,18 @@ msgstr "파생 색상으로 되돌리기 ({0})"
 msgid "Reset to process name"
 msgstr "프로세스 이름으로 재설정"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:743
+msgid "Response"
+msgstr "응답"
+
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:524
 msgid "Restart the whole stack"
 msgstr "전체 스택 다시 시작"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:281
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:670
+msgid "Result"
+msgstr "결과"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:223
 msgid "Results for “{q}”"
@@ -3310,6 +3501,11 @@ msgstr "해제"
 msgid "revoked"
 msgstr "해지됨"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:210
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:997
+msgid "Run flow"
+msgstr "플로우 실행"
+
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:226
 msgid "Run in a shell tab"
 msgstr "셸 탭에서 실행"
@@ -3317,6 +3513,10 @@ msgstr "셸 탭에서 실행"
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx:197
 msgid "Run the login in a shell, then check again."
 msgstr "셸에서 로그인을 실행한 다음 다시 확인하세요."
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:546
+msgid "runner:"
+msgstr "러너:"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:66
 #: libs/shell-ui/src/app/SessionPanel.tsx:1479
@@ -3332,6 +3532,12 @@ msgstr "어떤 세션의 폴더에서도 시작되지 않은 실행 중인 Docke
 #: libs/shell-ui/src/app/CloseConfirmModal.tsx:101
 msgid "Running processes will be terminated."
 msgstr "실행 중인 프로세스가 종료됩니다."
+
+#. placeholder {0}: step.num ?? '?'
+#. placeholder {1}: Math.round((step.success ?? 1) * 100)
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:589
+msgid "runs {0}× — block passes at ≥{1}% success"
+msgstr "{0}회 실행 — {1}% 이상 성공 시 블록 통과"
 
 #: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:40
 #: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx:52
@@ -3380,6 +3586,10 @@ msgstr "QR 코드 스캔"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1120
 msgid "Scan with the axn-term app"
 msgstr "axn-term 앱으로 스캔"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:172
+msgid "scenarios:"
+msgstr "시나리오:"
 
 #: libs/shell-ui/src/app/session-plugins/scratchpad.tsx:774
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:234
@@ -3436,6 +3646,10 @@ msgstr "폴더 선택"
 #: libs/shell-ui/src/app/FilePickerModal.tsx:228
 msgid "Select this folder"
 msgstr "이 폴더 선택"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:574
+msgid "selector:"
+msgstr "셀렉터:"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:453
 msgid "Sending…"
@@ -3616,6 +3830,10 @@ msgstr "셸"
 #~ msgid "Shell font"
 #~ msgstr "셸 글꼴"
 
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:842
+msgid "Show all entries in this report"
+msgstr "이 리포트의 모든 항목 표시"
+
 #: libs/shell-ui/src/app/SessionPanel.tsx:2684
 msgid "Show all sessions"
 msgstr "모든 세션 표시"
@@ -3783,6 +4001,14 @@ msgstr "상태"
 #: libs/shell-ui/src/app/settings/PluginSettings.tsx:165
 msgid "Status display"
 msgstr "상태 표시"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:366
+msgid "step"
+msgstr "스텝"
+
+#: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:667
+msgid "Step"
+msgstr "스텝"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1032
 #~ msgid "Stop hosting"
