@@ -149,6 +149,7 @@ import { installDropGuard } from './dropGuard';
 import type { AgentCli, EditorTab, SessionAttention, SessionMainView, ShellSession, WindowState } from '../types';
 import { pairedDevices, type AppSettings } from '../themes';
 import type { PluginConfirmRequest, SessionTabRequest, SessionViewPlugin } from './session-plugins/plugin';
+import { PluginTabView } from './PluginTabView';
 import { pushSandboxViewData, sandboxRuntime, syncSandboxes } from './session-plugins/sandbox';
 import {
   dropHookSpec,
@@ -993,7 +994,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
               ? editors
               : [
                   ...editors,
-                  { id, path: '', kind: 'plugin' as const, plugin: tab.plugin, view: tab.view, label: tab.label },
+                  { id, path: tab.path ? resolvePath(session.cwd, tab.path) : '', kind: 'plugin' as const, plugin: tab.plugin, view: tab.view, label: tab.label },
                 ],
             activeTab: tab.activate === false ? session.activeTab : id,
           };
@@ -3445,14 +3446,27 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                     ) : ed.kind === 'plugin' ? (
                       (() => {
                         const plugin = getSessionViewPlugins().find((p) => p.id === ed.plugin);
-                        return plugin?.renderSessionTab ? (
-                          plugin.renderSessionTab(buildPluginApi(session, plugin), ed)
-                        ) : (
-                          <div className="flex h-full items-center justify-center text-sm text-[var(--text-secondary)]">
-                            <Trans>
-                              Plugin '{ed.plugin}' does not render this tab
-                            </Trans>
-                          </div>
+                        // Session tabs (view set) render via renderSessionTab;
+                        // legacy plugin tabs (no view) via PluginTabView/renderTab.
+                        if (ed.view != null) {
+                          return plugin?.renderSessionTab ? (
+                            plugin.renderSessionTab(buildPluginApi(session, plugin), ed)
+                          ) : (
+                            <div className="flex h-full items-center justify-center text-sm text-[var(--text-secondary)]">
+                              <Trans>
+                                Plugin '{ed.plugin}' does not render this tab
+                              </Trans>
+                            </div>
+                          );
+                        }
+                        return (
+                          <PluginTabView
+                            plugin={enabledPlugins.find((p) => p.id === ed.plugin && p.renderTab)}
+                            session={session}
+                            tab={ed}
+                            isVisible={visible}
+                            buildApi={buildPluginApi}
+                          />
                         );
                       })()
                     ) : (
