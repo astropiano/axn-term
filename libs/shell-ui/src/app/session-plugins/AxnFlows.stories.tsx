@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
 import { useState } from 'react';
 import { TooltipHost } from '../Tooltip';
 import { StoryShellProviders } from '../storyMocks';
@@ -288,14 +287,15 @@ function Example({
     setSelected(r);
     setSelectedFlow(flowName ?? null);
   };
+  const noop = () => {};
   const actions: FlowsViewActions = {
-    onRunFlow: fn(),
-    onOpenFlowFile: fn(),
+    onRunFlow: noop,
+    onOpenFlowFile: noop,
     onOpenReport: select,
-    onOpenReportFile: fn(),
-    onOpenEvidence: fn(),
+    onOpenReportFile: noop,
+    onOpenEvidence: noop,
     readEvidenceBytes: fixtureEvidenceBytes,
-    onRefresh: fn(),
+    onRefresh: noop,
   };
   return (
     <StoryShellProviders>
