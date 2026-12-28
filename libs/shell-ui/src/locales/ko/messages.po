@@ -29,7 +29,7 @@ msgstr "{0, plural, other {안에 있는 세션 #개가 닫힙니다.}}"
 
 #. placeholder {0}: server.name
 #. placeholder {1}: endpoint.label
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:608
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:607
 msgid "{0} · via {1}"
 msgstr "{0} · {1} 경유"
 
@@ -70,12 +70,12 @@ msgid "{0} items"
 msgstr "{0}개 항목"
 
 #. placeholder {0}: conn.open.length
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1378
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1388
 msgid "{0} live"
 msgstr "{0}개 연결됨"
 
 #. placeholder {0}: conn.lost.length
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1380
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1390
 msgid "{0} lost"
 msgstr "{0}개 끊김"
 
@@ -110,7 +110,7 @@ msgstr "{count, plural, other {{scope}에서 {ageLabel}보다 오래된 초안 #
 msgid "{count, plural, one {# result} other {# results}}"
 msgstr "{count, plural, other {결과 #개}}"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1764
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1875
 msgid "{count, plural, one {# session} other {# sessions}}"
 msgstr "{count, plural, other {세션 #개}}"
 
@@ -215,7 +215,7 @@ msgstr "{remoteStatusHost}에 로그인이 필요합니다"
 msgid "{runningCount, plural, one {# session has a running process} other {# sessions have a running process}}"
 msgstr "{runningCount, plural, other {세션 #개에 실행 중인 프로세스가 있음}}"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1146
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1144
 msgid "{serverLabel} relays your sessions when you are away"
 msgstr "자리를 비운 동안 {serverLabel}이(가) 세션을 중계합니다"
 
@@ -235,7 +235,7 @@ msgstr "{unknown, plural, other {수정 시점을 알 수 없는 초안 #개는 
 msgid "{unread} unread to-dos"
 msgstr "읽지 않은 할 일 {unread}개"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1050
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1048
 msgid "{viewerCount, plural, one {# device is viewing.} other {# devices are viewing.}}"
 msgstr "{viewerCount, plural, other {기기 #대가 보고 있습니다.}}"
 
@@ -305,7 +305,7 @@ msgstr "세션이 작업 중"
 #~ msgid "Account"
 #~ msgstr "계정"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1213
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1211
 msgid "Active"
 msgstr "활성"
 
@@ -321,7 +321,7 @@ msgstr "실제 크기"
 msgid "adapter:"
 msgstr "어댑터:"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1537
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1558
 msgid "Add a computer"
 msgstr "컴퓨터 추가"
 
@@ -339,7 +339,7 @@ msgstr "경로나 URL 추가 — 또는 \"> 명령\" (> 레이블 = 명령)"
 msgid "Add as related folder"
 msgstr "관련 폴더로 추가"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1872
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1983
 msgid "Add host"
 msgstr "호스트 추가"
 
@@ -372,15 +372,15 @@ msgstr "Awesome 목록에 추가"
 msgid "Add view"
 msgstr "보기 추가"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1438
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1448
 msgid "Address"
 msgstr "주소"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1621
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1642
 msgid "Address or pairing link"
 msgstr "주소 또는 페어링 링크"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1675
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1786
 msgid "Advanced"
 msgstr "고급"
 
@@ -532,7 +532,7 @@ msgstr "자동은 GPU로 그리고 필요하면 스스로 전환합니다. 글�
 msgid "Auto follows your system."
 msgstr "자동은 시스템을 따릅니다."
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:865
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:863
 msgid "Away from home? Put the phone and this computer on the same Tailscale network — the app switches between Wi-Fi and Tailscale and stays the same device."
 msgstr "집 밖에 있나요? 휴대폰과 이 컴퓨터를 같은 Tailscale 네트워크에 연결하세요. 앱이 Wi-Fi와 Tailscale 사이를 전환하며 같은 기기로 유지됩니다."
 
@@ -646,7 +646,7 @@ msgstr "작성자: {0}"
 #: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx:96
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:368
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:369
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:212
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:211
 #: libs/shell-ui/src/app/SessionPanel.tsx:1010
 #: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:59
 #: libs/shell-ui/src/app/settings/SessionIconEditor.tsx:99
@@ -718,7 +718,7 @@ msgstr "해당 기기에서 axn-term이 실행 중이고 네트워크에 연결�
 #~ msgid "checking…"
 #~ msgstr "확인 중…"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1405
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1415
 msgid "Checking…"
 msgstr "확인 중…"
 
@@ -726,7 +726,7 @@ msgstr "확인 중…"
 msgid "Checks"
 msgstr "검사"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1169
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1167
 msgid "Choose a server"
 msgstr "서버 선택"
 
@@ -775,8 +775,8 @@ msgstr "필터 지우기"
 msgid "Clear flow filter"
 msgstr "플로우 필터 지우기"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:849
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1111
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:847
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1109
 msgid "Click to enlarge for scanning"
 msgstr "스캔하려면 클릭하여 확대"
 
@@ -792,7 +792,7 @@ msgstr "클릭하여 돌아가기"
 #~ msgid "Client ID"
 #~ msgstr "クライアント ID"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:394
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:393
 msgid "Clients"
 msgstr "클라이언트"
 
@@ -826,7 +826,7 @@ msgstr "프로그램의 클립보드 쓰기"
 #: libs/shell-ui/src/app/session-plugins/mrMap.tsx:125
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:229
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:548
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:435
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:434
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:217
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:217
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:247
@@ -960,7 +960,7 @@ msgstr "댓글"
 msgid "Completed"
 msgstr "완료됨"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1839
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1950
 msgid "Computers sharing with you"
 msgstr "나와 공유 중인 컴퓨터"
 
@@ -972,7 +972,7 @@ msgstr "구성 및 로그"
 msgid "Config file"
 msgstr "설정 파일"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:188
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:187
 msgid "Confirm this code in the browser to finish signing in:"
 msgstr "로그인을 완료하려면 브라우저에서 이 코드를 확인하세요:"
 
@@ -980,8 +980,8 @@ msgstr "로그인을 완료하려면 브라우저에서 이 코드를 확인하�
 msgid "Conflicts"
 msgstr "충돌"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:600
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1626
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:599
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1647
 msgid "Connect"
 msgstr "연결"
 
@@ -989,7 +989,7 @@ msgstr "연결"
 msgid "Connect {forgeName}"
 msgstr "{forgeName} 연결"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:842
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:840
 msgid "Connect a phone"
 msgstr "휴대폰 연결"
 
@@ -998,8 +998,8 @@ msgstr "휴대폰 연결"
 #~ msgid "connected"
 #~ msgstr "연결됨"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1401
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1916
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1411
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:2027
 msgid "Connected"
 msgstr "연결됨"
 
@@ -1008,16 +1008,16 @@ msgstr "연결됨"
 #~ msgstr "연결 대상"
 
 #. placeholder {0}: hostName ?? t`the remote host`
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1809
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1920
 msgid "Connected to {0}"
 msgstr "{0}에 연결됨"
 
 #. placeholder {0}: hostName ?? t`the remote host`
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1811
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1922
 msgid "Connecting to {0}…"
 msgstr "{0}에 연결하는 중…"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1554
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1575
 msgid "Connecting to {busyName}…"
 msgstr "{busyName}에 연결하는 중…"
 
@@ -1029,15 +1029,15 @@ msgstr "{host}에 연결하는 중…"
 msgid "Connecting to {remoteStatusHost}…"
 msgstr "{remoteStatusHost}에 연결 중…"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:729
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:727
 msgid "connecting…"
 msgstr "연결 중…"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:600
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1028
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1455
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1554
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1916
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:599
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1026
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1465
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1575
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:2027
 #: libs/shell-ui/src/app/SessionPanel.tsx:982
 msgid "Connecting…"
 msgstr "연결 중…"
@@ -1045,7 +1045,7 @@ msgstr "연결 중…"
 #~ msgid "Connecting\\u2026"
 #~ msgstr "\\uc5f0\\uacb0 \\uc911\\u2026"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:388
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:387
 msgid "Connection"
 msgstr "연결"
 
@@ -1053,7 +1053,7 @@ msgstr "연결"
 #~ msgid "Connection lost"
 #~ msgstr "연결 끊김"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:481
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:480
 msgid "Connection to this host is broken"
 msgstr "이 호스트와의 연결이 끊어졌습니다"
 
@@ -1081,7 +1081,7 @@ msgstr "복사됨"
 msgid "Copy"
 msgstr "복사"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1074
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1072
 msgid "Copy address"
 msgstr "주소 복사"
 
@@ -1105,10 +1105,10 @@ msgstr "클립보드에 이미지 복사"
 msgid "Copy key"
 msgstr "키 복사"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:874
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:874
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1127
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1127
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:872
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:872
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1125
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1125
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:208
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:208
 msgid "Copy link"
@@ -1234,7 +1234,7 @@ msgstr "워크스페이스 삭제"
 msgid "Delete workspace “{0}”?"
 msgstr "워크스페이스 “{0}”을(를) 삭제하시겠습니까?"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1423
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1433
 msgid "Details for {name}"
 msgstr "{name} 세부 정보"
 
@@ -1246,7 +1246,7 @@ msgstr "개발 워크플로"
 msgid "Devices on your network can connect again as soon as axn-term opens. Paired devices stay paired."
 msgstr "axn-term을 열면 네트워크의 기기가 바로 다시 연결할 수 있습니다. 페어링은 유지됩니다."
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1063
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1061
 msgid "Devices on your network pair straight to this machine"
 msgstr "네트워크의 기기가 이 컴퓨터와 직접 페어링합니다"
 
@@ -1259,7 +1259,7 @@ msgstr "네트워크의 기기가 이 컴퓨터와 직접 페어링합니다"
 msgid "Diagram {n} is no longer in {doc}."
 msgstr "다이어그램 {n}이(가) 더 이상 {doc}에 없습니다."
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1062
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1060
 msgid "Direct"
 msgstr "직접"
 
@@ -1267,7 +1267,7 @@ msgstr "직접"
 #~ msgid "Direct — devices on your network pair straight to this machine"
 #~ msgstr "직접 — 네트워크의 기기가 이 머신에 바로 페어링"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1067
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1065
 msgid "Direct hosting"
 msgstr "직접 호스팅"
 
@@ -1291,12 +1291,12 @@ msgstr "이 백엔드에서는 디렉터리 목록을 볼 수 없습니다."
 msgid "Discard"
 msgstr "버리기"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1916
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:2027
 msgid "Disconnected"
 msgstr "연결 끊김"
 
 #. placeholder {0}: hostName ?? t`the remote host`
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1812
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1923
 msgid "Disconnected from {0}"
 msgstr "{0}에서 연결이 끊김"
 
@@ -1332,7 +1332,7 @@ msgstr "Docker, 세션 없음"
 msgid "Don't ask again"
 msgstr "다시 묻지 않기"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:532
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:531
 msgid "done"
 msgstr "완료"
 
@@ -1452,7 +1452,7 @@ msgstr "추정"
 msgid "Every action is in the command palette: press <0>{keys}</0>."
 msgstr "모든 동작은 명령 팔레트에 있습니다: <0>{keys}</0>을(를) 누르세요."
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1586
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1607
 msgid "Every desktop found here is already paired."
 msgstr "여기에서 발견된 데스크톱은 모두 이미 페어링되어 있습니다."
 
@@ -1477,17 +1477,17 @@ msgstr "{0} 펼치기"
 msgid "Expected"
 msgstr "기대값"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1246
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1244
 msgid "expired"
 msgstr "만료됨"
 
 #. placeholder {0}: relTime(d.expiresAt)
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1209
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1207
 msgid "expires {0}"
 msgstr "{0} 후 만료"
 
 #. placeholder {0}: countdown(remaining)
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1129
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1127
 msgid "Expires in {0}"
 msgstr "{0} 후 만료"
 
@@ -1511,13 +1511,13 @@ msgstr "보냈습니다."
 msgid "F2 · double-click"
 msgstr "F2 · 두 번 클릭"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:730
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:728
 msgid "failed"
 msgstr "실패"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1032
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1407
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1456
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1030
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1417
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1466
 msgid "Failed"
 msgstr "실패"
 
@@ -1699,11 +1699,12 @@ msgstr "레일, 세션 패널, 탭, 대화 상자에 사용됩니다."
 msgid "Force remove"
 msgstr "강제 삭제"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:623
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:621
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1683
 msgid "Forget"
 msgstr "삭제"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1462
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1472
 msgid "Forget host"
 msgstr "호스트 지우기"
 
@@ -1791,7 +1792,7 @@ msgstr "이 작업을 하는 세션으로 이동"
 msgid "Go to this session"
 msgstr "이 세션으로 이동"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1084
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1082
 msgid "Hide code"
 msgstr "코드 숨기기"
 
@@ -1816,7 +1817,7 @@ msgstr "{staleDays}일 동안 활동이 없는 풀 리퀘스트 숨기기"
 msgid "Hide sessions"
 msgstr "세션 숨기기"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1235
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1233
 msgid "History"
 msgstr "기록"
 
@@ -1824,7 +1825,7 @@ msgstr "기록"
 #~ msgid "host — this machine"
 #~ msgstr "호스트 — 이 머신"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1441
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1451
 msgid "Host ID"
 msgstr "호스트 ID"
 
@@ -1832,7 +1833,7 @@ msgstr "호스트 ID"
 #~ msgid "hosting"
 #~ msgstr "호스팅 중"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1066
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1064
 msgid "Hosting"
 msgstr "호스팅 중"
 
@@ -1840,11 +1841,11 @@ msgstr "호스팅 중"
 #~ msgid "Hosting — others can pair and open a shell here"
 #~ msgstr "호스팅 중 — 다른 기기가 페어링하여 여기서 셸을 열 수 있음"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1866
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1977
 msgid "Hosts"
 msgstr "호스트"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1679
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1790
 msgid "Hub URL"
 msgstr "\\ud5c8\\ube0c URL"
 
@@ -1889,7 +1890,7 @@ msgstr "픽셀 단위입니다."
 msgid "In pixels. The rest of the panel scales with it."
 msgstr "픽셀 단위입니다. 패널의 나머지도 함께 조정됩니다."
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:532
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:531
 msgid "in progress"
 msgstr "진행 중"
 
@@ -1961,7 +1962,7 @@ msgstr "유효하지 않은 기본 폴더"
 msgid "Issue details"
 msgstr "이슈 상세"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1831
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1942
 msgid "It connects to other machines, and nothing connects to it."
 msgstr "다른 컴퓨터에 연결하지만, 이 기기로 연결되는 것은 없습니다."
 
@@ -2007,12 +2008,12 @@ msgid "Language"
 msgstr "언어"
 
 #. placeholder {0}: relTime(h.lastSeenAt)
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1244
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1242
 msgid "last seen {0}"
 msgstr "마지막 확인 {0}"
 
 #. placeholder {0}: relTime(d.lastSeenAt)
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1195
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1193
 msgid "Last seen {0}"
 msgstr "마지막 접속: {0}"
 
@@ -2129,7 +2130,7 @@ msgstr "로딩 중…"
 msgid "Loading…"
 msgstr "불러오는 중…"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:333
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:332
 msgid "Local"
 msgstr "로컬"
 
@@ -2153,7 +2154,7 @@ msgstr "로고"
 msgid "Logs"
 msgstr "로그"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1542
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1563
 msgid "Look again"
 msgstr "다시 찾기"
 
@@ -2161,15 +2162,15 @@ msgstr "다시 찾기"
 msgid "Looking for {host}"
 msgstr "{host} 찾는 중"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1584
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1605
 msgid "Looking for desktops…"
 msgstr "데스크톱 검색 중…"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1542
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1563
 msgid "Looking…"
 msgstr "찾는 중…"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1867
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1978
 msgid "Machines you connect to"
 msgstr "내가 연결하는 컴퓨터"
 
@@ -2326,7 +2327,7 @@ msgstr "이동 중…"
 msgid "Needs {needs}"
 msgstr "{needs} 필요"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:532
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:531
 msgid "needs attention"
 msgstr "확인 필요"
 
@@ -2477,7 +2478,7 @@ msgstr "“{query}”와(과) 일치하는 명령이 없습니다. 다른 단어
 msgid "No description."
 msgstr "설명이 없습니다."
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1588
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1609
 msgid "No desktop found on this Wi-Fi. Check that Remote is on and both devices use the same network."
 msgstr "이 Wi-Fi에서 데스크톱을 찾지 못했습니다. Remote가 켜져 있고 두 기기가 같은 네트워크에 있는지 확인하세요."
 
@@ -2497,7 +2498,7 @@ msgstr "에픽 없음"
 msgid "no flows found"
 msgstr "플로우 없음"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1930
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:2041
 msgid "No hosts yet. Add one to open its sessions from here."
 msgstr "아직 호스트가 없습니다. 추가하면 여기서 세션을 열 수 있습니다."
 
@@ -2555,7 +2556,7 @@ msgstr "아직 리포트 없음"
 #~ msgid "No server connected — connect one under Hosts below"
 #~ msgstr "연결된 서버 없음 — 아래 Hosts에서 연결하세요"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1149
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1147
 msgid "No server connected — set one up under Hosts below"
 msgstr "연결된 서버 없음 — 아래 호스트에서 설정하세요"
 
@@ -2568,7 +2569,7 @@ msgstr "연결된 서버 없음 — 아래 호스트에서 설정하세요"
 msgid "No session matches “{name}”."
 msgstr "“{name}”와(과) 일치하는 세션이 없습니다."
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1766
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1877
 msgid "No session open"
 msgstr "열린 세션 없음"
 
@@ -2648,7 +2649,7 @@ msgstr "없음"
 msgid "Not a valid config.yaml — expected a YAML mapping."
 msgstr "유효한 config.yaml이 아닙니다 — YAML 매핑이어야 합니다."
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:739
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:737
 msgid "not connected"
 msgstr "연결되지 않음"
 
@@ -2669,12 +2670,12 @@ msgstr "연결되지 않음"
 msgid "Not shown (needs an http(s) URL or a command): {0}"
 msgstr "표시되지 않음(http(s) URL 또는 명령 필요): {0}"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:231
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1408
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:230
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1418
 msgid "Not signed in"
 msgstr "로그인되지 않음"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:730
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:728
 msgid "not yet"
 msgstr "아직 아님"
 
@@ -2725,19 +2726,19 @@ msgstr "번호"
 msgid "Off"
 msgstr "끄기"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1854
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1965
 msgid "offline"
 msgstr "오프라인"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1847
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1958
 msgid "Offline — the desktop went away"
 msgstr "오프라인 — 데스크톱이 사라짐"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1715
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1826
 msgid "OIDC client"
 msgstr "OIDC 클라이언트"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1703
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1814
 msgid "OIDC issuer"
 msgstr "OIDC 발급자"
 
@@ -2750,7 +2751,7 @@ msgstr "다음보다 오래된 항목"
 msgid "On"
 msgstr "켜짐"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:859
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:857
 msgid "On the same Wi-Fi, the axn-term app finds this desktop by itself. Anywhere else, scan this code in the app."
 msgstr "같은 Wi-Fi에서는 axn-term 앱이 이 데스크톱을 자동으로 찾습니다. 다른 곳에서는 앱에서 이 코드를 스캔하세요."
 
@@ -2758,13 +2759,21 @@ msgstr "같은 Wi-Fi에서는 axn-term 앱이 이 데스크톱을 자동으로 �
 #~ msgid "On this Wi-Fi"
 #~ msgstr "이 Wi-Fi에서"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1039
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1037
 msgid "On your network and through a server."
 msgstr "네트워크와 서버를 통해 공유합니다."
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1041
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1039
 msgid "On your network."
 msgstr "네트워크에서 공유합니다."
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1727
+msgid "One fewer remote"
+msgstr "리모트 하나 줄이기"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1737
+msgid "One more remote"
+msgstr "리모트 하나 늘리기"
 
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx:405
 msgid "Only from the focused terminal"
@@ -2890,7 +2899,7 @@ msgstr "Remote 열기"
 msgid "Open report JSON in the editor"
 msgstr "리포트 JSON을 에디터에서 열기"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1417
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1427
 msgid "Open session"
 msgstr "세션 열기"
 
@@ -2922,7 +2931,7 @@ msgstr "파일에서 워크스페이스 세트 열기…"
 msgid "Open…"
 msgstr "열기…"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1379
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1389
 msgid "opening…"
 msgstr "여는 중…"
 
@@ -2935,7 +2944,7 @@ msgstr "여는 중…"
 msgid "or a command printing the URL, e.g. launchpad url mr"
 msgstr "또는 URL을 출력하는 명령(예: launchpad url mr)"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1123
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1121
 msgid "Or paste the link into Remote on another computer. It works once."
 msgstr "또는 다른 컴퓨터의 원격에 링크를 붙여넣으세요. 한 번만 쓸 수 있습니다."
 
@@ -2951,19 +2960,23 @@ msgstr "기타 앱"
 #~ msgid "Overall UI scale in percent — panel, tabs, banners, menus. The terminal uses its own font size."
 #~ msgstr "Overall UI scale in percent — panel, tabs, banners, menus. The terminal uses its own font size."
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1089
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1087
 msgid "Pair a device"
 msgstr "기기 페어링"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1186
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1699
+msgid "Pair now"
+msgstr "지금 페어링"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1184
 msgid "Paired devices"
 msgstr "페어링된 기기"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1144
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1142
 msgid "Paired devices see the same sessions as this screen"
 msgstr "페어링된 기기에 이 화면과 같은 세션이 표시됩니다"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1110
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1108
 msgid "Pairing code — click to enlarge"
 msgstr "페어링 코드 — 클릭하여 확대"
 
@@ -2971,7 +2984,7 @@ msgstr "페어링 코드 — 클릭하여 확대"
 #~ msgid "Pairing code for the axn-term app"
 #~ msgstr "axn-term 앱용 페어링 코드"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:848
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:846
 msgid "Pairing code for the axn-term app — click to enlarge"
 msgstr "axn-term 앱 페어링 코드 — 클릭하여 확대"
 
@@ -3000,7 +3013,7 @@ msgstr "붙여넣기"
 msgid "Path"
 msgstr "경로"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1789
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1900
 msgid "Pause viewport"
 msgstr "뷰포트 일시 중지"
 
@@ -3012,11 +3025,11 @@ msgstr "에이전트 명령 \"{command}\"을(를) 실행할 권한이 없습니�
 msgid "permissions:"
 msgstr "권한:"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:727
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:725
 msgid "phones and browsers signed in as the same account can attach"
 msgstr "같은 계정으로 로그인한 휴대폰과 브라우저가 연결할 수 있습니다"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1190
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1188
 msgid "Phones and computers you pair appear here. You can revoke any of them."
 msgstr "페어링한 휴대폰과 컴퓨터가 여기에 표시됩니다. 언제든 해제할 수 있습니다."
 
@@ -3043,7 +3056,7 @@ msgstr "플러그인 '{0}'이 이 탭을 렌더링하지 않습니다"
 msgid "Plugins"
 msgstr "플러그인"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:816
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:814
 msgid "Point the phone camera at this code — click anywhere to close"
 msgstr "휴대폰 카메라로 이 코드를 비추세요 — 아무 곳이나 클릭하면 닫힙니다"
 
@@ -3129,7 +3142,7 @@ msgstr "프로젝트"
 #~ msgid "Publish this window's terminals to a /remote hub \\u2014 other devices attach via the web app with ?remote=<session>."
 #~ msgstr "\\uc774 \\ucc3d\\uc758 \\ud130\\ubbf8\\ub110\\uc744 /remote \\ud5c8\\ube0c\\uc5d0 \\uac8c\\uc2dc\\ud569\\ub2c8\\ub2e4 \\u2014 \\ub2e4\\ub978 \\uae30\\uae30\\ub294 ?remote=<session>\\uc73c\\ub85c \\uc6f9 \\uc571\\uc744 \\ud1b5\\ud574 \\uc5f0\\uacb0\\ud569\\ub2c8\\ub2e4."
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1163
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1161
 msgid "Publish through a server"
 msgstr "서버를 통해 게시"
 
@@ -3139,9 +3152,9 @@ msgstr "서버를 통해 게시"
 #~ msgid "publishing"
 #~ msgstr "게시 중"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:757
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1026
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1453
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:755
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1024
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1463
 msgid "Publishing"
 msgstr "게시"
 
@@ -3176,7 +3189,7 @@ msgstr "레일 항목"
 msgid "RAM usage"
 msgstr "RAM 사용량"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1148
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1146
 msgid "Reach this device from anywhere through a server you run"
 msgstr "직접 운영하는 서버를 통해 어디서나 이 기기에 접속하세요"
 
@@ -3250,7 +3263,7 @@ msgstr "보기 다시 불러오기"
 msgid "Reload window"
 msgstr "창 다시 불러오기"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1779
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1890
 #: libs/shell-ui/src/app/settings/pages.ts:26
 msgid "Remote"
 msgstr "원격"
@@ -3291,9 +3304,13 @@ msgstr "원격 접근"
 #~ msgid "Remote control"
 #~ msgstr "\\uc6d0\\uaca9 \\uc81c\\uc5b4"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1945
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:2057
 msgid "Remote setup"
 msgstr "원격 설정"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1721
+msgid "Remotes in the rail"
+msgstr "레일의 리모트 수"
 
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:91
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:473
@@ -3301,6 +3318,10 @@ msgstr "원격 설정"
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx:248
 msgid "Remove"
 msgstr "제거"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1653
+msgid "Remove a remote first"
+msgstr "먼저 리모트를 제거하세요"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx:1275
 #~ msgid "Remove icon"
@@ -3445,7 +3466,7 @@ msgstr "{quoted} 이어가기"
 msgid "Resume an earlier {agent} session"
 msgstr "이전 {agent} 세션 이어가기"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1789
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1900
 msgid "Resume viewport"
 msgstr "뷰포트 재개"
 
@@ -3493,11 +3514,11 @@ msgstr "워크트리 변경 사항 검토"
 msgid "Reviews"
 msgstr "리뷰"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1215
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1213
 msgid "Revoke"
 msgstr "해제"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1246
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1244
 msgid "revoked"
 msgstr "해지됨"
 
@@ -3579,11 +3600,11 @@ msgstr "저장된 사본 · 새로 고치는 중"
 msgid "Saving…"
 msgstr "저장 중…"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1604
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1625
 msgid "Scan QR code"
 msgstr "QR 코드 스캔"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1120
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1118
 msgid "Scan with the axn-term app"
 msgstr "axn-term 앱으로 스캔"
 
@@ -3655,7 +3676,7 @@ msgstr "셀렉터:"
 msgid "Sending…"
 msgstr "보내는 중…"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:734
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:732
 msgid "Server"
 msgstr "서버"
 
@@ -3663,12 +3684,12 @@ msgstr "서버"
 #~ msgid "Server address"
 #~ msgstr "서버 주소"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:597
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1622
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:596
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1643
 msgid "Server address or pairing link"
 msgstr "서버 주소 또는 페어링 링크"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1155
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1153
 msgid "Server settings"
 msgstr "서버 설정"
 
@@ -3727,7 +3748,7 @@ msgid "Session summary"
 msgstr "세션 요약"
 
 #. placeholder {0}: shortSession(snap.sessionId)
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1908
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:2019
 msgid "Session: {0}"
 msgstr "세션: {0}"
 
@@ -3762,11 +3783,11 @@ msgstr "세션 및 워크스페이스"
 msgid "Sessions in “{0}” run inside this docker container. Leave empty for the host’s configured default."
 msgstr "“{0}”의 세션은 이 docker 컨테이너 안에서 실행됩니다. 비워 두면 호스트에 설정된 기본값이 사용됩니다."
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1826
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1937
 msgid "Sessions run here. Pair a computer to work on it from this device."
 msgstr "세션이 여기서 실행됩니다. 컴퓨터를 페어링하면 이 기기에서 작업할 수 있습니다."
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1824
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1935
 msgid "Sessions run here. Pick a host in the rail to work on it instead."
 msgstr "세션이 여기서 실행됩니다. 레일에서 호스트를 선택하면 그곳에서 작업합니다."
 
@@ -3796,7 +3817,7 @@ msgstr "설정 → 플러그인의 jira 섹션에서 Jira URL, 계정 이메일,
 #~ msgstr "원격 설정…"
 
 #: libs/shell-ui/src/app/commands.ts:38
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1156
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1154
 #: libs/shell-ui/src/app/SettingsModal.tsx:57
 #: libs/shell-ui/src/app/SettingsModal.tsx:158
 #: libs/shell-ui/src/app/ShellApp.tsx:3654
@@ -3807,8 +3828,8 @@ msgstr "설정"
 msgid "Settings pages"
 msgstr "설정 페이지"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1141
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1163
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1139
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1161
 msgid "Shared sessions"
 msgstr "공유 세션"
 
@@ -3914,26 +3935,26 @@ msgstr "레일에 ‘원격’을 표시합니다. 여기서 기기를 페어링
 msgid "Sign in"
 msgstr "로그인"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:205
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:226
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:204
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:225
 msgid "Sign in…"
 msgstr "로그인…"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:179
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1920
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:178
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:2031
 msgid "Sign out"
 msgstr "로그아웃"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1030
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1028
 msgid "Sign-in needed"
 msgstr "로그인 필요"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:749
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:747
 msgid "Signed in"
 msgstr "로그인됨"
 
 #. placeholder {0}: auth.user ?? ''
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:172
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:171
 msgid "Signed in as {0}"
 msgstr "{0}(으)로 로그인됨"
 
@@ -3977,7 +3998,7 @@ msgstr "셸 선택하여 세션 시작…"
 msgid "Start the whole stack"
 msgstr "전체 스택 시작"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1100
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1098
 msgid "Start when axn-term opens"
 msgstr "axn-term을 열 때 시작"
 
@@ -4165,15 +4186,19 @@ msgstr "파일에 저장되지 않은 변경 사항이 있습니다. 편집기�
 msgid "The icon a session shows while a program runs in it."
 msgstr "프로그램이 실행되는 동안 세션에 표시되는 아이콘입니다."
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1655
+msgid "The rail offers at most {cap} remotes. Forget one below, then pair again."
+msgstr "레일에는 최대 {cap}개의 리모트가 표시됩니다. 아래에서 하나를 제거한 후 다시 페어링하세요."
+
 #: libs/shell-ui/src/app/ShellApp.tsx:887
 msgid "the remote"
 msgstr "원격 호스트"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:37
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1809
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1811
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1812
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1902
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1920
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1922
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1923
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:2013
 msgid "the remote host"
 msgstr "원격 호스트"
 
@@ -4181,7 +4206,7 @@ msgstr "원격 호스트"
 #~ msgid "The remote host is unreachable — is it running?"
 #~ msgstr "원격 호스트에 연결할 수 없습니다 — 실행 중인가요?"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:744
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:742
 msgid "The saved server is not answering — connect again"
 msgstr "저장된 서버가 응답하지 않습니다 — 다시 연결하세요"
 
@@ -4189,7 +4214,7 @@ msgstr "저장된 서버가 응답하지 않습니다 — 다시 연결하세요
 msgid "The server is reachable, but the remote channel failed."
 msgstr "서버에는 연결되지만 원격 채널이 실패했습니다."
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:762
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:760
 msgid "The server refused this desktop: {lastDenied}"
 msgstr "서버가 이 데스크톱을 거부했습니다: {lastDenied}"
 
@@ -4219,12 +4244,12 @@ msgstr "이 보드에는 열 외의 백로그가 없습니다."
 #~ msgid "This closes {0} {1} inside it."
 #~ msgstr "내부의 {0}개 {1}을(를) 닫습니다."
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1204
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1202
 msgid "this device"
 msgstr "이 기기"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1055
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1444
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1053
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1454
 msgid "This device"
 msgstr "이 기기"
 
@@ -4233,13 +4258,13 @@ msgstr "이 기기"
 #~ msgid "this device is {0} · tokens renew automatically"
 #~ msgstr "이 기기는 {0} · 토큰은 자동으로 갱신됩니다"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1037
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1817
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1035
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1928
 msgid "This device is private"
 msgstr "이 기기는 비공개입니다"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1037
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1814
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1035
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1925
 msgid "This device is shared"
 msgstr "이 기기를 공유 중입니다"
 
@@ -4287,7 +4312,7 @@ msgstr "이 보기는 {forgeName}에서 내 확인을 기다리는 요청을 보
 msgid "This window"
 msgstr "이 창"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1141
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1139
 msgid "Through a server"
 msgstr "서버 경유"
 
@@ -4299,8 +4324,8 @@ msgstr "서버 경유"
 #~ msgid "Through a server — a remote hub relays your sessions"
 #~ msgstr "서버 경유 — 원격 허브가 세션을 중계"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1043
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1829
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1041
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1940
 msgid "Through a server."
 msgstr "서버를 통해 공유합니다."
 
@@ -4313,7 +4338,7 @@ msgstr "제목"
 msgid "to close"
 msgstr "닫기"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:532
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:531
 msgid "to do"
 msgstr "할 일"
 
@@ -4336,7 +4361,7 @@ msgstr "실행"
 msgid "Turn into workspace"
 msgstr "워크스페이스로 전환"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1045
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1043
 msgid "Turn on a way in to open your sessions from a phone or another computer."
 msgstr "접속 방법을 켜면 휴대폰이나 다른 컴퓨터에서 세션을 열 수 있습니다."
 
@@ -4344,7 +4369,7 @@ msgstr "접속 방법을 켜면 휴대폰이나 다른 컴퓨터에서 세션을
 #~ msgid "Turn on GitHub or GitLab in the tracker section of Settings → Plugins (they use your gh / glab login), or set up the Jira plugin."
 #~ msgstr "설정 → 플러그인의 트래커 섹션에서 GitHub나 GitLab을 켜거나(gh / glab 로그인 사용) Jira 플러그인을 설정하세요."
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1549
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1570
 msgid "Turn on Remote in axn-term on your computer, then pick it here."
 msgstr "컴퓨터의 axn-term에서 Remote를 켠 다음 여기에서 선택하세요."
 
@@ -4400,7 +4425,7 @@ msgstr "충족되지 않음, 플러그인 비활성화됨"
 #~ msgid "unreachable"
 #~ msgstr "연결할 수 없음"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1403
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1413
 #: libs/shell-ui/src/app/SessionPanel.tsx:984
 msgid "Unreachable"
 msgstr "연결할 수 없음"
@@ -4449,7 +4474,7 @@ msgstr "이 호스트 사용"
 msgid "Used of the machine's memory"
 msgstr "컴퓨터 메모리 사용량"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1691
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1802
 msgid "User token"
 msgstr "\\uc0ac\\uc6a9\\uc790 \\ud1a0\\ud070"
 
@@ -4468,7 +4493,7 @@ msgstr "보기"
 #~ msgid "Viewer{0}"
 #~ msgstr "뷰어{0}"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1749
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1860
 msgid "Viewing now"
 msgstr "지금 보는 중"
 
@@ -4477,7 +4502,7 @@ msgstr "지금 보는 중"
 msgid "Views"
 msgstr "보기"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1033
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1031
 msgid "Waiting"
 msgstr "대기 중"
 
@@ -4518,7 +4543,7 @@ msgstr "맵에 표시할 머지 요청"
 msgid "Which pull requests to map"
 msgstr "맵에 표시할 풀 리퀘스트"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1786
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1897
 msgid "While paused, this screen no longer limits the size of shared terminals"
 msgstr "일시 중지 중에는 이 화면이 공유 터미널의 크기를 제한하지 않습니다"
 
@@ -4531,7 +4556,7 @@ msgstr "창"
 msgid "Window {0}"
 msgstr "창 {0}"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1816
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1927
 msgid "Working on this device"
 msgstr "이 기기에서 작업 중"
 
@@ -4553,7 +4578,7 @@ msgstr "워크트리 삭제 실패 (변경 사항 있음?): {0}"
 msgid "worktree removed — branch {0} kept"
 msgstr "워크트리 삭제됨 — 브랜치 {0} 유지"
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1821
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1932
 msgid "You are working on that computer from this device."
 msgstr "이 기기에서 그 컴퓨터로 작업하고 있습니다."
 
@@ -4561,7 +4586,7 @@ msgstr "이 기기에서 그 컴퓨터로 작업하고 있습니다."
 #~ msgid "You can enable plugins any time in Settings → Plugins."
 #~ msgstr ""
 
-#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1448
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1458
 msgid "Your sessions"
 msgstr "내 세션"
 

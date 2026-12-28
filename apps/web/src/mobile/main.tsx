@@ -9,7 +9,8 @@ import { clearSession, storedRefreshToken } from './session';
 import { DeviceAuthProvider } from './DeviceAuthProvider';
 import { EmbeddedAuthProvider } from './EmbeddedAuthProvider';
 import { LocalAuthProvider } from './localPty';
-import { forgetServer, loadServer, pinnedFetch, registerStoredPins, saveServer } from './native';
+import { forgetServer, loadServer, loadServers, pinnedFetch, registerStoredPins, saveServer } from './native';
+import { syncRosterGateway } from './roster';
 import '../styles.css';
 
 /**
@@ -24,22 +25,25 @@ import '../styles.css';
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
 
 function changeServer() {
-  // End the session on the server too (best effort), then unpair.
-  // Embedded hosts revoke devices from their roster — nothing to call.
-  const config = currentIssuer;
-  const stored = storedRefreshToken();
-  if (config && stored?.refreshToken && stored.clientId !== 'embedded') {
-    void revokeSession(config, stored.clientId, stored.refreshToken);
+  // Unpair only the current server — other paired hosts keep their
+  // sessions and stay in the roster. Embedded hosts revoke devices from
+  // their roster — nothing to call there.
+  const server = loadServer();
+  if (!server) return;
+  const stored = storedRefreshToken(server.id);
+  if (currentIssuer && stored?.refreshToken && stored.clientId !== 'embedded') {
+    void revokeSession(currentIssuer, stored.clientId, stored.refreshToken);
   }
-  clearSession();
-  forgetServer();
-  // The pairing seeded remoteDevice into the settings blob — drop it so a
-  // stale host card doesn't survive the next pairing.
+  clearSession(server.id);
+  forgetServer(server.id);
   try {
     const KEY = 'axn-term:settings';
-    const settings = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
-    delete settings.remoteDevice;
-    delete settings.remoteDevices;
+    const settings = JSON.parse(localStorage.getItem(KEY) ?? '{}') as {
+      remoteDevices?: { hostId?: string }[];
+    };
+    const rest = (settings.remoteDevices ?? []).filter((d) => d.hostId !== server.id);
+    if (rest.length) settings.remoteDevices = rest;
+    else delete settings.remoteDevices;
     localStorage.setItem(KEY, JSON.stringify(settings));
   } catch {
     // cosmetic only
@@ -56,21 +60,8 @@ async function startViewer(server: KnownServer, endpoint: DiscoveryEndpoint) {
   await registerStoredPins();
   // Keep the roster's reachable address in step with the resolved
   // endpoint — remote session backends build their socket URL from
-  // remoteDevice.url, and a network switch changes which endpoint wins.
-  try {
-    const KEY = 'axn-term:settings';
-    const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as {
-      remoteDevice?: { hostId?: string; url?: string };
-      remoteDevices?: { hostId?: string; url?: string }[];
-    };
-    if (s.remoteDevice?.hostId === server.id && s.remoteDevice.url !== endpoint.gateway)
-      s.remoteDevice.url = endpoint.gateway;
-    for (const d of s.remoteDevices ?? [])
-      if (d.hostId === server.id && d.url !== endpoint.gateway) d.url = endpoint.gateway;
-    localStorage.setItem(KEY, JSON.stringify(s));
-  } catch {
-    // roster update failed — remote sessions keep the pairing-time URL
-  }
+  // remoteDevices' url — a network switch changes which endpoint wins.
+  syncRosterGateway(server.id, endpoint.gateway);
   const config = forEndpoint(server, endpoint);
   // Prefer a dedicated mobile client when the server names one.
   if (config.keycloak && server.clients.mobile) config.keycloak.clientId = server.clients.mobile;
@@ -125,9 +116,24 @@ function watchNetwork(currentGateway: string) {
     checking = true;
     try {
       await registerStoredPins();
-      const r = await resolveKnownServer(server, { fetchImpl: pinnedFetch });
-      if (r.endpoint) saveServer(r.server);
-      if (r.endpoint && r.endpoint.gateway !== currentGateway) window.location.reload();
+      // Every stored server gets re-resolved — the roster tracks each
+      // host's live endpoint, not just the boot server's.
+      const results = await Promise.all(
+        loadServers().map((srv) =>
+          resolveKnownServer(srv, { fetchImpl: pinnedFetch })
+            .then((r) => ({ id: srv.id, r }))
+            .catch(() => ({ id: srv.id, r: null })),
+        ),
+      );
+      let reload = false;
+      for (const { id, r } of results) {
+        if (!r) continue;
+        if (!r.endpoint) continue;
+        saveServer(r.server, { last: id === server.id });
+        if (r.endpoint.gateway) syncRosterGateway(id, r.endpoint.gateway);
+        if (id === server.id && r.endpoint.gateway !== currentGateway) reload = true;
+      }
+      if (reload) window.location.reload();
     } finally {
       checking = false;
     }
@@ -147,7 +153,15 @@ function Boot() {
   // When the resolve names a different endpoint, reload onto it — the
   // same move watchNetwork makes on every network change.
   useEffect(() => {
-    const server = loadServer();
+    // Boot onto the remote the rail last selected — it's also the server
+    // whose auth wraps the app — else the most recently used pairing.
+    let wanted: string | undefined;
+    try {
+      wanted = localStorage.getItem('axn-term:selected-remote') ?? undefined;
+    } catch {
+      // unreadable — fall through to the stored default
+    }
+    const server = loadServer(wanted);
     if (!server) {
       void startLocal();
       return;

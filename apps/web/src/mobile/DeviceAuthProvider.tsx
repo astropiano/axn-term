@@ -44,7 +44,7 @@ export function DeviceAuthProvider({
       tokensRef.current = next;
       setTokens(next);
       if (next) saveSession(serverId, clientId, next);
-      else clearSession();
+      else clearSession(serverId, clientId);
       setAuthError(error);
     },
     [serverId, clientId],

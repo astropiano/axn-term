@@ -121,12 +121,29 @@ Two hub deployments, same protocol:
 ## Pairing and identity
 
 - `remoteDevices[]` roster (`RemoteDeviceRef`: hostId, deviceId, url,
-  name, spki); `pairedDevices()` folds in the legacy singular
-  `remoteDevice`. `self` entries (publish-while-hosting) stay out of the
-  rail and `--remote` roster.
+  name, spki, endpoints[]); `pairedDevices()` reads it. `self` entries
+  (publish-while-hosting) stay out of the rail and `--remote` roster.
+  Pairing appends/dedupes by hostId (`seedRosterEntry`) — pairing to a
+  new host keeps the earlier ones.
 - Each pairing's refresh token sits in the keychain
   (`host-refresh-<hostId>`); `remoteAuth.getAccessToken(hostId)` mints
   per-host JWTs; `forgetDevice(hostId)` removes one pairing.
+- **Multiple hosts.** `platform.selectedRemote` (web/mobile) picks the
+  context shown; the choice persists in `axn-term:selected-remote` so a
+  reload lands back on it. `remoteMaxRemotes` (default 3) caps the
+  entries the rail offers — a `RemoteCapRow` stepper in the Remote
+  view's Hosts section sets it — and pairing past the cap first asks to
+  forget a host (the *Remove a remote first* dialog) before retrying. The roster
+  itself isn't limited; entries past the cap stay reachable from the
+  Hosts list.
+- On mobile each host keeps its own credentials: `axn-mobile:session`
+  is a per-server token map, `axn-mobile:server` a
+  `{servers[], lastId}` store — boot resolves `lastId` (the persisted
+  selected-remote when it has a server entry), network re-resolution
+  refreshes every stored server and keeps roster `url`s in step
+  (`syncRosterGateway`). `updateTokenFor(hostId)` refreshes the right
+  token set for both embedded and OIDC-paired hosts; forgetting a host
+  wipes only that host's session/server entries.
 - Mobile pairing UI lives in the Remote view (`MobilePairingSection`) —
   the rail icon must therefore be visible even with zero pairings.
 - Device identity (`dev` claim) is minted at pairing; the host dedupes

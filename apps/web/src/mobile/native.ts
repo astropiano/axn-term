@@ -53,33 +53,72 @@ export async function scanPairingCode(): Promise<string | null> {
   return result?.ScanResult || null;
 }
 
-/* ── The server this app is paired with ─────────────────────────────── */
+/* ── The servers this app is paired with ────────────────────────────── */
 
 const SERVER_KEY = 'axn-mobile:server';
 
-export function loadServer(): KnownServer | null {
+interface ServerStore {
+  servers: KnownServer[];
+  /** The server the app last booted onto — tried first next start. */
+  lastId?: string;
+}
+
+function readServerStore(): ServerStore {
   try {
-    const s = JSON.parse(localStorage.getItem(SERVER_KEY) ?? 'null') as KnownServer | null;
-    return s?.id && Array.isArray(s.endpoints) ? s : null;
+    const s = JSON.parse(localStorage.getItem(SERVER_KEY) ?? 'null') as ServerStore | null;
+    return { servers: Array.isArray(s?.servers) ? s.servers : [], lastId: s?.lastId };
   } catch {
-    return null;
+    return { servers: [] };
   }
 }
 
-export function saveServer(server: KnownServer): void {
+function writeServerStore(store: ServerStore): void {
   try {
-    localStorage.setItem(SERVER_KEY, JSON.stringify(server));
+    localStorage.setItem(SERVER_KEY, JSON.stringify(store));
   } catch {
     // storage unavailable — pairing lasts for this run only
   }
 }
 
-export function forgetServer(): void {
-  try {
-    localStorage.removeItem(SERVER_KEY);
-  } catch {
-    // ignore
+/** Every paired server, most recently used first when `lastId` leads. */
+export function loadServers(): KnownServer[] {
+  const { servers, lastId } = readServerStore();
+  return [...servers].sort((a) => (a.id === lastId ? -1 : 0));
+}
+
+/** One paired server — `id`, else the last-used one, else the first. */
+export function loadServer(id?: string): KnownServer | null {
+  const store = readServerStore();
+  const wanted = id ?? store.lastId;
+  return (
+    (wanted ? store.servers.find((s) => s.id === wanted) : undefined) ?? store.servers[0] ?? null
+  );
+}
+
+export function saveServer(server: KnownServer, opts?: { last?: boolean }): void {
+  const store = readServerStore();
+  const i = store.servers.findIndex((s) => s.id === server.id);
+  if (i >= 0) store.servers[i] = server;
+  else store.servers.push(server);
+  // Background re-resolves refresh a server without making it the boot pick.
+  if (opts?.last !== false) store.lastId = server.id;
+  writeServerStore(store);
+}
+
+/** Drop one server; no argument drops them all. */
+export function forgetServer(id?: string): void {
+  if (id === undefined) {
+    try {
+      localStorage.removeItem(SERVER_KEY);
+    } catch {
+      // ignore
+    }
+    return;
   }
+  const store = readServerStore();
+  store.servers = store.servers.filter((s) => s.id !== id);
+  if (store.lastId === id) store.lastId = store.servers[0]?.id;
+  writeServerStore(store);
 }
 
 /* ── Pinned transport (native only) ─────────────────────────────────── */
@@ -143,13 +182,12 @@ export async function registerStoredPins(): Promise<void> {
   if (!isNative) return;
   try {
     const s = JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as {
-      remoteDevice?: { url?: string; spki?: string };
       remoteDevices?: { url?: string; spki?: string }[];
     };
-    const devs = [...(s.remoteDevices ?? []), ...(s.remoteDevice ? [s.remoteDevice] : [])];
-    // Pin every endpoint host of the paired server — a network switch can
-    // move the device to another advertised address.
-    const gateways = (loadServer()?.endpoints ?? []).map((e) => e.gateway);
+    const devs = s.remoteDevices ?? [];
+    // Pin every endpoint host of every paired server — a network switch
+    // can move the device to another advertised address.
+    const gateways = loadServers().flatMap((srv) => srv.endpoints.map((e) => e.gateway));
     await Promise.all(
       devs
         .filter((d) => d?.spki)

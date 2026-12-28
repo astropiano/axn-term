@@ -116,9 +116,7 @@ export function createRemoteAuth(
   getConfig: () => Promise<{
     issuer?: string;
     clientId?: string;
-    /** Paired embedded host — set by a axn-term://pair# redemption. */
-    device?: RemoteDeviceRef;
-    /** The full paired-host roster (includes `device`). */
+    /** The paired-host roster — embedded pairings plus self. */
     devices?: RemoteDeviceRef[];
     /** The publish axis — picks the roster entry its hello token is for. */
     authorityUrl?: string;
@@ -272,17 +270,14 @@ export function createRemoteAuth(
     set({ state: 'signedIn', user });
   };
 
-  /** The host the authority hello authenticates as: the legacy `device`,
-   *  else — with no OIDC issuer — the roster entry the publish axis
-   *  points at (several pairings must not cross-wire tokens), falling
-   *  back to the first entry. */
+  /** The host the authority hello authenticates as: with no OIDC issuer
+   *  the roster entry the publish axis points at (several pairings must
+   *  not cross-wire tokens), falling back to the first entry. */
   const authorityDevice = (cfg: {
     issuer?: string;
-    device?: RemoteDeviceRef;
     devices?: RemoteDeviceRef[];
     authorityUrl?: string;
   }): RemoteDeviceRef | undefined => {
-    if (cfg.device) return cfg.device;
     if (cfg.issuer) return undefined;
     const axis = cfg.authorityUrl ? originOf(cfg.authorityUrl) : undefined;
     const matched = axis
@@ -394,8 +389,8 @@ export function createRemoteAuth(
       pollAbort?.abort();
       accessToken = undefined;
       accessExp = 0;
-      const { device, devices } = await getConfig();
-      const roster = devices?.length ? devices : device ? [device] : [];
+      const { devices } = await getConfig();
+      const roster = devices ?? [];
       if (roster.length > 0) {
         for (const d of roster) {
           deviceTokens.delete(d.hostId);

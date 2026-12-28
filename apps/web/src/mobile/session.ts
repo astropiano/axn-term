@@ -1,10 +1,10 @@
 import type { TokenSet } from '@axn-term/session-backend';
 
 /**
- * The app's sign-in (device-flow token set) in its one private storage —
- * the same for every network, so LAN and tailnet are one session and the
- * desktop sees one device. Keyed by server id: pairing another server
- * never reuses these tokens.
+ * The app's sign-ins (device-flow/pairing token sets) in its one private
+ * storage — the same for every network, so LAN and tailnet are one
+ * session and each desktop sees one device. Keyed by server id: pairing
+ * another server never reuses or clobbers these tokens.
  */
 
 const KEY = 'axn-mobile:session';
@@ -20,13 +20,32 @@ interface Stored {
   deviceId?: string;
 }
 
-export function loadSession(serverId: string, clientId: string): TokenSet | null {
+interface Store {
+  sessions: Stored[];
+}
+
+function readStore(): Store {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Stored | null;
-    return s && s.serverId === serverId && s.clientId === clientId && s.tokens?.accessToken ? s.tokens : null;
+    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Store | null;
+    return { sessions: Array.isArray(s?.sessions) ? s.sessions : [] };
   } catch {
-    return null;
+    return { sessions: [] };
   }
+}
+
+function writeStore(store: Store): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(store));
+  } catch {
+    // storage unavailable — the sign-in lasts for this run only
+  }
+}
+
+export function loadSession(serverId: string, clientId: string): TokenSet | null {
+  const s = readStore().sessions.find(
+    (x) => x.serverId === serverId && x.clientId === clientId && x.tokens?.accessToken,
+  );
+  return s?.tokens ?? null;
 }
 
 export function saveSession(
@@ -35,37 +54,53 @@ export function saveSession(
   tokens: TokenSet,
   deviceId?: string,
 ): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify({ serverId, clientId, tokens, deviceId } satisfies Stored));
-  } catch {
-    // storage unavailable — the sign-in lasts for this run only
+  const store = readStore();
+  const entry = store.sessions.find((x) => x.serverId === serverId && x.clientId === clientId);
+  if (entry) {
+    entry.tokens = tokens;
+    if (deviceId) entry.deviceId = deviceId;
+  } else {
+    store.sessions.push({ serverId, clientId, tokens, deviceId });
   }
+  writeStore(store);
 }
 
-/** Embedded pairing: which device the stored session belongs to. */
-export function storedDeviceId(): string | undefined {
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Stored | null;
-    return s?.deviceId;
-  } catch {
-    return undefined;
-  }
+/** Server ids this install holds sessions for (boot picks among them). */
+export function storedServerIds(): string[] {
+  return readStore().sessions.map((s) => s.serverId);
 }
 
-export function clearSession(): void {
-  try {
-    localStorage.removeItem(KEY);
-  } catch {
-    // ignore
-  }
+/** A server's stored session entry — client slot, tokens, device id. */
+export function storedSession(
+  serverId: string,
+): { clientId: string; tokens: TokenSet; deviceId?: string } | null {
+  return readStore().sessions.find((s) => s.serverId === serverId) ?? null;
 }
 
-/** Refresh token of whatever session is stored (for revoking on unpair). */
-export function storedRefreshToken(): { clientId: string; refreshToken?: string } | null {
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Stored | null;
-    return s ? { clientId: s.clientId, refreshToken: s.tokens.refreshToken } : null;
-  } catch {
-    return null;
+/** Embedded pairing: which device a server's stored session belongs to. */
+export function storedDeviceId(serverId?: string): string | undefined {
+  return readStore().sessions.find((s) => !serverId || s.serverId === serverId)?.deviceId;
+}
+
+/** Drop one server's sessions (optionally one client slot); no argument clears them all. */
+export function clearSession(serverId?: string, clientId?: string): void {
+  if (serverId === undefined) {
+    try {
+      localStorage.removeItem(KEY);
+    } catch {
+      // ignore
+    }
+    return;
   }
+  const store = readStore();
+  store.sessions = store.sessions.filter(
+    (s) => s.serverId !== serverId || (clientId !== undefined && s.clientId !== clientId),
+  );
+  writeStore(store);
+}
+
+/** Refresh token of a server's stored session (for revoking on unpair). */
+export function storedRefreshToken(serverId?: string): { clientId: string; refreshToken?: string } | null {
+  const s = readStore().sessions.find((x) => !serverId || x.serverId === serverId);
+  return s ? { clientId: s.clientId, refreshToken: s.tokens.refreshToken } : null;
 }
