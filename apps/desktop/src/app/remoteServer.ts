@@ -86,7 +86,7 @@ const secureSet = (key: string, value: string | null) =>
 
 const redeemPairLinkDesktop = async (
   input: string,
-  existing?: Pick<AppSettings, 'remoteServer' | 'remoteAuthorityUrl' | 'remoteDevice' | 'remoteDevices' | 'installId'>,
+  existing?: Pick<AppSettings, 'remoteServer' | 'remoteAuthorityUrl' | 'remoteDevices' | 'installId'>,
 ): Promise<Partial<AppSettings>> => {
   const link = parsePairLink(input);
   if (!link) throw new Error('The pairing link is malformed');
@@ -144,7 +144,6 @@ const redeemPairLinkDesktop = async (
     ...patch,
     remoteEnabled: true,
     installId,
-    remoteDevice: undefined,
     remoteDevices: [
       ...(existing ? pairedDevices(existing).filter((d) => d.hostId !== device.hostId) : []),
       device,
@@ -155,7 +154,7 @@ const redeemPairLinkDesktop = async (
 /** Connect to a typed/pasted address: fetch discovery, pick an endpoint. */
 export async function connectServer(
   input: string,
-  current?: Pick<AppSettings, 'remoteServer' | 'remoteAuthorityUrl' | 'remoteDevice' | 'remoteDevices'>,
+  current?: Pick<AppSettings, 'remoteServer' | 'remoteAuthorityUrl' | 'remoteDevices'>,
 ): Promise<Partial<AppSettings>> {
   if (PAIR_LINK_RE.test(input.trim())) return redeemPairLinkDesktop(input, current);
   const target = parseConnectInput(input);
@@ -167,7 +166,7 @@ export async function connectServer(
   // Paired devices stay — the OIDC server is the publish/authority axis,
   // the roster the session-host axis; sessions on a paired host still
   // resolve through their own /token.
-  return { ...settingsFor(resolved.server, resolved.endpoint), remoteEnabled: true, remoteDevice: undefined };
+  return { ...settingsFor(resolved.server, resolved.endpoint), remoteEnabled: true };
 }
 
 /**
@@ -179,7 +178,7 @@ export async function connectServer(
 export async function refreshServer(
   current: Pick<
     AppSettings,
-    'remoteServer' | 'remoteAuthorityUrl' | 'remoteAuthIssuer' | 'remoteDevice' | 'remoteDevices'
+    'remoteServer' | 'remoteAuthorityUrl' | 'remoteAuthIssuer' | 'remoteDevices'
   >,
 ): Promise<Partial<AppSettings> | null> {
   const known = current.remoteServer;
@@ -245,7 +244,7 @@ const urlHostKey = (url: string | undefined): string | undefined => {
  * sidecar runs.
  */
 export function isSelfAxis(
-  settings: Pick<AppSettings, 'remoteDevice' | 'remoteDevices'>,
+  settings: Pick<AppSettings, 'remoteDevices'>,
   url: string | undefined,
 ): boolean {
   const axis = urlHostKey(url);

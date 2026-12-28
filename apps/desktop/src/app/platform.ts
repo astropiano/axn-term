@@ -240,7 +240,6 @@ desktopPlatform.remoteAuth = createRemoteAuth(async () => {
   return {
     issuer: s.remoteAuthIssuer,
     clientId: s.remoteAuthClientId,
-    device: s.remoteDevice,
     devices: pairedDevices(s),
     authorityUrl: s.remoteAuthorityUrl,
   };

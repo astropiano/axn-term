@@ -1,7 +1,8 @@
 import type { LogLevel, ShellPlatform } from '@axn-term/shell-ui';
-import { PAIR_LINK_RE, parseConnectInput } from '@axn-term/session-backend';
+import { loadInstallId, PAIR_LINK_RE, parseConnectInput } from '@axn-term/session-backend';
 import { Capacitor } from '@capacitor/core';
 import { pairEmbedded, pairWith } from '../mobile/connect';
+import { seedRosterEntry } from '../mobile/roster';
 import { discoverDesktops, forgetServer, isNative, loadServer, saveServer, scanPairingCode } from '../mobile/native';
 import { clearSession } from '../mobile/session';
 
@@ -78,18 +79,28 @@ export function browserPlatform(
               // have no flow here (re-pairing lives behind Change server).
               signIn: () => Promise.resolve(signIn?.()),
               signOut: () => Promise.resolve(signOut?.()),
-              // Embedded pairing lives in axn-mobile:* localStorage — the
-              // settings blob alone doesn't hold it, so forgetting must
-              // drop both stores and reload onto the connect screen. The
+              // Embedded pairing lives in axn-mobile:* localStorage —
+              // forgetting drops that host's session + server entry; the
+              // roster entry leaves via updateSettings in the caller. A
+              // forgotten boot server reloads onto the next pairing; the
               // host keeps its roster entry until it expires (30d →
-              // history); device self-revoke is admin-only on the host.
+              // history) — device self-revoke is admin-only on the host.
               ...(loadServer()?.id
                 ? {
                     forgetDevice: async (hostId: string) => {
-                      if (loadServer()?.id !== hostId) return;
-                      clearSession();
-                      forgetServer();
-                      window.location.reload();
+                      // The boot server is module-bound (serverConfig +
+                      // auth provider) — forgetting it needs a reload onto
+                      // the next pairing; other hosts detach in place.
+                      const wasBoot = loadServer()?.id === hostId;
+                      clearSession(hostId);
+                      forgetServer(hostId);
+                      try {
+                        if (localStorage.getItem('axn-term:selected-remote') === hostId)
+                          localStorage.removeItem('axn-term:selected-remote');
+                      } catch {
+                        // selection stays — next boot falls back
+                      }
+                      if (wasBoot || !loadServer()) window.location.reload();
                     },
                   }
                 : {}),
@@ -110,12 +121,29 @@ export function browserPlatform(
               const platform = Capacitor.getPlatform();
               const server = PAIR_LINK_RE.test(trimmed)
                 ? await pairEmbedded(trimmed, `axn-term ${platform}`)
-                : await (() => {
+                : await (async () => {
                     const target = parseConnectInput(trimmed);
                     if (!target) throw new Error('Enter a server address or an axn-term://pair#… link');
-                    return pairWith(target);
+                    const srv = await pairWith(target);
+                    // Address pairing (OIDC) — no device redemption, so
+                    // the roster seed happens here with the install id.
+                    seedRosterEntry({
+                      hostId: srv.id,
+                      deviceId: loadInstallId(),
+                      url: srv.lastGateway ?? srv.endpoints[0]?.gateway ?? srv.url,
+                      name: srv.name,
+                      endpoints: srv.endpoints.map((e) => e.gateway),
+                    });
+                    return srv;
                   })();
               saveServer(server);
+              try {
+                // The fresh pairing is the remote you want — the rail
+                // lands on it after the reload.
+                localStorage.setItem('axn-term:selected-remote', server.id);
+              } catch {
+                // storage unavailable — boot still picks lastId
+              }
               window.location.reload();
             },
           },

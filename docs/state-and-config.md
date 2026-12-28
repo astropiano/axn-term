@@ -146,7 +146,8 @@ unset = `Authentication:ClientId` + `axn-term-desktop`.
 
 Paired remote hosts — machines this one opens remote sessions on — live in
 the `remoteDevices` roster (`RemoteDeviceRef`: hostId, deviceId, url,
-name; the legacy single `remoteDevice` still reads via `pairedDevices()`).
+name). `remoteMaxRemotes` (default 3) caps how many the rail offers;
+pairing past the cap asks to forget a host first.
 Each pairing's refresh token sits in the keychain under
 `host-refresh-<hostId>`; `remoteAuth.getAccessToken(hostId)` mints that
 host's JWT, `forgetDevice(hostId)` drops one pairing. Sessions route

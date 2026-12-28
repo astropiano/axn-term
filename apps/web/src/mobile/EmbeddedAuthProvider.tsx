@@ -4,7 +4,7 @@ import { pairedDevices, type AppSettings } from '@axn-term/shell-ui';
 import { KeycloakContext, type KeycloakContextValue } from '../app/KeycloakContext';
 import { serverConfig } from '../app/serverConfig';
 import { clearSession, loadSession, saveSession, storedDeviceId, EMBEDDED_CLIENT_ID } from './session';
-import { ensurePinRegistered, pinnedFetch } from './native';
+import { ensurePinRegistered, forgetServer, pinnedFetch } from './native';
 
 /**
  * Embedded-host auth — the pairing IS the sign-in. The session is a
@@ -25,7 +25,7 @@ export function EmbeddedAuthProvider({
   // through the pinned transport, so the pin must be registered first.
   const spki = useMemo(() => {
     try {
-      const s = JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as Pick<AppSettings, 'remoteDevice' | 'remoteDevices'>;
+      const s = JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as Pick<AppSettings, 'remoteDevices'>;
       return pairedDevices(s).find((d) => d.hostId === serverId)?.spki;
     } catch {
       return undefined;
@@ -42,8 +42,8 @@ export function EmbeddedAuthProvider({
     (next: typeof tokens, error: string | null = null) => {
       tokensRef.current = next;
       setTokens(next);
-      if (next?.refreshToken) saveSession(serverId, EMBEDDED_CLIENT_ID, next, storedDeviceId());
-      else clearSession();
+      if (next?.refreshToken) saveSession(serverId, EMBEDDED_CLIENT_ID, next, storedDeviceId(serverId));
+      else clearSession(serverId);
       setAuthError(error);
     },
     [serverId],
@@ -83,20 +83,24 @@ export function EmbeddedAuthProvider({
 
   const logout = useCallback(() => {
     // No server-side session to end — the host revokes devices by roster,
-    // not by request. Local wipe only; "Change server" is the way back.
-    // The pairing seeded remoteDevice into the settings blob — drop it so
-    // a stale host card doesn't survive the next pairing.
+    // not by request. Local wipe of THIS server only — other paired hosts
+    // keep their sessions; "Change server" lands on the next one.
+    clearSession(serverId);
+    forgetServer(serverId);
     try {
       const KEY = 'axn-term:settings';
-      const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
-      delete s.remoteDevice;
-      delete s.remoteDevices;
+      const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as {
+        remoteDevices?: { hostId?: string }[];
+      };
+      const rest = (s.remoteDevices ?? []).filter((d) => d.hostId !== serverId);
+      if (rest.length) s.remoteDevices = rest;
+      else delete s.remoteDevices;
       localStorage.setItem(KEY, JSON.stringify(s));
     } catch {
       // cosmetic only
     }
-    store(null);
-  }, [store]);
+    window.location.reload();
+  }, [serverId]);
 
   const value = useMemo<KeycloakContextValue>(
     () => ({

@@ -325,17 +325,13 @@ export interface RemoteDeviceRef {
 }
 
 /**
- * The paired-host roster: `remoteDevices`, with a legacy single
- * `remoteDevice` entry folded in (configs written before the list existed).
- * Reads go through this everywhere — writes append/remove in `remoteDevices`.
+ * The paired-host roster (`remoteDevices`). Reads go through this
+ * everywhere — writes append/remove entries in the list.
  */
 export function pairedDevices(
-  settings: Pick<AppSettings, 'remoteDevice' | 'remoteDevices'>,
+  settings: Pick<AppSettings, 'remoteDevices'>,
 ): RemoteDeviceRef[] {
-  const list = [...(settings.remoteDevices ?? [])];
-  if (settings.remoteDevice && !list.some((d) => d.hostId === settings.remoteDevice!.hostId))
-    list.push(settings.remoteDevice);
-  return list;
+  return [...(settings.remoteDevices ?? [])];
 }
 
 export interface AppSettings {
@@ -486,19 +482,18 @@ export interface AppSettings {
   /** OIDC public client id used for the device-flow sign-in. */
   remoteAuthClientId?: string;
   /**
-   * Paired embedded host — set when this desktop connected via a
-   * `axn-term://pair#` link (no OIDC). The refresh token lives in the OS
-   * keychain under `host-refresh-<hostId>`; `url` is the endpoint in use.
-   * @deprecated Single-device form kept for configs written before
-   * `remoteDevices`; reads go through `pairedDevices`.
-   */
-  remoteDevice?: RemoteDeviceRef;
-  /**
    * Every paired embedded host — the roster `axn-term://pair#` links
    * append to. Each refresh token lives in the OS keychain under
    * `host-refresh-<hostId>`; `url` is the endpoint in use for that host.
+   * Capped by `remoteMaxRemotes`.
    */
   remoteDevices?: RemoteDeviceRef[];
+  /**
+   * How many paired remotes the rail offers and pairing allows — the
+   * roster may hold more (lowered cap just hides the tail in the rail);
+   * pairing past it asks to forget a host first. Default: 3.
+   */
+  remoteMaxRemotes?: number;
   /**
    * App log verbosity — desktop only (web has no file logger). Applies live;
    * `LOG_LEVEL` env still overrides at process start. Default: `info`.

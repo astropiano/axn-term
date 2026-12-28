@@ -197,11 +197,11 @@ it('host view: any HTTP answer (even 401) counts as reachable', async () => {
 
 const PAIRED_CONFIG = [
   'remoteEnabled: true',
-  'remoteDevice:',
-  '  hostId: axn-AbCdEf0123456789',
-  '  deviceId: dev_1234abcd',
-  '  url: http://192.168.1.10:7683',
-  "  name: 'workstation'",
+  'remoteDevices:',
+  '  - hostId: axn-AbCdEf0123456789',
+  '    deviceId: dev_1234abcd',
+  '    url: http://192.168.1.10:7683',
+  "    name: 'workstation'",
 ].join('\n');
 
 const SIGNED_IN = { state: 'signedIn', user: 'dev_1234abcd' };
@@ -612,4 +612,109 @@ it('mobile pairing: controls carry their labels', async () => {
   await act(async () => {});
   expect(button(el, 'Look again')).toBeTruthy();
   expect(el.querySelector('input[inputmode="url"]')?.getAttribute('aria-label')).toBe('Server address or pairing link');
+});
+
+const THREE_HOSTS_CONFIG = [
+  'remoteEnabled: true',
+  'remoteMaxRemotes: 2',
+  'remoteDevices:',
+  '  - hostId: host-1',
+  '    deviceId: dev_1',
+  '    url: http://a.example:7683',
+  "    name: 'alpha'",
+  '  - hostId: host-2',
+  '    deviceId: dev_2',
+  '    url: http://b.example:7683',
+  "    name: 'bravo'",
+  '  - hostId: host-3',
+  '    deviceId: dev_3',
+  '    url: http://c.example:7683',
+  "    name: 'charlie'",
+].join('\n');
+
+it('rail: remoteMaxRemotes caps the host entries shown', async () => {
+  const selectedRemote = remoteContextStore();
+  const el = renderRail(viewerPlatform({ selectedRemote }), THREE_HOSTS_CONFIG, {
+    viewActive: false,
+    toggleView: vi.fn(),
+    openSession: vi.fn(),
+    sessions: [],
+    selectedSessionId: undefined,
+  } as never);
+  await act(async () => {});
+  // Cap = 2 of 3 roster entries; Local always shows.
+  expect(railBtn(el, 'Local')).toBeTruthy();
+  expect(railBtn(el, 'alpha')).toBeTruthy();
+  expect(railBtn(el, 'bravo')).toBeTruthy();
+  expect(railBtn(el, 'charlie')).toBeUndefined();
+});
+
+it('mobile pairing at cap: asked to forget a host first, then pairing retries', async () => {
+  const pair = vi.fn(async () => {});
+  const forgetDevice = vi.fn(async () => {});
+  const el = renderView({
+    localShell: true,
+    mobilePairing: { pair },
+    remoteAuth: {
+      get: () => SIGNED_OUT,
+      subscribe: () => () => {},
+      signIn: vi.fn(),
+      signOut: vi.fn(),
+      forgetDevice,
+    },
+  } as unknown as ShellPlatform, [
+    'remoteEnabled: true',
+    'remoteMaxRemotes: 3',
+    'remoteDevices:',
+    '  - hostId: host-1',
+    '    deviceId: dev_1',
+    '    url: http://a.example:7683',
+    "    name: 'alpha'",
+    '  - hostId: host-2',
+    '    deviceId: dev_2',
+    '    url: http://b.example:7683',
+    "    name: 'bravo'",
+    '  - hostId: host-3',
+    '    deviceId: dev_3',
+    '    url: http://c.example:7683',
+    "    name: 'charlie'",
+  ].join('\n'));
+  await act(async () => {});
+
+  // At cap: a connect attempt doesn't reach the seam — the dialog asks
+  // to remove a remote first.
+  const input = el.querySelector<HTMLInputElement>('input[inputmode="url"]')!;
+  act(() => {
+    // Controlled input: go through the native setter so React picks it up.
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+      input,
+      'axn-term://pair#newhost',
+    );
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const form = input.closest('form')!;
+  await act(async () => {
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+  await act(async () => {});
+  expect(pair).not.toHaveBeenCalled();
+  expect(el.textContent).toContain('Remove a remote first');
+
+  // Forgetting one frees the slot and offers the retry.
+  const forget = [...el.querySelectorAll('button')].find(
+    (b) => b.textContent?.trim() === 'Forget' && b.closest('li')?.textContent?.includes('alpha'),
+  );
+  expect(forget).toBeTruthy();
+  await act(async () => {
+    forget!.click();
+  });
+  expect(forgetDevice).toHaveBeenCalledWith('host-1');
+  await act(async () => {});
+  const retry = button(el, 'Pair now');
+  expect(retry).toBeTruthy();
+  await act(async () => {
+    retry!.click();
+  });
+  await act(async () => {});
+  expect(pair).toHaveBeenCalledWith('axn-term://pair#newhost');
 });

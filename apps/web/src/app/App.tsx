@@ -10,9 +10,10 @@ import { browserPlatform } from './platform';
 import { serverConfig } from './serverConfig';
 import { hasLocalShell, localBackend } from '../mobile/localPty';
 import { ensurePinRegistered, isNative, pinnedFetch, PinnedSocket } from '../mobile/native';
+import { updateTokenFor } from '../mobile/serverTokens';
 
 /** The paired-host roster as persisted in the settings blob. */
-type RosterSettings = Pick<AppSettings, 'remoteDevice' | 'remoteDevices'>;
+type RosterSettings = Pick<AppSettings, 'remoteDevices'>;
 
 // Server addresses come from the server's discovery document (or the
 // VITE_* build env as fallback) — see serverConfig.ts.
@@ -81,6 +82,19 @@ function AppContent() {
       return null;
     }
   });
+  // Per-host tokens: a roster-selected host mints against its own stored
+  // pairing; anything else (boot server, hosted account) uses the
+  // provider's updateToken.
+  const tokenFor = useCallback(
+    (hostId?: string) => async (): Promise<string | undefined> => {
+      if (hostId) {
+        const t = await updateTokenFor(hostId).catch(() => undefined);
+        if (t) return t;
+      }
+      return updateToken(30);
+    },
+    [updateToken],
+  );
   const remoteCtxCbsRef = useRef(new Set<() => void>());
   const remoteContext = useMemo(
     () => ({
@@ -115,13 +129,20 @@ function AppContent() {
       return undefined;
     }
   }, [selectedRemote]);
-  const selectedHubUrl = selectedHost?.url
-    ? `${selectedHost.url.replace(/\/+$/, '').replace(/^http/, 'ws')}/remote`
-    : undefined;
-  const selectedPinned =
-    selectedHost?.url && selectedHost.spki
-      ? { url: selectedHost.url, spki: selectedHost.spki }
-      : undefined;
+  const selectedHubUrl = useMemo(
+    () =>
+      selectedHost?.url
+        ? `${selectedHost.url.replace(/\/+$/, '').replace(/^http/, 'ws')}/remote`
+        : undefined,
+    [selectedHost],
+  );
+  const selectedPinned = useMemo(
+    () =>
+      selectedHost?.url && selectedHost.spki
+        ? { url: selectedHost.url, spki: selectedHost.spki }
+        : undefined,
+    [selectedHost],
+  );
   const mirrorMode = remoteOnly || mirrorModeParam || selectedRemote != null;
 
   // The mirror's hub: the selected host's /remote, or the URL-pinned hub
@@ -144,7 +165,7 @@ function AppContent() {
             // bare leaves it undefined → discovery resolves the account's
             // session. A rail-selected host discovers the same way.
             sessionId: selectedHubUrl ? undefined : remoteSessionId || undefined,
-            getToken: () => updateToken(30),
+            getToken: tokenFor(selectedHost?.hostId),
             // The gateway proxies raw WS only — no negotiate POST.
             webSocketOnly: true,
             ...((selectedPinned ?? embeddedPinned)
@@ -163,7 +184,7 @@ function AppContent() {
               : {}),
           })
         : null,
-    [mirrorHubUrl, updateToken, embeddedPinned, selectedPinned],
+    [mirrorHubUrl, selectedHubUrl, tokenFor, embeddedPinned, selectedPinned, selectedHost],
   );
   const backend = useMemo(
     () => {
@@ -222,7 +243,7 @@ function AppContent() {
     }
   }, [selectedHost, mirrorHubUrl]);
   // Session PTYs bound to the paired host's /ws — same model as the
-  // desktop: one cached WsBackend per host id, keyed by remoteDevice.
+  // desktop: one cached WsBackend per host id, keyed by remoteDevices.
   const remoteBackendsRef = useRef(new Map<string, { backend: WsBackend; url: string }>());
   // Session-channel health per host — the Remote panel's second chip.
   const channelCbsRef = useRef(new Set<() => void>());
@@ -278,7 +299,7 @@ function AppContent() {
         const created = new WsBackend({
           // dev.url is an http(s) origin — the socket needs ws(s).
           url: `${url.replace(/\/+$/, '').replace(/^http/, 'ws')}/ws`,
-          getToken: () => updateToken(30),
+          getToken: tokenFor(hostId),
           ...(pinned
             ? {
                 socketFactory: (u: string, p?: string | string[]) =>
@@ -295,7 +316,7 @@ function AppContent() {
       }
       return entry.backend;
     },
-    [updateToken, backend, notifyChannels, authorityBackend, mirrorHostRef],
+    [tokenFor, backend, notifyChannels, authorityBackend, mirrorHostRef],
   );
 
   // Stale-backend eviction happens lazily inside remoteBackendFor — the

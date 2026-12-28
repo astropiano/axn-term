@@ -5,7 +5,7 @@ import { shellPlatform, type HostDevice, type HostHistoryEntry, type HostStatus,
 import { useShellPlatform } from '../../services';
 import { useSettings } from '../../SettingsProvider';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
-import { ChevronDown, ChevronRight, Circle, CircleCheck, CircleX, Cloud, Globe, LoaderCircle, Monitor, MonitorSmartphone, Plus, QrCode, RefreshCw, Server, Smartphone, Wifi } from 'lucide-react';
+import { ChevronDown, ChevronRight, Circle, CircleCheck, CircleX, Cloud, Globe, LoaderCircle, Minus, Monitor, MonitorSmartphone, Plus, QrCode, RefreshCw, Server, Smartphone, Wifi } from 'lucide-react';
 import { secondaryButtonClass } from '../chromeStyles';
 import { PanelHeader, PanelHeaderSpacer } from '../PanelHeader';
 import { RailItem } from '../RailItem';
@@ -158,7 +158,6 @@ export function RemoteAuthRow({
     // paired host) must go with them.
     if (pairedDevices(settings).length === 0) return;
     updateSettings({
-      remoteDevice: undefined,
       remoteDevices: undefined,
       ...(settings.remoteAuthIssuer
         ? {}
@@ -338,7 +337,7 @@ function RemoteRailItem({
             }
             selected={selRemote == null}
           />
-          {devices.map((d) => {
+          {devices.slice(0, settings.remoteMaxRemotes ?? 3).map((d) => {
             // The attached mirror remote: its conn state + attention digest
             // live in the console snapshot. Other paired hosts: only the
             // session-channel health is known — ✕ when every conn is lost.
@@ -616,7 +615,6 @@ function ServerConnectRow({
                 remoteAuthorityUrl: undefined,
                 remoteAuthIssuer: undefined,
                 remoteAuthClientId: undefined,
-                remoteDevice: undefined,
               })
             }
           >
@@ -1277,6 +1275,54 @@ function DeviceIcon({ name, platform }: { name?: string; platform?: string }) {
  * pairing IS the sign-in, so "connected" means: refresh token held,
  * access token minting, authority channel up.
  */
+/** Forget one paired host — roster entry, stored pairing, and the rail
+ *  selection when it pointed at it. Shared by the host card's Forget and
+ *  the pairing cap dialog's Remove. */
+function useForgetDevice(): (device: RemoteDeviceRef) => void {
+  const { settings, updateSettings } = useSettings();
+  const platform = useShellPlatform();
+  return useCallback(
+    (device: RemoteDeviceRef) => {
+      if (platform.selectedRemote?.get() === device.hostId)
+        platform.selectedRemote.select(null);
+      if (platform.remoteAuth?.forgetDevice) {
+        const rest = pairedDevices(settings).filter((d) => d.hostId !== device.hostId);
+        // The authority host is the roster's first entry when no OIDC
+        // issuer is set — forgetting it must not leave the publish axis
+        // pointing at a pairing that no longer exists.
+        const wasAuthority =
+          !settings.remoteAuthIssuer && pairedDevices(settings)[0]?.hostId === device.hostId;
+        // Settings first: the mobile forgetDevice wipes the stored pairing
+        // and reloads the page — a later updateSettings would never run and
+        // the forgotten host would resurrect from settings.
+        updateSettings({
+          remoteDevices: rest.length ? rest : undefined,
+          ...(wasAuthority
+            ? { remoteServer: undefined, remoteAuthorityUrl: undefined }
+            : {}),
+        });
+        // Multi-host: drop just this pairing — its keychain refresh token
+        // plus the roster entry; the other hosts (and the publish axis)
+        // stay.
+        void platform.remoteAuth.forgetDevice(device.hostId);
+      } else if (platform.signOut) {
+        // Web/mobile: the pairing lives outside the settings blob —
+        // sign-out clears the session and lands on Change server.
+        void platform.signOut();
+      } else {
+        updateSettings({
+          remoteServer: undefined,
+          remoteAuthorityUrl: undefined,
+          remoteAuthIssuer: undefined,
+          remoteAuthClientId: undefined,
+          remoteDevices: undefined,
+        });
+      }
+    },
+    [settings, updateSettings, platform],
+  );
+}
+
 function PairedHostCard({
   device,
   auth,
@@ -1290,45 +1336,9 @@ function PairedHostCard({
   onOpenRemoteSession?: () => void;
 }) {
   const { t } = useLingui();
-  const { settings, updateSettings } = useSettings();
   const platform = useShellPlatform();
-  const forget = () => {
-    if (platform.remoteAuth?.forgetDevice) {
-      const rest = pairedDevices(settings).filter((d) => d.hostId !== device.hostId);
-      // The authority host is the roster's first entry when no OIDC
-      // issuer is set — forgetting it must not leave the publish axis
-      // pointing at a pairing that no longer exists.
-      const wasAuthority =
-        !settings.remoteAuthIssuer && pairedDevices(settings)[0]?.hostId === device.hostId;
-      // Settings first: the mobile forgetDevice wipes the stored pairing
-      // and reloads the page — a later updateSettings would never run and
-      // the forgotten host would resurrect from settings.
-      updateSettings({
-        remoteDevices: rest.length ? rest : undefined,
-        remoteDevice: undefined,
-        ...(wasAuthority
-          ? { remoteServer: undefined, remoteAuthorityUrl: undefined }
-          : {}),
-      });
-      // Multi-host: drop just this pairing — its keychain refresh token
-      // plus the roster entry; the other hosts (and the publish axis)
-      // stay.
-      void platform.remoteAuth.forgetDevice(device.hostId);
-    } else if (platform.signOut) {
-      // Web/mobile: the pairing lives outside the settings blob —
-      // sign-out clears the session and lands on Change server.
-      void platform.signOut();
-    } else {
-      updateSettings({
-        remoteServer: undefined,
-        remoteAuthorityUrl: undefined,
-        remoteAuthIssuer: undefined,
-        remoteAuthClientId: undefined,
-        remoteDevice: undefined,
-        remoteDevices: undefined,
-      });
-    }
-  };
+  const forgetDevice = useForgetDevice();
+  const forget = () => forgetDevice(device);
   const statusStore = platform.remoteAuthorityStatus;
   const subscribe = useCallback(
     (cb: () => void) => statusStore?.subscribe(cb) ?? (() => {}),
@@ -1514,7 +1524,18 @@ function MobilePairingInner({
   }, [pairing]);
   useEffect(scanWifi, [scanWifi]);
 
+  // Roster cap (`remoteMaxRemotes`, default 3): pairing one more asks to
+  // remove a host first — the pending pair input retries after removal.
+  const cap = settings.remoteMaxRemotes ?? 3;
+  const atCap = pairedDevices(settings).filter((d) => !d.self).length >= cap;
+  const forgetDevice = useForgetDevice();
+  const [capPending, setCapPending] = useState<{ input: string; label: string } | null>(null);
+
   const pair = (input: string, label: string) => {
+    if (atCap) {
+      setCapPending({ input, label });
+      return;
+    }
     setBusy(label);
     setError(null);
     pairing
@@ -1628,7 +1649,97 @@ function MobilePairingInner({
         </form>
         {error ? <ErrorText>{error}</ErrorText> : null}
       </div>
+      {capPending ? (
+        <RemoteModal title={t`Remove a remote first`} onClose={() => setCapPending(null)}>
+          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+            <Trans>
+              The rail offers at most {cap} remotes. Forget one below, then
+              pair again.
+            </Trans>
+          </p>
+          <Card>
+            <ul className="divide-y divide-[var(--hairline)]">
+              {pairedDevices(settings)
+                .filter((d) => !d.self)
+                .map((d) => (
+                  <li
+                    key={d.hostId}
+                    className="flex min-h-12 items-center gap-3 px-3.5 py-2"
+                  >
+                    <Server aria-hidden className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-[13px] font-semibold">{d.name ?? d.hostId}</span>
+                      {d.url ? (
+                        <span className="truncate font-mono text-[11px] text-[var(--text-secondary)]">
+                          {urlHost(d.url) ?? d.url}
+                        </span>
+                      ) : null}
+                    </span>
+                    <button
+                      type="button"
+                      className={secondaryBtn}
+                      onClick={() => forgetDevice(d)}
+                    >
+                      <Trans>Forget</Trans>
+                    </button>
+                  </li>
+                ))}
+            </ul>
+          </Card>
+          {!atCap ? (
+            <button
+              type="button"
+              className={`${primaryBtn} justify-center`}
+              onClick={() => {
+                const pending = capPending;
+                setCapPending(null);
+                pair(pending.input, pending.label);
+              }}
+            >
+              <Trans>Pair now</Trans>
+            </button>
+          ) : null}
+        </RemoteModal>
+      ) : null}
     </Section>
+  );
+}
+
+/** How many paired remotes the rail offers — the roster cap pairing
+ *  enforces (`remoteMaxRemotes`, default 3). */
+function RemoteCapRow() {
+  const { t } = useLingui();
+  const { settings, updateSettings } = useSettings();
+  const cap = settings.remoteMaxRemotes ?? 3;
+  const set = (n: number) =>
+    updateSettings({ remoteMaxRemotes: Math.min(9, Math.max(1, n)) });
+  const stepCls =
+    'flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm,6px)] border border-[var(--hairline)] text-[var(--text-secondary)] transition-colors duration-[var(--dur-1)] hover:bg-[var(--fill-1)] disabled:opacity-40';
+  return (
+    <div className="mt-2 flex items-center gap-2 px-1">
+      <span className="flex-1 text-xs text-[var(--text-secondary)]">
+        <Trans>Remotes in the rail</Trans>
+      </span>
+      <button
+        type="button"
+        className={stepCls}
+        disabled={cap <= 1}
+        aria-label={t`One fewer remote`}
+        onClick={() => set(cap - 1)}
+      >
+        <Minus aria-hidden className="h-3.5 w-3.5" />
+      </button>
+      <span className="w-4 text-center font-mono text-[13px]">{cap}</span>
+      <button
+        type="button"
+        className={stepCls}
+        disabled={cap >= 9}
+        aria-label={t`One more remote`}
+        onClick={() => set(cap + 1)}
+      >
+        <Plus aria-hidden className="h-3.5 w-3.5" />
+      </button>
+    </div>
   );
 }
 
@@ -1934,6 +2045,7 @@ function RemoteConsoleView({
                 // No `connect` (web/hand-configured) — the setup stays inline.
                 configSection
               )}
+              <RemoteCapRow />
             </Section>
           )}
 

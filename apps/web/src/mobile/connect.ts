@@ -9,6 +9,7 @@ import {
   type ConnectTarget,
   type KnownServer,
 } from '@axn-term/session-backend';
+import { seedRosterEntry } from './roster';
 import { EMBEDDED_CLIENT_ID, saveSession } from './session';
 import { pinnedFetch, registerLinkPins } from './native';
 
@@ -71,36 +72,17 @@ export async function pairEmbedded(input: string, deviceName: string): Promise<K
     },
     paired.deviceId,
   );
-  seedRemoteDevice(paired, doc.name);
+  seedRosterEntry({
+    hostId: paired.host.id,
+    deviceId: paired.deviceId,
+    url: resolved.endpoint.gateway,
+    name: doc.name,
+    spki: paired.host.spki,
+    endpoints: resolved.server.endpoints.map((e) => e.gateway),
+  });
   return resolved.server;
 }
 
-/**
- * The rail's "Hosts" card reads `settings.remoteDevice` from the shared
- * settings blob — on web that's localStorage, not config.yaml, so the
- * pairing seeds it here. Forgetting goes through sign-out → Change
- * server, which unpairs properly (session + server storage).
- */
-function seedRemoteDevice(
-  paired: { origin: string; deviceId: string; host: { id: string; spki?: string } },
-  hostName: string,
-): void {
-  try {
-    const KEY = 'axn-term:settings';
-    const settings = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
-    settings.remoteEnabled = true;
-    settings.remoteDevice = {
-      hostId: paired.host.id,
-      deviceId: paired.deviceId,
-      url: paired.origin,
-      name: hostName,
-      spki: paired.host.spki,
-    };
-    localStorage.setItem(KEY, JSON.stringify(settings));
-  } catch {
-    // cosmetic only — the card just won't render
-  }
-}
 
 /**
  * A WebView fetch failure carries no reason; on a LAN the usual one is a
