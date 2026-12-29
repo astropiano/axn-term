@@ -100,6 +100,8 @@ export function ramSnapshot(over: Partial<RamSnapshot> = {}): RamSnapshot {
   return {
     totalKb: 32 * GB,
     availableKb: Math.round(9.4 * GB),
+    swapTotalKb: 8 * GB,
+    swapUsedKb: Math.round(2.2 * GB),
     appRssKb: Math.round(1.1 * GB),
     sessions: sessionDefs.map((s) => ({
       sessionId: s.sessionId,

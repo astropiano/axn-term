@@ -34,12 +34,12 @@ msgid "{0} · via {1}"
 msgstr "{0} · via {1}"
 
 #. placeholder {0}: stack.containers.length
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:105
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:106
 msgid "{0} containers"
 msgstr "{0} containers"
 
 #. placeholder {0}: s.stacks.length
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:130
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:131
 msgid "{0} docker stacks"
 msgstr "{0} Docker-stacks"
 
@@ -199,7 +199,7 @@ msgstr "{path} bestaat niet meer"
 msgid "{process} is still running — it will be terminated."
 msgstr "{process} draait nog — het wordt beëindigd."
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:130
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:131
 msgid "{procs} processes"
 msgstr "{procs} processen"
 
@@ -243,7 +243,7 @@ msgstr "{viewerCount, plural, one {# apparaat kijkt mee.} other {# apparaten kij
 msgid "← All repositories"
 msgstr "← Alle repositories"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:407
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:408
 msgid "← All sessions"
 msgstr "← Alle sessies"
 
@@ -258,11 +258,11 @@ msgstr "<0>{0}</0> staat niet in deze sessie, maar bestaat in {1} gerelateerde m
 msgid "<0>{0}</0> is still running — it will be terminated."
 msgstr "<0>{0}</0> is nog actief — het wordt beëindigd."
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:105
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:106
 msgid "1 container"
 msgstr "1 container"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:130
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:131
 msgid "1 docker stack"
 msgstr "1 Docker-stack"
 
@@ -275,7 +275,7 @@ msgstr "1 bestand"
 msgid "1 merge request"
 msgstr "1 merge request"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:130
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:131
 msgid "1 process"
 msgstr "1 proces"
 
@@ -418,7 +418,7 @@ msgstr "Alle commando's"
 msgid "All plugins"
 msgstr "Alle plugins"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:377
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:378
 msgid "All sessions"
 msgstr "Alle sessies"
 
@@ -460,7 +460,7 @@ msgstr "Toepassen"
 msgid "Approved"
 msgstr "Goedgekeurd"
 
-#: libs/shell-ui/src/app/session-plugins/ram.tsx:198
+#: libs/shell-ui/src/app/session-plugins/ram.tsx:191
 msgid "Approximate RSS of this session's process tree"
 msgstr "Geschatte RSS van de procesboom van deze sessie"
 
@@ -566,7 +566,7 @@ msgstr "Terug"
 msgid "Back to all repositories"
 msgstr "Terug naar alle repositories"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:373
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:374
 msgid "Back to all sessions"
 msgstr "Terug naar alle sessies"
 
@@ -781,7 +781,7 @@ msgid "Click to enlarge for scanning"
 msgstr "Klik om te vergroten om te scannen"
 
 #: libs/shell-ui/src/app/session-plugins/mrMap.tsx:472
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:383
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:384
 msgid "click to go back"
 msgstr "klik om terug te gaan"
 
@@ -824,8 +824,8 @@ msgstr "Klembordschrijfacties van programma's"
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2059
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2060
 #: libs/shell-ui/src/app/session-plugins/mrMap.tsx:125
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:229
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:548
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:230
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:563
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:435
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:217
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:217
@@ -919,7 +919,7 @@ msgstr "Inklappen"
 
 #. placeholder {0}: p.column.name
 #. placeholder {0}: s.name
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:138
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:139
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:260
 msgid "Collapse {0}"
 msgstr "{0} inklappen"
@@ -1057,7 +1057,7 @@ msgstr "Verbinding"
 msgid "Connection to this host is broken"
 msgstr "Verbinding met deze host is verbroken"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:178
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:179
 msgid "Container"
 msgstr "Container"
 
@@ -1312,19 +1312,19 @@ msgstr "Negeren"
 msgid "Docker"
 msgstr "Docker"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:177
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:178
 msgid "Docker compose stack"
 msgstr "Docker Compose-stack"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:577
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:592
 msgid "Docker stacks without a session"
 msgstr "Docker-stacks zonder sessie"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:179
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:180
 msgid "Docker without a session"
 msgstr "Docker zonder sessie"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:469
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:470
 msgid "Docker, no session"
 msgstr "Docker, geen sessie"
 
@@ -1468,7 +1468,7 @@ msgstr "Uitklappen"
 
 #. placeholder {0}: p.column.name
 #. placeholder {0}: s.name
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:138
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:139
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:227
 msgid "Expand {0}"
 msgstr "{0} uitklappen"
@@ -1598,7 +1598,7 @@ msgstr "Pull requests filteren…"
 msgid "Filter scenarios…"
 msgstr "Scenario's filteren…"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:536
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:551
 msgid "Filter sessions, processes, stacks…"
 msgstr "Sessies, processen, stacks filteren…"
 
@@ -1711,16 +1711,16 @@ msgstr "Host vergeten"
 msgid "Found in the remote of an open session"
 msgstr "Gevonden in de remote van een open sessie"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:488
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:489
 msgid "Free"
 msgstr "Vrij"
 
 #. placeholder {0}: via.folder
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:87
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:88
 msgid "from related folder {0}"
 msgstr "uit gerelateerde map {0}"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:87
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:88
 msgid "from the session's folder"
 msgstr "uit de map van de sessie"
 
@@ -1766,8 +1766,8 @@ msgstr "Ga naar pagina"
 
 #: libs/shell-ui/src/app/AttentionModal.tsx:72
 #: libs/shell-ui/src/app/CommandPalette.tsx:128
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:253
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:410
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:254
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:411
 msgid "Go to session"
 msgstr "Naar sessie"
 
@@ -1787,7 +1787,7 @@ msgstr "Naar sessie {0} — gerelateerde map {folder}"
 msgid "Go to the session working on this"
 msgstr "Ga naar de sessie die hieraan werkt"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:147
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:148
 msgid "Go to this session"
 msgstr "Naar deze sessie"
 
@@ -1930,12 +1930,12 @@ msgstr "{title} verhogen"
 #~ msgid "Increase line height"
 #~ msgstr "Regelhoogte vergroten"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:402
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:403
 msgid "Inner ring: sessions. Next rings: their processes and docker stacks, then sub-processes and containers. Docker stacks are drawn darker."
 msgstr "Binnenste ring: sessies. Volgende ringen: hun processen en Docker-stacks, daarna subprocessen en containers. Docker-stacks zijn donkerder getekend."
 
 #. placeholder {0}: drilled.label
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:402
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:403
 msgid "Inside {0}: inner ring processes and docker stacks, outer rings their sub-processes and containers."
 msgstr "In {0}: binnenste ring processen en Docker-stacks, buitenste ringen hun subprocessen en containers."
 
@@ -1969,7 +1969,7 @@ msgstr "Het maakt verbinding met andere machines, maar niets maakt verbinding hi
 #~ msgid "items"
 #~ msgstr "items"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:74
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:75
 msgid "Its own memory — its sub-processes are listed below"
 msgstr "Eigen geheugen — de subprocessen staan hieronder"
 
@@ -2043,7 +2043,7 @@ msgstr "Laat een reactie achter"
 #~ msgstr "Leeg laten om de systeem-$SHELL te gebruiken."
 
 #: libs/shell-ui/src/app/session-plugins/mrMap.tsx:485
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:396
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:397
 msgid "Legend"
 msgstr "Legenda"
 
@@ -2073,7 +2073,7 @@ msgstr "Gekoppeld"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1479
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1997
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:543
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:558
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:463
 msgid "List"
 msgstr "Lijst"
@@ -2183,7 +2183,7 @@ msgstr "handmatige run"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1480
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1998
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:544
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:559
 msgid "Map"
 msgstr "Kaart"
 
@@ -2209,11 +2209,11 @@ msgstr "Alles klaar"
 msgid "Mark done"
 msgstr "Markeren als klaar"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:553
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:568
 msgid "Measuring…"
 msgstr "Meten…"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:309
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:310
 msgid "Memory by session"
 msgstr "Geheugen per sessie"
 
@@ -2512,7 +2512,7 @@ msgstr "Zonder label"
 msgid "no matches"
 msgstr "geen resultaten"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:570
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:585
 #: libs/shell-ui/src/app/session-plugins/tracker/FilterBar.tsx:124
 msgid "No matches"
 msgstr "Geen resultaten"
@@ -2583,7 +2583,7 @@ msgstr "Geen sessie geselecteerd"
 msgid "No sessions inside."
 msgstr "Geen sessies aanwezig."
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:555
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:570
 msgid "No sessions to measure"
 msgstr "Geen sessies om te meten"
 
@@ -2802,7 +2802,7 @@ msgstr "{title} openen"
 msgid "Open a saved workspace set file"
 msgstr "Opgeslagen workspace-setbestand openen"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:556
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:571
 msgid "Open a session and its processes show up here with what each one uses."
 msgstr "Open een sessie en haar processen verschijnen hier met hun verbruik."
 
@@ -2941,7 +2941,7 @@ msgstr "Of plak de link bij Op afstand op een andere computer. Hij werkt één k
 msgid "Other"
 msgstr "Overig"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:471
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:472
 msgid "Other apps"
 msgstr "Andere apps"
 
@@ -3026,7 +3026,7 @@ msgstr "Kies een map — de nieuwe sessie start daarin"
 msgid "Pick a session in the list, find one by name, or start a new one."
 msgstr "Kies een sessie in de lijst, zoek er een op naam, of start een nieuwe."
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:240
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:241
 msgid "pid"
 msgstr "pid"
 
@@ -3080,13 +3080,13 @@ msgstr "Vorige workspace"
 msgid "Priority"
 msgstr "Prioriteit"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:176
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:177
 msgid "Process"
 msgstr "Proces"
 
 #. placeholder {0}: formatKb(sessionProcessKb(s))
 #. placeholder {1}: formatKb(sessionStackKb(s))
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:154
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:155
 msgid "Processes {0} · docker {1}"
 msgstr "Processen {0} · Docker {1}"
 
@@ -3168,9 +3168,9 @@ msgstr "Alleen railpictogram"
 msgid "Rail item"
 msgstr "Rail-item"
 
-#: libs/shell-ui/src/app/session-plugins/ram.tsx:146
-#: libs/shell-ui/src/app/session-plugins/ram.tsx:180
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:532
+#: libs/shell-ui/src/app/session-plugins/ram.tsx:132
+#: libs/shell-ui/src/app/session-plugins/ram.tsx:173
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:547
 msgid "RAM usage"
 msgstr "RAM-gebruik"
 
@@ -3523,7 +3523,7 @@ msgstr "runner:"
 msgid "Running"
 msgstr "Actief"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:576
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:591
 msgid "Running docker compose stacks that were not started from any session's folders"
 msgstr "Draaiende Docker Compose-stacks die niet vanuit de map van een sessie zijn gestart"
 
@@ -3679,7 +3679,7 @@ msgstr "Serverinstellingen"
 #~ msgid "Server URL"
 #~ msgstr "Server-URL"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:175
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:176
 msgid "Session"
 msgstr "Sessie"
 
@@ -3734,7 +3734,7 @@ msgid "sessions"
 msgstr "sessies"
 
 #: libs/shell-ui/src/app/commands.ts:33
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:468
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:469
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:289
 #: libs/shell-ui/src/app/SessionPanel.tsx:2719
 #: libs/shell-ui/src/app/SessionPanel.tsx:2964
@@ -4035,6 +4035,16 @@ msgstr "Opgeslagen in localStorage van de browser"
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:64
 msgid "Subscribed"
 msgstr "Geabonneerd"
+
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:494
+msgid "Swap"
+msgstr "Swap"
+
+#. placeholder {0}: formatKb(snapshot.swapUsedKb)
+#. placeholder {1}: formatKb(snapshot.swapTotalKb)
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:498
+msgid "Swap in use: {0} of {1}"
+msgstr "Swap in gebruik: {0} van {1}"
 
 #. placeholder {0}: t(modeMessages[next])
 #: libs/shell-ui/src/app/SettingsModal.tsx:46
@@ -4443,7 +4453,7 @@ msgstr "Systeemshell gebruiken"
 msgid "Use this host"
 msgstr "Deze host gebruiken"
 
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:533
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:548
 msgid "Used of the machine's memory"
 msgstr "Gebruikt deel van het geheugen van de machine"
 
@@ -4456,7 +4466,7 @@ msgstr "Gebruikerstoken"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1475
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1993
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:539
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:554
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:410
 msgid "View"
 msgstr "Weergave"
@@ -4570,7 +4580,7 @@ msgstr "Jouw thread"
 #: libs/shell-ui/src/app/preview-plugins/pdf.tsx:354
 #: libs/shell-ui/src/app/preview-plugins/ZoomPane.tsx:193
 #: libs/shell-ui/src/app/session-plugins/mrMap.tsx:187
-#: libs/shell-ui/src/app/session-plugins/ramView.tsx:248
+#: libs/shell-ui/src/app/session-plugins/ramView.tsx:249
 msgid "Zoom in"
 msgstr "Inzoomen"
 

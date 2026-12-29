@@ -1,10 +1,31 @@
 import type { MemoryStats, SessionProcesses, ProcessInfo } from '@axn-term/session-backend';
+import type { StatusLevel } from '../panelStatus';
 
 /**
  * The data the RAM view shows, and the pure logic around it: formatting,
  * which session a running docker-compose stack belongs to, and the angles of
  * the sunburst map. No React, no backend — the view and its stories feed it.
  */
+
+/**
+ * Green → yellow → orange → red as the system runs out of memory.
+ * Notable swap usage counts as pressure on its own: once the OS starts
+ * paging heavily it is effectively at the RAM limit even if MemAvailable
+ * still looks acceptable.
+ */
+export function pressureColor(usedPct: number, swapUsedKb: number): string {
+  return ['var(--green)', 'var(--yellow)', 'var(--orange)', 'var(--red)'][
+    pressureLevel(usedPct, swapUsedKb)
+  ];
+}
+
+/** The same thresholds as a level: 0 fine, 1 getting tight, 2 near the limit, 3 critical. */
+export function pressureLevel(usedPct: number, swapUsedKb: number): StatusLevel {
+  if (usedPct >= 90 || swapUsedKb > 2 * 1024 * 1024) return 3;
+  if (usedPct >= 80) return 2;
+  if (usedPct >= 65 || swapUsedKb > 512 * 1024) return 1;
+  return 0;
+}
 
 export function formatKbParts(kb: number): { value: string; unit: string } {
   if (kb >= 1024 * 1024) return { value: (kb / 1024 / 1024).toFixed(1), unit: 'GB' };
@@ -60,6 +81,9 @@ export interface RamSession {
 export interface RamSnapshot {
   totalKb: number;
   availableKb: number;
+  /** `0` on machines without swap — the swap strip stays off then. */
+  swapTotalKb: number;
+  swapUsedKb: number;
   /** axn-term's own share. */
   appRssKb: number;
   sessions: RamSession[];
@@ -336,7 +360,7 @@ export function stacksFromContainers(containers: DockerContainerLite[]): RamStac
 }
 
 export interface RamInput {
-  stats: Pick<MemoryStats, 'totalKb' | 'availableKb' | 'appRssKb' | 'sessions'>;
+  stats: Pick<MemoryStats, 'totalKb' | 'availableKb' | 'swapTotalKb' | 'swapFreeKb' | 'appRssKb' | 'sessions'>;
   sessions: { id: string; name: string; cwd?: string; relatedFolders?: string[] }[];
   /** `null` = the backend cannot list processes: each session shows its total only. */
   processes: SessionProcesses[] | null;
@@ -352,6 +376,8 @@ export function buildRamSnapshot({ stats, sessions, processes, containers }: Ram
   return {
     totalKb: stats.totalKb,
     availableKb: stats.availableKb,
+    swapTotalKb: stats.swapTotalKb,
+    swapUsedKb: stats.swapTotalKb - stats.swapFreeKb,
     appRssKb: stats.appRssKb,
     sessions: sessions.map((s) => {
       const listed = processes?.find((p) => p.sessionId === s.id);
