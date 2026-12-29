@@ -616,6 +616,28 @@ pub(crate) fn system_memory() -> (u64, u64, u64, u64) {
     (total, avail, swap_total, swap_free)
 }
 
+/// One number out of `sysctl -n vm.swapusage`, in kB — the line reads
+/// `total = 28672.00M  used = 27275.56M  free = 1396.44M  (encrypted)`.
+/// `0` for a missing key or unparseable value.
+#[cfg(target_os = "macos")]
+fn swapusage_kb(line: &str, key: &str) -> u64 {
+    let mut tokens = line.split_whitespace();
+    while let Some(tok) = tokens.next() {
+        if tok != key {
+            continue;
+        }
+        let Some(val) = tokens.nth(1) else { return 0 }; // skip '='
+        let (num, mult) = match val.as_bytes().last() {
+            Some(b'K') => (&val[..val.len() - 1], 1_f64),
+            Some(b'G') => (&val[..val.len() - 1], 1024_f64 * 1024_f64),
+            Some(b'T') => (&val[..val.len() - 1], 1024_f64 * 1024_f64 * 1024_f64),
+            _ => (&val[..val.len().saturating_sub(1)], 1024_f64), // 'M'
+        };
+        return num.parse::<f64>().map(|n| (n * mult) as u64).unwrap_or(0);
+    }
+    0
+}
+
 /// (total, available, swap_total, swap_free) in kB.
 #[cfg(target_os = "macos")]
 pub(crate) fn system_memory() -> (u64, u64, u64, u64) {
@@ -641,7 +663,11 @@ pub(crate) fn system_memory() -> (u64, u64, u64, u64) {
             }
         }
     }
-    (total, avail_pages * page / 1024, 0, 0)
+    // Dynamic swap under /private/var/vm — sysctl reports it in M/G.
+    let swapusage = run_command_with_fallbacks(&["sysctl"], &["-n", "vm.swapusage"]).unwrap_or_default();
+    let swap_total = swapusage_kb(&swapusage, "total");
+    let swap_free = swapusage_kb(&swapusage, "free");
+    (total, avail_pages * page / 1024, swap_total, swap_free)
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
@@ -842,5 +868,26 @@ mod process_table_tests {
         assert_eq!(command_name("/Applications/My App.app/Contents/MacOS/app --x"), "My");
         assert_eq!(command_name("-bash"), "bash");
         assert_eq!(command_name(""), "");
+    }
+
+    #[cfg(target_os = "macos")]
+    mod swap {
+        use super::super::swapusage_kb;
+
+        #[test]
+        fn reads_total_used_and_free() {
+            let line = "total = 28672.00M  used = 27275.56M  free = 1396.44M  (encrypted)";
+            assert_eq!(swapusage_kb(line, "total"), 28672 * 1024);
+            assert_eq!(swapusage_kb(line, "used"), (27275.56_f64 * 1024.0) as u64);
+            assert_eq!(swapusage_kb(line, "free"), (1396.44_f64 * 1024.0) as u64);
+        }
+
+        #[test]
+        fn scales_gigabytes_and_handles_missing_keys() {
+            assert_eq!(swapusage_kb("total = 2.00G  used = 1.00G  free = 1.00G  (encrypted)", "total"), 2 * 1024 * 1024);
+            assert_eq!(swapusage_kb("total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)", "total"), 0);
+            assert_eq!(swapusage_kb("", "total"), 0);
+            assert_eq!(swapusage_kb("garbage", "total"), 0);
+        }
     }
 }
