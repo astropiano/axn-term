@@ -657,7 +657,7 @@ msgid "Cancel"
 msgstr "キャンセル"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:4315
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3153
 msgid "Cannot move from {0} to {state}"
 msgstr "{0} から {state} へは移動できません"
 
@@ -1238,7 +1238,7 @@ msgstr "ワークスペース「{0}」を削除しますか？"
 msgid "Details for {name}"
 msgstr "{name} の詳細"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:4157
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2995
 msgid "Dev workflows"
 msgstr "開発ワークフロー"
 
@@ -1349,7 +1349,7 @@ msgid "draft"
 msgstr "下書き"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:4314
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3152
 msgid "Drop here to move from {0} to {state}"
 msgstr "ここにドロップして {0} から {state} へ移動"
 
@@ -3979,7 +3979,7 @@ msgstr "スタック全体を開始"
 msgid "Start when axn-term opens"
 msgstr "axn-term の起動時に開始"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:5013
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3851
 msgid "Start workflow…"
 msgstr "ワークフローを開始…"
 

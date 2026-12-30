@@ -657,7 +657,7 @@ msgid "Cancel"
 msgstr "Annuler"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:4315
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3153
 msgid "Cannot move from {0} to {state}"
 msgstr "Impossible de passer de {0} à {state}"
 
@@ -1238,7 +1238,7 @@ msgstr "Supprimer le workspace « {0} » ?"
 msgid "Details for {name}"
 msgstr "Détails de {name}"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:4157
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2995
 msgid "Dev workflows"
 msgstr "Workflows de dev"
 
@@ -1349,7 +1349,7 @@ msgid "draft"
 msgstr "brouillon"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:4314
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3152
 msgid "Drop here to move from {0} to {state}"
 msgstr "Déposer ici pour passer de {0} à {state}"
 
@@ -3979,7 +3979,7 @@ msgstr "Démarrer toute la pile"
 msgid "Start when axn-term opens"
 msgstr "Démarrer à l'ouverture d'axn-term"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:5013
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3851
 msgid "Start workflow…"
 msgstr "Démarrer le workflow…"
 

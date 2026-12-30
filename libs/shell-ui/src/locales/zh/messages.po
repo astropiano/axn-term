@@ -657,7 +657,7 @@ msgid "Cancel"
 msgstr "取消"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:4315
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3153
 msgid "Cannot move from {0} to {state}"
 msgstr "无法从 {0} 移至 {state}"
 
@@ -1238,7 +1238,7 @@ msgstr "删除工作区“{0}”？"
 msgid "Details for {name}"
 msgstr "{name} 的详细信息"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:4157
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2995
 msgid "Dev workflows"
 msgstr "开发工作流"
 
@@ -1349,7 +1349,7 @@ msgid "draft"
 msgstr "草稿"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:4314
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3152
 msgid "Drop here to move from {0} to {state}"
 msgstr "拖放到此处，从 {0} 移至 {state}"
 
@@ -3979,7 +3979,7 @@ msgstr "启动整个堆栈"
 msgid "Start when axn-term opens"
 msgstr "打开 axn-term 时启动"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:5013
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3851
 msgid "Start workflow…"
 msgstr "启动工作流…"
 

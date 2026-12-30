@@ -10,7 +10,7 @@ import { pickFromList } from '../pickerHost';
 import { SessionIconGlyph } from '../SessionPanel';
 import { RailItem } from '../RailItem';
 import { useIconBag, resolveProcessIcon } from '../iconModel';
-import { agentLaunchLine } from './devWorkflow';
+import { agentLaunchLine } from './devWorkflow/template';
 import {
   listPersonas,
   parsePersonas,

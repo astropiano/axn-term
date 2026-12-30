@@ -657,7 +657,7 @@ msgid "Cancel"
 msgstr "취소"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:4315
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3153
 msgid "Cannot move from {0} to {state}"
 msgstr "{0}에서 {state}(으)로 이동할 수 없습니다"
 
@@ -1238,7 +1238,7 @@ msgstr "워크스페이스 “{0}”을(를) 삭제하시겠습니까?"
 msgid "Details for {name}"
 msgstr "{name} 세부 정보"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:4157
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:2995
 msgid "Dev workflows"
 msgstr "개발 워크플로"
 
@@ -1349,7 +1349,7 @@ msgid "draft"
 msgstr "초안"
 
 #. placeholder {0}: drag.from
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:4314
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3152
 msgid "Drop here to move from {0} to {state}"
 msgstr "여기에 놓아 {0}에서 {state}(으)로 이동"
 
@@ -3981,7 +3981,7 @@ msgstr "전체 스택 시작"
 msgid "Start when axn-term opens"
 msgstr "axn-term을 열 때 시작"
 
-#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:5013
+#: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx:3851
 msgid "Start workflow…"
 msgstr "워크플로 시작…"
 
