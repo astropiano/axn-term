@@ -677,6 +677,15 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     () => typeof window === 'undefined' || !window.matchMedia(SMALL_SCREEN_QUERY).matches
   );
   const [sidebarWidth, setSidebarWidth] = useState(288);
+  const sidebarElRef = useRef<HTMLDivElement | null>(null);
+  const sidebarRef = useCallback((el: HTMLDivElement) => {
+    sidebarElRef.current = el;
+    const leave = surfaceRef('sidePanel')(el);
+    return () => {
+      sidebarElRef.current = null;
+      leave?.();
+    };
+  }, []);
   // Touch-primary devices get the mobile affordances: the key bar under the
   // terminal, and a root sized to the visual viewport so the on-screen
   // keyboard shrinks the app instead of covering it.
@@ -1429,6 +1438,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       if (!originalSession) continue;
       const session = { ...originalSession, output: sessionOutput(sessionId) };
       for (const plugin of enabledPluginsRef.current) {
+        if (!plugin.onOutput && !plugin.hookSpec) continue;
         const ctx = buildPluginApi(session, plugin);
         plugin.onOutput?.(ctx, text);
         // Declarative agent-hook bridging — spec-only plugins (external
@@ -2343,12 +2353,16 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     (e: React.MouseEvent) => {
       e.preventDefault();
       const startX = e.clientX;
-      const startWidth = sidebarWidth;
+      let width = sidebarWidth;
+      // The drag moves the element itself; React hears about the width once, on
+      // release — as state, every mouse move would render the whole app.
       const onMove = (event: MouseEvent) => {
-        const next = startWidth + (event.clientX - startX);
-        setSidebarWidth(Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, next)));
+        const next = sidebarWidth + (event.clientX - startX);
+        width = Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, next));
+        if (sidebarElRef.current) sidebarElRef.current.style.width = `${width}px`;
       };
       const onUp = () => {
+        setSidebarWidth(width);
         window.removeEventListener('mousemove', onMove);
         window.removeEventListener('mouseup', onUp);
       };
@@ -3735,7 +3749,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
             onClick={() => setSidebarOpen(false)}
           />
           <div
-            ref={surfaceRef('sidePanel')}
+            ref={sidebarRef}
             className="absolute bottom-0 left-[var(--rail-w)] top-0 z-40 min-w-[12rem] max-w-[85vw] shadow-lg sm:static sm:z-auto sm:shadow-none"
             style={{ width: sidebarWidth }}
           >
