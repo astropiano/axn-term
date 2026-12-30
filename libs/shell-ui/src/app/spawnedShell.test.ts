@@ -57,7 +57,7 @@ describe('stampSpawnedShell', () => {
   it('stamps nothing when nothing resolves', async () => {
     const update = vi.fn();
     await stampSpawnedShell({
-      backend: { getDefaultShell: vi.fn(async () => undefined) },
+      backend: { getDefaultShell: vi.fn(async () => '') },
       session: {},
       update,
     });
