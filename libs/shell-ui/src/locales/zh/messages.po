@@ -179,7 +179,7 @@ msgid "{n} pull requests"
 msgstr "{n} 个拉取请求"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:149
-#: libs/shell-ui/src/app/ShellApp.tsx:4216
+#: libs/shell-ui/src/app/ShellApp.tsx:4220
 msgid "{name} · diagram {n}"
 msgstr "{name} · 图 {n}"
 
@@ -207,7 +207,7 @@ msgstr "{procs} 个进程"
 msgid "{remoteHostName} is still connecting — actions are available once it is up."
 msgstr "{remoteHostName} 仍在连接中，连接成功后可执行操作。"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4088
+#: libs/shell-ui/src/app/ShellApp.tsx:4092
 msgid "{remoteStatusHost} needs sign-in"
 msgstr "{remoteStatusHost} 需要登录"
 
@@ -292,7 +292,7 @@ msgstr "一个 Lucide 图标名称（如 <0>GitFork</0>）或内联 SVG 标签�
 msgid "A Lucide icon name or an SVG tag."
 msgstr "Lucide 图标名称或 SVG 标签。"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4040
+#: libs/shell-ui/src/app/ShellApp.tsx:4044
 msgid "A session is a terminal of its own, with tabs for sub-shells, files and tools. Start one here, or with + in the session list."
 msgstr "会话是一个独立的终端，带有用于子 Shell、文件和工具的标签页。可在此处启动，或使用会话列表中的 +。"
 
@@ -334,8 +334,8 @@ msgstr "添加路径或 URL — 或 \"> 命令\" (> 标签 = 命令)"
 #~ msgid "Add a related folder"
 #~ msgstr "添加相关文件夹"
 
-#: libs/shell-ui/src/app/BrowserView.tsx:852
-#: libs/shell-ui/src/app/BrowserView.tsx:899
+#: libs/shell-ui/src/app/BrowserView.tsx:868
+#: libs/shell-ui/src/app/BrowserView.tsx:915
 msgid "Add as related folder"
 msgstr "添加为相关文件夹"
 
@@ -409,7 +409,7 @@ msgstr "代理"
 msgid "All"
 msgstr "全部"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4075
+#: libs/shell-ui/src/app/ShellApp.tsx:4079
 msgid "All commands"
 msgstr "所有命令"
 
@@ -669,7 +669,7 @@ msgstr "无法连接到 {host}"
 msgid "Cannot reach {remoteHostName} — the session returns when it reconnects."
 msgstr "无法连接到 {remoteHostName}，重新连接后会话将恢复。"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4089
+#: libs/shell-ui/src/app/ShellApp.tsx:4093
 msgid "Cannot reach {remoteStatusHost} — retrying"
 msgstr "无法连接到 {remoteStatusHost}，正在重试"
 
@@ -855,7 +855,7 @@ msgstr "关闭所有窗口并保存"
 msgid "Close all windows & save ({secondsLeft}s)"
 msgstr "关闭所有窗口并保存（{secondsLeft} 秒）"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2524
+#: libs/shell-ui/src/app/ShellApp.tsx:2528
 msgid "Close on {host}"
 msgstr "在 {host} 上关闭"
 
@@ -871,14 +871,14 @@ msgstr "关闭会话？"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:182
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:183
-#: libs/shell-ui/src/app/ShellApp.tsx:4015
-#: libs/shell-ui/src/app/ShellApp.tsx:4225
-#: libs/shell-ui/src/app/ShellApp.tsx:4226
+#: libs/shell-ui/src/app/ShellApp.tsx:4019
+#: libs/shell-ui/src/app/ShellApp.tsx:4229
+#: libs/shell-ui/src/app/ShellApp.tsx:4230
 #: libs/shell-ui/src/app/shortcuts.ts:389
 msgid "Close tab"
 msgstr "关闭标签页"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2522
+#: libs/shell-ui/src/app/ShellApp.tsx:2526
 msgid "Close the session on {host}?"
 msgstr "关闭 {host} 上的会话？"
 
@@ -907,7 +907,7 @@ msgstr "将在 {secondsLeft} 秒后自动关闭 — 点击“取消”可保持�
 msgid "Closing this window ends its sessions for good. Closing all windows saves every window’s sessions for the next launch."
 msgstr "关闭此窗口会永久结束其中的会话。关闭所有窗口则会保存每个窗口的会话，供下次启动时使用。"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4495
+#: libs/shell-ui/src/app/ShellApp.tsx:4499
 msgid "Closing…"
 msgstr "正在关闭…"
 
@@ -924,7 +924,7 @@ msgstr "折叠"
 msgid "Collapse {0}"
 msgstr "折叠 {0}"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4498
+#: libs/shell-ui/src/app/ShellApp.tsx:4502
 msgid "Collecting session state from plugins before closing."
 msgstr "正在关闭前从插件收集会话状态。"
 
@@ -942,7 +942,7 @@ msgid "Colour of {tag}"
 msgstr "{tag} 的颜色"
 
 #: libs/shell-ui/src/app/CommandPalette.tsx:170
-#: libs/shell-ui/src/app/ShellApp.tsx:3730
+#: libs/shell-ui/src/app/ShellApp.tsx:3734
 msgid "Command palette"
 msgstr "命令面板"
 
@@ -1025,7 +1025,7 @@ msgstr "正在连接 {busyName}…"
 msgid "Connecting to {host}…"
 msgstr "正在连接 {host}…"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4086
+#: libs/shell-ui/src/app/ShellApp.tsx:4090
 msgid "Connecting to {remoteStatusHost}…"
 msgstr "正在连接到 {remoteStatusHost}…"
 
@@ -1448,7 +1448,7 @@ msgstr "错误："
 msgid "Estimate"
 msgstr "估算"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4046
+#: libs/shell-ui/src/app/ShellApp.tsx:4050
 msgid "Every action is in the command palette: press <0>{keys}</0>."
 msgstr "所有操作都在命令面板中：按 <0>{keys}</0>。"
 
@@ -1812,7 +1812,7 @@ msgstr "隐藏 {staleDays} 天无活动的合并请求"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "隐藏 {staleDays} 天无活动的拉取请求"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3414
+#: libs/shell-ui/src/app/ShellApp.tsx:3418
 msgid "Hide sessions"
 msgstr "隐藏会话"
 
@@ -2351,11 +2351,11 @@ msgstr "新建代理会话…"
 msgid "New comment"
 msgstr "新评论"
 
-#: libs/shell-ui/src/app/BrowserView.tsx:836
+#: libs/shell-ui/src/app/BrowserView.tsx:852
 msgid "New file"
 msgstr "新建文件"
 
-#: libs/shell-ui/src/app/BrowserView.tsx:840
+#: libs/shell-ui/src/app/BrowserView.tsx:856
 msgid "New folder"
 msgstr "新建文件夹"
 
@@ -2372,7 +2372,7 @@ msgid "New name for the workspace"
 msgstr "工作区的新名称"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:2908
-#: libs/shell-ui/src/app/ShellApp.tsx:4061
+#: libs/shell-ui/src/app/ShellApp.tsx:4065
 #: libs/shell-ui/src/app/shortcuts.ts:330
 msgid "New session"
 msgstr "新建会话"
@@ -2571,7 +2571,7 @@ msgstr "没有与“{name}”匹配的会话。"
 msgid "No session open"
 msgstr "未打开会话"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4037
+#: libs/shell-ui/src/app/ShellApp.tsx:4041
 msgid "No session selected"
 msgstr "未选择会话"
 
@@ -2587,7 +2587,7 @@ msgstr "其中没有会话。"
 msgid "No sessions to measure"
 msgstr "没有可测量的会话"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4037
+#: libs/shell-ui/src/app/ShellApp.tsx:4041
 msgid "No sessions yet"
 msgstr "还没有会话"
 
@@ -2876,7 +2876,7 @@ msgstr "在标签页中打开预览"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:118
 #: libs/shell-ui/src/app/ShellApp.tsx:862
-#: libs/shell-ui/src/app/ShellApp.tsx:4105
+#: libs/shell-ui/src/app/ShellApp.tsx:4109
 msgid "Open Remote"
 msgstr "打开 Remote"
 
@@ -3022,7 +3022,7 @@ msgstr "你配对的手机和电脑会显示在这里，可随时撤销。"
 msgid "Pick a folder — the new session starts in it"
 msgstr "选择文件夹 — 新会话在其中启动"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4041
+#: libs/shell-ui/src/app/ShellApp.tsx:4045
 msgid "Pick a session in the list, find one by name, or start a new one."
 msgstr "在列表中选择会话、按名称查找，或启动新会话。"
 
@@ -3031,7 +3031,7 @@ msgid "pid"
 msgstr "pid"
 
 #. placeholder {0}: ed.plugin
-#: libs/shell-ui/src/app/ShellApp.tsx:3533
+#: libs/shell-ui/src/app/ShellApp.tsx:3537
 msgid "Plugin '{0}' does not render this tab"
 msgstr "插件 '{0}' 不渲染此标签页"
 
@@ -3455,7 +3455,7 @@ msgid "Retry"
 msgstr "重试"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:109
-#: libs/shell-ui/src/app/ShellApp.tsx:4096
+#: libs/shell-ui/src/app/ShellApp.tsx:4100
 msgid "Retry now"
 msgstr "立即重试"
 
@@ -3608,7 +3608,7 @@ msgstr "向右滚动标签页"
 msgid "Search {0}"
 msgstr "搜索{0}"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4071
+#: libs/shell-ui/src/app/ShellApp.tsx:4075
 #: libs/shell-ui/src/app/shortcuts.ts:288
 msgid "Search sessions"
 msgstr "搜索会话"
@@ -3797,7 +3797,7 @@ msgstr "在 设置 → 插件 的 jira 部分填写 Jira URL、账户邮箱、�
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1156
 #: libs/shell-ui/src/app/SettingsModal.tsx:57
 #: libs/shell-ui/src/app/SettingsModal.tsx:158
-#: libs/shell-ui/src/app/ShellApp.tsx:3735
+#: libs/shell-ui/src/app/ShellApp.tsx:3739
 msgid "Settings"
 msgstr "设置"
 
@@ -3884,7 +3884,7 @@ msgstr "显示或隐藏会话面板"
 msgid "Show scenarios from linked worktrees"
 msgstr "显示链接工作树的场景"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3414
+#: libs/shell-ui/src/app/ShellApp.tsx:3418
 msgid "Show sessions"
 msgstr "显示会话"
 
@@ -4245,7 +4245,7 @@ msgstr "本设备已共享"
 msgid "This editor is unavailable. Cancel to return to the file, or discard its changes."
 msgstr "此编辑器不可用。取消以返回文件，或放弃其更改。"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2523
+#: libs/shell-ui/src/app/ShellApp.tsx:2527
 msgid "This ends the terminal on that device, not only the view here. Anything still running there is stopped."
 msgstr "这会结束该设备上的终端，不仅仅是这里的视图。那里仍在运行的所有内容都会停止。"
 
@@ -4404,7 +4404,7 @@ msgid "Unreachable"
 msgstr "无法访问"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:152
-#: libs/shell-ui/src/app/ShellApp.tsx:4219
+#: libs/shell-ui/src/app/ShellApp.tsx:4223
 msgid "Unsaved changes"
 msgstr "未保存的更改"
 
