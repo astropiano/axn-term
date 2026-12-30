@@ -86,7 +86,7 @@ msgstr "{0} verloren"
 #~ msgstr "{0} laufende {1} werden beendet"
 
 #. placeholder {0}: bulkIds!.length
-#: libs/shell-ui/src/app/SessionPanel.tsx:1048
+#: libs/shell-ui/src/app/SessionPanel.tsx:1049
 msgid "{0} sessions selected"
 msgstr "{0} Sessions ausgewählt"
 
@@ -94,7 +94,7 @@ msgstr "{0} Sessions ausgewählt"
 msgid "{agent} is running in the main checkout — isolate it in a worktree?"
 msgstr "{agent} läuft im Haupt-Checkout — in einem Worktree isolieren?"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2691
+#: libs/shell-ui/src/app/SessionPanel.tsx:2692
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount} wartend"
 
@@ -179,7 +179,7 @@ msgid "{n} pull requests"
 msgstr "{n} Pull Requests"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:149
-#: libs/shell-ui/src/app/ShellApp.tsx:4202
+#: libs/shell-ui/src/app/ShellApp.tsx:4216
 msgid "{name} · diagram {n}"
 msgstr "{name} · Diagramm {n}"
 
@@ -203,11 +203,11 @@ msgstr "{process} läuft noch — der Prozess wird beendet."
 msgid "{procs} processes"
 msgstr "{procs} Prozesse"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:989
+#: libs/shell-ui/src/app/SessionPanel.tsx:990
 msgid "{remoteHostName} is still connecting — actions are available once it is up."
 msgstr "{remoteHostName} verbindet noch — Aktionen sind verfügbar, sobald die Verbindung steht."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4074
+#: libs/shell-ui/src/app/ShellApp.tsx:4088
 msgid "{remoteStatusHost} needs sign-in"
 msgstr "{remoteStatusHost} erfordert eine Anmeldung"
 
@@ -254,7 +254,7 @@ msgid "<0>{0}</0> is not in this session, and exists in {1} related folders — 
 msgstr "<0>{0}</0> ist nicht in dieser Session, existiert aber in {1} verknüpften Ordnern — welcher gemeint ist, ist unklar."
 
 #. placeholder {0}: session.process
-#: libs/shell-ui/src/app/SessionPanel.tsx:999
+#: libs/shell-ui/src/app/SessionPanel.tsx:1000
 msgid "<0>{0}</0> is still running — it will be terminated."
 msgstr "<0>{0}</0> läuft noch — es wird beendet."
 
@@ -292,7 +292,7 @@ msgstr "Ein Lucide-Icon-Name (z. B. <0>GitFork</0>) oder ein Inline-SVG-Tag, z. 
 msgid "A Lucide icon name or an SVG tag."
 msgstr "Ein Lucide-Symbolname oder ein SVG-Tag."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4026
+#: libs/shell-ui/src/app/ShellApp.tsx:4040
 msgid "A session is a terminal of its own, with tabs for sub-shells, files and tools. Start one here, or with + in the session list."
 msgstr "Eine Session ist ein eigenes Terminal mit Tabs für Sub-Shells, Dateien und Werkzeuge. Starte hier eine oder mit + in der Session-Liste."
 
@@ -351,7 +351,7 @@ msgstr "Host hinzufügen"
 msgid "Add icon"
 msgstr "Icon hinzufügen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1165
+#: libs/shell-ui/src/app/SessionPanel.tsx:1166
 msgid "Add related folder…"
 msgstr "Verwandten Ordner hinzufügen…"
 
@@ -409,7 +409,7 @@ msgstr "Agenten"
 msgid "All"
 msgstr "Alle"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4061
+#: libs/shell-ui/src/app/ShellApp.tsx:4075
 msgid "All commands"
 msgstr "Alle Befehle"
 
@@ -594,7 +594,7 @@ msgid "Binary file"
 msgstr "Binärdatei"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:70
-#: libs/shell-ui/src/app/SessionPanel.tsx:1481
+#: libs/shell-ui/src/app/SessionPanel.tsx:1482
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:166
 msgid "Blocked"
 msgstr "Blockiert"
@@ -618,7 +618,7 @@ msgid "Branch"
 msgstr "Branch"
 
 #: libs/shell-ui/src/app/RelatedFoldersSection.tsx:123
-#: libs/shell-ui/src/app/SessionPanel.tsx:1153
+#: libs/shell-ui/src/app/SessionPanel.tsx:1154
 msgid "Browse folder"
 msgstr "Ordner durchsuchen"
 
@@ -647,7 +647,7 @@ msgstr "von {0}"
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:368
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx:369
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:212
-#: libs/shell-ui/src/app/SessionPanel.tsx:1010
+#: libs/shell-ui/src/app/SessionPanel.tsx:1011
 #: libs/shell-ui/src/app/SetDefaultFolderModal.tsx:59
 #: libs/shell-ui/src/app/settings/SessionIconEditor.tsx:99
 #: libs/shell-ui/src/app/TagModal.tsx:178
@@ -665,11 +665,11 @@ msgstr "Verschieben von {0} nach {state} nicht möglich"
 msgid "Cannot reach {host}"
 msgstr "{host} ist nicht erreichbar"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:990
+#: libs/shell-ui/src/app/SessionPanel.tsx:991
 msgid "Cannot reach {remoteHostName} — the session returns when it reconnects."
 msgstr "{remoteHostName} ist nicht erreichbar — die Sitzung kehrt zurück, sobald die Verbindung wiederhergestellt ist."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4075
+#: libs/shell-ui/src/app/ShellApp.tsx:4089
 msgid "Cannot reach {remoteStatusHost} — retrying"
 msgstr "{remoteStatusHost} ist nicht erreichbar — neuer Versuch läuft"
 
@@ -831,7 +831,7 @@ msgstr "Zwischenablage-Schreibzugriffe von Programmen"
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:217
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:247
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:436
-#: libs/shell-ui/src/app/SessionPanel.tsx:1020
+#: libs/shell-ui/src/app/SessionPanel.tsx:1021
 #: libs/shell-ui/src/app/SettingsModal.tsx:136
 #: libs/shell-ui/src/app/SettingsModal.tsx:136
 #: libs/shell-ui/src/app/useAppCommands.tsx:300
@@ -843,7 +843,7 @@ msgid "Close ({secondsLeft}s)"
 msgstr "Schließen ({secondsLeft} s)"
 
 #. placeholder {0}: bulkIds!.length
-#: libs/shell-ui/src/app/SessionPanel.tsx:1076
+#: libs/shell-ui/src/app/SessionPanel.tsx:1077
 msgid "Close {0} sessions"
 msgstr "{0} Sessions schließen"
 
@@ -855,30 +855,30 @@ msgstr "Alle Fenster schließen und speichern"
 msgid "Close all windows & save ({secondsLeft}s)"
 msgstr "Alle Fenster schließen und speichern ({secondsLeft} s)"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2510
+#: libs/shell-ui/src/app/ShellApp.tsx:2524
 msgid "Close on {host}"
 msgstr "Auf {host} schließen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1259
+#: libs/shell-ui/src/app/SessionPanel.tsx:1260
 #: libs/shell-ui/src/app/shortcuts.ts:338
 msgid "Close session"
 msgstr "Session schließen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:996
+#: libs/shell-ui/src/app/SessionPanel.tsx:997
 #: libs/shell-ui/src/app/useAppCommands.tsx:298
 msgid "Close session?"
 msgstr "Session schließen?"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:182
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:183
-#: libs/shell-ui/src/app/ShellApp.tsx:4001
-#: libs/shell-ui/src/app/ShellApp.tsx:4211
-#: libs/shell-ui/src/app/ShellApp.tsx:4212
+#: libs/shell-ui/src/app/ShellApp.tsx:4015
+#: libs/shell-ui/src/app/ShellApp.tsx:4225
+#: libs/shell-ui/src/app/ShellApp.tsx:4226
 #: libs/shell-ui/src/app/shortcuts.ts:389
 msgid "Close tab"
 msgstr "Tab schließen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2508
+#: libs/shell-ui/src/app/ShellApp.tsx:2522
 msgid "Close the session on {host}?"
 msgstr "Sitzung auf {host} schließen?"
 
@@ -907,13 +907,13 @@ msgstr "Wird in {secondsLeft} s automatisch geschlossen — mit „Abbrechen“ 
 msgid "Closing this window ends its sessions for good. Closing all windows saves every window’s sessions for the next launch."
 msgstr "Wird dieses Fenster geschlossen, sind seine Sessions endgültig beendet. Werden alle Fenster geschlossen, bleiben die Sessions jedes Fensters für den nächsten Start gespeichert."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4481
+#: libs/shell-ui/src/app/ShellApp.tsx:4495
 msgid "Closing…"
 msgstr "Wird geschlossen…"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:259
-#: libs/shell-ui/src/app/SessionPanel.tsx:726
 #: libs/shell-ui/src/app/SessionPanel.tsx:727
+#: libs/shell-ui/src/app/SessionPanel.tsx:728
 msgid "Collapse"
 msgstr "Zuklappen"
 
@@ -924,7 +924,7 @@ msgstr "Zuklappen"
 msgid "Collapse {0}"
 msgstr "{0} einklappen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4484
+#: libs/shell-ui/src/app/ShellApp.tsx:4498
 msgid "Collecting session state from plugins before closing."
 msgstr "Vor dem Schließen wird der Session-Zustand der Plugins gesammelt."
 
@@ -942,7 +942,7 @@ msgid "Colour of {tag}"
 msgstr "Farbe von {tag}"
 
 #: libs/shell-ui/src/app/CommandPalette.tsx:170
-#: libs/shell-ui/src/app/ShellApp.tsx:3716
+#: libs/shell-ui/src/app/ShellApp.tsx:3730
 msgid "Command palette"
 msgstr "Befehlspalette"
 
@@ -955,7 +955,7 @@ msgstr "Kommentieren"
 msgid "Comments"
 msgstr "Kommentare"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1483
+#: libs/shell-ui/src/app/SessionPanel.tsx:1484
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:166
 msgid "Completed"
 msgstr "Abgeschlossen"
@@ -1025,7 +1025,7 @@ msgstr "Verbindung mit {busyName} wird hergestellt…"
 msgid "Connecting to {host}…"
 msgstr "Verbinde mit {host}…"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4072
+#: libs/shell-ui/src/app/ShellApp.tsx:4086
 msgid "Connecting to {remoteStatusHost}…"
 msgstr "Verbinde mit {remoteStatusHost}…"
 
@@ -1038,7 +1038,7 @@ msgstr "verbinde…"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1455
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1554
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1916
-#: libs/shell-ui/src/app/SessionPanel.tsx:982
+#: libs/shell-ui/src/app/SessionPanel.tsx:983
 msgid "Connecting…"
 msgstr "Verbinden…"
 
@@ -1114,7 +1114,7 @@ msgstr "Schlüssel kopieren"
 msgid "Copy link"
 msgstr "Link kopieren"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1190
+#: libs/shell-ui/src/app/SessionPanel.tsx:1191
 msgid "Copy path"
 msgstr "Pfad kopieren"
 
@@ -1224,8 +1224,8 @@ msgid "Delete {name}"
 msgstr "{name} löschen"
 
 #: libs/shell-ui/src/app/DeleteWorkspaceModal.tsx:77
-#: libs/shell-ui/src/app/SessionPanel.tsx:772
 #: libs/shell-ui/src/app/SessionPanel.tsx:773
+#: libs/shell-ui/src/app/SessionPanel.tsx:774
 msgid "Delete workspace"
 msgstr "Workspace löschen"
 
@@ -1358,7 +1358,7 @@ msgid "Due"
 msgstr "Fällig"
 
 #: libs/shell-ui/src/app/commands.ts:233
-#: libs/shell-ui/src/app/SessionPanel.tsx:1118
+#: libs/shell-ui/src/app/SessionPanel.tsx:1119
 msgid "Duplicate session"
 msgstr "Session duplizieren"
 
@@ -1382,7 +1382,7 @@ msgstr "Symbol für {key} bearbeiten"
 msgid "Edit session summary…"
 msgstr "Zusammenfassung der Session bearbeiten…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1107
+#: libs/shell-ui/src/app/SessionPanel.tsx:1108
 msgid "Edit summary…"
 msgstr "Zusammenfassung bearbeiten…"
 
@@ -1448,7 +1448,7 @@ msgstr "Fehler:"
 msgid "Estimate"
 msgstr "Schätzung"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4032
+#: libs/shell-ui/src/app/ShellApp.tsx:4046
 msgid "Every action is in the command palette: press <0>{keys}</0>."
 msgstr "Jede Aktion steht in der Befehlspalette: Drücke <0>{keys}</0>."
 
@@ -1461,8 +1461,8 @@ msgid "Evidence"
 msgstr "Nachweise"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx:227
-#: libs/shell-ui/src/app/SessionPanel.tsx:726
 #: libs/shell-ui/src/app/SessionPanel.tsx:727
+#: libs/shell-ui/src/app/SessionPanel.tsx:728
 msgid "Expand"
 msgstr "Aufklappen"
 
@@ -1507,7 +1507,7 @@ msgstr "Exportieren…"
 msgid "Exported."
 msgstr "Exportiert."
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1091
+#: libs/shell-ui/src/app/SessionPanel.tsx:1092
 msgid "F2 · double-click"
 msgstr "F2 · Doppelklick"
 
@@ -1534,7 +1534,7 @@ msgstr "Flows konnten nicht geladen werden"
 msgid "Failing"
 msgstr "Fehlgeschlagen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1089
+#: libs/shell-ui/src/app/SessionPanel.tsx:1090
 msgid "Faster: F2 on the selected session, or double-click its name"
 msgstr "Schneller: F2 auf der ausgewählten Session oder Doppelklick auf ihren Namen"
 
@@ -1812,7 +1812,7 @@ msgstr "Merge-Requests ohne Aktivität seit {staleDays} Tagen ausblenden"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "Pull-Requests ohne Aktivität seit {staleDays} Tagen ausblenden"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3400
+#: libs/shell-ui/src/app/ShellApp.tsx:3414
 msgid "Hide sessions"
 msgstr "Sessions ausblenden"
 
@@ -1853,7 +1853,7 @@ msgstr "Hub-URL"
 msgid "Icon"
 msgstr "Symbol"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1177
+#: libs/shell-ui/src/app/SessionPanel.tsx:1178
 msgid "IDE view"
 msgstr "IDE-Ansicht"
 
@@ -2294,7 +2294,7 @@ msgstr "Session nach oben verschieben"
 msgid "Move to"
 msgstr "Verschieben nach"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1239
+#: libs/shell-ui/src/app/SessionPanel.tsx:1240
 msgid "Move to new window"
 msgstr "In neues Fenster verschieben"
 
@@ -2302,7 +2302,7 @@ msgstr "In neues Fenster verschieben"
 msgid "Move to trash"
 msgstr "In den Papierkorb verschieben"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1223
+#: libs/shell-ui/src/app/SessionPanel.tsx:1224
 msgid "Move to workspace…"
 msgstr "In Workspace verschieben…"
 
@@ -2334,7 +2334,7 @@ msgstr "braucht Aufmerksamkeit"
 msgid "Needs attention"
 msgstr "Erfordert Aufmerksamkeit"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1943
+#: libs/shell-ui/src/app/SessionPanel.tsx:1944
 msgid "Needs you"
 msgstr "Wartet auf dich"
 
@@ -2371,8 +2371,8 @@ msgstr "Neuer Name für die Session"
 msgid "New name for the workspace"
 msgstr "Neuer Name für den Workspace"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2906
-#: libs/shell-ui/src/app/ShellApp.tsx:4047
+#: libs/shell-ui/src/app/SessionPanel.tsx:2908
+#: libs/shell-ui/src/app/ShellApp.tsx:4061
 #: libs/shell-ui/src/app/shortcuts.ts:330
 msgid "New session"
 msgstr "Neue Session"
@@ -2381,12 +2381,12 @@ msgstr "Neue Session"
 msgid "New session button"
 msgstr "Schaltfläche „Neue Sitzung“"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:3042
+#: libs/shell-ui/src/app/SessionPanel.tsx:3044
 msgid "New session in folder…"
 msgstr "Neue Session im Ordner…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:757
 #: libs/shell-ui/src/app/SessionPanel.tsx:758
+#: libs/shell-ui/src/app/SessionPanel.tsx:759
 msgid "New session in workspace"
 msgstr "Neue Session im Workspace"
 
@@ -2404,7 +2404,7 @@ msgstr "Neue Sessions in „{0}“ starten in diesem Ordner. Leer lassen für da
 #~ msgid "New share link"
 #~ msgstr "Neuer Freigabelink"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1129
+#: libs/shell-ui/src/app/SessionPanel.tsx:1130
 msgid "New sub-shell"
 msgstr "Neue Sub-Shell"
 
@@ -2571,7 +2571,7 @@ msgstr "Keine Session passt zu „{name}“."
 msgid "No session open"
 msgstr "Keine Sitzung geöffnet"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4023
+#: libs/shell-ui/src/app/ShellApp.tsx:4037
 msgid "No session selected"
 msgstr "Keine Sitzung ausgewählt"
 
@@ -2587,7 +2587,7 @@ msgstr "Keine Sessions enthalten."
 msgid "No sessions to measure"
 msgstr "Keine Sessions zu messen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4023
+#: libs/shell-ui/src/app/ShellApp.tsx:4037
 msgid "No sessions yet"
 msgstr "Noch keine Sessions"
 
@@ -2798,7 +2798,7 @@ msgstr "{title} öffnen"
 #~ msgid "Open a new session with + in the session list, or pick one."
 #~ msgstr "Öffne eine neue Sitzung mit + in der Sitzungsliste oder wähle eine aus."
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:3022
+#: libs/shell-ui/src/app/SessionPanel.tsx:3024
 msgid "Open a saved workspace set file"
 msgstr "Gespeicherte Workspace-Set-Datei öffnen"
 
@@ -2875,8 +2875,8 @@ msgid "Open preview in a tab"
 msgstr "Vorschau in einem Tab öffnen"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:118
-#: libs/shell-ui/src/app/ShellApp.tsx:853
-#: libs/shell-ui/src/app/ShellApp.tsx:4091
+#: libs/shell-ui/src/app/ShellApp.tsx:862
+#: libs/shell-ui/src/app/ShellApp.tsx:4105
 msgid "Open Remote"
 msgstr "Remote öffnen"
 
@@ -2912,11 +2912,11 @@ msgstr "Diff in der Repo-Ansicht öffnen"
 msgid "Open the first to ninth view of the rail"
 msgstr "Erste bis neunte Ansicht der Leiste öffnen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:3030
+#: libs/shell-ui/src/app/SessionPanel.tsx:3032
 msgid "Open workspace set from file…"
 msgstr "Workspace-Set aus Datei öffnen…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2654
+#: libs/shell-ui/src/app/SessionPanel.tsx:2655
 msgid "Open…"
 msgstr "Öffnen…"
 
@@ -3018,11 +3018,11 @@ msgstr "Handys und Browser mit demselben Konto können sich verbinden"
 msgid "Phones and computers you pair appear here. You can revoke any of them."
 msgstr "Gekoppelte Telefone und Computer erscheinen hier. Du kannst jedem den Zugriff entziehen."
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:3037
+#: libs/shell-ui/src/app/SessionPanel.tsx:3039
 msgid "Pick a folder — the new session starts in it"
 msgstr "Ordner wählen — die neue Session startet darin"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4027
+#: libs/shell-ui/src/app/ShellApp.tsx:4041
 msgid "Pick a session in the list, find one by name, or start a new one."
 msgstr "Wähle eine Session in der Liste, suche eine nach Namen oder starte eine neue."
 
@@ -3031,7 +3031,7 @@ msgid "pid"
 msgstr "pid"
 
 #. placeholder {0}: ed.plugin
-#: libs/shell-ui/src/app/ShellApp.tsx:3519
+#: libs/shell-ui/src/app/ShellApp.tsx:3533
 msgid "Plugin '{0}' does not render this tab"
 msgstr "Plugin '{0}' rendert diesen Tab nicht"
 
@@ -3324,7 +3324,7 @@ msgstr "Worktree entfernen"
 msgid "Rename {name}"
 msgstr "{name} umbenennen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1876
+#: libs/shell-ui/src/app/SessionPanel.tsx:1877
 #: libs/shell-ui/src/app/shortcuts.ts:347
 msgid "Rename session"
 msgstr "Session umbenennen"
@@ -3342,7 +3342,7 @@ msgstr "Workspace umbenennen"
 msgid "Rename workspace…"
 msgstr "Workspace umbenennen…"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1086
+#: libs/shell-ui/src/app/SessionPanel.tsx:1087
 msgid "Rename…"
 msgstr "Umbenennen…"
 
@@ -3397,8 +3397,8 @@ msgstr "Auf Standardnamen zurücksetzen"
 msgid "Reset to derived colour ({0})"
 msgstr "Auf abgeleitete Farbe zurücksetzen ({0})"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1054
 #: libs/shell-ui/src/app/SessionPanel.tsx:1055
+#: libs/shell-ui/src/app/SessionPanel.tsx:1056
 msgid "Reset to process name"
 msgstr "Auf Prozessname zurücksetzen"
 
@@ -3455,7 +3455,7 @@ msgid "Retry"
 msgstr "Erneut versuchen"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:109
-#: libs/shell-ui/src/app/ShellApp.tsx:4082
+#: libs/shell-ui/src/app/ShellApp.tsx:4096
 msgid "Retry now"
 msgstr "Jetzt erneut versuchen"
 
@@ -3517,8 +3517,8 @@ msgid "runner:"
 msgstr "Runner:"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:66
-#: libs/shell-ui/src/app/SessionPanel.tsx:1479
-#: libs/shell-ui/src/app/SessionPanel.tsx:2969
+#: libs/shell-ui/src/app/SessionPanel.tsx:1480
+#: libs/shell-ui/src/app/SessionPanel.tsx:2971
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:166
 msgid "Running"
 msgstr "Aktiv"
@@ -3565,7 +3565,7 @@ msgstr "Änderungen vor dem Schließen speichern?"
 #~ msgstr "Bearbeitete Dateien automatisch speichern. Ungespeicherter Text bleibt beim Wechsel der Ansicht immer erhalten."
 
 #: libs/shell-ui/src/app/commands.ts:423
-#: libs/shell-ui/src/app/SessionPanel.tsx:2650
+#: libs/shell-ui/src/app/SessionPanel.tsx:2651
 msgid "Save workspace set"
 msgstr "Workspace-Set speichern"
 
@@ -3608,7 +3608,7 @@ msgstr "Tabs nach rechts scrollen"
 msgid "Search {0}"
 msgstr "{0} suchen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4057
+#: libs/shell-ui/src/app/ShellApp.tsx:4071
 #: libs/shell-ui/src/app/shortcuts.ts:288
 msgid "Search sessions"
 msgstr "Sessions durchsuchen"
@@ -3683,8 +3683,8 @@ msgstr "Servereinstellungen"
 msgid "Session"
 msgstr "Session"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1914
-#: libs/shell-ui/src/app/SessionPanel.tsx:1918
+#: libs/shell-ui/src/app/SessionPanel.tsx:1915
+#: libs/shell-ui/src/app/SessionPanel.tsx:1919
 msgid "Session actions"
 msgstr "Session-Aktionen"
 
@@ -3736,8 +3736,8 @@ msgstr "Sessions"
 #: libs/shell-ui/src/app/commands.ts:33
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:468
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:289
-#: libs/shell-ui/src/app/SessionPanel.tsx:2719
-#: libs/shell-ui/src/app/SessionPanel.tsx:2964
+#: libs/shell-ui/src/app/SessionPanel.tsx:2720
+#: libs/shell-ui/src/app/SessionPanel.tsx:2966
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx:100
 msgid "Sessions"
 msgstr "Sessions"
@@ -3797,7 +3797,7 @@ msgstr "Trage Jira-URL, Konto-E-Mail, Projektschlüssel und ein API-Token im Abs
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1156
 #: libs/shell-ui/src/app/SettingsModal.tsx:57
 #: libs/shell-ui/src/app/SettingsModal.tsx:158
-#: libs/shell-ui/src/app/ShellApp.tsx:3721
+#: libs/shell-ui/src/app/ShellApp.tsx:3735
 msgid "Settings"
 msgstr "Einstellungen"
 
@@ -3832,7 +3832,7 @@ msgstr "Shell"
 msgid "Show all entries in this report"
 msgstr "Alle Einträge in diesem Report anzeigen"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2684
+#: libs/shell-ui/src/app/SessionPanel.tsx:2685
 msgid "Show all sessions"
 msgstr "Alle Sessions anzeigen"
 
@@ -3871,7 +3871,7 @@ msgstr "Inaktive Merge-Requests einblenden"
 msgid "Show inactive pull requests"
 msgstr "Inaktive Pull-Requests einblenden"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:2684
+#: libs/shell-ui/src/app/SessionPanel.tsx:2685
 msgid "Show only sessions that need you"
 msgstr "Nur Sessions anzeigen, die auf dich warten"
 
@@ -3884,7 +3884,7 @@ msgstr "Sitzungspanel ein- oder ausblenden"
 msgid "Show scenarios from linked worktrees"
 msgstr "Szenarien aus verknüpften Worktrees anzeigen"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3400
+#: libs/shell-ui/src/app/ShellApp.tsx:3414
 msgid "Show sessions"
 msgstr "Sessions einblenden"
 
@@ -4163,7 +4163,7 @@ msgstr "Die Datei enthält ungespeicherte Änderungen. Prüfe den Editor auf ein
 msgid "The icon a session shows while a program runs in it."
 msgstr "Das Symbol einer Session, während ein Programm darin läuft."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:914
+#: libs/shell-ui/src/app/ShellApp.tsx:923
 msgid "the remote"
 msgstr "Remote"
 
@@ -4183,7 +4183,7 @@ msgstr "den Remote-Host"
 msgid "The saved server is not answering — connect again"
 msgstr "Der gespeicherte Server antwortet nicht — erneut verbinden"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:890
+#: libs/shell-ui/src/app/ShellApp.tsx:899
 msgid "The server is reachable, but the remote channel failed."
 msgstr "Der Server ist erreichbar, aber der Remote-Kanal ist fehlgeschlagen."
 
@@ -4245,7 +4245,7 @@ msgstr "Dieses Gerät ist freigegeben"
 msgid "This editor is unavailable. Cancel to return to the file, or discard its changes."
 msgstr "Dieser Editor ist nicht verfügbar. Brich ab, um zur Datei zurückzukehren, oder verwirf die Änderungen."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2509
+#: libs/shell-ui/src/app/ShellApp.tsx:2523
 msgid "This ends the terminal on that device, not only the view here. Anything still running there is stopped."
 msgstr "Damit wird das Terminal auf diesem Gerät beendet, nicht nur die Ansicht hier. Alles, was dort noch läuft, wird gestoppt."
 
@@ -4330,7 +4330,7 @@ msgstr "ausführen"
 #~ msgid "Tracker"
 #~ msgstr "Tracker"
 
-#: libs/shell-ui/src/app/SessionPanel.tsx:1141
+#: libs/shell-ui/src/app/SessionPanel.tsx:1142
 msgid "Turn into workspace"
 msgstr "In Workspace umwandeln"
 
@@ -4399,12 +4399,12 @@ msgstr "nicht erfüllt, Plugin deaktiviert"
 #~ msgstr "nicht erreichbar"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1403
-#: libs/shell-ui/src/app/SessionPanel.tsx:984
+#: libs/shell-ui/src/app/SessionPanel.tsx:985
 msgid "Unreachable"
 msgstr "Nicht erreichbar"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:152
-#: libs/shell-ui/src/app/ShellApp.tsx:4205
+#: libs/shell-ui/src/app/ShellApp.tsx:4219
 msgid "Unsaved changes"
 msgstr "Ungespeicherte Änderungen"
 

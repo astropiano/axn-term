@@ -640,7 +640,8 @@ function WorkspaceHeader({
   hasSession: boolean;
   /** Starts an agent session in this workspace with the picked argv; absent where no process backend exists. */
   onNewAgentSession?: (acpCommand: string[]) => void;
-  pluginItems?: RepoMenuItem[];
+  /** The plugins' menu entries — asked for only while the menu is open. */
+  pluginItems?: () => RepoMenuItem[];
   /** Active panel filter — matched name substring is highlighted. */
   searchQuery?: string;
   onDragStart: (e: React.DragEvent) => void;
@@ -808,7 +809,7 @@ function WorkspaceHeader({
             canPickShell ? (sh) => onAddSession(sh) : undefined
           }
           shellChoices={shellChoices}
-          pluginItems={pluginItems}
+          pluginItems={pluginItems?.()}
         />
       )}
     </>
@@ -2746,6 +2747,7 @@ export function SessionPanel({
           // A filter hides collapsed groups' content — force-expand while it
           // is active so matches stay visible.
           const isCollapsed = filtering ? false : (workspace.collapsed ?? false);
+          const tint = workspaceTint(workspace);
 
           return (
             <Fragment key={workspace.id}>
@@ -2756,9 +2758,9 @@ export function SessionPanel({
                   so content stays aligned) to show the container it paints. */}
               <div
                 data-workspace-block={workspace.id}
-                style={tintStyle(workspaceTint(workspace))}
+                style={tintStyle(tint)}
                 className={`mb-3 transition ${
-                  workspaceTint(workspace)
+                  tint
                     ? `-mx-1 rounded-[var(--radius-lg)] px-1 py-1 ${TINT_CLASS}`
                     : 'rounded'
                 } ${
@@ -2808,7 +2810,7 @@ export function SessionPanel({
                       ? (argv) => onNewAgentSession(workspace.id, workspace.defaultFolder, argv)
                       : undefined
                   }
-                  pluginItems={workspacePluginItems(workspace)}
+                  pluginItems={() => workspacePluginItems(workspace)}
                   searchQuery={q}
                   onDragStart={(e) => handleWorkspaceDragStart(e, workspace.id)}
                   onDragEnd={handleWorkspaceDragEnd}
