@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -13,7 +13,7 @@ function setup() {
   roots.push(root);
   const script = join(root, 'agent-hook.sh');
   writeFileSync(script, agentHookScript(), { mode: 0o700 });
-  const env = { ...process.env, AXN_TERM_STATE_DIR: root, AXN_TERM_PTY_ID: 'test-session' };
+  const env: NodeJS.ProcessEnv = { ...process.env, AXN_TERM_STATE_DIR: root, AXN_TERM_PTY_ID: 'test-session' };
   const run = (agent: string, event: unknown, name?: string) =>
     spawnSync(script, name ? [agent, name] : [agent], { input: JSON.stringify(event, null, 2), encoding: 'utf8', env });
   const log = (agent: string) => join(root, `${agent}-events/pty-test-session.jsonl`);
@@ -77,6 +77,36 @@ describe('real command-hook transport', () => {
       .split('\n')
       .map((l) => (JSON.parse(l) as { i: number }).i);
     expect(all.sort((a, b) => a - b)).toEqual(Array.from({ length: 40 }, (_, i) => i));
+  });
+
+  it('leaves the rotation to the lock holder, even where mkdir also succeeds on an existing directory', () => {
+    const t = setup();
+    // mkdir of the Rust coreutils (Ubuntu 26.04) does that when two processes race.
+    mkdirSync(join(t.root, 'bin'));
+    writeFileSync(join(t.root, 'bin/mkdir'), '#!/bin/sh\nexit 0\n', { mode: 0o700 });
+    t.env.PATH = `${join(t.root, 'bin')}:${process.env.PATH}`;
+    mkdirSync(join(t.root, 'claude-events'));
+    writeFileSync(t.log('claude'), 'x'.repeat(70_000) + '\n');
+    writeFileSync(`${t.log('claude')}.lock`, '');
+    t.run('claude', { hook_event_name: 'Stop' });
+    expect(existsSync(`${t.log('claude')}.1`)).toBe(false);
+    expect(readFileSync(t.log('claude'), 'utf8')).toContain('"Stop"');
+  });
+
+  it('clears a stale lock, also the directory older versions left', () => {
+    for (const make of [mkdirSync, (p: string) => writeFileSync(p, '')]) {
+      const t = setup();
+      mkdirSync(join(t.root, 'claude-events'));
+      writeFileSync(t.log('claude'), 'x'.repeat(70_000) + '\n');
+      const lock = `${t.log('claude')}.lock`;
+      make(lock);
+      const old = new Date(Date.now() - 5 * 60_000);
+      utimesSync(lock, old, old);
+      t.run('claude', { hook_event_name: 'Stop' });
+      expect(existsSync(lock)).toBe(false);
+      expect(existsSync(`${t.log('claude')}.1`)).toBe(true);
+      expect(t.events('claude')).toEqual([{ hook_event_name: 'Stop' }]);
+    }
   });
 
   it('rotates past 64 KB and the reader picks up across the rotation', async () => {
