@@ -35,8 +35,9 @@ without sessions get no plugin rows).
 Every `PluginApi` ctx comes from one builder,
 `createPluginApi(session, plugin, deps)` (`session-plugins/plugin.ts`):
 ShellApp's lifecycle dispatch passes live lookups (`getLiveSession`,
-`getSessionCount`) and `onAttention` (OS notification); panel/card call
-sites pass snapshots — identical behaviour, so the two cannot drift.
+`getSessionCount`), `confirm` and `onAttention` (OS notification); the
+panel builds its own in `usePanelPluginApi` (`SessionPanel.tsx`) from
+snapshots and without those four.
 
 `PluginApi` provides: `writeToSession`, `pluginState`/`updatePluginState`
 (merged against latest state; per-session, persisted in `state.json` under

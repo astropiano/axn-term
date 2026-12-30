@@ -1,6 +1,6 @@
 import { dump } from 'js-yaml';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { SessionItem } from './SessionPanel';
+import { StorySessionItem } from './StorySessionItem';
 import { PluginSettingsProvider } from './PluginSettingsProvider';
 import { StoryShellProviders } from './storyMocks';
 import { TooltipHost } from './Tooltip';
@@ -154,34 +154,13 @@ function Panel({ selected }: { relatedCard: string; sessionCard: string; selecte
     <PluginSettingsProvider store={{ read: () => Promise.resolve(''), write: () => Promise.resolve() }}>
       <div className="w-80 bg-[var(--bg)] p-2">
         {SESSIONS.map((s) => (
-          <SessionItem
+          <StorySessionItem
             key={s.id}
             session={s}
-            workspaces={[{ id: 'w1', name: 'ai-accelerator' }]}
             allSessions={SESSIONS}
             isSelected={s.id === selected}
             taskState={null}
-            onSelect={() => {}}
-            onOpenIde={() => {}}
-            onAddSession={() => {}}
-            onRename={() => {}}
-            onDuplicate={() => {}}
-            onCloseSession={() => {}}
-            onOpenSubShell={() => undefined}
-            onTurnIntoWorkspace={() => {}}
-            updateSession={() => {}}
-            mergePluginState={() => {}}
             plugins={PLUGINS}
-            onOpenBrowser={() => {}}
-            onOpenTab={() => {}}
-            pluginData={{}}
-            mergePluginData={() => {}}
-            isDragging={false}
-            dropBefore={false}
-            onDragStart={() => {}}
-            onDragEnd={() => {}}
-            onDragOver={() => {}}
-            onDrop={() => {}}
           />
         ))}
       </div>
