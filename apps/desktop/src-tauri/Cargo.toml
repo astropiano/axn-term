@@ -43,7 +43,7 @@ tauri = { version = "2", features = ["test"] }
 
 [target.'cfg(unix)'.dependencies]
 # termios (VERASE), process-group kill and pipe polling — Unix only.
-nix = { version = "0.28", features = ["term", "signal", "process", "poll"] }
+nix = { version = "0.32", features = ["term", "signal", "process", "poll"] }
 # Async-signal-safe SIGTERM/SIGHUP flag — session teardown (logout, restart,
 # shutdown) terminates the app with SIGTERM.
 signal-hook = "0.3"
