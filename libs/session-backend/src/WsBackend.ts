@@ -1,4 +1,5 @@
 import { answerControl, pathStatFromReply } from './types.ts';
+import { ScreenWakeLock } from './wakeLock.ts';
 import type {
   ControlCommandHandler,
   DirEntry,
@@ -111,8 +112,18 @@ export class WsBackend implements SessionBackend {
   private lostSessions = new Set<string>();
   private connChangeCbs = new Set<() => void>();
   private connStatesSnap: RemoteConnStates = { open: [], connecting: [], lost: [] };
+  private wakeLock: ScreenWakeLock | null = null;
+  /** Assigned only where the Screen Wake Lock API exists. */
+  setStayAwake?: (ptyId: string, on: boolean) => Promise<boolean>;
 
-  constructor(private opts: WsBackendOptions) {}
+  constructor(private opts: WsBackendOptions) {
+    // A remote session's PTY lives on the host — this keeps THIS device's
+    // screen awake while it runs, the browser's only sleep inhibition.
+    if (ScreenWakeLock.supported()) {
+      this.wakeLock = new ScreenWakeLock();
+      this.setStayAwake = (ptyId, on) => this.wakeLock!.set(ptyId, on);
+    }
+  }
 
   /** Per-session channel states — refreshed snapshot per change (#185-safe). */
   connStates(): RemoteConnStates {
@@ -242,6 +253,7 @@ export class WsBackend implements SessionBackend {
       // Client-initiated closes (unmount, page unload, explicit close) are
       // not exits.
       if (conn.intentionalClose) {
+        void this.wakeLock?.set(clientId, false);
         this.emitConnChange();
         return;
       }
@@ -258,7 +270,9 @@ export class WsBackend implements SessionBackend {
       }
       this.emitConnChange();
       // PTY exit: session conns surface `session-exited`, sub-shell conns
-      // `subshell-exited` (exit code unknown over WS).
+      // `subshell-exited` (exit code unknown over WS). Its wake-lock claim
+      // dies with it.
+      void this.wakeLock?.set(clientId, false);
       if (this.subshells.has(clientId)) {
         this.subshells.delete(clientId);
         this.parents.delete(clientId);
