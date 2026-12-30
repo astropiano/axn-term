@@ -4,7 +4,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { ErrorBoundary } from './ErrorBoundary';
 import { dump } from 'js-yaml';
 import { PanelLeft, X, Settings, FileText, Folder, Eye, Plus, Search, TerminalSquare } from 'lucide-react';
-import { ShellTerminal, splitAnsiTail, stripAnsi } from '../ShellTerminal';
+import { ShellTerminal } from '../ShellTerminal';
 import {
   SessionBackendProvider,
   ShellPlatformProvider,
@@ -52,15 +52,13 @@ import {
 } from './session-plugins';
 import { useSettings, CONFIG_ATTENTION_SOURCE } from '../SettingsProvider';
 import { timeOutput } from './outputStats';
-import { setPtyPaused } from './ptyPause';
+import { createOutputBatch } from './outputBatch';
+import { attachSessionFeed } from './sessionFeed';
 import { createRestoreQueue, createSettleSignal, defaultRestoreConcurrency } from './restoreQueue';
-import { dropSessionBuffer, keepPtyAlive, setBufferPriority, writeSessionBuffer, serializeTerminal, sessionBufferIds, setPendingReplay, stashTerminalReplays, takePtyKeepAlive, terminalAt, terminalIdOf, trackSessionBuffer } from '../terminalRegistry';
+import { dropSessionBuffer, keepPtyAlive, setBufferPriority, serializeTerminal, sessionBufferIds, setPendingReplay, stashTerminalReplays, takePtyKeepAlive, terminalAt, terminalIdOf } from '../terminalRegistry';
 import { acquirePty, syncRetainedPtys } from '../ptyLifetime';
-import { foregroundStatusPatch } from '../foregroundStatus';
-import { processCwdTracksLocation, windowsCwdFromTitle } from './shellTitle';
+import { processCwdTracksLocation } from './shellTitle';
 import { stampSpawnedShell } from './spawnedShell';
-import { agentInputPluginFor } from './session-plugins/agentHookBridge';
-import { createTerminalInput, OSC_REPORT_RAW_WAIT_MS, oscReportTarget, safely } from '../terminalRenderer';
 import { createFileDrop } from './fileDrop';
 import { MoveToWorkspaceModal } from './MoveToWorkspaceModal';
 import { runSubShellClosers } from './subShellAgents';
@@ -1246,19 +1244,26 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     [services],
   );
 
-  const pendingOutputRef = useRef(new Map<string, string>());
-  const outputFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flushSessionOutputRef = useRef<() => void>(() => {});
+  // Terminal output reaches session state and plugin onOutput in batches. The
+  // terminal itself writes every chunk immediately; only the text copy waits.
+  const flushOutputRef = useRef<(batch: [sessionId: string, text: string][]) => void>(() => {});
+  const [outputBatch] = useState(() =>
+    createOutputBatch({
+      intervalMs: OUTPUT_FLUSH_INTERVAL_MS,
+      max: MAX_OUTPUT_LENGTH,
+      onFlush: (batch) => flushOutputRef.current(batch),
+    }),
+  );
   /** Live session including output still waiting for the next batch flush. */
   const liveSessionWithPending = useCallback((sessionId: string) => {
     const session = sessionsRef.current.find((s) => s.id === sessionId);
     if (!session) return session;
-    const combined = sessionOutput(sessionId) + (pendingOutputRef.current.get(sessionId) ?? '');
+    const combined = sessionOutput(sessionId) + outputBatch.pending(sessionId);
     return {
       ...session,
       output: combined.length > MAX_OUTPUT_LENGTH ? combined.slice(-MAX_OUTPUT_LENGTH) : combined,
     };
-  }, [sessionOutput]);
+  }, [sessionOutput, outputBatch]);
 
   const buildPluginApi = useCallback(
     (session: ShellSession, plugin: SessionViewPlugin) =>
@@ -1419,19 +1424,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     pushSandboxViewData();
   }, [enabledPlugins, sessions, pluginData]);
 
-  // Terminal output reaches session state and plugin onOutput in batches:
-  // per-chunk updates re-rendered the whole app thousands of times a second
-  // during bursts (`cat` of a big file, build logs). The terminal itself
-  // writes every chunk immediately; only the text copy for plugins waits.
-  const flushSessionOutput = useCallback(() => timeOutput('flush', 0, () => {
-    if (outputFlushTimerRef.current !== null) {
-      clearTimeout(outputFlushTimerRef.current);
-      outputFlushTimerRef.current = null;
-    }
-    const pending = pendingOutputRef.current;
-    if (pending.size === 0) return;
-    const batch = [...pending];
-    pending.clear();
+  flushOutputRef.current = (batch) => timeOutput('flush', 0, () => {
     for (const [sessionId, text] of batch) {
       appendSessionOutput(sessionId, text);
       const originalSession = sessionsRef.current.find((s) => s.id === sessionId);
@@ -1446,24 +1439,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         if (plugin.hookSpec) maybeWireHookSpec(plugin, ctx);
       }
     }
-  }), [appendSessionOutput, buildPluginApi, sessionOutput]);
-  flushSessionOutputRef.current = flushSessionOutput;
-
-  const handleSessionOutput = useCallback((sessionId: string, text: string) => {
-    if (!text) return;
-    const pending = pendingOutputRef.current;
-    const combined = (pending.get(sessionId) ?? '') + text;
-    pending.set(
-      sessionId,
-      combined.length > MAX_OUTPUT_LENGTH ? combined.slice(-MAX_OUTPUT_LENGTH) : combined,
-    );
-    if (outputFlushTimerRef.current === null) {
-      outputFlushTimerRef.current = setTimeout(
-        () => flushSessionOutputRef.current(),
-        OUTPUT_FLUSH_INTERVAL_MS,
-      );
-    }
-  }, []);
+  });
 
   // Session PTYs are owned by session state, not by mounted views —
   // plugin-style: only the selected session mounts a view. Output
@@ -1491,131 +1467,19 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       const [ptyId, tabIds = ''] = rest.split(':');
       retained.push(ptyId, ...tabIds.split(',').filter(Boolean));
       live.add(sessionId);
-      // The headless buffer keeps the session's screen current while no
-      // view is mounted — plugins read it via getScreenLines, a remount
-      // serializes it for the repaint. It also answers terminal queries
-      // (ConPTY shells block on the startup cursor-position query); those
-      // replies are PTY input like any other, so they go through the same
-      // ordered writer rather than a bare backend.write.
-      const bufferInput = createTerminalInput(
-        (d) => backend.write(ptyId, d),
-        backend.writeWhenRaw ? (d) => backend.writeWhenRaw!(ptyId, d, OSC_REPORT_RAW_WAIT_MS) : undefined,
-        oscReportTarget(
-          backend.getForegroundProcess ? (id) => backend.getForegroundProcess!(id) : undefined,
-          ptyId,
-        ),
-      );
-      const bufferTerm = trackSessionBuffer(sessionId, {
-        pause: () => setPtyPaused(backend, ptyId, 'buffer', true),
-        resume: () => setPtyPaused(backend, ptyId, 'buffer', false),
-        write: (d) => bufferInput.send(d),
-      });
-      // Windows shells whose prompt we inject with a cwd report (cmd's
-      // PROMPT, the PowerShell prompt function): the OSC 0 title is then
-      // exactly the working directory — the only live cwd source for
-      // PowerShell, whose process cwd never leaves the spawn dir.
-      let lastReported: string | undefined;
-      const titleSub = bufferTerm.onTitleChange((title) => {
-        const session = sessionsRef.current.find((s) => s.id === sessionId);
-        const reported = session && windowsCwdFromTitle(title, session.shell);
-        if (!session || !reported) return;
-        lastReported = reported;
-        if (reported === session.cwd) return;
-        const adopt = () => updateSession(sessionId, { cwd: reported });
-        if (!backend.statPath) return adopt();
-        void backend
-          .statPath(ptyIdOf(session), '', reported)
-          .then((stat) => {
-            // Stats of a slow and a fast folder can answer out of order.
-            if (stat?.isDir && reported === lastReported) adopt();
-          })
-          .catch(() => {});
-      });
-      offs.push(() => titleSub.dispose());
-      const decoder = new TextDecoder();
-      // PTY chunks split escape sequences mid-way — hold back a trailing
-      // incomplete sequence so stripAnsi never leaks `7;file://` /
-      // `2;ls` fragments into retained output and plugin hooks.
-      let pending = '';
       offs.push(
-        backend.onOutput(ptyId, (bytes) =>
-          timeOutput('headless', bytes.length, () => {
-            firstOutputWaitersRef.current.get(sessionId)?.(); // a restoring shell is up
-            writeSessionBuffer(sessionId, bytes);
-            const [complete, tail] = splitAnsiTail(
-              pending + decoder.decode(bytes, { stream: true }),
-            );
-            pending = tail;
-            const text = stripAnsi(complete);
-            if (text) handleSessionOutput(sessionId, text);
-          }),
-        ),
+        attachSessionFeed({
+          backend,
+          sessionId,
+          ptyId,
+          getSession: () => sessionsRef.current.find((s) => s.id === sessionId),
+          updateSession: (patch) => updateSession(sessionId, patch),
+          onOutput: () => firstOutputWaitersRef.current.get(sessionId)?.(),
+          onText: (text) => outputBatch.push(sessionId, text),
+          defaultShell: settings.defaultShell,
+          shellNames: sessionShellNamesRef.current,
+        }),
       );
-
-      // cwd + foreground-process polling used to ride each session's
-      // hidden view — sessions own it now (background sessions must still
-      // track agent exits and where devin actually ran for restore).
-      const timers: ReturnType<typeof setInterval>[] = [];
-      if (backend.getCwd) {
-        // In-flight guard: a host slow to answer must not get a new
-        // request stacked on every tick.
-        let cwdBusy = false;
-        const pollCwd = async () => {
-          if (cwdBusy) return;
-          cwdBusy = true;
-          try {
-            const current = sessionsRef.current.find((s) => s.id === sessionId);
-            // PowerShell/pwsh never move their process cwd — the PEB read
-            // stays at the spawn dir and would overwrite the title-reported
-            // cwd with a stale value. Their title is authoritative.
-            if (!current || !processCwdTracksLocation(current.shell)) return;
-            const cwd = (await backend.getCwd!(ptyId)) ?? null;
-            // A cwd patch is structural — updateSession saves it eagerly.
-            if (cwd && cwd !== current.cwd) updateSession(sessionId, { cwd });
-          } catch {
-            // ignore
-          } finally {
-            cwdBusy = false;
-          }
-        };
-        void pollCwd();
-        timers.push(setInterval(pollCwd, 1000));
-      }
-      if (backend.getForegroundProcess) {
-        let processBusy = false;
-        const pollProcess = async () => {
-          if (processBusy) return;
-          processBusy = true;
-          try {
-            const process = (await backend.getForegroundProcess!(ptyId)) ?? null;
-            const session = sessionsRef.current.find((s) => s.id === sessionId);
-            if (!session) return;
-            const processName = process?.toLowerCase() ?? '';
-            if (!sessionShellNamesRef.current.has(sessionId)) {
-              const resolved =
-                settings.defaultShell?.trim() || (await backend.getDefaultShell?.()) || 'sh';
-              sessionShellNamesRef.current.set(
-                sessionId,
-                resolved.split(/[/\\]/).pop()!.toLowerCase(),
-              );
-            }
-            const isShell =
-              !processName || processName === sessionShellNamesRef.current.get(sessionId);
-            const agent = isShell ? undefined : agentInputPluginFor(processName)?.id;
-            const processDisplay = isShell ? undefined : (process ?? undefined);
-            const patch = foregroundStatusPatch(session, processDisplay);
-            if (agent !== session.agentInput) patch.agentInput = agent;
-            if (Object.keys(patch).length > 0) updateSession(sessionId, patch);
-          } catch {
-            // ignore
-          } finally {
-            processBusy = false;
-          }
-        };
-        void pollProcess();
-        timers.push(setInterval(pollProcess, 1000));
-      }
-      offs.push(() => timers.forEach((t) => clearInterval(t)));
     }
     for (const id of sessionBufferIds()) {
       if (!live.has(id)) dropSessionBuffer(id);
@@ -1623,16 +1487,11 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     syncRetainedPtys(retained);
     perfMark('buffers_effect_end');
     return () => {
-      for (const off of offs) safely('session output listener', off);
+      for (const off of offs) off();
     };
-  }, [backend, sessionPtyKey, handleSessionOutput]);
+  }, [backend, sessionPtyKey, outputBatch]);
 
-  useEffect(
-    () => () => {
-      if (outputFlushTimerRef.current !== null) clearTimeout(outputFlushTimerRef.current);
-    },
-    [],
-  );
+  useEffect(() => outputBatch.dispose, [outputBatch]);
 
   // Promote a sub-shell tab to the session's main shell: the tab's PTY takes
   // over the pinned "shell" view (session.mainPtyId) and the old main PTY
@@ -2396,7 +2255,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     if (closingRef.current) return;
     closingRef.current = true;
     axnLog('info', 'shell', `closeNow (sessions=${sessionsRef.current.length}, shutdown=${shutdownRequestedRef.current})`);
-    flushSessionOutputRef.current();
+    outputBatch.flush();
     const win = platform.window;
 
     try {
@@ -2460,7 +2319,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       killWindowSessions();
       await win?.destroy().catch(() => {});
     }
-  }, [saveNow, updateSession, buildPluginApi, platform, killWindowSessions]);
+  }, [saveNow, updateSession, buildPluginApi, platform, killWindowSessions, outputBatch]);
 
   const removeAndClose = useCallback(async () => {
     if (closingRef.current) return;
@@ -2515,7 +2374,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   // before the session/PTY is torn down — same order as window close.
   const closeSessionGracefully = useCallback(
     async (sessionId: string) => {
-      flushSessionOutputRef.current();
+      outputBatch.flush();
       const session = sessionsRef.current.find((s) => s.id === sessionId);
       if (!session) return;
       // Closing a remote session kills the PTY on the host — not just the
@@ -2548,7 +2407,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       }
       closeSession(sessionId, 'user close');
     },
-    [buildPluginApi, closeSession, backend, confirmForPlugin, t],
+    [buildPluginApi, closeSession, backend, confirmForPlugin, t, outputBatch],
   );
 
   useEffect(() => {
@@ -2557,7 +2416,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       // expected and must not mutate state or re-trigger a save.
       if (closingRef.current) return;
       // Plugins must see the session's last output before it closes.
-      flushSessionOutputRef.current();
+      outputBatch.flush();
       // The payload is a PTY id — a promoted sub-shell PTY maps back to its
       // owning session via mainPtyId.
       const session = sessionsRef.current.find(
@@ -2567,7 +2426,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       if (session) closeSession(session.id, 'pty exited');
     });
     return () => unlisten?.();
-  }, [closeSession, backend]);
+  }, [closeSession, backend, outputBatch]);
 
   // Route sub-shell exits to the owning session's plugins — the payload is
   // the tab's PTY id, which equals the editors[] tab id (SubShellView spawns
