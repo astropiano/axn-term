@@ -16,6 +16,7 @@ import {
   layoutSunburst,
   mapNodes,
   onLowerHalf,
+  pressureColor,
   processCount,
   processTotalKb,
   sessionProcessKb,
@@ -488,6 +489,26 @@ function MachineBar({ snapshot }: { snapshot: RamSnapshot }) {
           {t`Free`} <span className="tabular-nums text-[var(--text-primary)]">{formatKb(snapshot.availableKb)}</span>
         </span>
       </div>
+      {snapshot.swapTotalKb > 0 && (
+        <div className="mt-1 flex flex-col gap-1.5">
+          <div className="flex h-2 overflow-hidden rounded-full bg-[var(--fill-1)]">
+            <span
+              style={{ width: `${pctOf(snapshot.swapUsedKb, snapshot.swapTotalKb)}%`, background: pressureColor(0, snapshot.swapUsedKb) }}
+              data-tip={t`Swap in use: ${formatKb(snapshot.swapUsedKb)} of ${formatKb(snapshot.swapTotalKb)}`}
+            />
+          </div>
+          <div className="flex text-[11px] text-[var(--text-secondary)]">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full" style={{ background: pressureColor(0, snapshot.swapUsedKb) }} />
+              {t`Swap`} <span className="tabular-nums text-[var(--text-primary)]">{formatKb(snapshot.swapUsedKb)}</span>
+              <span className="text-[var(--text-tertiary)]">/ {formatKb(snapshot.swapTotalKb)}</span>
+            </span>
+            <span className="ml-auto">
+              {t`Free`} <span className="tabular-nums text-[var(--text-primary)]">{formatKb(snapshot.swapTotalKb - snapshot.swapUsedKb)}</span>
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

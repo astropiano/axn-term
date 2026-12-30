@@ -180,7 +180,7 @@ describe('from measurements to the snapshot', () => {
     expect(stacks[2].containers[0].rssKb).toBe(0);
   });
 
-  const stats = { totalKb: 1000, availableKb: 400, appRssKb: 50, sessions: [{ sessionId: 's1', rssKb: 300 }, { sessionId: 's2', rssKb: 0 }] };
+  const stats = { totalKb: 1000, availableKb: 400, swapTotalKb: 800, swapFreeKb: 650, appRssKb: 50, sessions: [{ sessionId: 's1', rssKb: 300 }, { sessionId: 's2', rssKb: 0 }] };
   const sessions = [
     { id: 's1', name: 'one', cwd: '/w/shop' },
     { id: 's2', name: 'two', cwd: '/w/two', relatedFolders: ['/w/elsewhere'] },
@@ -197,6 +197,7 @@ describe('from measurements to the snapshot', () => {
       ],
     });
     expect([snap.totalKb, snap.availableKb, snap.appRssKb]).toEqual([1000, 400, 50]);
+    expect([snap.swapTotalKb, snap.swapUsedKb]).toEqual([800, 150]);
     expect(snap.sessions[0].processes[0].children[0].name).toBe('node');
     expect(snap.sessions[0].stacks.map((x) => x.stack.project)).toEqual(['shop']);
     expect(snap.sessions[1].processes).toEqual([]);

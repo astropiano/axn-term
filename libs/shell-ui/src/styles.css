@@ -72,6 +72,7 @@
   --hairline-strong: color-mix(in srgb, var(--text-primary) 18%, transparent);
   --fill-1: color-mix(in srgb, var(--text-primary) 5.5%, transparent); /* hover, input fill */
   --fill-2: color-mix(in srgb, var(--text-primary) 10%, transparent); /* pressed, active tab */
+  --fill-3: color-mix(in srgb, var(--text-primary) 18%, transparent); /* neutral accent: chips, "other" segments */
   --fill-accent: color-mix(in srgb, var(--accent) 17%, transparent); /* selection */
   --fill-attention: color-mix(in srgb, var(--attention) 16%, transparent);
   /* Text and state */

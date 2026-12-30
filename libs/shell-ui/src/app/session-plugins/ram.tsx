@@ -4,32 +4,17 @@ import { MemoryStick } from 'lucide-react';
 import type { SessionViewPlugin } from './plugin';
 import type { SessionAttention } from '../../types';
 import { useMemoryStats, type MemoryStats } from '../useMemoryStats';
-import { publishPanelStatus, type StatusGroup, type StatusLevel } from '../panelStatus';
+import { publishPanelStatus, type StatusGroup } from '../panelStatus';
 import { RailItem } from '../RailItem';
 import { RamView } from './ramView';
 import { useRamSnapshot } from './ramData';
 import type { ShellSession as RamSession } from '../../types';
-import { formatKb, formatKbParts } from './ramModel';
+import { formatKb, formatKbParts, pressureColor, pressureLevel } from './ramModel';
 
-/**
- * Green → yellow → orange → red as the system runs out of memory.
- * Notable swap usage counts as pressure on its own: once the OS starts
- * paging heavily it is effectively at the RAM limit even if MemAvailable
- * still looks acceptable.
- */
-export function pressureColor(usedPct: number, swapUsedKb: number): string {
-  return ['var(--green)', 'var(--yellow)', 'var(--orange)', 'var(--red)'][
-    pressureLevel(usedPct, swapUsedKb)
-  ];
-}
-
-/** The same thresholds as a level: 0 fine, 1 getting tight, 2 near the limit, 3 critical. */
-export function pressureLevel(usedPct: number, swapUsedKb: number): StatusLevel {
-  if (usedPct >= 90 || swapUsedKb > 2 * 1024 * 1024) return 3;
-  if (usedPct >= 80) return 2;
-  if (usedPct >= 65 || swapUsedKb > 512 * 1024) return 1;
-  return 0;
-}
+// The pressure thresholds live in the model so the view can colour the swap
+// bar by the same rules without an import cycle; still exported from here
+// for the plugins that always imported them from './ram'.
+export { pressureColor, pressureLevel };
 
 /** Share of RAM in use, 0–100 (0 without a total). */
 function usedPercent(stats: Pick<MemoryStats, 'totalKb' | 'availableKb'>): number {
@@ -120,7 +105,8 @@ function pressureAttention(usedPct: number, swapUsedKb: number): SessionAttentio
 /**
  * The detailed rail item: free/used absolute numbers, the memory-stick icon
  * and the pressure strip — the rail counterpart of the System accordion.
- * Renders nothing until stats arrive.
+ * A machine with swap gets a second strip below it, stacked like the docker
+ * rail gauges. Renders nothing until stats arrive.
  */
 function RamRailDetail({ onToggle, active }: { onToggle?: () => void; active?: boolean }) {
   const stats = useMemoryStats();
@@ -162,8 +148,15 @@ function RamRailDetail({ onToggle, active }: { onToggle?: () => void; active?: b
         </div>
         <MemoryStick className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
       </div>
-      <div className="mt-0.5 overflow-hidden rounded-sm border border-[var(--border)]">
+      <div className="mt-0.5 flex w-7 flex-col divide-y divide-[var(--border)] overflow-hidden rounded-sm border border-[var(--border)]">
         <BarStrip pct={usedPct} color={color} tip={title} />
+        {stats.swapTotalKb > 0 && (
+          <BarStrip
+            pct={Math.min(100, Math.round((swapUsedKb / stats.swapTotalKb) * 100))}
+            color={pressureColor(0, swapUsedKb)}
+            tip={`Swap in use: ${formatKb(swapUsedKb)} of ${formatKb(stats.swapTotalKb)}`}
+          />
+        )}
       </div>
     </button>
   );
