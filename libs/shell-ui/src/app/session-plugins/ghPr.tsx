@@ -33,10 +33,11 @@ import type {
   SessionViewContext,
   SessionViewPlugin,
 } from './plugin';
+import { isPluginEnabled } from './plugin';
 import { extractTicketFromTitle } from '../ticketKeys';
 import type { RepoInfo, ShellSession, SessionAttention} from '../../types';
 import { sessionLastSelectedAt } from '../attention';
-import { getSessionViewPlugins, isPluginEnabled } from './index';
+import { getSessionViewPlugins } from './pluginRegistry';
 import { PanelSearch, PluginIcon } from '../SessionPanel';
 import { toggleCollapsedGroup, useCollapsedGroup } from '../collapsedGroups';
 import { RailItem } from '../RailItem';
@@ -86,15 +87,13 @@ import {
   asReviewer,
   openThreads,
   summarizeOpenThreads,
-  SessionMergedChip,
-  SessionMrChip,
-  ThreadIndicator,
-  MrStatusDot,
   type GlabMrItem,
   type ReviewerFacts,
   type MrDiscussion,
   type MrThreadSummary,
-} from './glabMr';
+} from './mrModel';
+import { SessionMergedChip, SessionMrChip, ThreadIndicator } from './mrChips';
+import { MrStatusDot } from './glabMr';
 import {
   MR_SORT_MODES,
   mrHiddenByFlags,

@@ -33,7 +33,7 @@ import type { ExternalPreviewSpec } from '../preview-plugins';
 import { sandboxedPlugin } from './sandbox';
 import type { SandboxPluginSpec } from './sandbox';
 import { axnLog } from '../log';
-import { registerIconPlugin } from '../iconModel';
+import { registerSessionViewPlugin, seedSessionViewPlugins } from './pluginRegistry';
 
 export * from './plugin';
 export { gitStatusPlugin } from './gitStatus';
@@ -99,18 +99,9 @@ const defaultPlugins: SessionViewPlugin[] = [
   remoteLinkPlugin,
 ];
 
-let plugins: SessionViewPlugin[] = [...defaultPlugins];
+seedSessionViewPlugins(defaultPlugins);
 
-plugins.forEach(registerIconPlugin);
-
-export function getSessionViewPlugins(): readonly SessionViewPlugin[] {
-  return plugins;
-}
-
-export function registerSessionViewPlugin(plugin: SessionViewPlugin): void {
-  plugins = [...plugins.filter((p) => p.id !== plugin.id), plugin];
-  registerIconPlugin(plugin);
-}
+export { getSessionViewPlugins, registerSessionViewPlugin } from './pluginRegistry';
 
 /**
  * Load external plugins from ~/.axn-term/plugins/*.mjs. Each module must

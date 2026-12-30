@@ -6,7 +6,7 @@ import { StoryShellProviders } from '../storyMocks';
 import { MrMap, type MrMapSet } from './mrMap';
 import type { MrMapItem } from './mrMapModel';
 import { extractTicketFromTitle } from '../ticketKeys';
-import { mrStatusTone, mrTodoCount, openThreads, type GlabMrItem } from './glabMr';
+import { mrStatusTone, mrTodoCount, openThreads, type GlabMrItem } from './mrModel';
 import { prTodoCount, type GhPrItem } from './ghPr';
 import type { MrRowEnv } from './mrActions';
 
