@@ -670,7 +670,50 @@ pub(crate) fn system_memory() -> (u64, u64, u64, u64) {
     (total, avail_pages * page / 1024, swap_total, swap_free)
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+/// Pagefile-only (total, free) in bytes, derived from commit figures —
+/// Windows reports commit charge vs. commit limit (RAM + pagefile), so
+/// the pure pagefile capacity is limit − physical, and the bytes actually
+/// spilled to it are the charge exceeding what's physically resident.
+#[cfg(any(windows, test))]
+fn pagefile_swap_bytes(
+    phys_total: u64,
+    phys_avail: u64,
+    commit_limit: u64,
+    commit_avail: u64,
+) -> (u64, u64) {
+    let phys_used = phys_total.saturating_sub(phys_avail);
+    let commit_charge = commit_limit.saturating_sub(commit_avail);
+    let swap_used = commit_charge.saturating_sub(phys_used);
+    let swap_total = commit_limit.saturating_sub(phys_total);
+    (swap_total, swap_total.saturating_sub(swap_used))
+}
+
+/// (total, available, swap_total, swap_free) in kB.
+#[cfg(windows)]
+pub(crate) fn system_memory() -> (u64, u64, u64, u64) {
+    use windows_sys::Win32::System::SystemInformation::{
+        GlobalMemoryStatusEx, MEMORYSTATUSEX,
+    };
+    let mut stat: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+    stat.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+    if unsafe { GlobalMemoryStatusEx(&mut stat) } == 0 {
+        return (0, 0, 0, 0);
+    }
+    let (swap_total, swap_free) = pagefile_swap_bytes(
+        stat.ullTotalPhys,
+        stat.ullAvailPhys,
+        stat.ullTotalPageFile,
+        stat.ullAvailPageFile,
+    );
+    (
+        stat.ullTotalPhys / 1024,
+        stat.ullAvailPhys / 1024,
+        swap_total / 1024,
+        swap_free / 1024,
+    )
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 pub(crate) fn system_memory() -> (u64, u64, u64, u64) {
     (0, 0, 0, 0)
 }
@@ -888,6 +931,31 @@ mod process_table_tests {
             assert_eq!(swapusage_kb("total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)", "total"), 0);
             assert_eq!(swapusage_kb("", "total"), 0);
             assert_eq!(swapusage_kb("garbage", "total"), 0);
+        }
+    }
+
+    mod pagefile {
+        use super::super::pagefile_swap_bytes;
+        const G: u64 = 1024 * 1024 * 1024;
+
+        #[test]
+        fn no_pagefile_reports_zero() {
+            // Commit limit ≈ physical RAM when no pagefile exists.
+            assert_eq!(pagefile_swap_bytes(16 * G, 8 * G, 16 * G, 9 * G), (0, 0));
+        }
+
+        #[test]
+        fn idle_pagefile_reports_capacity_but_no_use() {
+            // 16 GB RAM + 24 GB pagefile; commit charge 10 GB while 12 GB
+            // is physically resident → nothing spilled to the pagefile.
+            assert_eq!(pagefile_swap_bytes(16 * G, 4 * G, 40 * G, 30 * G), (24 * G, 24 * G));
+        }
+
+        #[test]
+        fn committed_spill_counts_as_pagefile_used() {
+            // Same machine, commit charge 18 GB vs 8 GB physically used
+            // → 10 GB must live in the pagefile.
+            assert_eq!(pagefile_swap_bytes(16 * G, 8 * G, 40 * G, 22 * G), (24 * G, 14 * G));
         }
     }
 }
