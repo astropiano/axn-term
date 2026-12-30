@@ -179,7 +179,7 @@ msgid "{n} pull requests"
 msgstr "{n} pull request"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:149
-#: libs/shell-ui/src/app/ShellApp.tsx:4202
+#: libs/shell-ui/src/app/ShellApp.tsx:4206
 msgid "{name} · diagram {n}"
 msgstr "{name} · diagramma {n}"
 
@@ -207,7 +207,7 @@ msgstr "{procs} processi"
 msgid "{remoteHostName} is still connecting — actions are available once it is up."
 msgstr "{remoteHostName} sta ancora effettuando la connessione — le azioni saranno disponibili a connessione avvenuta."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4074
+#: libs/shell-ui/src/app/ShellApp.tsx:4078
 msgid "{remoteStatusHost} needs sign-in"
 msgstr "{remoteStatusHost} richiede l'accesso"
 
@@ -292,7 +292,7 @@ msgstr "Un nome di icona Lucide (es. <0>GitFork</0>) o un tag SVG inline, es. <1
 msgid "A Lucide icon name or an SVG tag."
 msgstr "Il nome di un'icona Lucide o un tag SVG."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4026
+#: libs/shell-ui/src/app/ShellApp.tsx:4030
 msgid "A session is a terminal of its own, with tabs for sub-shells, files and tools. Start one here, or with + in the session list."
 msgstr "Una sessione è un terminale a sé, con schede per sub-shell, file e strumenti. Avviane una qui, oppure con + nell'elenco delle sessioni."
 
@@ -334,8 +334,8 @@ msgstr "Aggiungi un percorso o URL — oppure \"> un comando\" (> etichetta = co
 #~ msgid "Add a related folder"
 #~ msgstr "Aggiungi una cartella correlata"
 
-#: libs/shell-ui/src/app/BrowserView.tsx:852
-#: libs/shell-ui/src/app/BrowserView.tsx:899
+#: libs/shell-ui/src/app/BrowserView.tsx:868
+#: libs/shell-ui/src/app/BrowserView.tsx:915
 msgid "Add as related folder"
 msgstr "Aggiungi come cartella correlata"
 
@@ -409,7 +409,7 @@ msgstr "Agenti"
 msgid "All"
 msgstr "Tutti"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4061
+#: libs/shell-ui/src/app/ShellApp.tsx:4065
 msgid "All commands"
 msgstr "Tutti i comandi"
 
@@ -669,7 +669,7 @@ msgstr "Impossibile raggiungere {host}"
 msgid "Cannot reach {remoteHostName} — the session returns when it reconnects."
 msgstr "Impossibile raggiungere {remoteHostName} — la sessione tornerà alla riconnessione."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4075
+#: libs/shell-ui/src/app/ShellApp.tsx:4079
 msgid "Cannot reach {remoteStatusHost} — retrying"
 msgstr "Impossibile raggiungere {remoteStatusHost} — nuovo tentativo in corso"
 
@@ -855,7 +855,7 @@ msgstr "Chiudi tutte le finestre e salva"
 msgid "Close all windows & save ({secondsLeft}s)"
 msgstr "Chiudi tutte le finestre e salva ({secondsLeft} s)"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2510
+#: libs/shell-ui/src/app/ShellApp.tsx:2514
 msgid "Close on {host}"
 msgstr "Chiudi su {host}"
 
@@ -871,14 +871,14 @@ msgstr "Chiudere la sessione?"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:182
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:183
-#: libs/shell-ui/src/app/ShellApp.tsx:4001
-#: libs/shell-ui/src/app/ShellApp.tsx:4211
-#: libs/shell-ui/src/app/ShellApp.tsx:4212
+#: libs/shell-ui/src/app/ShellApp.tsx:4005
+#: libs/shell-ui/src/app/ShellApp.tsx:4215
+#: libs/shell-ui/src/app/ShellApp.tsx:4216
 #: libs/shell-ui/src/app/shortcuts.ts:389
 msgid "Close tab"
 msgstr "Chiudi scheda"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2508
+#: libs/shell-ui/src/app/ShellApp.tsx:2512
 msgid "Close the session on {host}?"
 msgstr "Chiudere la sessione su {host}?"
 
@@ -907,7 +907,7 @@ msgstr "Chiusura automatica tra {secondsLeft} s — «Annulla» lascia la finest
 msgid "Closing this window ends its sessions for good. Closing all windows saves every window’s sessions for the next launch."
 msgstr "Chiudere questa finestra termina definitivamente le sue sessioni. Chiudere tutte le finestre salva le sessioni di ogni finestra per il prossimo avvio."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4481
+#: libs/shell-ui/src/app/ShellApp.tsx:4485
 msgid "Closing…"
 msgstr "Chiusura…"
 
@@ -924,7 +924,7 @@ msgstr "Comprimi"
 msgid "Collapse {0}"
 msgstr "Comprimi {0}"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4484
+#: libs/shell-ui/src/app/ShellApp.tsx:4488
 msgid "Collecting session state from plugins before closing."
 msgstr "Raccolta dello stato delle sessioni dai plugin prima della chiusura."
 
@@ -942,7 +942,7 @@ msgid "Colour of {tag}"
 msgstr "Colore di {tag}"
 
 #: libs/shell-ui/src/app/CommandPalette.tsx:170
-#: libs/shell-ui/src/app/ShellApp.tsx:3716
+#: libs/shell-ui/src/app/ShellApp.tsx:3720
 msgid "Command palette"
 msgstr "Palette dei comandi"
 
@@ -1025,7 +1025,7 @@ msgstr "Connessione a {busyName}…"
 msgid "Connecting to {host}…"
 msgstr "Connessione a {host}…"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4072
+#: libs/shell-ui/src/app/ShellApp.tsx:4076
 msgid "Connecting to {remoteStatusHost}…"
 msgstr "Connessione a {remoteStatusHost}…"
 
@@ -1448,7 +1448,7 @@ msgstr "Errore:"
 msgid "Estimate"
 msgstr "Stima"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4032
+#: libs/shell-ui/src/app/ShellApp.tsx:4036
 msgid "Every action is in the command palette: press <0>{keys}</0>."
 msgstr "Ogni azione è nella palette dei comandi: premi <0>{keys}</0>."
 
@@ -1812,7 +1812,7 @@ msgstr "Nascondi le merge request senza attività da {staleDays} giorni"
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "Nascondi le pull request senza attività da {staleDays} giorni"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3400
+#: libs/shell-ui/src/app/ShellApp.tsx:3404
 msgid "Hide sessions"
 msgstr "Nascondi sessioni"
 
@@ -2351,11 +2351,11 @@ msgstr "Nuova sessione agente…"
 msgid "New comment"
 msgstr "Nuovo commento"
 
-#: libs/shell-ui/src/app/BrowserView.tsx:836
+#: libs/shell-ui/src/app/BrowserView.tsx:852
 msgid "New file"
 msgstr "Nuovo file"
 
-#: libs/shell-ui/src/app/BrowserView.tsx:840
+#: libs/shell-ui/src/app/BrowserView.tsx:856
 msgid "New folder"
 msgstr "Nuova cartella"
 
@@ -2372,7 +2372,7 @@ msgid "New name for the workspace"
 msgstr "Nuovo nome del workspace"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:2906
-#: libs/shell-ui/src/app/ShellApp.tsx:4047
+#: libs/shell-ui/src/app/ShellApp.tsx:4051
 #: libs/shell-ui/src/app/shortcuts.ts:330
 msgid "New session"
 msgstr "Nuova sessione"
@@ -2571,7 +2571,7 @@ msgstr "Nessuna sessione corrisponde a “{name}”."
 msgid "No session open"
 msgstr "Nessuna sessione aperta"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4023
+#: libs/shell-ui/src/app/ShellApp.tsx:4027
 msgid "No session selected"
 msgstr "Nessuna sessione selezionata"
 
@@ -2587,7 +2587,7 @@ msgstr "Nessuna sessione all'interno."
 msgid "No sessions to measure"
 msgstr "Nessuna sessione da misurare"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4023
+#: libs/shell-ui/src/app/ShellApp.tsx:4027
 msgid "No sessions yet"
 msgstr "Ancora nessuna sessione"
 
@@ -2876,7 +2876,7 @@ msgstr "Apri l'anteprima in una scheda"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:118
 #: libs/shell-ui/src/app/ShellApp.tsx:853
-#: libs/shell-ui/src/app/ShellApp.tsx:4091
+#: libs/shell-ui/src/app/ShellApp.tsx:4095
 msgid "Open Remote"
 msgstr "Apri Remote"
 
@@ -3022,7 +3022,7 @@ msgstr "Qui compaiono i telefoni e i computer associati. Puoi revocarne l'access
 msgid "Pick a folder — the new session starts in it"
 msgstr "Scegli una cartella — la nuova sessione si avvia lì"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4027
+#: libs/shell-ui/src/app/ShellApp.tsx:4031
 msgid "Pick a session in the list, find one by name, or start a new one."
 msgstr "Scegli una sessione nell'elenco, trovane una per nome oppure avviane una nuova."
 
@@ -3031,7 +3031,7 @@ msgid "pid"
 msgstr "pid"
 
 #. placeholder {0}: ed.plugin
-#: libs/shell-ui/src/app/ShellApp.tsx:3519
+#: libs/shell-ui/src/app/ShellApp.tsx:3523
 msgid "Plugin '{0}' does not render this tab"
 msgstr "Il plugin '{0}' non esegue il rendering di questa scheda"
 
@@ -3455,7 +3455,7 @@ msgid "Retry"
 msgstr "Riprova"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:109
-#: libs/shell-ui/src/app/ShellApp.tsx:4082
+#: libs/shell-ui/src/app/ShellApp.tsx:4086
 msgid "Retry now"
 msgstr "Riprova ora"
 
@@ -3608,7 +3608,7 @@ msgstr "Scorri le schede a destra"
 msgid "Search {0}"
 msgstr "Cerca {0}"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4057
+#: libs/shell-ui/src/app/ShellApp.tsx:4061
 #: libs/shell-ui/src/app/shortcuts.ts:288
 msgid "Search sessions"
 msgstr "Cerca sessioni"
@@ -3797,7 +3797,7 @@ msgstr "Imposta URL di Jira, email dell'account, chiavi di progetto e un token A
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1156
 #: libs/shell-ui/src/app/SettingsModal.tsx:57
 #: libs/shell-ui/src/app/SettingsModal.tsx:158
-#: libs/shell-ui/src/app/ShellApp.tsx:3721
+#: libs/shell-ui/src/app/ShellApp.tsx:3725
 msgid "Settings"
 msgstr "Impostazioni"
 
@@ -3884,7 +3884,7 @@ msgstr "Mostra o nascondi il pannello delle sessioni"
 msgid "Show scenarios from linked worktrees"
 msgstr "Mostra scenari dei worktree collegati"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3400
+#: libs/shell-ui/src/app/ShellApp.tsx:3404
 msgid "Show sessions"
 msgstr "Mostra sessioni"
 
@@ -4245,7 +4245,7 @@ msgstr "Questo dispositivo è condiviso"
 msgid "This editor is unavailable. Cancel to return to the file, or discard its changes."
 msgstr "Questo editor non è disponibile. Annulla per tornare al file oppure scarta le modifiche."
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2509
+#: libs/shell-ui/src/app/ShellApp.tsx:2513
 msgid "This ends the terminal on that device, not only the view here. Anything still running there is stopped."
 msgstr "Questo chiude il terminale su quel dispositivo, non solo la vista qui. Tutto ciò che è ancora in esecuzione lì viene fermato."
 
@@ -4404,7 +4404,7 @@ msgid "Unreachable"
 msgstr "Non raggiungibile"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:152
-#: libs/shell-ui/src/app/ShellApp.tsx:4205
+#: libs/shell-ui/src/app/ShellApp.tsx:4209
 msgid "Unsaved changes"
 msgstr "Modifiche non salvate"
 
