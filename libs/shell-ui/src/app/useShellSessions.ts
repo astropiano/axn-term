@@ -1027,10 +1027,9 @@ export function useShellSessions(
       const trimmed = stripUserHost(name.trim());
       if (!trimmed) return;
       setSessionsWithRef((prev) =>
-        prev.map((s) =>
-          s.id === sessionId
-            ? { ...s, autoName: trimmed, name: s.customName ?? trimmed }
-            : s,
+        // Shells report the same title with every prompt — a repeat is no change.
+        patchedIn(prev, sessionId, (s) =>
+          patched(s, { autoName: trimmed, name: s.customName ?? trimmed }),
         ),
       );
     },
