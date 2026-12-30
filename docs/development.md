@@ -108,7 +108,8 @@ Mechanics worth knowing:
 - The adapter writes a `$SHELL` shim (`bin/axn-login-shell`) into the state
   dir: command sub-shells run `sh -c` with `login_shell_path()` — the
   login-shell PATH, not the app's env — so fake binaries would be
-  invisible without it. The shim answers the `-l -i -c env` probe with the
+  invisible without it. The app asks for that PATH once at startup, in the
+  background; after 10 s it gives up and keeps its own PATH. The shim answers the `-l -i -c env` probe with the
   flow bin dir prepended and (for zsh) routes through a proxy `ZDOTDIR`
   that re-sources the user's real dotfiles then re-prepends.
 - Devin CLI ≥3000.10 treats a combined `/exit\r` write as pasted multiline
