@@ -189,10 +189,15 @@ log="$d/$n.jsonl"
 if [ -f "$log" ] && [ "$(wc -c < "$log")" -gt 65536 ]; then
   # One rotator at a time, re-checking under the lock: a second mv would
   # replace the .1 the host has not finished reading with a fresh log.
-  [ -n "$(find "$log.lock" -prune -mmin +1 2>/dev/null)" ] && rmdir "$log.lock" 2>/dev/null
-  if mkdir "$log.lock" 2>/dev/null; then
+  # The lock is a noclobber redirect (O_EXCL): mkdir of the Rust coreutils
+  # (Ubuntu 26.04) also succeeds when another process just made the directory.
+  # rmdir clears a stale lock of older versions, which was a directory.
+  if [ -n "$(find "$log.lock" -prune -mmin +1 2>/dev/null)" ]; then
+    rm -f "$log.lock" 2>/dev/null || rmdir "$log.lock" 2>/dev/null
+  fi
+  if (set -C; : > "$log.lock") 2>/dev/null; then
     [ "$(wc -c < "$log")" -gt 65536 ] && mv -f "$log" "$log.1" 2>/dev/null
-    rmdir "$log.lock" 2>/dev/null
+    rm -f "$log.lock"
   fi
 fi
 cat "$tmp" >> "$log" 2>/dev/null

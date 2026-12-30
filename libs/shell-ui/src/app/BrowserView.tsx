@@ -135,14 +135,23 @@ export function BrowserView({
       setError('Directory listing is not available on this backend.');
       return;
     }
+    // Listings can answer out of order (a slow folder, then a fast one).
+    let cancelled = false;
     setLoading(true);
     setError(null);
     backend.listDir(sessionId, currentPath)
       .then((list) => {
-        setEntries(sortEntries(list as unknown as DirEntry[]));
+        if (!cancelled) setEntries(sortEntries(list as unknown as DirEntry[]));
       })
-      .catch((e) => setError(String(e)))
-      .finally(() => setLoading(false));
+      .catch((e) => {
+        if (!cancelled) setError(String(e));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [currentPath, isVisible, reloadKey]);
 
   // Watch the directory while the tab is visible so filesystem changes
@@ -281,10 +290,12 @@ export function BrowserView({
       return;
     }
     const { dir, base } = splitDirBase(pathDraft);
+    let cancelled = false;
     const timer = setTimeout(() => {
       expandPath(dir === '' ? '.' : dir)
         .then((absDir) => backend.listDir?.(sessionId, resolvePath(undefined, absDir)) ?? [])
         .then((list) => {
+          if (cancelled) return;
           const typed = list as unknown as DirEntry[];
           setSuggestions(
             typed
@@ -295,9 +306,14 @@ export function BrowserView({
           );
           setSuggestIndex(-1);
         })
-        .catch(() => setSuggestions([]));
+        .catch(() => {
+          if (!cancelled) setSuggestions([]);
+        });
     }, 120);
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [pathDraft, expandPath]);
 
   const parent = currentPath.includes('/')
