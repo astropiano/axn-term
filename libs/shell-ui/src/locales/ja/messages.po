@@ -49,7 +49,7 @@ msgid "{0} earlier comments — open in browser"
 msgstr "以前のコメント {0} 件 — ブラウザで開く"
 
 #. placeholder {0}: found.join(', ')
-#: libs/shell-ui/src/app/ShellApp.tsx:383
+#: libs/shell-ui/src/app/ShellApp.tsx:385
 msgid "{0} found — enable this plugin?"
 msgstr "{0} が見つかりました — このプラグインを有効にしますか？"
 
@@ -179,7 +179,7 @@ msgid "{n} pull requests"
 msgstr "{n} 件のプルリクエスト"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:149
-#: libs/shell-ui/src/app/ShellApp.tsx:4135
+#: libs/shell-ui/src/app/ShellApp.tsx:4202
 msgid "{name} · diagram {n}"
 msgstr "{name} · 図 {n}"
 
@@ -207,7 +207,7 @@ msgstr "{procs} 個のプロセス"
 msgid "{remoteHostName} is still connecting — actions are available once it is up."
 msgstr "{remoteHostName} はまだ接続中です — 接続後に操作が可能になります。"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4007
+#: libs/shell-ui/src/app/ShellApp.tsx:4074
 msgid "{remoteStatusHost} needs sign-in"
 msgstr "{remoteStatusHost} はサインインが必要です"
 
@@ -292,7 +292,7 @@ msgstr "Lucide アイコン名（例: <0>GitFork</0>）またはインライン 
 msgid "A Lucide icon name or an SVG tag."
 msgstr "Lucide アイコン名または SVG タグ。"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3959
+#: libs/shell-ui/src/app/ShellApp.tsx:4026
 msgid "A session is a terminal of its own, with tabs for sub-shells, files and tools. Start one here, or with + in the session list."
 msgstr "セッションは独立したターミナルで、サブシェル、ファイル、ツール用のタブを持ちます。ここから、またはセッション一覧の + で開始できます。"
 
@@ -409,7 +409,7 @@ msgstr "エージェント"
 msgid "All"
 msgstr "すべて"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3994
+#: libs/shell-ui/src/app/ShellApp.tsx:4061
 msgid "All commands"
 msgstr "すべてのコマンド"
 
@@ -669,7 +669,7 @@ msgstr "{host} に接続できません"
 msgid "Cannot reach {remoteHostName} — the session returns when it reconnects."
 msgstr "{remoteHostName} に接続できません — 再接続するとセッションが戻ります。"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4008
+#: libs/shell-ui/src/app/ShellApp.tsx:4075
 msgid "Cannot reach {remoteStatusHost} — retrying"
 msgstr "{remoteStatusHost} に接続できません — 再試行中"
 
@@ -855,7 +855,7 @@ msgstr "すべてのウィンドウを閉じて保存"
 msgid "Close all windows & save ({secondsLeft}s)"
 msgstr "すべてのウィンドウを閉じて保存（{secondsLeft} 秒）"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2443
+#: libs/shell-ui/src/app/ShellApp.tsx:2510
 msgid "Close on {host}"
 msgstr "{host} で閉じる"
 
@@ -871,14 +871,14 @@ msgstr "セッションを閉じますか？"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:182
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:183
-#: libs/shell-ui/src/app/ShellApp.tsx:3934
-#: libs/shell-ui/src/app/ShellApp.tsx:4144
-#: libs/shell-ui/src/app/ShellApp.tsx:4145
+#: libs/shell-ui/src/app/ShellApp.tsx:4001
+#: libs/shell-ui/src/app/ShellApp.tsx:4211
+#: libs/shell-ui/src/app/ShellApp.tsx:4212
 #: libs/shell-ui/src/app/shortcuts.ts:389
 msgid "Close tab"
 msgstr "タブを閉じる"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2441
+#: libs/shell-ui/src/app/ShellApp.tsx:2508
 msgid "Close the session on {host}?"
 msgstr "{host} 上のセッションを閉じますか？"
 
@@ -907,7 +907,7 @@ msgstr "{secondsLeft} 秒後に自動的に閉じます — 「キャンセル�
 msgid "Closing this window ends its sessions for good. Closing all windows saves every window’s sessions for the next launch."
 msgstr "このウィンドウを閉じると、そのセッションは完全に終了します。すべてのウィンドウを閉じると、各ウィンドウのセッションが次回起動時のために保存されます。"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4414
+#: libs/shell-ui/src/app/ShellApp.tsx:4481
 msgid "Closing…"
 msgstr "閉じています…"
 
@@ -924,7 +924,7 @@ msgstr "折りたたむ"
 msgid "Collapse {0}"
 msgstr "{0} を折りたたむ"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4417
+#: libs/shell-ui/src/app/ShellApp.tsx:4484
 msgid "Collecting session state from plugins before closing."
 msgstr "閉じる前にプラグインからセッションの状態を収集しています。"
 
@@ -942,7 +942,7 @@ msgid "Colour of {tag}"
 msgstr "{tag} の色"
 
 #: libs/shell-ui/src/app/CommandPalette.tsx:170
-#: libs/shell-ui/src/app/ShellApp.tsx:3649
+#: libs/shell-ui/src/app/ShellApp.tsx:3716
 msgid "Command palette"
 msgstr "コマンドパレット"
 
@@ -1025,7 +1025,7 @@ msgstr "{busyName} に接続しています…"
 msgid "Connecting to {host}…"
 msgstr "{host} に接続中…"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:4005
+#: libs/shell-ui/src/app/ShellApp.tsx:4072
 msgid "Connecting to {remoteStatusHost}…"
 msgstr "{remoteStatusHost} に接続中…"
 
@@ -1302,7 +1302,7 @@ msgstr "{0} から切断されました"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:586
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:586
-#: libs/shell-ui/src/app/ShellApp.tsx:387
+#: libs/shell-ui/src/app/ShellApp.tsx:389
 msgid "Dismiss"
 msgstr "後で"
 
@@ -1402,7 +1402,7 @@ msgstr "空"
 msgid "Empty"
 msgstr "空"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:386
+#: libs/shell-ui/src/app/ShellApp.tsx:388
 msgid "Enable"
 msgstr "有効にする"
 
@@ -1448,7 +1448,7 @@ msgstr "エラー:"
 msgid "Estimate"
 msgstr "見積もり"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3965
+#: libs/shell-ui/src/app/ShellApp.tsx:4032
 msgid "Every action is in the command palette: press <0>{keys}</0>."
 msgstr "すべての操作はコマンドパレットにあります: <0>{keys}</0> を押してください。"
 
@@ -1812,7 +1812,7 @@ msgstr "{staleDays} 日間アクティビティのないマージリクエスト
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "{staleDays} 日間アクティビティのないプルリクエストを非表示"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3333
+#: libs/shell-ui/src/app/ShellApp.tsx:3400
 msgid "Hide sessions"
 msgstr "セッションを隠す"
 
@@ -2372,7 +2372,7 @@ msgid "New name for the workspace"
 msgstr "ワークスペースの新しい名前"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx:2906
-#: libs/shell-ui/src/app/ShellApp.tsx:3980
+#: libs/shell-ui/src/app/ShellApp.tsx:4047
 #: libs/shell-ui/src/app/shortcuts.ts:330
 msgid "New session"
 msgstr "新しいセッション"
@@ -2571,7 +2571,7 @@ msgstr "「{name}」に一致するセッションはありません。"
 msgid "No session open"
 msgstr "開いているセッションなし"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3956
+#: libs/shell-ui/src/app/ShellApp.tsx:4023
 msgid "No session selected"
 msgstr "セッションが選択されていません"
 
@@ -2587,7 +2587,7 @@ msgstr "セッションはありません。"
 msgid "No sessions to measure"
 msgstr "測定するセッションがありません"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3956
+#: libs/shell-ui/src/app/ShellApp.tsx:4023
 msgid "No sessions yet"
 msgstr "まだセッションがありません"
 
@@ -2875,8 +2875,8 @@ msgid "Open preview in a tab"
 msgstr "タブでプレビューを開く"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:118
-#: libs/shell-ui/src/app/ShellApp.tsx:826
-#: libs/shell-ui/src/app/ShellApp.tsx:4024
+#: libs/shell-ui/src/app/ShellApp.tsx:853
+#: libs/shell-ui/src/app/ShellApp.tsx:4091
 msgid "Open Remote"
 msgstr "Remote を開く"
 
@@ -3022,7 +3022,7 @@ msgstr "ペアリングしたスマートフォンやコンピューターがこ
 msgid "Pick a folder — the new session starts in it"
 msgstr "フォルダーを選択 — 新しいセッションはそこで開始"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3960
+#: libs/shell-ui/src/app/ShellApp.tsx:4027
 msgid "Pick a session in the list, find one by name, or start a new one."
 msgstr "一覧からセッションを選ぶか、名前で検索するか、新しいセッションを開始してください。"
 
@@ -3031,7 +3031,7 @@ msgid "pid"
 msgstr "pid"
 
 #. placeholder {0}: ed.plugin
-#: libs/shell-ui/src/app/ShellApp.tsx:3452
+#: libs/shell-ui/src/app/ShellApp.tsx:3519
 msgid "Plugin '{0}' does not render this tab"
 msgstr "プラグイン '{0}' はこのタブを描画できません"
 
@@ -3455,7 +3455,7 @@ msgid "Retry"
 msgstr "再試行"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx:109
-#: libs/shell-ui/src/app/ShellApp.tsx:4015
+#: libs/shell-ui/src/app/ShellApp.tsx:4082
 msgid "Retry now"
 msgstr "すぐ"
 
@@ -3608,7 +3608,7 @@ msgstr "タブを右にスクロール"
 msgid "Search {0}"
 msgstr "{0} を検索"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3990
+#: libs/shell-ui/src/app/ShellApp.tsx:4057
 #: libs/shell-ui/src/app/shortcuts.ts:288
 msgid "Search sessions"
 msgstr "セッションを検索"
@@ -3797,7 +3797,7 @@ msgstr "設定 → プラグインの jira セクションで、Jira の URL、�
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx:1156
 #: libs/shell-ui/src/app/SettingsModal.tsx:57
 #: libs/shell-ui/src/app/SettingsModal.tsx:158
-#: libs/shell-ui/src/app/ShellApp.tsx:3654
+#: libs/shell-ui/src/app/ShellApp.tsx:3721
 msgid "Settings"
 msgstr "設定"
 
@@ -3884,7 +3884,7 @@ msgstr "セッションパネルを表示/非表示"
 msgid "Show scenarios from linked worktrees"
 msgstr "リンクされたワークツリーのシナリオを表示"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:3333
+#: libs/shell-ui/src/app/ShellApp.tsx:3400
 msgid "Show sessions"
 msgstr "セッションを表示"
 
@@ -4163,7 +4163,7 @@ msgstr "ファイルに未保存の変更があります。エディタで保存
 msgid "The icon a session shows while a program runs in it."
 msgstr "プログラムの実行中にセッションに表示されるアイコンです。"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:887
+#: libs/shell-ui/src/app/ShellApp.tsx:914
 msgid "the remote"
 msgstr "リモート"
 
@@ -4183,7 +4183,7 @@ msgstr "リモートホスト"
 msgid "The saved server is not answering — connect again"
 msgstr "保存済みのサーバーが応答しません — 再接続してください"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:863
+#: libs/shell-ui/src/app/ShellApp.tsx:890
 msgid "The server is reachable, but the remote channel failed."
 msgstr "サーバーにはできますが、リモートチャネルにしました。"
 
@@ -4245,7 +4245,7 @@ msgstr "このデバイスは共有中です"
 msgid "This editor is unavailable. Cancel to return to the file, or discard its changes."
 msgstr "このエディタは利用できません。キャンセルしてファイルに戻るか、変更を破棄してください。"
 
-#: libs/shell-ui/src/app/ShellApp.tsx:2442
+#: libs/shell-ui/src/app/ShellApp.tsx:2509
 msgid "This ends the terminal on that device, not only the view here. Anything still running there is stopped."
 msgstr "これはここの表示だけでなく、あちらの端末のターミナルを終了します。そこで実行中のものはすべて停止されます。"
 
@@ -4404,7 +4404,7 @@ msgid "Unreachable"
 msgstr "接続不可"
 
 #: libs/shell-ui/src/app/SessionTabStrip.tsx:152
-#: libs/shell-ui/src/app/ShellApp.tsx:4138
+#: libs/shell-ui/src/app/ShellApp.tsx:4205
 msgid "Unsaved changes"
 msgstr "未保存の変更"
 

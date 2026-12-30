@@ -57,8 +57,10 @@ import { createRestoreQueue, createSettleSignal, defaultRestoreConcurrency } fro
 import { dropSessionBuffer, keepPtyAlive, setBufferPriority, writeSessionBuffer, serializeTerminal, sessionBufferIds, setPendingReplay, stashTerminalReplays, takePtyKeepAlive, terminalAt, terminalIdOf, trackSessionBuffer } from '../terminalRegistry';
 import { acquirePty, syncRetainedPtys } from '../ptyLifetime';
 import { foregroundStatusPatch } from '../foregroundStatus';
+import { processCwdTracksLocation, windowsCwdFromTitle } from './shellTitle';
+import { stampSpawnedShell } from './spawnedShell';
 import { agentInputPluginFor } from './session-plugins/agentHookBridge';
-import { safely } from '../terminalRenderer';
+import { createTerminalInput, OSC_REPORT_RAW_WAIT_MS, oscReportTarget, safely } from '../terminalRenderer';
 import { createFileDrop } from './fileDrop';
 import { MoveToWorkspaceModal } from './MoveToWorkspaceModal';
 import { runSubShellClosers } from './subShellAgents';
@@ -799,6 +801,31 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       backend.resolve = undefined;
     };
   }, [backend, remoteBackendFor]);
+  // For shells whose process cwd never follows their location (PowerShell
+  // keeps it per-runspace; the PEB read stays at the spawn dir) the session
+  // record — fed by the prompt's OSC 0 title report — is the live cwd, and
+  // the backend read would return stale data. Serve every getCwd caller
+  // (polls, copy-path, plugin ctx.getCwd, agent resume folders) the tracked
+  // value for them; other shells keep the kernel-level read.
+  useEffect(() => {
+    if (!backend.getCwd) return;
+    const raw = backend.getCwd.bind(backend);
+    backend.getCwd = async (ptyId) => {
+      const owner = sessionsRef.current.find(
+        (x) =>
+          x.id === ptyId ||
+          x.mainPtyId === ptyId ||
+          (x.editors ?? []).some((e) => e.id === ptyId),
+      );
+      if (owner && !processCwdTracksLocation(owner.shell)) {
+        return owner.cwd ?? null;
+      }
+      return raw(ptyId);
+    };
+    return () => {
+      backend.getCwd = raw;
+    };
+  }, [backend]);
   // Per-remote status: a session bound to a remote that is down gets that
   // remote's state over its whole view area — never over a local session
   // or another host's. Mirror mode: every session belongs to the attached
@@ -1456,11 +1483,41 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       live.add(sessionId);
       // The headless buffer keeps the session's screen current while no
       // view is mounted — plugins read it via getScreenLines, a remount
-      // serializes it for the repaint.
-      trackSessionBuffer(sessionId, {
+      // serializes it for the repaint. It also answers terminal queries
+      // (ConPTY shells block on the startup cursor-position query); those
+      // replies are PTY input like any other, so they go through the same
+      // ordered writer rather than a bare backend.write.
+      const bufferInput = createTerminalInput(
+        (d) => backend.write(ptyId, d),
+        backend.writeWhenRaw ? (d) => backend.writeWhenRaw!(ptyId, d, OSC_REPORT_RAW_WAIT_MS) : undefined,
+        oscReportTarget(
+          backend.getForegroundProcess ? (id) => backend.getForegroundProcess!(id) : undefined,
+          ptyId,
+        ),
+      );
+      const bufferTerm = trackSessionBuffer(sessionId, {
         pause: () => setPtyPaused(backend, ptyId, 'buffer', true),
         resume: () => setPtyPaused(backend, ptyId, 'buffer', false),
+        write: (d) => bufferInput.send(d),
       });
+      // Windows shells whose prompt we inject with a cwd report (cmd's
+      // PROMPT, the PowerShell prompt function): the OSC 0 title is then
+      // exactly the working directory — the only live cwd source for
+      // PowerShell, whose process cwd never leaves the spawn dir.
+      const titleSub = bufferTerm.onTitleChange((title) => {
+        const session = sessionsRef.current.find((s) => s.id === sessionId);
+        const reported = session && windowsCwdFromTitle(title, session.shell);
+        if (!session || !reported || reported === session.cwd) return;
+        const adopt = () => updateSession(sessionId, { cwd: reported });
+        if (!backend.statPath) return adopt();
+        void backend
+          .statPath(ptyIdOf(session), '', reported)
+          .then((stat) => {
+            if (stat?.isDir) adopt();
+          })
+          .catch(() => {});
+      });
+      offs.push(() => titleSub.dispose());
       const decoder = new TextDecoder();
       // PTY chunks split escape sequences mid-way — hold back a trailing
       // incomplete sequence so stripAnsi never leaks `7;file://` /
@@ -1493,10 +1550,14 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
           if (cwdBusy) return;
           cwdBusy = true;
           try {
-            const cwd = (await backend.getCwd!(ptyId)) ?? null;
             const current = sessionsRef.current.find((s) => s.id === sessionId);
+            // PowerShell/pwsh never move their process cwd — the PEB read
+            // stays at the spawn dir and would overwrite the title-reported
+            // cwd with a stale value. Their title is authoritative.
+            if (!current || !processCwdTracksLocation(current.shell)) return;
+            const cwd = (await backend.getCwd!(ptyId)) ?? null;
             // A cwd patch is structural — updateSession saves it eagerly.
-            if (current && cwd && cwd !== current.cwd) updateSession(sessionId, { cwd });
+            if (cwd && cwd !== current.cwd) updateSession(sessionId, { cwd });
           } catch {
             // ignore
           } finally {
@@ -2199,6 +2260,12 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
           }
           const live = sessionsRef.current.find((s) => s.id === sessionId);
           if (live) handleSessionReady(live);
+          void stampSpawnedShell({
+            backend,
+            session: live ?? session,
+            defaultShell: settings.defaultShell,
+            update: (patch) => updateSession(sessionId, patch),
+          });
           return { ready: firstOutput.finally(() => waiters.delete(sessionId)) };
         });
       }
@@ -2356,7 +2423,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
 
       // Grab the latest cwd for the active session before the PTY goes away.
       const current = selectedSessionRef.current;
-      if (current?.id) {
+      if (current?.id && processCwdTracksLocation(current.shell)) {
         try {
           const cwd = await backend.getCwd?.(ptyIdOf(current));
           if (cwd && cwd !== current.cwd) {

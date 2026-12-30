@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Second-session spawn flow — the Windows "new session is a blank screen"
+  regression. A seeded shell is selected at start (its PTY spawns on the
+  mounted view); the flow then runs `axn-session create` — the exact
+  second-session path — and writes an echo marker into BOTH PTYs. A
+  ConPTY shell whose startup ESC[6n goes unanswered never reaches a
+  prompt, so the marker never appears.
+-->
+<flows>
+  <flow name="axn-term - a second session reaches a shell prompt">
+    <description>
+      One seeded shell session. Start the app, probe session one's shell
+      with an echo marker, then `axn-session create -n flow-two` — a new
+      session the way the + button makes one — and probe its shell too.
+      Both PTYs must answer: a shell parked on an unanswered terminal
+      query shows a blank screen and echoes nothing.
+    </description>
+    <tags>
+      <tag>axn-term</tag>
+      <tag>pty</tag>
+      <tag>windows</tag>
+    </tags>
+    <setup>
+      <env>
+        <var name="AXN_TERM_BINARY" value="target/release/axn-term" />
+        <var name="AXN_TERM_TEST_VARIANT" value="shell" />
+      </env>
+    </setup>
+    <steps>
+      <step adapter="axn-term" action="prepare" description="Temp state: one shell session">
+        <assert that="contains" value="state dir prepared" />
+      </step>
+      <step adapter="axn-term" action="start" description="Launch axn-term">
+        <assert that="contains" value="app started" />
+      </step>
+      <step adapter="axn-term" action="verifySecondShell" description="probe seeded shell, axn-session create a second, axn-session create --background a third; probe all">
+        <assert that="contains" value="all shells answer" />
+      </step>
+      <step adapter="axn-term" action="close" description="Close axn-term">
+        <assert that="contains" value="app closed" />
+      </step>
+    </steps>
+  </flow>
+</flows>
