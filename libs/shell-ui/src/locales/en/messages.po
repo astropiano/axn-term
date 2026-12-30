@@ -126,7 +126,7 @@ msgstr "{h}h ago"
 msgid "{hiddenCount, plural, one {# merge request is hidden by the filters — show} other {# merge requests are hidden by the filters — show}}"
 msgstr "{hiddenCount, plural, one {# merge request is hidden by the filters — show} other {# merge requests are hidden by the filters — show}}"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1557
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1558
 msgid "{hiddenCount, plural, one {# pull request is hidden by the filters — show} other {# pull requests are hidden by the filters — show}}"
 msgstr "{hiddenCount, plural, one {# pull request is hidden by the filters — show} other {# pull requests are hidden by the filters — show}}"
 
@@ -159,7 +159,7 @@ msgstr "{min}m ago"
 msgid "{n, plural, one {# MR} other {# MRs}}"
 msgstr "{n, plural, one {# MR} other {# MRs}}"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1626
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1627
 #: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:351
 msgid "{n, plural, one {# PR} other {# PRs}}"
 msgstr "{n, plural, one {# PR} other {# PRs}}"
@@ -173,7 +173,7 @@ msgstr "{n} files"
 msgid "{n} merge requests"
 msgstr "{n} merge requests"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1625
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1626
 #: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:350
 msgid "{n} pull requests"
 msgstr "{n} pull requests"
@@ -279,7 +279,7 @@ msgstr "1 merge request"
 msgid "1 process"
 msgstr "1 process"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1625
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1626
 #: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:350
 msgid "1 pull request"
 msgstr "1 pull request"
@@ -484,7 +484,7 @@ msgstr "Assertion"
 msgid "Assign me"
 msgstr "Assign me"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1605
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1606
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2123
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:52
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:565
@@ -496,7 +496,7 @@ msgstr "Assigned"
 msgid "assigned to {0}"
 msgstr "assigned to {0}"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1643
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1644
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2149
 msgid "Assigned to me / authored without assignee"
 msgstr "Assigned to me / authored without assignee"
@@ -819,8 +819,8 @@ msgstr "Clipboard writes from programs"
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx:830
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:416
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:416
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1541
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1542
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1543
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2059
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2060
 #: libs/shell-ui/src/app/session-plugins/mrMap.tsx:125
@@ -1155,7 +1155,7 @@ msgstr "Could not start agent command \"{command}\"."
 #~ msgid "Create a project on GitHub — its Status field becomes the board's columns."
 #~ msgstr "Create a project on GitHub — its Status field becomes the board's columns."
 
-#: libs/shell-ui/src/app/session-plugins/ghIssues.tsx:166
+#: libs/shell-ui/src/app/session-plugins/ghIssues.tsx:168
 msgid "Create a project on GitHub — its status field becomes the board's columns. Pick the field under status-field in the gh-issues settings."
 msgstr "Create a project on GitHub — its status field becomes the board's columns. Pick the field under status-field in the gh-issues settings."
 
@@ -1590,7 +1590,7 @@ msgstr "Filter merge requests…"
 #~ msgid "Filter plugins…"
 #~ msgstr "Filter plugins…"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1471
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1472
 msgid "Filter pull requests…"
 msgstr "Filter pull requests…"
 
@@ -1734,7 +1734,7 @@ msgstr "Full width"
 msgid "General"
 msgstr "General"
 
-#: libs/shell-ui/src/app/session-plugins/ghIssues.tsx:164
+#: libs/shell-ui/src/app/session-plugins/ghIssues.tsx:166
 msgid "GitHub uses your gh login. Run gh auth login, and gh auth refresh -s read:project for project boards."
 msgstr "GitHub uses your gh login. Run gh auth login, and gh auth refresh -s read:project for project boards."
 
@@ -1795,7 +1795,7 @@ msgstr "Go to this session"
 msgid "Hide code"
 msgstr "Hide code"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1500
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1501
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2018
 msgid "Hide drafts"
 msgstr "Hide drafts"
@@ -1808,7 +1808,7 @@ msgstr "Hide empty"
 msgid "Hide merge requests with no activity for {staleDays} days"
 msgstr "Hide merge requests with no activity for {staleDays} days"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1508
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1509
 msgid "Hide pull requests with no activity for {staleDays} days"
 msgstr "Hide pull requests with no activity for {staleDays} days"
 
@@ -2071,7 +2071,7 @@ msgstr "Line height"
 msgid "Linked"
 msgstr "Linked"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1479
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1480
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1997
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:543
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:463
@@ -2181,7 +2181,7 @@ msgstr "Main window"
 msgid "manual run"
 msgstr "manual run"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1480
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1481
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1998
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:544
 msgid "Map"
@@ -3152,12 +3152,12 @@ msgstr "Publishing"
 #~ msgid "Publishing \\u2014 connected"
 #~ msgstr "Publishing \\u2014 connected"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1177
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1459
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1178
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1460
 msgid "Pull requests"
 msgstr "Pull requests"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1627
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1628
 #: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:352
 msgid "Pull requests by repository"
 msgstr "Pull requests by repository"
@@ -3211,8 +3211,8 @@ msgstr "records the enclosed steps"
 #: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx:1084
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:411
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:412
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1532
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1533
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1534
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2050
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2051
 #: libs/shell-ui/src/app/session-plugins/ScratchpadView.tsx:255
@@ -3466,13 +3466,13 @@ msgstr "Retry now"
 #~ msgid "Retrying…"
 #~ msgstr "Retrying…"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1606
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1607
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2124
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx:26
 msgid "Review"
 msgstr "Review"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1654
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1655
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2160
 #: libs/shell-ui/src/app/session-plugins/tracker/InboxView.tsx:50
 msgid "Review requested"
@@ -3853,7 +3853,7 @@ msgstr "Show code"
 msgid "Show diagram"
 msgstr "Show diagram"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1500
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1501
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2018
 msgid "Show drafts"
 msgstr "Show drafts"
@@ -3862,7 +3862,7 @@ msgstr "Show drafts"
 msgid "Show drafts and inactive merge requests"
 msgstr "Show drafts and inactive merge requests"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1553
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1554
 msgid "Show drafts and inactive pull requests"
 msgstr "Show drafts and inactive pull requests"
 
@@ -3870,7 +3870,7 @@ msgstr "Show drafts and inactive pull requests"
 msgid "Show inactive merge requests"
 msgstr "Show inactive merge requests"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1508
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1509
 msgid "Show inactive pull requests"
 msgstr "Show inactive pull requests"
 
@@ -3942,17 +3942,17 @@ msgstr "Signed in as {0}"
 msgid "Sort"
 msgstr "Sort"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1486
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1487
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2004
 msgid "Sort: attention first"
 msgstr "Sort: attention first"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1488
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1489
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2006
 msgid "Sort: newest first"
 msgstr "Sort: newest first"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1489
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1490
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:2007
 msgid "Sort: oldest first"
 msgstr "Sort: oldest first"
@@ -4457,7 +4457,7 @@ msgstr "User token"
 #~ msgid "User token (optional)"
 #~ msgstr "User token (optional)"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1475
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1476
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx:1993
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx:539
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx:410
@@ -4514,7 +4514,7 @@ msgstr "Where this plugin's status meters appear. Auto uses the rail on touch de
 msgid "Which merge requests to map"
 msgstr "Which merge requests to map"
 
-#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1628
+#: libs/shell-ui/src/app/session-plugins/ghPr.tsx:1629
 #: libs/shell-ui/src/app/session-plugins/mrMapStoryFixtures.tsx:353
 msgid "Which pull requests to map"
 msgstr "Which pull requests to map"
