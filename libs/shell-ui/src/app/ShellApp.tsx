@@ -1514,16 +1514,20 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       // PROMPT, the PowerShell prompt function): the OSC 0 title is then
       // exactly the working directory — the only live cwd source for
       // PowerShell, whose process cwd never leaves the spawn dir.
+      let lastReported: string | undefined;
       const titleSub = bufferTerm.onTitleChange((title) => {
         const session = sessionsRef.current.find((s) => s.id === sessionId);
         const reported = session && windowsCwdFromTitle(title, session.shell);
-        if (!session || !reported || reported === session.cwd) return;
+        if (!session || !reported) return;
+        lastReported = reported;
+        if (reported === session.cwd) return;
         const adopt = () => updateSession(sessionId, { cwd: reported });
         if (!backend.statPath) return adopt();
         void backend
           .statPath(ptyIdOf(session), '', reported)
           .then((stat) => {
-            if (stat?.isDir) adopt();
+            // Stats of a slow and a fast folder can answer out of order.
+            if (stat?.isDir && reported === lastReported) adopt();
           })
           .catch(() => {});
       });
