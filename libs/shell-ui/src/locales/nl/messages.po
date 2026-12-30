@@ -1306,8 +1306,8 @@ msgstr "Verbinding met {0} verbroken"
 msgid "Dismiss"
 msgstr "Negeren"
 
-#: libs/shell-ui/src/app/session-plugins/docker.tsx:574
-#: libs/shell-ui/src/app/session-plugins/docker.tsx:589
+#: libs/shell-ui/src/app/session-plugins/docker.tsx:593
+#: libs/shell-ui/src/app/session-plugins/docker.tsx:608
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:380
 msgid "Docker"
 msgstr "Docker"

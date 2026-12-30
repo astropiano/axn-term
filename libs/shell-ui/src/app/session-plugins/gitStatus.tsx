@@ -262,44 +262,83 @@ function GitStatusRow({
 
 const REFRESH_DELAY_MS = 400;
 const MIN_REFRESH_INTERVAL_MS = 1500;
-const refreshTimers = new Map<string, number>();
-const lastRefresh = new Map<string, number>();
+/** Past this a refresh counts as hung: hosts kill a git call sooner (desktop 5 min, session host 60 s). */
+const REFRESH_TIMEOUT_MS = 10 * 60_000;
+
+type RefreshCtx = SessionViewContext & PluginApi;
+
+interface RefreshState {
+  /** The scheduled refresh. */
+  timer?: number;
+  /** The running refresh, held by its timeout. */
+  running?: number;
+  /** When the last refresh ended. */
+  endedAt: number;
+  /** Set when output arrived during the running refresh: it may have read the old state. */
+  rerun?: RefreshCtx;
+}
+
+const refreshStates = new Map<string, RefreshState>();
+
+function refreshStateOf(id: string): RefreshState {
+  let state = refreshStates.get(id);
+  if (!state) refreshStates.set(id, (state = { endedAt: 0 }));
+  return state;
+}
 
 /**
  * Refresh once the terminal goes quiet — a settling PTY stream means the
  * foreground command finished and the shell prompt came back. This catches
  * every way a command can be submitted (typed, history recall, aliases,
- * paste), which tracking the input line cannot.
+ * paste), which tracking the input line cannot. One refresh per session at a
+ * time: in a slow repository they would pile up.
  */
-async function refreshRepo(ctx: SessionViewContext & PluginApi) {
-  lastRefresh.set(ctx.session.id, Date.now());
-  const cwd = (await ctx.getCwd()) ?? ctx.session.cwd;
-  if (!cwd) return;
+async function refreshRepo(ctx: RefreshCtx) {
+  const id = ctx.session.id;
+  const state = refreshStateOf(id);
+  if (state.running !== undefined) {
+    state.rerun = ctx;
+    return;
+  }
+  const end = () => {
+    if (state.running !== run) return;
+    window.clearTimeout(run);
+    state.running = undefined;
+    state.endedAt = Date.now();
+    const next = state.rerun;
+    state.rerun = undefined;
+    if (next) scheduleRefresh(next);
+  };
+  const run = window.setTimeout(end, REFRESH_TIMEOUT_MS);
+  state.running = run;
   try {
+    const cwd = (await ctx.getCwd()) ?? ctx.session.cwd;
+    if (!cwd) return;
     // execGit routes by PTY id — session.id diverges after a sub-shell was
     // promoted to main, and remote backends key the lookup on it.
     const repo = await repoInfo(ptyIdOf(ctx.getSession()), cwd);
+    // The session closed, or this refresh timed out and a newer one took over.
+    if (state.running !== run) return;
     if (JSON.stringify(repo) !== JSON.stringify(ctx.getSession().repo)) {
-      ctx.updateSession(ctx.session.id, { repo: repo ?? undefined });
+      ctx.updateSession(id, { repo: repo ?? undefined });
     }
   } catch {
     // ignore
+  } finally {
+    end();
   }
 }
 
-function scheduleRefresh(ctx: SessionViewContext & PluginApi) {
-  const id = ctx.session.id;
-  const existing = refreshTimers.get(id);
-  if (existing !== undefined) window.clearTimeout(existing);
-  const elapsed = Date.now() - (lastRefresh.get(id) ?? 0);
+function scheduleRefresh(ctx: RefreshCtx) {
+  const state = refreshStateOf(ctx.session.id);
+  if (state.running !== undefined) {
+    state.rerun = ctx;
+    return;
+  }
+  window.clearTimeout(state.timer);
+  const elapsed = Date.now() - state.endedAt;
   const delay = Math.max(REFRESH_DELAY_MS, MIN_REFRESH_INTERVAL_MS - elapsed);
-  refreshTimers.set(
-    id,
-    window.setTimeout(() => {
-      refreshTimers.delete(id);
-      void refreshRepo(ctx);
-    }, delay),
-  );
+  state.timer = window.setTimeout(() => void refreshRepo(ctx), delay);
 }
 
 export const gitStatusPlugin: SessionViewPlugin = {
@@ -330,10 +369,12 @@ export const gitStatusPlugin: SessionViewPlugin = {
     void refreshRepo(ctx);
   },
   onClose: (ctx) => {
-    const timer = refreshTimers.get(ctx.session.id);
-    if (timer !== undefined) window.clearTimeout(timer);
-    refreshTimers.delete(ctx.session.id);
-    lastRefresh.delete(ctx.session.id);
+    const state = refreshStates.get(ctx.session.id);
+    if (!state) return;
+    window.clearTimeout(state.timer);
+    window.clearTimeout(state.running);
+    state.running = undefined; // a refresh still running drops its result
+    refreshStates.delete(ctx.session.id);
   },
   sessionFields: [
     {
