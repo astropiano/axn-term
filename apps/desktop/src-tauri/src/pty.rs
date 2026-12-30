@@ -1905,13 +1905,14 @@ mod raw_gate_tests {
 
         writer.write_all(OSC11_REPORT).unwrap();
 
-        let echoed = output
-            .recv_timeout(Duration::from_secs(2))
-            .expect("cooked+echo tty must echo input back");
-        assert!(
-            String::from_utf8_lossy(&echoed).contains("rgb:"),
-            "expected the kernel echo of the report, got {echoed:?}"
-        );
+        // The echo may arrive in several reads.
+        let mut echoed = Vec::new();
+        while !String::from_utf8_lossy(&echoed).contains("rgb:") {
+            match output.recv_timeout(Duration::from_secs(2)) {
+                Ok(bytes) => echoed.extend(bytes),
+                Err(_) => panic!("expected the kernel echo of the report, got {echoed:?}"),
+            }
+        }
     }
 
     /// The gate: while the slave stays cooked the write is held; once it goes
