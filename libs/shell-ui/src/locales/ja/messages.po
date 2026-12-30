@@ -1306,8 +1306,8 @@ msgstr "{0} から切断されました"
 msgid "Dismiss"
 msgstr "後で"
 
-#: libs/shell-ui/src/app/session-plugins/docker.tsx:574
-#: libs/shell-ui/src/app/session-plugins/docker.tsx:589
+#: libs/shell-ui/src/app/session-plugins/docker.tsx:593
+#: libs/shell-ui/src/app/session-plugins/docker.tsx:608
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:380
 msgid "Docker"
 msgstr "Docker"

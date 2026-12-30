@@ -1306,8 +1306,8 @@ msgstr "{0}에서 연결이 끊김"
 msgid "Dismiss"
 msgstr "무시"
 
-#: libs/shell-ui/src/app/session-plugins/docker.tsx:574
-#: libs/shell-ui/src/app/session-plugins/docker.tsx:589
+#: libs/shell-ui/src/app/session-plugins/docker.tsx:593
+#: libs/shell-ui/src/app/session-plugins/docker.tsx:608
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx:380
 msgid "Docker"
 msgstr "Docker"
