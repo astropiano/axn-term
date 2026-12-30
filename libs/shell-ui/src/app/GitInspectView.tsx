@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { surfaceRef } from '../motion';
 import { useSessionBackend, useShellServices } from '../services';
 import { registerViewFocus } from './viewFocus';
@@ -567,6 +567,7 @@ export function GitInspectView({
   const [explanations, setExplanations] = useState<ExplanationMap>({});
   const [pendingExplain, setPendingExplain] = useState<Set<string>>(new Set());
   const [explainPop, setExplainPop] = useState<ExplainPop | null>(null);
+  const lastLogRef = useRef<string | null>(null);
   const loadSeq = useRef(0);
   const selRef = useRef(sel);
   const selFileRef = useRef(selFile);
@@ -632,7 +633,11 @@ export function GitInspectView({
             `-n${LOG_LIMIT}`,
             `--format=${LOG_FORMAT}`,
           ]).catch(() => '');
-          setCommits(parseLog(logOut));
+          // An unchanged log keeps its list, and with it the drawn graph.
+          if (logOut !== lastLogRef.current) {
+            lastLogRef.current = logOut;
+            setCommits(parseLog(logOut));
+          }
         }
         setError(null);
       } catch (e) {
@@ -1252,11 +1257,13 @@ export function GitInspectView({
     if (isVisible) void refresh(true);
   }, [isVisible, refresh]);
 
+  // The main PTY id differs from session.id after a sub-shell promotion.
+  const ptyId = ptyIdOf(session);
   useEffect(() => {
     // Repo state can change through shell commands — refresh once the PTY
-    // goes quiet (same trick as the git-status plugin). The main PTY id
-    // differs from session.id after a sub-shell promotion.
-    const ptyId = ptyIdOf(session);
+    // goes quiet (same trick as the git-status plugin). Keyed on the id: the
+    // session object changes with every title or status, and re-subscribing
+    // then would drop the refresh that is waiting.
     let timer: number | undefined;
     const unlisten = backend.onOutput(ptyId, () => {
       window.clearTimeout(timer);
@@ -1268,7 +1275,7 @@ export function GitInspectView({
       window.clearTimeout(timer);
       unlisten();
     };
-  }, [session, isVisible, refresh]);
+  }, [backend, ptyId, isVisible, refresh]);
 
   // Drop the selected file/diff when it vanished from the worktree status.
   useEffect(() => {
@@ -1284,19 +1291,52 @@ export function GitInspectView({
 
   // -- derived ----------------------------------------------------------------
 
-  const wipCommit: GitCommit | null =
-    hasChanges && head
-      ? {
-          hash: '',
-          parents: [head],
-          author: '',
-          time: 0,
-          refs: [],
-          subject: 'Uncommitted changes',
-        }
-      : null;
-  const graphCommits = wipCommit ? [wipCommit, ...commits] : commits;
-  const { rows, laneCount } = assignLanes(graphCommits);
+  // The graph is up to LOG_LIMIT rows: everything it gets stays the same
+  // object until the history, the selection or a badge really changes.
+  const wipParent = hasChanges ? head : null;
+  const { rows, laneCount } = useMemo(() => {
+    if (!wipParent) return assignLanes(commits);
+    const wip: GitCommit = {
+      hash: '',
+      parents: [wipParent],
+      author: '',
+      time: 0,
+      refs: [],
+      subject: 'Uncommitted changes',
+    };
+    return assignLanes([wip, ...commits]);
+  }, [commits, wipParent]);
+
+  const commitTarget = useCallback(
+    (c: GitCommit): ReviewTarget => ({
+      key: explainKeyForCommit(c.hash),
+      name: `commit ${c.hash.slice(0, 7)}`,
+      subject: `commit ${c.hash.slice(0, 7)}: ${c.subject}`,
+      getDiff: () => diffTextForCommit(sessionId, root, c),
+    }),
+    [sessionId, root],
+  );
+  const graphRowExtra = useCallback(
+    (c: GitCommit) => explainBadge(commitTarget(c)),
+    [explainBadge, commitTarget],
+  );
+  const openCommitMenu = (c: GitCommit, pos: { x: number; y: number }) =>
+    setViewMenu({
+      x: pos.x,
+      y: pos.y,
+      title: `${c.hash.slice(0, 10)} ${c.subject}`,
+      items: [
+        { label: 'Copy commit hash', onClick: () => void services.copyText(c.hash) },
+        ...reviewItems(commitTarget(c)),
+      ],
+    });
+  const graphActionsRef = useRef({ selectCommit, openCommitMenu });
+  graphActionsRef.current = { selectCommit, openCommitMenu };
+  const onGraphSelect = useCallback((c: GitCommit) => void graphActionsRef.current.selectCommit(c), []);
+  const onGraphContextMenu = useCallback(
+    (c: GitCommit, pos: { x: number; y: number }) => graphActionsRef.current.openCommitMenu(c, pos),
+    [],
+  );
 
   /**
    * The compare section rides the commit-selection machinery: a synthetic
@@ -1985,38 +2025,12 @@ export function GitInspectView({
               rows={rows}
               laneCount={laneCount}
               selectedHash={
-                sel.kind === 'commit' ? sel.commit.hash : wipCommit ? '' : null
+                sel.kind === 'commit' ? sel.commit.hash : wipParent ? '' : null
               }
-              onSelect={(c) => void selectCommit(c)}
-              onContextMenu={(c, pos) => {
-                const target: ReviewTarget = {
-                  key: explainKeyForCommit(c.hash),
-                  name: `commit ${c.hash.slice(0, 7)}`,
-                  subject: `commit ${c.hash.slice(0, 7)}: ${c.subject}`,
-                  getDiff: () => diffTextForCommit(sessionId, root, c),
-                };
-                const items: ViewMenuItem[] = [
-                  {
-                    label: 'Copy commit hash',
-                    onClick: () => void services.copyText(c.hash),
-                  },
-                  ...reviewItems(target),
-                ];
-                setViewMenu({
-                  x: pos.x,
-                  y: pos.y,
-                  title: `${c.hash.slice(0, 10)} ${c.subject}`,
-                  items,
-                });
-              }}
-              rowExtra={(c) =>
-                explainBadge({
-                  key: explainKeyForCommit(c.hash),
-                  name: `commit ${c.hash.slice(0, 7)}`,
-                  subject: `commit ${c.hash.slice(0, 7)}: ${c.subject}`,
-                  getDiff: () => diffTextForCommit(sessionId, root, c),
-                })
-              }
+              onSelect={onGraphSelect}
+              onContextMenu={onGraphContextMenu}
+              rowExtra={graphRowExtra}
+              minute={Math.floor(Date.now() / 60_000)}
             />
           )}
         </div>
