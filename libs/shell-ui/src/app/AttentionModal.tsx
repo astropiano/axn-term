@@ -30,7 +30,7 @@ export function AttentionModal({ flags, onClose, onNavigate, onAction }: Attenti
   }, [flags, onClose]);
 
   return (
-    <Dialog onClose={onClose} closeOnScrim className={`${dialogPanelClass} w-96`}>
+    <Dialog onClose={onClose} closeOnScrim className={`${dialogPanelClass} flex w-96 flex-col`}>
       <div className="mb-3 flex items-center justify-between">
         <DialogTitle className="text-sm font-semibold text-[var(--text-primary)]">
           <Trans>Needs attention</Trans>
@@ -44,7 +44,7 @@ export function AttentionModal({ flags, onClose, onNavigate, onAction }: Attenti
           esc
         </button>
       </div>
-      <ul className="flex flex-col gap-1">
+      <ul className="-mx-2 flex min-h-0 flex-col gap-1 overflow-y-auto px-2">
         {flags.map((flag) => {
           const critical = flag.attention.level !== 'warning';
           const icon = critical ? (
