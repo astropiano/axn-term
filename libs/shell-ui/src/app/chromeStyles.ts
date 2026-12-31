@@ -43,9 +43,9 @@ export const dialogBackdropClass = 'fixed inset-0 z-50 flex items-center justify
 /** The scrim of a picker: the box hangs from the upper part of the window. */
 export const dialogBackdropTopClass = 'fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[15vh]';
 
-/** The box of a `Dialog`; add a width (`w-80`, `w-96`). */
+/** The box of a `Dialog`; add a width (`w-80`, `w-96`). It scrolls when it is taller than the window. */
 export const dialogPanelClass =
-  'max-w-[90vw] rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]';
+  'max-h-[calc(100dvh-2rem)] max-w-[90vw] overflow-y-auto rounded-[var(--radius-xl)] bg-[var(--elevated)] p-5 shadow-[var(--shadow-pop)]';
 
 /** The heading of a `Dialog`. */
 export const dialogTitleClass = 'mb-3 text-sm font-semibold text-[var(--text-primary)]';
