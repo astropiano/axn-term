@@ -55,6 +55,12 @@ interface ShellTerminalProps {
   session: ShellSession;
   /** Environment backend — Tauri invoke/events on desktop, gateway WS online. */
   backend: SessionBackend;
+  /**
+   * Start the session's PTY at the view's size. What it runs (shell, folder,
+   * sandbox container) is the session layer's to decide: whoever starts the
+   * PTY first, the outcome is the same.
+   */
+  spawnSession: (sessionId: string, ptyId: string, size: { cols: number; rows: number }) => Promise<boolean>;
   onSessionNameChange?: (sessionId: string, name: string) => void;
   onEditorRequest?: (sessionId: string, path: string) => void;
   onBrowserRequest?: (sessionId: string, path: string) => void;
@@ -152,6 +158,7 @@ export function splitAnsiTail(text: string): [complete: string, tail: string] {
 export function ShellTerminal({
   session,
   backend,
+  spawnSession,
   onSessionNameChange,
   onEditorRequest,
   onBrowserRequest,
@@ -186,6 +193,8 @@ export function ShellTerminal({
   onCompleteInputRef.current = onCompleteInput;
   const onSessionReadyRef = useRef(onSessionReady);
   onSessionReadyRef.current = onSessionReady;
+  const spawnSessionRef = useRef(spawnSession);
+  spawnSessionRef.current = spawnSession;
   const onUserInputRef = useRef(onUserInput);
   onUserInputRef.current = onUserInput;
   const { activeTheme, settings } = useSettings();
@@ -612,18 +621,11 @@ export function ShellTerminal({
       () => setPtyPaused(backend, ptyId, 'view', true),
       () => setPtyPaused(backend, ptyId, 'view', false),
     );
-    // Remote sessions spawn on the paired host — its default shell wins;
-    // only an explicit per-session override travels.
-    const shell = session.remote
-      ? session.shell?.trim() || undefined
-      : session.shell?.trim() || settings.defaultShell?.trim() || undefined;
     const pty = acquirePty(backend, ptyId, () => {
       const dims = isVisibleRef.current
         ? (safeFit(), proposeDims())
         : undefined;
-      return backend.createSession(ptyId, {
-        shell,
-        cwd: session.cwd,
+      return spawnSessionRef.current(sessionId, ptyId, {
         cols: dims?.cols ?? term.cols,
         rows: dims?.rows ?? term.rows,
       });

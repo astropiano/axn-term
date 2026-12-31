@@ -20,7 +20,7 @@ type Entry =
   | { kind: 'thought'; id: number; text: string }
   | { kind: 'plan'; id: number; entries: PlanEntry[] }
   | { kind: 'tool'; id: number; call: ToolCall }
-  | { kind: 'permission'; id: number; request: PermissionRequest; answered?: string }
+  | { kind: 'permission'; id: number; request: PermissionRequest; answer: (optionId: string) => void; answered?: string }
   | { kind: 'system'; id: number; text: string }
   | { kind: 'error'; id: number; text: string };
 
@@ -88,7 +88,8 @@ export function AcpChatView({
   const endRef = useRef<HTMLDivElement>(null);
   const nextId = useRef(1);
   const streamId = useRef(0);
-  const respondOnce = useRef<((optionId: string) => void) | null>(null);
+  /** Permission requests without an answer — an agent may ask several at once. */
+  const openRequests = useRef(new Set<PermissionRequest>());
 
   const push = (e: EntryDraft) =>
     setEntries((prev) => [...prev, { ...e, id: nextId.current++ } as Entry]);
@@ -141,25 +142,33 @@ export function AcpChatView({
         }
       },
       onPermission: (request, respond) => {
-        setTurn('blocked');
-        onTurn?.('blocked');
-        onAttention?.({
-          level: 'critical',
-          message: `permission requested: ${request.toolCall.title}`,
-        });
-        push({ kind: 'permission', request });
-        const orig = respond;
-        respondOnce.current = (optionId) => {
+        const block = (on: PermissionRequest) => {
+          setTurn('blocked');
+          onTurn?.('blocked');
+          onAttention?.({
+            level: 'critical',
+            message: `permission requested: ${on.toolCall.title}`,
+          });
+        };
+        openRequests.current.add(request);
+        block(request);
+        const answer = (optionId: string) => {
           setEntries((prev) =>
             prev.map((e) =>
               e.kind === 'permission' && e.request === request ? { ...e, answered: optionId } : e,
             ),
           );
-          setTurn('running');
-          onTurn?.('running');
-          onAttention?.(null);
-          orig(optionId);
+          openRequests.current.delete(request);
+          const [next] = openRequests.current;
+          if (next) block(next);
+          else {
+            setTurn('running');
+            onTurn?.('running');
+            onAttention?.(null);
+          }
+          respond(optionId);
         };
+        push({ kind: 'permission', request, answer });
       },
       onExit: (code) => {
         onTurn?.(undefined);
@@ -169,7 +178,7 @@ export function AcpChatView({
       onError: (m) => push({ kind: 'error', text: m }),
     }, handlers);
     clientRef.current = client;
-    respondOnce.current = null;
+    openRequests.current.clear();
     void (async () => {
       try {
         await client.initialize();
@@ -282,7 +291,7 @@ export function AcpChatView({
                       <button
                         key={o.optionId}
                         disabled={!!e.answered}
-                        onClick={() => respondOnce.current?.(o.optionId)}
+                        onClick={() => e.answer(o.optionId)}
                         className="rounded border border-[var(--border)] px-2 py-1 text-[0.85em] disabled:opacity-50"
                         style={e.answered === o.optionId ? { background: 'var(--accent)', color: 'var(--text-inverted)' } : undefined}
                       >

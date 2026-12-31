@@ -129,7 +129,7 @@ import {
   storedRailOrder,
 } from './railOrder';
 import { applySharedState, openSessionSink, RAIL_ORDER_SHARED_KEY } from './sharedStateApply';
-import { ptyIdOf } from '../types';
+import { ptyIdOf, sandboxContainerOf } from '../types';
 import { CloseConfirmModal } from './CloseConfirmModal';
 import { useAppCommands } from './useAppCommands';
 import type { SettingsPage } from './settings/pages';
@@ -2040,6 +2040,29 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     [flushPendingSessionOpen],
   );
 
+  // The one place a session's main PTY is started from: by its mounted view or
+  // by the session level below, whichever comes first.
+  const spawnSession = useCallback(
+    async (sessionId: string, ptyId: string, size: { cols: number; rows: number }) => {
+      const session = sessionsRef.current.find((s) => s.id === sessionId);
+      if (!session) return false;
+      const sandboxContainer = sandboxContainerOf(session, workspacesRef.current);
+      const spawned = await backend.createSession(ptyId, {
+        // Remote sessions get the HOST's default shell — a local path
+        // (e.g. this mac's defaultShell) is meaningless there.
+        shell: session.remote
+          ? session.shell?.trim() || undefined
+          : session.shell?.trim() || settings.defaultShell?.trim() || undefined,
+        cwd: session.cwd,
+        sandboxContainer,
+        ...size,
+      });
+      if (spawned && sandboxContainer) updateSession(sessionId, { sandboxContainer });
+      return spawned;
+    },
+    [backend, settings.defaultShell, updateSession],
+  );
+
   // Sessions spawn eagerly at session level — plugin-style views only
   // attach to an already-running PTY, so background sessions (restored
   // agents, devin -r) keep running with no view mounted. A mounted view's
@@ -2089,29 +2112,10 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     const handles = pairs.map(({ sessionId, ptyId }) => {
       const session = sessionsRef.current.find((s) => s.id === sessionId);
       if (!session) return undefined;
-      // The workspace's sandbox override, stamped on first spawn — the
-      // session keeps its container even if the workspace's changes later;
-      // a new session in the workspace picks up the new one.
-      const sandboxContainer =
-        session.sandboxContainer ??
-        workspacesRef.current.find((w) => w.id === session.workspaceId)?.sandbox?.container;
-      if (sandboxContainer && sandboxContainer !== session.sandboxContainer) {
-        updateSession(session.id, { sandboxContainer });
-      }
+      // No view exists to fit — the backend default size; a mounted
+      // view's post-spawn resize corrects it once it attaches.
       const handle = acquirePty(backend, ptyId, () =>
-        backend.createSession(ptyId, {
-          // Remote sessions get the HOST's default shell — a local path
-          // (e.g. this mac's defaultShell) is meaningless there.
-          shell: session.remote
-            ? session.shell?.trim() || undefined
-            : session.shell?.trim() || settings.defaultShell?.trim() || undefined,
-          cwd: session.cwd,
-          sandboxContainer,
-          // No view exists to fit — the backend default size; a mounted
-          // view's post-spawn resize corrects it once it attaches.
-          cols: 80,
-          rows: 24,
-        }),
+        spawnSession(sessionId, ptyId, { cols: 80, rows: 24 }),
       );
       spawnHandlesRef.current.set(sessionId, handle);
       if (!queued.has(sessionId)) {
@@ -2157,7 +2161,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     });
     perfMark('spawn_effect_end');
     return () => handles.forEach((h) => h?.release());
-  }, [backend, sessionPtyKey, handleSessionReady, settings.defaultShell]);
+  }, [backend, sessionPtyKey, handleSessionReady, spawnSession, settings.defaultShell]);
 
   // Switching to a session that is still waiting its turn: its view spawns it
   // on mount; this only moves it to the front for the ones nobody asked for.
@@ -3351,6 +3355,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                     ) : ed.kind === 'shell' ? (
                       <SubShellView
                         session={session}
+                        sandboxContainer={sandboxContainerOf(session, workspaces)}
                         tab={ed}
                         isVisible={visible}
                         onClose={() => closeTab(session, ed.id)}
@@ -3433,6 +3438,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         <ShellTerminal
           session={session}
           backend={backend}
+          spawnSession={spawnSession}
           onSessionNameChange={applySessionAutoName}
           onEditorRequest={openEditor}
           onBrowserRequest={openBrowser}
@@ -3855,6 +3861,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                   <ShellTerminal
                     session={session}
                     backend={backend}
+                    spawnSession={spawnSession}
                     onSessionNameChange={applySessionAutoName}
                     onEditorRequest={openEditor}
                     onBrowserRequest={openBrowser}

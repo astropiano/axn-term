@@ -50,6 +50,7 @@ import { axnLog } from './log';
  */
 export function SubShellView({
   session,
+  sandboxContainer,
   tab,
   isVisible,
   onClose,
@@ -64,6 +65,8 @@ export function SubShellView({
   onUserInput,
 }: {
   session: ShellSession;
+  /** Where the session's shells run (`sandboxContainerOf`). */
+  sandboxContainer: string | undefined;
   tab: EditorTab;
   isVisible: boolean;
   onClose: () => void;
@@ -123,6 +126,8 @@ export function SubShellView({
   onRenameRef.current = onRename;
   onUpdateTabRef.current = onUpdateTab;
   sessionRef.current = session;
+  const sandboxContainerRef = useRef(sandboxContainer);
+  sandboxContainerRef.current = sandboxContainer;
   tabRef.current = tab;
   onEditorRequestRef.current = onEditorRequest;
   onBrowserRequestRef.current = onBrowserRequest;
@@ -231,9 +236,9 @@ export function SubShellView({
           ? undefined /* host's default shell */
           : settings.defaultShell?.trim() || undefined,
         cwd: current.cwd ?? undefined,
-        // The session's sandbox container — the parent's spawn-time stamp;
-        // stateless transports need it explicitly (desktop inherits anyway).
-        sandboxContainer: sessionRef.current.sandboxContainer,
+        // Stateless transports need it explicitly (desktop inherits the
+        // parent's anyway).
+        sandboxContainer: sandboxContainerRef.current,
         cols: t.cols,
         rows: t.rows,
       }) ?? Promise.resolve(false);

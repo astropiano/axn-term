@@ -114,6 +114,12 @@ uses it so `axn-rename` renames the tab not the session. ShellApp handlers
 take an optional `ptyId` so paths/cwd resolve against the PTY the command
 was typed into.
 
+A line runs only when the tracker knows it: text inside bracketed-paste
+markers is never run by its own line breaks (a pasted command waits for the
+Enter after it, several pasted lines go to the shell), and keys whose effect
+differs by shell (arrows, history, Tab, Ctrl-W, Ctrl-R, …) make the line
+unknown until the next Enter, so it reaches the shell unchanged.
+
 ## Sub-shell tabs
 
 `editors[].kind === 'shell'` in state.json — sibling PTYs spawned via
@@ -161,6 +167,11 @@ main-PTY spawn (background agents keep running viewless); a headless xterm
 buffer per session (`trackSessionBuffer` in `terminalRegistry.ts`) keeping
 `getScreenLines`/`serializeTerminal` live for unmounted sessions — also the
 freshest repaint on remount.
+
+What the main PTY runs — shell, folder, sandbox container
+(`sandboxContainerOf`: the one the session was spawned into, else its
+workspace's) — is decided in one place, ShellApp's `spawnSession`; the
+mounted view calls it too and adds only its size.
 
 `create_session`/`create_subshell` reattach to a live PTY under the
 requested id instead of respawning (`spawned=false`, so `onSessionOpen`

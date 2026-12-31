@@ -72,7 +72,7 @@ async function setup(line: string): Promise<ILink[]> {
     root!.render(
       <SettingsProvider>
         <ShellServicesProvider services={services} fileReader={fileReader}>
-          <ShellTerminal session={storySessions[0]} backend={storyBackend} isVisible />
+          <ShellTerminal session={storySessions[0]} backend={storyBackend} spawnSession={async () => false} isVisible />
         </ShellServicesProvider>
       </SettingsProvider>,
     ),
