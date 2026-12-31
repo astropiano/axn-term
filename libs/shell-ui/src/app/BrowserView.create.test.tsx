@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { BrowserView } from './BrowserView';
 import { SettingsProvider } from '../SettingsProvider';
@@ -37,6 +38,18 @@ const backend = {
   },
 };
 
+const view = (
+  <SessionBackendProvider backend={backend as never}>
+    <ShellPlatformProvider platform={storyPlatform}>
+      <ShellServicesProvider services={services} fileReader={() => undefined}>
+        <SettingsProvider>
+          <BrowserView path="/w" isVisible onOpenFile={onOpenFile} sessionId="s1" />
+        </SettingsProvider>
+      </ShellServicesProvider>
+    </ShellPlatformProvider>
+  </SessionBackendProvider>
+);
+
 let root: Root | undefined;
 let host: HTMLDivElement | undefined;
 
@@ -49,17 +62,7 @@ beforeEach(async () => {
   document.body.appendChild(host);
   root = createRoot(host);
   await act(async () =>
-    root!.render(
-      <SessionBackendProvider backend={backend as never}>
-        <ShellPlatformProvider platform={storyPlatform}>
-          <ShellServicesProvider services={services} fileReader={() => undefined}>
-            <SettingsProvider>
-              <BrowserView path="/w" isVisible onOpenFile={onOpenFile} sessionId="s1" />
-            </SettingsProvider>
-          </ShellServicesProvider>
-        </ShellPlatformProvider>
-      </SessionBackendProvider>,
-    ),
+    root!.render(view),
   );
 });
 afterEach(async () => {
@@ -69,6 +72,12 @@ afterEach(async () => {
   mkdir.mockClear();
   writeFile.mockClear();
   onOpenFile.mockClear();
+});
+
+it('does not call a folder empty before its files are here', () => {
+  const first = renderToString(view);
+  expect(first).toContain('loading...');
+  expect(first).not.toContain('empty directory');
 });
 
 const rowButton = (name: string) =>

@@ -78,7 +78,8 @@ export function BrowserView({
 }: BrowserViewProps) {
   const [currentPath, setCurrentPath] = useState<string>(() => resolvePath(cwd, path));
   const [entries, setEntries] = useState<DirEntry[]>([]);
-  const [loading, setLoading] = useState(false);
+  // From the start: until the first listing is here the folder is not "empty".
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const { services } = useShellServices();
@@ -133,6 +134,7 @@ export function BrowserView({
     if (!isVisible) return;
     if (!backend.listDir) {
       setError('Directory listing is not available on this backend.');
+      setLoading(false);
       return;
     }
     // Listings can answer out of order (a slow folder, then a fast one).
