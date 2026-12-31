@@ -66,11 +66,12 @@ export function ramStatusGroup(
     },
   ];
   if (stats.swapTotalKb > 0) {
+    const swapPct = Math.min(100, Math.round((swapUsedKb / stats.swapTotalKb) * 100));
     meters.push({
       label: 'Swap',
-      value: formatKb(swapUsedKb),
+      value: `${swapPct}%`,
       detail: `${formatKb(swapUsedKb)} of ${formatKb(stats.swapTotalKb)}`,
-      pct: Math.min(100, Math.round((swapUsedKb / stats.swapTotalKb) * 100)),
+      pct: swapPct,
       color: pressureColor(0, swapUsedKb),
       level: pressureLevel(0, swapUsedKb),
       tip: `Swap in use: ${formatKb(swapUsedKb)} of ${formatKb(stats.swapTotalKb)}`,
