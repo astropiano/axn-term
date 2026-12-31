@@ -230,9 +230,9 @@ export interface UseShellSessionsOptions {
    * `workspaceName` names its single workspace.
    */
   startEmpty?: { workspaceName?: string };
-  /** The sessions are now those of `store` — called in the same update. */
-  onLoaded?: (store: ShellStateStore) => void;
 }
+
+const NO_SESSIONS: ShellSession[] = [];
 
 export function useShellSessions(
   windowId: string,
@@ -246,19 +246,21 @@ export function useShellSessions(
   const [pluginTabs, setPluginTabs] = useState<Record<string, PluginTabSet>>({});
   const [pluginData, setPluginData] = useState<Record<string, unknown>>({});
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  /** The store the model came from. While another one is loading (a remote or
+   *  Local was selected) the model still belongs to the context left behind:
+   *  its sessions must not meet the new backend, nor be saved to the new store. */
+  const [loadedStore, setLoadedStore] = useState<ShellStateStore | null>(null);
+  const loaded = loadedStore === stateStore;
   /** Why the saved state could not be read; nothing is written until it is. */
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   /** The user gave up on the unreadable state: boot as if nothing was saved. */
   const startFreshRef = useRef(false);
   /** The model below is the store's (or a new one) — only then may it be saved. */
-  const modelLoadedRef = useRef(false);
+  const modelStoreRef = useRef<ShellStateStore | null>(null);
   /** True when this window booted empty for a tear-off (no saved state). */
   const [startedEmpty, setStartedEmpty] = useState(false);
   const startEmptyRef = useRef(options.startEmpty);
-  const onLoadedRef = useRef(options.onLoaded);
-  onLoadedRef.current = options.onLoaded;
   /** Set when the backend loaded state.json.bak because state.json failed. */
   const [stateNotice, setStateNotice] = useState<string | null>(null);
   /** True when `stateNotice` is our own "waiting for remote" banner — so a
@@ -346,8 +348,8 @@ export function useShellSessions(
    */
   const writeState = useCallback(async (withOutput: boolean) => {
     // Closing or reloading the window saves too, loaded or not.
-    if (!modelLoadedRef.current) return;
     const store = stateStoreRef.current;
+    if (modelStoreRef.current !== store) return;
     const split = store.splitOutput === true;
     const gen = dirtyGenRef.current;
     const liveIds = new Set(sessionsRef.current.map((s) => s.id));
@@ -676,9 +678,8 @@ export function useShellSessions(
             'Waiting for remote sessions — the desktop is not publishing (check Settings → Remote).',
           );
         }
-        modelLoadedRef.current = true;
-        setLoaded(true);
-        onLoadedRef.current?.(stateStore);
+        modelStoreRef.current = stateStore;
+        setLoadedStore(stateStore);
 
         if (!saved) {
           saveNow().catch(() => {});
@@ -698,14 +699,13 @@ export function useShellSessions(
             true,
             'No remote sessions — the desktop is not publishing yet (check Settings → Remote).',
           );
-          modelLoadedRef.current = true;
-          setLoaded(true);
-          onLoadedRef.current?.(stateStore);
+          modelStoreRef.current = stateStore;
+          setLoadedStore(stateStore);
           return;
         }
         axnLog('error', 'shell', `loading the window state failed: ${String(e)}`);
-        modelLoadedRef.current = false;
-        setLoaded(false);
+        modelStoreRef.current = null;
+        setLoadedStore(null);
         setLoadError(String(e instanceof Error ? e.message : e));
       });
 
@@ -1262,11 +1262,11 @@ export function useShellSessions(
 
   return {
     workspaces,
-    sessions,
+    sessions: loaded ? sessions : NO_SESSIONS,
     selectedWorkspaceId,
     selectedSessionId,
     selectedWorkspace,
-    selectedSession,
+    selectedSession: loaded ? selectedSession : undefined,
     hoveredId,
     setHoveredId,
     setSelectedSessionId: selectSession,
@@ -1306,6 +1306,8 @@ export function useShellSessions(
       startFreshRef.current = true;
       setLoadAttempt((n) => n + 1);
     },
+    /** Something has been loaded: show the app, not the start screen. */
+    booted: loadedStore !== null,
     startedEmpty,
     // Callers outside save before a close, a reload or a hand-over to
     // another window: output goes along.

@@ -2,9 +2,9 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { SessionBackend } from '@axn-term/session-backend';
+import { RoutingBackend, type SessionBackend } from '@axn-term/session-backend';
 import type { ShellPlatform } from '../platform';
-import type { WindowState } from '../types';
+import type { ShellSession, WindowState } from '../types';
 import { SettingsProvider } from '../SettingsProvider';
 import { ShellApp } from './ShellApp';
 import { storyBackend, storyPlatform, storySessions } from './storyMocks';
@@ -24,14 +24,14 @@ const backend = (name: string) =>
     },
     close: (id: string) => void calls.push(`${name} close ${id}`),
   }) as unknown as SessionBackend;
-const store = (ids: string[], delay: number): ShellPlatform['stateStore'] => ({
+const store = (ids: string[], delay: number, remote?: ShellSession['remote']): ShellPlatform['stateStore'] => ({
   ...storyPlatform.stateStore,
   load: async () => {
     await new Promise((r) => setTimeout(r, delay));
     return {
       id: 'main',
       workspaces: [{ id: 'w1', name: 'one' }],
-      sessions: ids.map((id) => ({ ...storySessions[0], id, workspaceId: 'w1', editors: [], mainPtyId: undefined })),
+      sessions: ids.map((id) => ({ ...storySessions[0], id, workspaceId: 'w1', editors: [], mainPtyId: undefined, remote })),
       selectedWorkspaceId: 'w1',
       selectedSessionId: ids[0],
     } as unknown as WindowState;
@@ -39,12 +39,17 @@ const store = (ids: string[], delay: number): ShellPlatform['stateStore'] => ({
 });
 
 let root: Root;
-const show = async (b: SessionBackend, stateStore: ShellPlatform['stateStore']) => {
+const show = async (
+  b: SessionBackend,
+  stateStore: ShellPlatform['stateStore'],
+  remoteBackendFor?: (hostId: string) => SessionBackend | undefined,
+) => {
   await act(async () =>
     root.render(
       <SettingsProvider>
         <ShellApp
           backend={b}
+          remoteBackendFor={remoteBackendFor}
           services={{ copyText: () => Promise.resolve(), openExternal: () => {} }}
           platform={{ ...storyPlatform, stateStore }}
           fileReader={() => undefined}
@@ -81,4 +86,31 @@ it('a new backend for the same sessions takes over at once', async () => {
   const same = store(['a'], 0);
   await show(backend('old'), same);
   expect(await show(backend('new'), same)).toEqual(['new create a']);
+});
+
+it('the terminal of a remote listens on that remote after Local and back', async () => {
+  const wired = (name: string) =>
+    ({
+      ...backend(name),
+      onOutput: (id: string) => {
+        calls.push(`${name} listen ${id}`);
+        return () => {};
+      },
+      resize: (id: string) => void calls.push(`${name} resize ${id}`),
+      releasePty: (id: string) => void calls.push(`${name} release ${id}`),
+    }) as unknown as SessionBackend;
+  // The phone: its own shells wait behind the selected computer.
+  const showComputer = (name: string) => {
+    const computer = wired(name);
+    const routes = new RoutingBackend(wired('phone'));
+    routes.addRemote(computer);
+    return show(routes, store(['r'], 50, { hostId: 'h', name: 'kado' }), () => computer);
+  };
+
+  await showComputer('computer');
+  const left = await show(new RoutingBackend(wired('phone')), store(['a'], 50));
+  expect(left.filter((c) => c.endsWith(' r'))).toEqual(['computer release r']);
+  const back = await showComputer('computer again');
+  expect(back).toContain('computer again listen r');
+  expect(back.filter((c) => c.endsWith(' r') && !c.startsWith('computer again'))).toEqual([]);
 });

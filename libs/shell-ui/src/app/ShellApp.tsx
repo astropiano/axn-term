@@ -229,14 +229,7 @@ interface RailSlot {
   entry?: RailEntry;
 }
 
-export function ShellApp({ services, platform, fileReader, tasksWsUrl, ...next }: ShellAppProps) {
-  // Selecting a remote (or Local again) changes the backend at once, but the
-  // sessions only when the new store has loaded. Until then the old ones keep
-  // their backend — on the new one they would be started a second time.
-  const [loadedStore, setLoadedStore] = useState(platform.stateStore);
-  const current = useRef(next);
-  if (loadedStore === platform.stateStore) current.current = next;
-  const { backend, remoteBackendFor } = current.current;
+export function ShellApp({ backend, remoteBackendFor, services, platform, fileReader, tasksWsUrl }: ShellAppProps) {
   useEffect(() => perfMark('app_mounted'), []);
   useEffect(() => {
     // Load Monaco in the background once startup has settled, so it never
@@ -280,7 +273,6 @@ export function ShellApp({ services, platform, fileReader, tasksWsUrl, ...next }
             platform={platform}
             fileReader={fileReader}
             tasksWsUrl={tasksWsUrl}
-            onLoaded={setLoadedStore}
           />
         </ErrorBoundary>
       </PluginSettingsProvider>
@@ -303,15 +295,7 @@ function resolveAnySessionId(): string | null {
   return liveSessionResolver?.() ?? null;
 }
 
-function ShellAppInner({
-  backend,
-  remoteBackendFor,
-  services,
-  platform,
-  fileReader,
-  tasksWsUrl,
-  onLoaded,
-}: ShellAppProps & { onLoaded: (store: ShellPlatform['stateStore']) => void }) {
+function ShellAppInner({ backend, remoteBackendFor, services, platform, fileReader, tasksWsUrl }: ShellAppProps) {
   const windowId = platform.window?.id ?? 'main';
   // Set when another window opened this one to tear a session off into it.
   const bootIntent = platform.window?.bootIntent ?? null;
@@ -354,6 +338,7 @@ function ShellAppInner({
     loadError,
     retryLoad,
     startFresh,
+    booted,
     startedEmpty,
     closeSession,
     saveNow,
@@ -363,7 +348,6 @@ function ShellAppInner({
   } = useShellSessions(windowId, platform.stateStore, {
     startEmpty:
       bootIntent?.kind === 'tear-off' ? { workspaceName: bootIntent.workspaceName } : undefined,
-    onLoaded,
   });
   const { settings, updateSettings } = useSettings();
   const settingsRef = useRef(settings);
@@ -811,6 +795,10 @@ function ShellAppInner({
   // (or a dead-end backend printing a hint when the pairing is gone —
   // never a silent local shell under a remote-labelled session). Sub-shell
   // tabs ride along because their ids appear in session.editors.
+  // Not emptied while another store loads: the views being taken down still
+  // have to release their PTYs on the right backend.
+  const routedSessionsRef = useRef(sessions);
+  if (loaded) routedSessionsRef.current = sessions;
   useEffect(() => {
     if (!(backend instanceof RoutingBackend)) return;
     // One defunct backend per host — a fresh one per call would strand the
@@ -818,7 +806,7 @@ function ShellAppInner({
     // hint line would never reach the terminal.
     const defunct = new Map<string, SessionBackend>();
     backend.resolve = (ptyId) => {
-      const s = sessionsRef.current.find(
+      const s = routedSessionsRef.current.find(
         (x) =>
           x.id === ptyId ||
           x.mainPtyId === ptyId ||
@@ -3404,7 +3392,7 @@ function ShellAppInner({
     );
   }
 
-  if (!loaded) {
+  if (!booted) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-[var(--chrome)] text-[var(--text-secondary)]">
         <span className="text-[13px]">Loading sessions…</span>
