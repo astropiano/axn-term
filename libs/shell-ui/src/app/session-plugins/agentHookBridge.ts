@@ -56,6 +56,8 @@ export interface HookRuntime extends HookEventSource {
   ptyEventFile?: string;
   resolveTried?: boolean;
   pollTimer?: ReturnType<typeof setInterval>;
+  /** Hook-config state tried for this agent run; a failure is not repeated until the next one. */
+  configTried?: boolean;
   /** The agent is running: set by ensureHookPolling, cleared on release. */
   pollWanted?: boolean;
   /** Once a hook event was applied, deterministic hook state owns session.status. */
@@ -332,6 +334,7 @@ export function releaseHookRuntime(spec: AgentHookSpec, sessionId: string): void
   const rt = runtimes.get(runtimeKey(spec, sessionId));
   if (rt) {
     rt.hooksOwnStatus = false;
+    rt.configTried = undefined;
     // Keep the read position: a restarted agent must not replay its previous
     // Stop/PermissionRequest while waiting for its first fresh hook event.
   }
@@ -341,14 +344,16 @@ export function releaseHookRuntime(spec: AgentHookSpec, sessionId: string): void
 /**
  * Add or remove axn-term's hook entries in the agent's config file per the
  * plugin's `installHooks` setting. Runs at most once per desired state per
- * app run; failures are logged and retried on the next detection edge.
+ * app run; failures are logged and retried when the agent is started again.
  */
 export function syncHookConfig(ctx: Ctx, spec: AgentHookSpec, want: boolean): void {
   if (configApplied.get(spec.agent) === want || configBusy.has(spec.agent)) return;
+  const rt = getHookRuntime(spec, ctx.session.id);
+  if (rt.configTried === want) return;
+  rt.configTried = want;
   configBusy.add(spec.agent);
   void (async () => {
     try {
-      const rt = getHookRuntime(spec, ctx.session.id);
       const home = await resolveHome(ctx, rt);
       if (!home) return;
       const scriptPath = agentHookScriptPath(home);
@@ -391,6 +396,7 @@ export function syncHookConfig(ctx: Ctx, spec: AgentHookSpec, want: boolean): vo
         }
       }
       configApplied.set(spec.agent, want);
+      rt.configTried = undefined;
       axnLog(
         'info',
         `${spec.agent}-hooks`,
