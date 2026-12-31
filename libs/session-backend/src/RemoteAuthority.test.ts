@@ -557,7 +557,7 @@ describe('RemoteAuthority', () => {
     ['null', {}],
     [undefined, {}],
   ])('/vm/openSession passes on the view a viewer chose: %s', async (raw, view) => {
-    const onOpenSession = vi.fn(async (_: unknown) => 'pty-9');
+    const onOpenSession = vi.fn<(opts: unknown) => Promise<string>>(async () => 'pty-9');
     const a = new RemoteAuthority({
       url: 'ws://h', sessionId: 's1', backend: fakeBackend(), onOpenSession,
     });

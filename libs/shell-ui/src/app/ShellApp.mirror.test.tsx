@@ -255,8 +255,8 @@ it('a desktop opens what a viewer asked for, without selecting it', async () => 
 
 describe('New session on a mirror', () => {
   let answer: { resolve: (id: string) => void; reject: (e: Error) => void };
-  const openSession = vi.fn((_: SessionOpenRequest) =>
-    new Promise<string>((resolve, reject) => { answer = { resolve, reject }; }));
+  const openSession = vi.fn<(request: SessionOpenRequest) => Promise<string>>(() =>
+    new Promise((resolve, reject) => { answer = { resolve, reject }; }));
   const snapshot = { role: 'viewer', state: 'ready', ptys: [], claims: {} };
   const remoteConsole = {
     get: () => snapshot,
