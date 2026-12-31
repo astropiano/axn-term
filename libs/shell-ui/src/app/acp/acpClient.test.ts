@@ -113,6 +113,7 @@ it('rejects pending requests and reports onExit when the agent dies', async () =
   exit(1);
   await expect(p).rejects.toThrow('agent exited');
   expect(onExit).toHaveBeenCalledWith(1);
+  await expect(client.prompt('anyone?')).rejects.toThrow('agent exited');
 });
 
 it('dispose closes the pipe', () => {
@@ -156,9 +157,9 @@ it('serves terminal/create and returns the terminalId', async () => {
     waitForExit: vi.fn(async () => ({ exit_code: 0 })),
   };
   new AcpClient(pipe, { onUpdate: vi.fn(), onPermission: vi.fn() }, { terminal });
-  emit({ jsonrpc: '2.0', id: 4, method: 'terminal/create', params: { command: 'ls', cwd: '/tmp' } });
+  emit({ jsonrpc: '2.0', id: 4, method: 'terminal/create', params: { command: 'ls', args: ['-l'], env: [{ name: 'A', value: 'b' }], cwd: '/tmp' } });
   await new Promise((r) => setTimeout(r, 0));
-  expect(terminal.create).toHaveBeenCalledWith({ command: 'ls', cwd: '/tmp' });
+  expect(terminal.create).toHaveBeenCalledWith({ command: 'ls', args: ['-l'], env: [{ name: 'A', value: 'b' }], cwd: '/tmp' });
   expect(written[0]).toEqual({ jsonrpc: '2.0', id: 4, result: { terminalId: 't-1' } });
 });
 

@@ -1328,6 +1328,10 @@ msgstr "复制会话"
 msgid "Each view gets its own rail item. Give a URL, or a command that prints one when the view opens (for addresses carrying a token — it is never saved)."
 msgstr "每个视图在侧栏中都有自己的项目。请填写 URL，或填写在打开时输出 URL 的命令（用于带令牌的地址——不会被保存）。"
 
+#: libs/shell-ui/src/app/acp/AcpChatView.tsx
+msgid "Earlier messages are no longer kept."
+msgstr "较早的消息不再保留。"
+
 #: libs/shell-ui/src/PathActionMenu.tsx
 msgid "Edit"
 msgstr "编辑"
@@ -3327,6 +3331,11 @@ msgstr "重置为进程名"
 #: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx
 msgid "Response"
 msgstr "响应"
+
+#: libs/shell-ui/src/app/acp/AcpChatView.tsx
+#: libs/shell-ui/src/app/acp/AcpSessionTab.tsx
+msgid "Restart agent"
+msgstr "重启智能体"
 
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx
 msgid "Restart the whole stack"

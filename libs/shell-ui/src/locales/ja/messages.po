@@ -1328,6 +1328,10 @@ msgstr "セッションを複製"
 msgid "Each view gets its own rail item. Give a URL, or a command that prints one when the view opens (for addresses carrying a token — it is never saved)."
 msgstr "各ビューはレールに専用の項目を持ちます。URL、または開くときに URL を出力するコマンドを指定してください（トークン付きのアドレス向け。保存されません）。"
 
+#: libs/shell-ui/src/app/acp/AcpChatView.tsx
+msgid "Earlier messages are no longer kept."
+msgstr "以前のメッセージは保持されていません。"
+
 #: libs/shell-ui/src/PathActionMenu.tsx
 msgid "Edit"
 msgstr "編集"
@@ -3327,6 +3331,11 @@ msgstr "プロセス名に戻す"
 #: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx
 msgid "Response"
 msgstr "レスポンス"
+
+#: libs/shell-ui/src/app/acp/AcpChatView.tsx
+#: libs/shell-ui/src/app/acp/AcpSessionTab.tsx
+msgid "Restart agent"
+msgstr "エージェントを再起動"
 
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx
 msgid "Restart the whole stack"
