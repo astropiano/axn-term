@@ -3193,13 +3193,14 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     },
   });
 
-  // The PTY the touch key bar targets: the session's live main PTY on the
-  // shell tab, the tab's own PTY on sub-shell tabs — nothing on non-terminal
-  // tabs (editors/browsers have their own input) or plugin views.
-  const keybarPtyId = (() => {
+  // The terminal input (`registerTerminalInput` id) the touch key bar
+  // targets: the session's on the shell tab, the tab's own on sub-shell tabs
+  // — nothing on non-terminal tabs (editors/browsers have their own input)
+  // or plugin views.
+  const keybarInputId = (() => {
     if (!selectedSession || viewPlugin) return null;
     const activeTab = selectedSession.activeTab ?? 'shell';
-    if (activeTab === 'shell') return ptyIdOf(selectedSession);
+    if (activeTab === 'shell') return selectedSession.id;
     const tab = (selectedSession.editors ?? []).find((e) => e.id === activeTab);
     return tab?.kind === 'shell' ? tab.id : null;
   })();
@@ -4192,8 +4193,8 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         </div>
         {/* Touch key bar — coarse-pointer devices only, and only while a
             terminal tab (main shell or sub-shell) is active. */}
-        {coarsePointer && keybarPtyId && (
-          <MobileKeyBar target={() => terminalInput(keybarPtyId)} />
+        {coarsePointer && keybarInputId && (
+          <MobileKeyBar key={keybarInputId} target={() => terminalInput(keybarInputId)} />
         )}
       </div>
       </div>
