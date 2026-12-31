@@ -34,6 +34,27 @@ function pickTextFile(accept: string): Promise<string | null> {
   });
 }
 
+export const browserStateStore: ShellPlatform['stateStore'] = {
+  load: (windowId) => {
+    const raw = localStorage.getItem(STATE_PREFIX + windowId);
+    return Promise.resolve(raw ? (JSON.parse(raw) as unknown) : null);
+  },
+  save: (windowId, state) => {
+    // A failed write (QuotaExceededError) must reject: the caller keeps
+    // the state dirty and retries instead of treating it as saved.
+    try {
+      localStorage.setItem(STATE_PREFIX + windowId, JSON.stringify(state));
+    } catch (e) {
+      return Promise.reject(e);
+    }
+    return Promise.resolve();
+  },
+  delete: (windowId) => {
+    localStorage.removeItem(STATE_PREFIX + windowId);
+    return Promise.resolve();
+  },
+};
+
 /**
  * Browser ShellPlatform: localStorage persistence, download/file-picker for
  * workspace sets, no window lifecycle (the browser tab owns that), no
@@ -125,26 +146,7 @@ export function browserPlatform(
       const fn = level === 'error' ? 'error' : level === 'warn' ? 'warn' : 'debug';
       console[fn](`[${target}] ${message}`);
     },
-    stateStore: {
-      load: (windowId) => {
-        const raw = localStorage.getItem(STATE_PREFIX + windowId);
-        return Promise.resolve(raw ? (JSON.parse(raw) as unknown) : null);
-      },
-      save: (windowId, state) => {
-        // A failed write (QuotaExceededError) must reject: the caller keeps
-        // the state dirty and retries instead of treating it as saved.
-        try {
-          localStorage.setItem(STATE_PREFIX + windowId, JSON.stringify(state));
-        } catch (e) {
-          return Promise.reject(e);
-        }
-        return Promise.resolve();
-      },
-      delete: (windowId) => {
-        localStorage.removeItem(STATE_PREFIX + windowId);
-        return Promise.resolve();
-      },
-    },
+    stateStore: browserStateStore,
     pluginSettingsStore: {
       read: async () => {
         const stored = localStorage.getItem(PLUGINS_KEY);

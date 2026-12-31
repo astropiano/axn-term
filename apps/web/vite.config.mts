@@ -127,12 +127,8 @@ export default defineConfig(({ mode }) => {
     test: {
       name: 'shell',
       watch: false,
-      // No app-level tests yet (the UI is covered by libs/shell-ui); keep
-      // `nx run-many -t test` green instead of failing on an empty run.
-      // The default node environment is used because jsdom is not a
-      // dependency — add happy-dom (as libs/shell-ui does) with the first
-      // DOM test.
-      passWithNoTests: true,
+      // The first import of the whole app takes long on a busy machine.
+      hookTimeout: 60_000,
       globals: true,
       include: ['{src,tests}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
       reporters: ['default'],
