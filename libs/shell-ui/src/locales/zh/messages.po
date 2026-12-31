@@ -186,6 +186,10 @@ msgstr "{n} 个拉取请求"
 msgid "{name} · diagram {n}"
 msgstr "{name} · 图 {n}"
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
+msgid "{name} needs a pairing code. On that computer, open Remote → Pair a device, then scan the code here."
+msgstr "{name} 需要配对码。请在那台电脑上打开“远程”→“配对设备”，然后在此处扫描该代码。"
+
 #: libs/shell-ui/src/app/settings/PluginSettings.tsx
 msgid "{on} of {total} on"
 msgstr "已开启 {on}/{total}"

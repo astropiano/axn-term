@@ -186,6 +186,10 @@ msgstr "{n} 件のプルリクエスト"
 msgid "{name} · diagram {n}"
 msgstr "{name} · 図 {n}"
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
+msgid "{name} needs a pairing code. On that computer, open Remote → Pair a device, then scan the code here."
+msgstr "{name} にはペアリングコードが必要です。そのコンピューターで「リモート」→「デバイスをペアリング」を開き、ここでコードをスキャンしてください。"
+
 #: libs/shell-ui/src/app/settings/PluginSettings.tsx
 msgid "{on} of {total} on"
 msgstr "{total} 件中 {on} 件がオン"

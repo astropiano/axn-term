@@ -186,6 +186,10 @@ msgstr "풀 리퀘스트 {n}개"
 msgid "{name} · diagram {n}"
 msgstr "{name} · 다이어그램 {n}"
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
+msgid "{name} needs a pairing code. On that computer, open Remote → Pair a device, then scan the code here."
+msgstr "{name}에는 페어링 코드가 필요합니다. 해당 컴퓨터에서 원격 → 기기 페어링을 연 다음 여기에서 코드를 스캔하세요."
+
 #: libs/shell-ui/src/app/settings/PluginSettings.tsx
 msgid "{on} of {total} on"
 msgstr "{total}개 중 {on}개 켜짐"

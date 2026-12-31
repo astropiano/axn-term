@@ -339,6 +339,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     loadError,
     retryLoad,
     startFresh,
+    booted,
     startedEmpty,
     closeSession,
     saveNow,
@@ -795,6 +796,10 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   // (or a dead-end backend printing a hint when the pairing is gone —
   // never a silent local shell under a remote-labelled session). Sub-shell
   // tabs ride along because their ids appear in session.editors.
+  // Not emptied while another store loads: the views being taken down still
+  // have to release their PTYs on the right backend.
+  const routedSessionsRef = useRef(sessions);
+  if (loaded) routedSessionsRef.current = sessions;
   useEffect(() => {
     if (!(backend instanceof RoutingBackend)) return;
     // One defunct backend per host — a fresh one per call would strand the
@@ -802,7 +807,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     // hint line would never reach the terminal.
     const defunct = new Map<string, SessionBackend>();
     backend.resolve = (ptyId) => {
-      const s = sessionsRef.current.find(
+      const s = routedSessionsRef.current.find(
         (x) =>
           x.id === ptyId ||
           x.mainPtyId === ptyId ||
@@ -1516,7 +1521,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     for (const id of sessionBufferIds()) {
       if (!live.has(id)) dropSessionBuffer(id);
     }
-    syncRetainedPtys(retained);
+    syncRetainedPtys(backend, retained);
     perfMark('buffers_effect_end');
     return () => {
       for (const off of offs) off();
@@ -3427,7 +3432,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     );
   }
 
-  if (!loaded) {
+  if (!booted) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-[var(--chrome)] text-[var(--text-secondary)]">
         <span className="text-[13px]">Loading sessions…</span>
