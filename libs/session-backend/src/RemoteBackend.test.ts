@@ -792,11 +792,16 @@ describe('RemoteBackend stream lifecycle', () => {
       b.remoteConsole.openSession!({ name: 'dev', cwd: '/repo', workspaceId: 'w1' }),
     ).resolves.toBe('pty-9');
     expect(invoke).toHaveBeenCalledWith('/vm/openSession', ['dev', '/repo', 'w1']);
-    // A refused request resolves undefined — never throws into the caller.
+    // Shell and view ride along as one JSON string, only when chosen.
+    await b.remoteConsole.openSession!({ shell: 'fish', mainView: 'agent', acpCommand: ['vibe'] });
+    expect(invoke).toHaveBeenLastCalledWith('/vm/openSession', [
+      null, null, null, '{"shell":"fish","mainView":"agent","acpCommand":["vibe"]}',
+    ]);
+    // A refused request rejects with the reason the host gave.
     invoke.mockImplementation(async (path) =>
       path === '/vm/openSession' ? { ok: false, error: 'openSession unsupported' } : { ok: true },
     );
-    await expect(b.remoteConsole.openSession!({ name: 'x' })).resolves.toBeUndefined();
+    await expect(b.remoteConsole.openSession!({ name: 'x' })).rejects.toThrow('openSession unsupported');
     await b.disconnect();
   });
 

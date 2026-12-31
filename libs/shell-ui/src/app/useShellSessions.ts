@@ -260,8 +260,13 @@ export function useShellSessions(
   const [loadAttempt, setLoadAttempt] = useState(0);
   /** The user gave up on the unreadable state: boot as if nothing was saved. */
   const startFreshRef = useRef(false);
-  /** The model below is the store's (or a new one) — only then may it be saved. */
+  /**
+   * The store the model below belongs to — the only one it may be saved to.
+   * While another store loads this is still the previous one; null when the
+   * model is nobody's (nothing loaded, or a mirror's stand-in).
+   */
   const modelStoreRef = useRef<ShellStateStore | null>(null);
+  const [modelStore, setModelStore] = useState<ShellStateStore | null>(null);
   /** True when this window booted empty for a tear-off (no saved state). */
   const [startedEmpty, setStartedEmpty] = useState(false);
   const startEmptyRef = useRef(options.startEmpty);
@@ -285,8 +290,6 @@ export function useShellSessions(
   const pluginTabsRef = useRef(pluginTabs);
   const pluginDataRef = useRef(pluginData);
   const windowIdRef = useRef(windowId);
-  const stateStoreRef = useRef(stateStore);
-  stateStoreRef.current = stateStore;
   const dirtyRef = useRef(false);
   // Bumped on every change; a save only clears dirtyRef when no change
   // landed while it was in flight.
@@ -352,8 +355,8 @@ export function useShellSessions(
    */
   const writeState = useCallback(async (withOutput: boolean) => {
     // Closing or reloading the window saves too, loaded or not.
-    const store = stateStoreRef.current;
-    if (modelStoreRef.current !== store) return;
+    const store = modelStoreRef.current;
+    if (!store) return;
     const split = store.splitOutput === true;
     const gen = dirtyGenRef.current;
     const liveIds = new Set(sessionsRef.current.map((s) => s.id));
@@ -583,6 +586,32 @@ export function useShellSessions(
     [setPluginData, changed],
   );
 
+  /** Show another model, one that belongs to `store`. */
+  const replaceModel = useCallback(
+    (
+      store: ShellStateStore | null,
+      model: Pick<WindowState, 'workspaces' | 'sessions' | 'pluginTabs' | 'pluginData'> &
+        Required<Pick<WindowState, 'selectedWorkspaceId' | 'selectedSessionId'>>,
+    ) => {
+      const { workspaces, sessions, pluginTabs = {}, pluginData = {} } = model;
+      // The updaters below may run only at the next render; a save that starts
+      // before must not find the previous model under this store.
+      workspacesRef.current = workspaces;
+      sessionsRef.current = sessions;
+      pluginTabsRef.current = pluginTabs;
+      pluginDataRef.current = pluginData;
+      modelStoreRef.current = store;
+      setModelStore(store);
+      setWorkspacesWithRef(() => workspaces);
+      setSessionsWithRef(() => sessions);
+      setPluginTabsWithRef(() => pluginTabs);
+      setPluginDataWithRef(() => pluginData);
+      setSelectedWorkspaceIdWithRef(model.selectedWorkspaceId);
+      setSelectedSessionIdWithRef(model.selectedSessionId);
+    },
+    [setWorkspacesWithRef, setSessionsWithRef, setPluginTabsWithRef, setPluginDataWithRef, setSelectedWorkspaceIdWithRef, setSelectedSessionIdWithRef],
+  );
+
   // Flush state to disk every couple of seconds while the app is running;
   // output waits for OUTPUT_SAVE_INTERVAL_MS.
   useEffect(() => {
@@ -605,7 +634,19 @@ export function useShellSessions(
     let cancelled = false;
     setLoadError(null);
 
-    (startFreshRef.current ? Promise.resolve(null) : loadWindowState(stateStore, windowId))
+    const previous = modelStoreRef.current;
+    let settled: Promise<void> = Promise.resolve();
+    if (previous && previous !== stateStore) {
+      if (previous.attachOnly) {
+        // Its connection is being closed; saving would open it again.
+        modelStoreRef.current = null;
+      } else if (dirtyRef.current || unsavedOutputRef.current.size > 0) {
+        settled = saveAllNow().catch(() => {});
+      }
+    }
+
+    settled
+      .then(() => (startFreshRef.current ? null : loadWindowState(stateStore, windowId)))
       .then((saved) => {
         perfMark('state_loaded');
         if (cancelled) return;
@@ -669,12 +710,15 @@ export function useShellSessions(
             ? saved.selectedWorkspaceId
             : fallbackWorkspace);
 
-        setWorkspacesWithRef(() => [defaultWorkspace, ...initial.workspaces.slice(1)]);
-        setSessionsWithRef(() => ownedSessions);
-        setPluginTabsWithRef(() => initial.pluginTabs ?? {});
-        setPluginDataWithRef(() => initial.pluginData ?? {});
-        setSelectedWorkspaceIdWithRef(selectedWorkspaceId);
-        setSelectedSessionIdWithRef(selectedSessionId);
+        // A mirror without its model shows a stand-in, which nothing may save.
+        const standIn = saved ? saved.connecting === true : stateStore.attachOnly === true;
+        replaceModel(standIn ? null : stateStore, {
+          ...initial,
+          workspaces: [defaultWorkspace, ...initial.workspaces.slice(1)],
+          sessions: ownedSessions,
+          selectedWorkspaceId,
+          selectedSessionId,
+        });
         setStartedEmpty(bootEmpty);
         if (stateStore.attachOnly && allSessions.length === 0) {
           setWaitingNotice(
@@ -682,7 +726,6 @@ export function useShellSessions(
             'Waiting for remote sessions — the desktop is not publishing (check Settings → Remote).',
           );
         }
-        modelStoreRef.current = stateStore;
         setLoadedStore(stateStore);
 
         if (!saved) {
@@ -695,20 +738,22 @@ export function useShellSessions(
           // Remote mirror unreachable/empty — surface a waiting state
           // instead of spawning a phantom local session.
           const workspace = createDefaultWorkspace();
-          setWorkspacesWithRef(() => [workspace]);
-          setSessionsWithRef(() => []);
-          setSelectedWorkspaceIdWithRef(workspace.id);
-          setSelectedSessionIdWithRef('');
+          replaceModel(null, {
+            workspaces: [workspace],
+            sessions: [],
+            selectedWorkspaceId: workspace.id,
+            selectedSessionId: '',
+          });
           setWaitingNotice(
             true,
             'No remote sessions — the desktop is not publishing yet (check Settings → Remote).',
           );
-          modelStoreRef.current = stateStore;
           setLoadedStore(stateStore);
           return;
         }
         axnLog('error', 'shell', `loading the window state failed: ${String(e)}`);
         modelStoreRef.current = null;
+        setModelStore(null);
         setLoadedStore(null);
         setLoadError(String(e instanceof Error ? e.message : e));
       });
@@ -716,16 +761,30 @@ export function useShellSessions(
     return () => {
       cancelled = true;
     };
-  }, [windowId, stateStore, loadAttempt, saveNow, takeOutputs, setSessionsWithRef, setWorkspacesWithRef, setPluginTabsWithRef, setPluginDataWithRef, setSelectedSessionIdWithRef, setSelectedWorkspaceIdWithRef]);
+  }, [windowId, stateStore, loadAttempt, saveNow, saveAllNow, takeOutputs, replaceModel]);
 
   // Stores that mirror a remote model push changes through watch — reload
   // and merge upstream sessions/workspaces, keeping local selection when
   // it still exists.
   useEffect(() => {
     if (!loaded || !stateStore.watch) return;
-    return stateStore.watch(windowId, () => {
-      void loadWindowState(stateStoreRef.current, windowIdRef.current).catch(() => null).then((fresh) => {
-        if (!fresh) return;
+    let stopped = false;
+    const unwatch = stateStore.watch(windowId, () => {
+      void loadWindowState(stateStore, windowIdRef.current).catch(() => null).then((fresh) => {
+        if (stopped || !fresh || fresh.connecting) return;
+        const has = (id?: string) => fresh.sessions.some((s) => s.id === id);
+        const saved = has(fresh.selectedSessionId) ? fresh.selectedSessionId : undefined;
+        if (modelStoreRef.current !== stateStore) {
+          // The load timed out on the connection: this is the first real model.
+          const selected = fresh.sessions.find((s) => s.id === saved) ?? fresh.sessions[0];
+          replaceModel(stateStore, {
+            ...fresh,
+            selectedSessionId: selected?.id ?? '',
+            selectedWorkspaceId: selected?.workspaceId ?? fresh.workspaces[0]?.id ?? '',
+          });
+          if (selected && waitingNoticeRef.current) setWaitingNotice(false);
+          return;
+        }
         const merged = mergeMirrorSessions(sessionsRef.current, fresh.sessions);
         // The mirrored context renders the remote's workspace set exactly —
         // device-local workspaces belong to the Local store's model.
@@ -736,7 +795,7 @@ export function useShellSessions(
         setPluginDataWithRef((prev) => ({ ...prev, ...fresh.pluginData }));
         if (merged.length > 0 && waitingNoticeRef.current) setWaitingNotice(false);
         if (!merged.some((s) => s.id === selectedSessionIdRef.current)) {
-          setSelectedSessionIdWithRef(merged[0]?.id ?? '');
+          setSelectedSessionIdWithRef(saved ?? merged[0]?.id ?? '');
         }
         if (!fresh.workspaces.some((w) => w.id === selectedWorkspaceIdRef.current)) {
           setSelectedWorkspaceIdWithRef(
@@ -747,7 +806,11 @@ export function useShellSessions(
         }
       });
     });
-  }, [loaded, stateStore, windowId, setWorkspacesWithRef, setSessionsWithRef, setSelectedSessionIdWithRef, setSelectedWorkspaceIdWithRef]);
+    return () => {
+      stopped = true;
+      unwatch();
+    };
+  }, [loaded, stateStore, windowId, replaceModel, setWaitingNotice, setWorkspacesWithRef, setSessionsWithRef, setPluginDataWithRef, setSelectedSessionIdWithRef, setSelectedWorkspaceIdWithRef]);
 
   const selectedWorkspace = useMemo(
     () => workspaces.find((w) => w.id === selectedWorkspaceId) ?? workspaces[0],
@@ -1159,7 +1222,8 @@ export function useShellSessions(
     (key: string, patch: Record<string, unknown>) => {
       setPluginDataWithRef((prev) => {
         const current = prev[key] as Record<string, unknown> | undefined;
-        const next = patched(current ?? {}, patch);
+        // The rail order arrives from a remote as a bare list, not a record.
+        const next = patched(current && !Array.isArray(current) ? current : {}, patch);
         return next === current ? prev : { ...prev, [key]: next };
       }, true);
     },
@@ -1303,6 +1367,8 @@ export function useShellSessions(
     sessionOutput,
     closeSession,
     loaded,
+    /** The model above is `stateStore`'s — not the previous store's, nor a stand-in. */
+    modelReady: loaded && modelStore === stateStore,
     loadError,
     retryLoad: () => setLoadAttempt((n) => n + 1),
     /** Give up on the unreadable state: a new window that replaces it. */

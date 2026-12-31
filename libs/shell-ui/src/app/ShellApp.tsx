@@ -100,7 +100,7 @@ import {
   PLUGINS_ATTENTION_SOURCE,
   usePluginSettings,
 } from './PluginSettingsProvider';
-import { normalizePluginSettings, pluginSettingsToYaml, PLUGINS_ENABLED_DATA_KEY, PLUGINS_ENABLED_SHARED_KEY, type PluginSettings } from './pluginSettings';
+import { enabledFlags, normalizePluginSettings, pluginSettingsToYaml, PLUGINS_ENABLED_DATA_KEY, PLUGINS_ENABLED_SHARED_KEY, type PluginSettings } from './pluginSettings';
 import { axnLog } from './log';
 import { IconBagContext, collectIconBag, ICONS_PLUGIN_DATA_KEY, ICONS_SHARED_KEY, type IconBag } from './iconModel';
 import { bindAppRuntime } from './appRuntime';
@@ -132,7 +132,7 @@ import {
   railViewIds,
   storedRailOrder,
 } from './railOrder';
-import { applySharedState, openSessionSink, RAIL_ORDER_SHARED_KEY } from './sharedStateApply';
+import { applySharedState, openSessionSink, RAIL_ORDER_SHARED_KEY, sharedAfterLocalEdit } from './sharedStateApply';
 import { ptyIdOf, sandboxContainerOf, shownTab } from '../types';
 import { CloseConfirmModal } from './CloseConfirmModal';
 import { useAppCommands } from './useAppCommands';
@@ -336,6 +336,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     appendSessionOutput,
     sessionOutput,
     loaded,
+    modelReady,
     loadError,
     retryLoad,
     startFresh,
@@ -534,8 +535,11 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         new Set(railPlugins.filter((slot) => slot.entry?.runtime).map((slot) => slot.key)),
       );
       mergePluginData(RAIL_ORDER_KEY, { order });
+      if (platform.remoteMirroring && modelReady) {
+        platform.publishSharedState?.(RAIL_ORDER_SHARED_KEY, JSON.stringify(order));
+      }
     },
-    [railPlugins, pluginData, mergePluginData],
+    [railPlugins, pluginData, mergePluginData, platform, modelReady],
   );
 
   // Rail reordering is pointer-driven, not HTML5 drag-and-drop: rail views
@@ -1154,6 +1158,21 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     [updateSession]
   );
 
+  // A session another device opens for us exists here only once the replica
+  // brings it: remember the wish and select the row when it is there, unless
+  // the user has picked something else in the meantime.
+  const openedOnRemoteRef = useRef<{ from: string; id?: string } | null>(null);
+  const [openError, setOpenError] = useState<string | null>(null);
+  const selectOpenedOnRemote = useCallback(() => {
+    const opened = openedOnRemoteRef.current;
+    if (!opened?.id || !sessionsRef.current.some((s) => s.id === opened.id)) return;
+    openedOnRemoteRef.current = null;
+    if (opened.from && selectedSessionIdRef.current !== opened.from) return;
+    broadcastSet.replaceAll([opened.id]);
+    selectSessionRef.current?.(opened.id);
+  }, []);
+  useEffect(selectOpenedOnRemote, [sessions, selectOpenedOnRemote]);
+
   // Opening a session — plugin api, `axn-session`, the panel's New button —
   // selects it and dismisses a covering plugin view so the user lands on it.
   // `background` (`axn-session --background`, plugin openSession) does
@@ -1191,16 +1210,12 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       // In a mirrored model the authority already runs on the host —
       // a remote marking for the MIRROR host can't attach (the model owns
       // sessions): ask the authority to open it — it lands via the replica.
-      const mirrorDevice = platform.remoteMirroring
-        ? pairedDevices(settings).find(
-            (d) => !d.self && d.hostId === platform.remoteMirrorHostId,
-          )
-        : undefined;
       // In the mirrored context a plain open belongs to the shared model —
       // as does an explicit remote request naming the mirror host. Only a
       // DIFFERENT host spawns a routed /ws session row. A bare `--remote`
       // inside a mirror means "the remote" — the selected one, not
       // roster[0] (that could spawn an invisible session on another host).
+      // Without a mirror host id (browser) nothing is routed anywhere else.
       const remoteTarget =
         opts?.remote === true
           ? (platform.remoteMirrorHostId ??
@@ -1208,11 +1223,32 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
           : typeof opts?.remote === 'string'
             ? opts.remote
             : platform.remoteMirrorHostId;
-      const wantsMirror = mirrorDevice && remoteTarget === mirrorDevice.hostId;
-      if (wantsMirror) {
-        void platform.remoteConsole
-          ?.openSession?.({ name: name ?? mirrorDevice.name, cwd, workspaceId: ws?.id })
-          .catch(() => {});
+      const wantsMirror =
+        platform.remoteMirroring &&
+        (!platform.remoteMirrorHostId || remoteTarget === platform.remoteMirrorHostId);
+      if (wantsMirror && platform.remoteConsole?.openSession) {
+        const request = { from: selectedSessionIdRef.current, id: undefined };
+        if (!background) openedOnRemoteRef.current = request;
+        platform.remoteConsole
+          .openSession({
+            name,
+            cwd,
+            workspaceId: ws?.id,
+            shell: opts?.shell,
+            mainView: opts?.mainView,
+            acpCommand: opts?.acpCommand,
+          })
+          .then(
+            (id) => {
+              if (openedOnRemoteRef.current !== request) return;
+              openedOnRemoteRef.current = { ...request, id };
+              selectOpenedOnRemote();
+            },
+            (e: unknown) => {
+              const reason = e instanceof Error ? e.message : String(e);
+              setOpenError(t`Could not open a session on the remote: ${reason}`);
+            },
+          );
         return undefined;
       }
       const remote = opts?.remote &&
@@ -1246,7 +1282,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     // discovery lands (remoteMirroring/remoteMirrorHostId flip), and a
     // stale closure silently falls back to a doomed local spawn — the
     // "tap remote host → session vanishes" phone bug.
-    [addSession, settings, platform],
+    [addSession, settings, platform, selectOpenedOnRemote, t],
   );
 
   // Activate one of a session's tabs ('shell' = the main terminal) and bring
@@ -3301,53 +3337,73 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     [settings, pluginData],
   );
   // Publish the effective bag whenever it changes — desktop authority
-  // patches replicas, a remote viewer's write rides /vm/setPluginState
-  // upstream and the authority applies it into its own settings.
+  // patches replicas. A remote viewer sends only what was edited on it
+  // (below): its write rides /vm/setPluginState upstream and the authority
+  // applies it into its own settings.
   const iconBagJson = JSON.stringify(iconBag);
   const lastPublishedIcons = useRef<string | undefined>(undefined);
   useEffect(() => {
     // Not before load: pluginData is still empty, the bag would be local-only.
-    if (!loaded || iconBagJson === lastPublishedIcons.current) return;
+    if (!modelReady || platform.remoteMirroring || iconBagJson === lastPublishedIcons.current) return;
     lastPublishedIcons.current = iconBagJson;
     platform.publishSharedState?.(ICONS_SHARED_KEY, iconBagJson);
-  }, [loaded, iconBagJson, platform]);
+  }, [modelReady, iconBagJson, platform]);
+  const ownIconsSeen = useRef<IconBag | null>(null);
+  useEffect(() => {
+    const own = collectIconBag(settings);
+    const before = ownIconsSeen.current;
+    ownIconsSeen.current = modelReady && platform.remoteMirroring ? own : null;
+    if (!before || !ownIconsSeen.current) return;
+    const shared = (pluginDataRef.current[ICONS_PLUGIN_DATA_KEY] ?? {}) as IconBag;
+    const next = sharedAfterLocalEdit(before, own, shared);
+    if (next) platform.publishSharedState?.(ICONS_SHARED_KEY, JSON.stringify(next));
+  }, [modelReady, settings, platform]);
 
   // Same convergence for plugin activation: the effective enabled flags
   // publish whenever they change — the authority's write lands in the
-  // replica, a viewer's write rides upstream and applies into plugins.yaml.
-  const pluginEnabledDigest = useMemo(() => {
-    const flags: Record<string, boolean> = {};
-    for (const [key, section] of Object.entries(effectivePluginSettings)) {
-      if (typeof section.enabled === 'boolean') flags[key] = section.enabled;
-    }
-    return JSON.stringify(flags);
-  }, [effectivePluginSettings]);
+  // replica, a viewer's edit rides upstream and applies into plugins.yaml.
+  const pluginEnabledDigest = useMemo(
+    () => JSON.stringify(enabledFlags(effectivePluginSettings)),
+    [effectivePluginSettings],
+  );
   const lastPublishedPlugins = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!loaded || pluginEnabledDigest === lastPublishedPlugins.current) return;
+    if (!modelReady || platform.remoteMirroring || pluginEnabledDigest === lastPublishedPlugins.current) return;
     lastPublishedPlugins.current = pluginEnabledDigest;
     platform.publishSharedState?.(PLUGINS_ENABLED_SHARED_KEY, pluginEnabledDigest);
-  }, [loaded, pluginEnabledDigest, platform]);
+  }, [modelReady, pluginEnabledDigest, platform]);
+  const ownFlagsSeen = useRef<Record<string, boolean> | null>(null);
+  useEffect(() => {
+    const own = enabledFlags(pluginSettings);
+    const before = ownFlagsSeen.current;
+    ownFlagsSeen.current =
+      modelReady && pluginSettingsLoaded && platform.remoteMirroring ? own : null;
+    if (!before || !ownFlagsSeen.current) return;
+    const shared = (pluginDataRef.current[PLUGINS_ENABLED_DATA_KEY] ?? {}) as Record<string, boolean>;
+    const next = sharedAfterLocalEdit(before, own, shared);
+    if (next) platform.publishSharedState?.(PLUGINS_ENABLED_SHARED_KEY, JSON.stringify(next));
+  }, [modelReady, pluginSettingsLoaded, pluginSettings, platform]);
 
   // Rail order syncs too — `app:axn-rail` carries the ordered slot keys so
   // every device lays the rail out identically. A drag on any device
-  // publishes the new order; last writer wins.
+  // publishes the new order (on a mirror: dropRailPlugin); last writer wins.
   const railOrderJson = JSON.stringify(storedRailOrder(pluginData));
   const lastPublishedRailOrder = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!loaded || railOrderJson === lastPublishedRailOrder.current) return;
+    if (!modelReady || platform.remoteMirroring || railOrderJson === lastPublishedRailOrder.current) return;
     lastPublishedRailOrder.current = railOrderJson;
     platform.publishSharedState?.(RAIL_ORDER_SHARED_KEY, railOrderJson);
-  }, [loaded, railOrderJson, platform]);
+  }, [modelReady, railOrderJson, platform]);
 
   // Sink for shared-state writes that land in live window state rather
   // than a file — the desktop authority applies a viewer's `app:axn-rail`
   // order here (mergePluginData → republished → all devices converge).
   useEffect(() => {
     applySharedState.current = (key, data) => {
-      if (key !== RAIL_ORDER_SHARED_KEY || !Array.isArray(data)) return;
-      const order = data.filter((x): x is string => typeof x === 'string');
-      mergePluginData(RAIL_ORDER_KEY, { order });
+      if (key !== RAIL_ORDER_SHARED_KEY) return;
+      const order = storedRailOrder({ [RAIL_ORDER_KEY]: data });
+      // No drag leaves an empty order; older viewers send one on opening.
+      if (order.length > 0) mergePluginData(RAIL_ORDER_KEY, { order });
     };
     return () => {
       applySharedState.current = undefined;
@@ -3358,8 +3414,8 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   // host to open a session in the shared model. Background — the desktop's
   // own selection must not be yanked by a request from another device.
   useEffect(() => {
-    openSessionSink.current = (o) =>
-      openSession(o.workspaceId, o.cwd, o.name, true);
+    openSessionSink.current = ({ workspaceId, cwd, name, ...view }) =>
+      openSession(workspaceId, cwd, name, true, view);
     return () => {
       openSessionSink.current = undefined;
     };
@@ -3828,6 +3884,9 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         )}
         {moveError && (
           <Banner level="error" message={moveError} onDismiss={() => setMoveError(null)} />
+        )}
+        {openError && (
+          <Banner level="error" message={openError} onDismiss={() => setOpenError(null)} />
         )}
         {/* Broadcast split above the shell area — fan-out input on top,
             the selected sessions' real views as view-only columns. When the

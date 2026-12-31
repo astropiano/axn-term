@@ -13,6 +13,8 @@ describe('storedRailOrder', () => {
     expect(storedRailOrder({})).toEqual([]);
     expect(storedRailOrder(data('nope'))).toEqual([]);
     expect(storedRailOrder(data(['a', 7, 'b', null]))).toEqual(['a', 'b']);
+    // a remote's order arrives as the bare list
+    expect(storedRailOrder({ [RAIL_ORDER_KEY]: ['a', 7, 'b'] })).toEqual(['a', 'b']);
   });
 });
 

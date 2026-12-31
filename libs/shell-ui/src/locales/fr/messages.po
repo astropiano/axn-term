@@ -1105,6 +1105,10 @@ msgstr "Copier l'URL"
 msgid "Could not open {0}"
 msgstr "Impossible d’ouvrir {0}"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Could not open a session on the remote: {reason}"
+msgstr "Impossible d’ouvrir une session sur l’hôte distant : {reason}"
+
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx
 msgid "Could not parse the file as YAML."
 msgstr "Impossible de lire le fichier en YAML."

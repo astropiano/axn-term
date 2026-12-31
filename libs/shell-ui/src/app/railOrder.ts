@@ -7,9 +7,13 @@
  */
 export const RAIL_ORDER_KEY = 'axn-rail';
 
-/** Stored rail order, tolerant of malformed persisted data. */
+/**
+ * Stored rail order, tolerant of malformed persisted data. Devices send each
+ * other the bare list (`app:axn-rail`), so a mirrored model holds that.
+ */
 export function storedRailOrder(pluginData: Record<string, unknown>): string[] {
-  const order = (pluginData[RAIL_ORDER_KEY] as { order?: unknown } | undefined)?.order;
+  const stored = pluginData[RAIL_ORDER_KEY] as { order?: unknown } | unknown[] | undefined;
+  const order = Array.isArray(stored) ? stored : stored?.order;
   return Array.isArray(order)
     ? order.filter((id): id is string => typeof id === 'string')
     : [];
