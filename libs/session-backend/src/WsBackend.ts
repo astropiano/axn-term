@@ -85,7 +85,7 @@ export class WsBackend implements SessionBackend {
   // connect() awaits getToken() before it can register the conn; a second
   // connect() for the same id in that window must join this one, not open
   // a second socket (and a second host PTY) that nothing ever closes.
-  private connecting = new Map<string, Promise<boolean>>();
+  private connecting = new Map<string, { done?: Promise<boolean>; cancelled?: boolean }>();
   // Output listeners are keyed by client id — independent of the conn
   // instance. A StrictMode remount can replace the conn under a listener;
   // per-conn storage left the replacement with no callbacks (dead output).
@@ -168,7 +168,7 @@ export class WsBackend implements SessionBackend {
   ): Promise<boolean> {
     const inFlight = this.connecting.get(clientId);
     if (inFlight) {
-      await inFlight;
+      await inFlight.done;
       return false;
     }
     const existing = this.conns.get(clientId);
@@ -176,11 +176,12 @@ export class WsBackend implements SessionBackend {
       await existing.openPromise;
       return false;
     }
-    const attempt = this.openConn(clientId, opts);
+    const attempt: { done?: Promise<boolean>; cancelled?: boolean } = {};
+    attempt.done = this.openConn(clientId, opts, attempt);
     this.connecting.set(clientId, attempt);
     this.emitConnChange();
     try {
-      return await attempt;
+      return await attempt.done;
     } finally {
       if (this.connecting.get(clientId) === attempt) {
         this.connecting.delete(clientId);
@@ -192,11 +193,12 @@ export class WsBackend implements SessionBackend {
   private async openConn(
     clientId: string,
     opts: PtySpawnOptions & { command?: string },
+    attempt: { cancelled?: boolean },
   ): Promise<boolean> {
-
     let url = this.opts.url;
     const params = new URLSearchParams();
     const token = await this.opts.getToken?.();
+    if (attempt.cancelled) return false;
     if (opts.command) params.set('cmd', opts.command);
     if (opts.cwd) params.set('cwd', opts.cwd);
     if (opts.sandboxContainer) params.set('container', opts.sandboxContainer);
@@ -310,10 +312,17 @@ export class WsBackend implements SessionBackend {
   }
 
   close(clientId: string): void {
+    const attempt = this.connecting.get(clientId);
+    if (attempt) attempt.cancelled = true;
+    const pending = this.connecting.delete(clientId);
+    const lost = this.lostSessions.delete(clientId);
+    if (pending || lost) this.emitConnChange();
     const conn = this.conns.get(clientId);
-    if (!conn) return;
-    conn.intentionalClose = true;
-    conn.ws.close();
+    if (!conn && !pending && !lost) return;
+    if (conn) {
+      conn.intentionalClose = true;
+      conn.ws.close();
+    }
     // Closing a session also closes its sub-shell PTYs (client-side parent
     // tracking — the desktop backend does this via parent_id links).
     for (const [childId, parentId] of this.parents) {
