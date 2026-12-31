@@ -1251,6 +1251,14 @@ msgstr "Dieses Backend kann keine Verzeichnisse auflisten."
 msgid "Discard"
 msgstr "Verwerfen"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard and reload"
+msgstr "Verwerfen und neu laden"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard unsaved changes?"
+msgstr "Nicht gespeicherte Änderungen verwerfen?"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Disconnected"
 msgstr "Getrennt"
@@ -1323,6 +1331,10 @@ msgstr "Session duplizieren"
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx
 msgid "Each view gets its own rail item. Give a URL, or a command that prints one when the view opens (for addresses carrying a token — it is never saved)."
 msgstr "Jede Ansicht erhält ein eigenes Element in der Leiste. Gib eine URL an oder einen Befehl, der beim Öffnen eine ausgibt (für Adressen mit Token – sie wird nie gespeichert)."
+
+#: libs/shell-ui/src/app/acp/AcpChatView.tsx
+msgid "Earlier messages are no longer kept."
+msgstr "Frühere Nachrichten werden nicht mehr aufbewahrt."
 
 #: libs/shell-ui/src/PathActionMenu.tsx
 msgid "Edit"
@@ -3167,6 +3179,10 @@ msgstr "Ansicht neu laden"
 msgid "Reload window"
 msgstr "Fenster neu laden"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Reloading the window loses the unsaved text in:"
+msgstr "Beim Neuladen des Fensters geht der nicht gespeicherte Text verloren in:"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 #: libs/shell-ui/src/app/settings/pages.ts
 msgid "Remote"
@@ -3319,6 +3335,11 @@ msgstr "Auf Prozessname zurücksetzen"
 #: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx
 msgid "Response"
 msgstr "Antwort"
+
+#: libs/shell-ui/src/app/acp/AcpChatView.tsx
+#: libs/shell-ui/src/app/acp/AcpSessionTab.tsx
+msgid "Restart agent"
+msgstr "Agent neu starten"
 
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx
 msgid "Restart the whole stack"

@@ -940,7 +940,13 @@ export function GitInspectView({
   );
 
   const stage = (paths: string[]) => runOp(['add', '--', ...paths]);
-  const unstage = (paths: string[]) => runOp(['restore', '--staged', '--', ...paths]);
+  // `reset`, not `restore --staged`: it also works before the first commit.
+  // A renamed file is two index entries, the new name and the old one's deletion.
+  const unstage = (files: StatusFile[]) =>
+    runOp([
+      'reset', '-q', '--',
+      ...files.flatMap((f) => (f.index === 'R' && f.oldPath ? [f.oldPath, f.path] : [f.path])),
+    ]);
 
   const doCommit = async () => {
     const msg = commitMsg.trim();
@@ -1478,7 +1484,6 @@ export function GitInspectView({
     void selectCommit(compareCommit);
   }, [base, compareCommit, selectCommit]);
 
-  const stagedPaths = status?.staged.map((f) => f.path) ?? [];
   const unstagedPaths = status?.unstaged.map((f) => f.path) ?? [];
   const untrackedPaths = status?.untracked.map((f) => f.path) ?? [];
 
@@ -1507,7 +1512,7 @@ export function GitInspectView({
           const items: ViewMenuItem[] = [];
           if (action === 'stage') items.push({ label: 'Stage', onClick: () => void stage([f.path]) });
           if (action === 'unstage')
-            items.push({ label: 'Unstage', onClick: () => void unstage([f.path]) });
+            items.push({ label: 'Unstage', onClick: () => void unstage([f]) });
           if (deleted)
             items.push({
               label: 'Restore deleted file',
@@ -1547,7 +1552,7 @@ export function GitInspectView({
             onClick={(e) => {
               e.stopPropagation();
               if (action === 'stage') void stage([f.path]);
-              else void unstage([f.path]);
+              else void unstage([f]);
             }}
           >
             {action === 'stage' ? (
@@ -1705,7 +1710,7 @@ export function GitInspectView({
                       'staged',
                       'unstage',
                       'unstage all',
-                      () => void unstage(stagedPaths),
+                      () => void unstage(status.staged),
                     )}
                     {section(
                       'Unstaged',
@@ -1753,7 +1758,7 @@ export function GitInspectView({
                     onClick={() => void doCommit()}
                     disabled={
                       busy ||
-                      (!amend && (commitMsg.trim() === '' || stagedPaths.length === 0))
+                      (!amend && (commitMsg.trim() === '' || !status?.staged.length))
                     }
                     className="rounded bg-[var(--accent)] px-3 py-1 text-[11px] font-semibold text-[var(--text-inverted)] transition hover:opacity-90 disabled:opacity-40"
                   >

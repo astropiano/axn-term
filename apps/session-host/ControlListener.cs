@@ -158,8 +158,37 @@ public sealed class ControlListener : IHostedService
           echo "axn-term session: not inside an axn-term terminal" >&2
           exit 2
         fi
+        # Quoting as in the desktop CLI (quote_arg and quoted_args in cli.rs): the
+        # app's parser knows no escapes, and free text goes as typed.
+        quote() {
+          case "$1" in
+            '') printf '""' ;;
+            [\"\']*|*[[:space:]]*)
+              case "$1" in
+                *\'*) printf '"%s"' "$(printf '%s\n' "$1" | sed "s/\"/\"'\"'\"/g")" ;;
+                *\"*) printf "'%s'" "$1" ;;
+                *) printf '"%s"' "$1" ;;
+              esac ;;
+            *) printf '%s' "$1" ;;
+          esac
+        }
+        case "${cmd%% *} $1" in
+          axn-tell\ *) quoted=1 ;;
+          "axn-broadcast -t"|"axn-broadcast --to") quoted=2 ;;
+          "axn-awesome cmd") quoted=1 ;;
+          axn-acp\ *|axn-acp-session\ *|axn-agent\ *|axn-broadcast\ *|axn-broadcast-add\ *|\
+          axn-broadcast-rm\ *|axn-draft\ *|axn-focus\ *|axn-git\ *|axn-progress\ *|axn-rename\ *|\
+          axn-scratch\ *|axn-session-mv\ *|axn-session-summary\ *|axn-sh\ *|axn-views\ *|axn-worktree\ *) quoted=0 ;;
+          *) quoted=$# ;;
+        esac
+        # A single argument may already be the whole rest of the line.
+        [ $# -eq 1 ] && quoted=0
         line=$cmd
-        [ $# -gt 0 ] && line="$cmd $*"
+        for arg; do
+          [ "$quoted" -gt 0 ] && arg=$(quote "$arg")
+          quoted=$((quoted - 1))
+          line="$line $arg"
+        done
         out=$(curl -sS --max-time 15 --unix-socket "$AXN_TERM_CONTROL_SOCKET" \
           -H "X-Axn-Pty: $AXN_SESSION_ID" -H "X-Axn-Pty-Secret: $AXN_TERM_PTY_SECRET" \
           --data-urlencode "line=$line" -w '\n%{http_code}' http://axn-term/control) || {

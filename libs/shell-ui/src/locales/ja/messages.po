@@ -1251,6 +1251,14 @@ msgstr "このバックエンドではディレクトリの一覧を取得でき
 msgid "Discard"
 msgstr "破棄"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard and reload"
+msgstr "破棄して再読み込み"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard unsaved changes?"
+msgstr "保存されていない変更を破棄しますか?"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Disconnected"
 msgstr "切断"
@@ -1323,6 +1331,10 @@ msgstr "セッションを複製"
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx
 msgid "Each view gets its own rail item. Give a URL, or a command that prints one when the view opens (for addresses carrying a token — it is never saved)."
 msgstr "各ビューはレールに専用の項目を持ちます。URL、または開くときに URL を出力するコマンドを指定してください（トークン付きのアドレス向け。保存されません）。"
+
+#: libs/shell-ui/src/app/acp/AcpChatView.tsx
+msgid "Earlier messages are no longer kept."
+msgstr "以前のメッセージは保持されていません。"
 
 #: libs/shell-ui/src/PathActionMenu.tsx
 msgid "Edit"
@@ -3167,6 +3179,10 @@ msgstr "ビューを再読み込み"
 msgid "Reload window"
 msgstr "ウィンドウを再読み込み"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Reloading the window loses the unsaved text in:"
+msgstr "ウィンドウを再読み込みすると、次のファイルの保存されていないテキストが失われます:"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 #: libs/shell-ui/src/app/settings/pages.ts
 msgid "Remote"
@@ -3319,6 +3335,11 @@ msgstr "プロセス名に戻す"
 #: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx
 msgid "Response"
 msgstr "レスポンス"
+
+#: libs/shell-ui/src/app/acp/AcpChatView.tsx
+#: libs/shell-ui/src/app/acp/AcpSessionTab.tsx
+msgid "Restart agent"
+msgstr "エージェントを再起動"
 
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx
 msgid "Restart the whole stack"

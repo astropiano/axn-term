@@ -1251,6 +1251,14 @@ msgstr "此后端不支持列出目录。"
 msgid "Discard"
 msgstr "放弃"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard and reload"
+msgstr "放弃并重新加载"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard unsaved changes?"
+msgstr "放弃未保存的更改?"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Disconnected"
 msgstr "已断开"
@@ -1323,6 +1331,10 @@ msgstr "复制会话"
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx
 msgid "Each view gets its own rail item. Give a URL, or a command that prints one when the view opens (for addresses carrying a token — it is never saved)."
 msgstr "每个视图在侧栏中都有自己的项目。请填写 URL，或填写在打开时输出 URL 的命令（用于带令牌的地址——不会被保存）。"
+
+#: libs/shell-ui/src/app/acp/AcpChatView.tsx
+msgid "Earlier messages are no longer kept."
+msgstr "较早的消息不再保留。"
 
 #: libs/shell-ui/src/PathActionMenu.tsx
 msgid "Edit"
@@ -3167,6 +3179,10 @@ msgstr "重新加载视图"
 msgid "Reload window"
 msgstr "重新加载窗口"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Reloading the window loses the unsaved text in:"
+msgstr "重新加载窗口会丢失以下文件中未保存的文本:"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 #: libs/shell-ui/src/app/settings/pages.ts
 msgid "Remote"
@@ -3319,6 +3335,11 @@ msgstr "重置为进程名"
 #: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx
 msgid "Response"
 msgstr "响应"
+
+#: libs/shell-ui/src/app/acp/AcpChatView.tsx
+#: libs/shell-ui/src/app/acp/AcpSessionTab.tsx
+msgid "Restart agent"
+msgstr "重启智能体"
 
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx
 msgid "Restart the whole stack"

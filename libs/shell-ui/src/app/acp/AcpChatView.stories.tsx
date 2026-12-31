@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { AcpPipe } from './acpClient';
+import { useState } from 'react';
+import { AcpChat } from './acpChat';
 import { AcpChatView } from './AcpChatView';
 import { StoryShellProviders } from '../storyMocks';
 
@@ -182,10 +184,11 @@ function demoPipe(): AcpPipe {
 }
 
 function Chat({ height = 480 }: { height?: number }) {
+  const [chat] = useState(() => new AcpChat(async () => demoPipe(), { cwd: '/repo/axn-term' }));
   return (
     <StoryShellProviders>
       <div style={{ height, width: '100%', border: '1px solid var(--border)' }}>
-        <AcpChatView pipe={demoPipe()} cwd="/repo/axn-term" />
+        <AcpChatView chat={chat} />
       </div>
     </StoryShellProviders>
   );
@@ -208,10 +211,7 @@ export const Connecting: Story = {
   render: () => (
     <StoryShellProviders>
       <div style={{ height: 300, border: '1px solid var(--border)' }}>
-        <AcpChatView
-          pipe={{ write() {}, onLine() {}, onExit() {}, close() {} }}
-          cwd="/repo/axn-term"
-        />
+        <AcpChatView chat={new AcpChat(() => new Promise(() => {}))} />
       </div>
     </StoryShellProviders>
   ),
