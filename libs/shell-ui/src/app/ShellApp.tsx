@@ -133,7 +133,7 @@ import {
   storedRailOrder,
 } from './railOrder';
 import { applySharedState, openSessionSink, RAIL_ORDER_SHARED_KEY } from './sharedStateApply';
-import { ptyIdOf, sandboxContainerOf } from '../types';
+import { ptyIdOf, sandboxContainerOf, shownTab } from '../types';
 import { CloseConfirmModal } from './CloseConfirmModal';
 import { useAppCommands } from './useAppCommands';
 import type { SettingsPage } from './settings/pages';
@@ -2634,7 +2634,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   // once the selection commit has mounted the visible view.
   const focusAfterNavRef = useRef(false);
   const focusActiveSessionView = useCallback((session: ShellSession) => {
-    const activeTab = session.activeTab ?? 'shell';
+    const activeTab = shownTab(session);
     // Registration ids: the main shell registers under the session id (its
     // PTY may be a promoted sub-shell's — mainPtyId — while the input
     // handle stays keyed by session), sub-shells and view focusers under
@@ -3265,7 +3265,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   // or plugin views.
   const keybarInputId = (() => {
     if (!selectedSession || viewPlugin) return null;
-    const activeTab = selectedSession.activeTab ?? 'shell';
+    const activeTab = shownTab(selectedSession);
     if (activeTab === 'shell') return selectedSession.id;
     const tab = (selectedSession.editors ?? []).find((e) => e.id === activeTab);
     return tab?.kind === 'shell' ? tab.id : null;
@@ -3531,7 +3531,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
    * whatever editor tab is active — mounted here (the below view for a
    * broadcast session is suppressed, so this is its single mount). */
   const renderSessionTileView = (session: ShellSession) => {
-    const active = session.activeTab ?? 'shell';
+    const active = shownTab(session);
     if (active === 'shell') {
       return (
         <ShellTerminal
@@ -3851,7 +3851,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
           // repaint from a serialized screen stash on remount.
           const isVisible = !viewPlugin;
           const editors = session.editors ?? [];
-          const activeTab = session.activeTab ?? 'shell';
+          const activeTab = shownTab(session);
           return (
             <div
               key={session.id}
