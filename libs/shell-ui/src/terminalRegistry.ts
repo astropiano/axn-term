@@ -1,7 +1,9 @@
 import { Terminal } from '@xterm/xterm';
 import { SerializeAddon } from '@xterm/addon-serialize';
 import { createOutputScheduler } from './app/outputScheduler';
+import { chordMatches } from './app/shortcuts';
 import { registerDeviceStatus } from './terminalRenderer';
+import { isMac } from './platform';
 
 /**
  * Live xterm instances keyed by session id. ShellTerminal registers itself so
@@ -375,6 +377,25 @@ export function terminalSelection(term: Terminal): string {
 }
 
 /**
+ * Ctrl+Shift+C on Linux and Windows — WebKitGTK has no copy key for it, so no
+ * `copy` event comes. True: handled here.
+ */
+export function handleCopyShortcut(
+  event: KeyboardEvent,
+  term: Terminal,
+  copy: (text: string) => void | Promise<void>,
+): boolean {
+  if (isMac || !chordMatches(event, { ctrl: true, shift: true, key: 'c' })) return false;
+  if (event.type !== 'keydown') return true;
+  event.preventDefault();
+  const text = terminalSelection(term);
+  if (!text) return true;
+  void Promise.resolve(copy(text)).catch(() => {});
+  term.clearSelection();
+  return true;
+}
+
+/**
  * A raw token resolved by a terminal's path/URL detection — the same check
  * the hover link provider runs, reused by the context menu for a manual
  * selection (which the token scan may never have seen as a link).
@@ -416,6 +437,12 @@ export function terminalAt(target: EventTarget | null): Terminal | undefined {
  */
 export interface TerminalInput {
   send: (data: string) => void;
+  /** Insert text like a clipboard paste — bracketed when the program asked for it. */
+  paste: (text: string) => void;
+  /** The program switched the cursor keys to `ESC O x` (DECCKM). */
+  applicationCursorKeys: () => boolean;
+  /** Rewrite the next character typed on the keyboard; null withdraws it. */
+  modifyNext: (modify: ((char: string) => string) | null) => void;
   /** Focus the terminal — also summons the soft keyboard on touch devices. */
   focus: () => void;
 }

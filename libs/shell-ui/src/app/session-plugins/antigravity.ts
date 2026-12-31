@@ -13,6 +13,8 @@ interface AntigravityPluginState {
   agyConversationId?: string;
   /** Directory the agy conversation ran in — agy scopes conversations per workspace. */
   agyCwd?: string;
+  /** The remembered run is over: a new one starts without its folder and id. */
+  agyEnded?: boolean;
 }
 
 interface AntigravityPluginSettings {
@@ -148,14 +150,20 @@ export const antigravityPlugin: SessionViewPlugin = {
       ctx.updateSession(session.id, { status: 'idle' });
     }
     rememberAgyLast(ctx);
+    ctx.updatePluginState({ agyEnded: true });
   },
 
   onOutput: (ctx, text) => {
     if (!isAgyProcess(ctx.session.process)) return;
     noteAgentTitle(ctx, 'antigravity', text);
     const state = getState(ctx);
-    if (!state.agySeen) {
-      ctx.updatePluginState({ agySeen: true, agyCwd: ctx.getSession().cwd });
+    if (!state.agySeen || state.agyEnded) {
+      ctx.updatePluginState({
+        agySeen: true,
+        agyEnded: false,
+        agyCwd: ctx.getSession().cwd,
+        agyConversationId: undefined,
+      });
       axnLog('debug', 'antigravity', 'remembered agy session');
     }
     const tail = (outputTails.get(ctx.session.id) ?? '') + (text ?? '');
@@ -173,6 +181,7 @@ export const antigravityPlugin: SessionViewPlugin = {
       name: 'axn-agy-resume',
       run: (ctx) => {
         const line = agyResumeCommand(getState(ctx), ctx.getSession().cwd);
+        ctx.updatePluginState({ agyEnded: false });
         axnLog('info', 'agy-resume', `resuming agy: ${line}`);
         return line;
       },
@@ -193,13 +202,24 @@ export const antigravityPlugin: SessionViewPlugin = {
   ],
   // A submitted command starts new shell work — a terminal badge left by a
   // finished agent run no longer applies, and a stale needs-you flag is gone.
-  onCommand: (ctx) => {
+  onCommand: (ctx, command) => {
     const status = ctx.getSession().status;
     if (status === 'completed' || status === 'blocked') {
       ctx.updateSession(ctx.session.id, { status: 'idle' });
     }
     const st = ctx.pluginState as { attention?: unknown } | undefined;
     if (st?.attention) ctx.setAttention(null);
+
+    // A typed or menu `agy --conversation <id>` goes on with that one.
+    const id = parseAgyConversationId(command);
+    if (id && !isAgyProcess(ctx.getSession().process)) {
+      ctx.updatePluginState({
+        agySeen: true,
+        agyEnded: false,
+        agyCwd: ctx.getSession().cwd,
+        agyConversationId: id,
+      });
+    }
   },
 
   // agy exits with the session (no graceful-close capture): keep the last
@@ -219,7 +239,10 @@ export const antigravityPlugin: SessionViewPlugin = {
     }
     const { restoreSession } = getSettings(ctx);
     const state = getState(ctx);
-    if (!restoreSession || !state.agySeen) return;
+    if (!state.agySeen) return;
+    // The run ended with the old PTY, unless it goes on here.
+    ctx.updatePluginState({ agyEnded: !restoreSession });
+    if (!restoreSession) return;
 
     const line = agyResumeCommand(state, live.cwd);
     axnLog('info', 'agy-restore', `will resume agy for session ${ctx.session.id}`);

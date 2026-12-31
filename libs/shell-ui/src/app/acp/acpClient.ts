@@ -26,7 +26,7 @@ export interface AcpHandlers {
   };
   terminal?: {
     /** Spawn an agent-owned terminal; resolves the terminal id. */
-    create(params: { command: string; cwd?: string }): Promise<string>;
+    create(params: AcpTerminalParams): Promise<string>;
     output(terminalId: string): Promise<{
       output: string;
       truncated?: boolean;
@@ -36,13 +36,23 @@ export interface AcpHandlers {
     release(terminalId: string): Promise<void>;
     waitForExit(terminalId: string): Promise<{ exit_code: number | null }>;
   };
+  /** Release what the agent left open; it is gone. */
+  dispose?(): void;
+}
+
+/** `terminal/create`: `command` is the program, or a shell line without `args`. */
+export interface AcpTerminalParams {
+  command: string;
+  args?: string[];
+  env?: { name: string; value: string }[];
+  cwd?: string;
 }
 
 export interface AcpClientEvents {
   /** session/update notifications, in order. */
   onUpdate(update: SessionUpdate & { sessionId: string }): void;
-  /** Agent asks for tool permission — resolve with an optionId. */
-  onPermission(request: PermissionRequest, respond: (optionId: string) => void): void;
+  /** Agent asks for tool permission — resolve with an optionId, or null: cancelled. */
+  onPermission(request: PermissionRequest, respond: (optionId: string | null) => void): void;
   /** Agent→client fs/terminal requests we decline for now (M2). */
   onExit?(code: number | null): void;
   onError?(message: string): void;
@@ -61,6 +71,7 @@ export class AcpClient {
     { resolve: (v: unknown) => void; reject: (e: Error) => void }
   >();
   sessionId?: string;
+  private exited?: Error;
 
   constructor(
     private pipe: AcpPipe,
@@ -69,7 +80,8 @@ export class AcpClient {
   ) {
     pipe.onLine((line) => this.handleLine(line));
     pipe.onExit?.((code) => {
-      for (const [, p] of this.pending) p.reject(new Error(`agent exited (code ${code})`));
+      this.exited = new Error(`agent exited (code ${code})`);
+      for (const [, p] of this.pending) p.reject(this.exited);
       this.pending.clear();
       events.onExit?.(code);
     });
@@ -92,7 +104,11 @@ export class AcpClient {
       const req = msg.params as PermissionRequest;
       const id = msg.id;
       this.events.onPermission(req, (optionId) =>
-        this.respond(id, { result: { outcome: { outcome: 'selected', optionId } } }),
+        this.respond(id, {
+          result: {
+            outcome: optionId === null ? { outcome: 'cancelled' } : { outcome: 'selected', optionId },
+          },
+        }),
       );
       return;
     }
@@ -127,7 +143,8 @@ export class AcpClient {
         await h.fs.writeTextFile(p.path, p.content);
         result = {};
       } else if (method === 'terminal/create' && h.terminal) {
-        result = { terminalId: await h.terminal.create({ command: p.command, cwd: p.cwd }) };
+        const { command, args, env, cwd } = params as AcpTerminalParams;
+        result = { terminalId: await h.terminal.create({ command, args, env, cwd }) };
       } else if (method === 'terminal/output' && h.terminal) {
         result = await h.terminal.output(p.terminalId);
       } else if (method === 'terminal/kill' && h.terminal) {
@@ -151,6 +168,7 @@ export class AcpClient {
   }
 
   private request<T = unknown>(method: string, params?: unknown): Promise<T> {
+    if (this.exited) return Promise.reject(this.exited);
     const id = this.nextId++;
     return new Promise<T>((resolve, reject) => {
       this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject });

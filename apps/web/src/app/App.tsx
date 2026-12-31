@@ -169,7 +169,7 @@ function AppContent() {
     () => {
       if (authorityBackend) {
         if (local) {
-          const routing = new RoutingBackend(local);
+          const routing = new RoutingBackend(local.inBackground());
           // Its broadcast events (PTY exit, anyOutput) fan in like any
           // remote's — resolver routing alone only covers session calls.
           routing.addRemote(authorityBackend);
@@ -367,6 +367,8 @@ function AppContent() {
           .then((sess) => sess.invoke('/vm/setPluginState', [key, data]))
           .catch(() => {});
       };
+    } else if (local) {
+      p.stateStore = local.reclaimOnLoad(p.stateStore);
     }
     return p;
   }, [username, logout, login, authorityBackend, backend, authenticated, remoteChannels, mirrorMode, remoteContext, local, mirrorHostRef]);

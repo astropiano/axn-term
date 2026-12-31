@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { t } from '@lingui/core/macro';
 import { I18nProvider } from '@lingui/react';
 import { load as loadYaml, dump as dumpYaml } from 'js-yaml';
 import type { AppSettings, ThemeDefinition, ThemeFile, ThemeMode } from './themes';
@@ -56,7 +57,7 @@ export function settingsFromYaml(yaml: string): Partial<AppSettings> | null {
   return parsed as Partial<AppSettings>;
 }
 
-/** App-level attention source key raised while config.yaml fails to parse. */
+/** App-level attention source key raised while config.yaml fails to load. */
 export const CONFIG_ATTENTION_SOURCE = 'Invalid settings';
 
 export type ConfigParseResult =
@@ -78,6 +79,13 @@ function invalidConfigAttention(error: string) {
   return {
     level: 'warning' as const,
     message: `config.yaml is invalid — keeping current settings, changes are not saved until it is fixed (${error})`,
+  };
+}
+
+function unreadableConfigAttention(error: string) {
+  return {
+    level: 'warning' as const,
+    message: t`config.yaml cannot be read — using the settings in memory, changes are not saved until it can be read again (${error})`,
   };
 }
 
@@ -143,21 +151,32 @@ export function SettingsProvider({
   // save must be skipped or the user's formatting/comments get clobbered
   // (and invalid files would be overwritten by the write-back).
   const skipNextSaveRef = useRef(false);
-  // Set while the on-disk config.yaml is known to be invalid: changes stay
-  // in memory and are never written over the user's broken file. Cleared
-  // once a valid file is read again.
+  // Set while the on-disk config.yaml is known to be invalid or could not be
+  // read: changes stay in memory and are never written over the user's file.
+  // Cleared once a valid file is read again.
   const fileInvalidRef = useRef(false);
 
   // Desktop bootstrap: config.yaml is the source of truth once it exists;
   // a legacy localStorage blob is migrated into it (or the file is seeded
-  // with the current settings) and the blob removed. An invalid existing
-  // file raises an attention flag and is left untouched.
+  // with the current settings) and the blob removed. An invalid or unreadable
+  // existing file raises an attention flag and is left untouched.
   useEffect(() => {
     if (!configStore) return;
     let cancelled = false;
     void (async () => {
+      let yaml: string | null;
       try {
-        const yaml = await configStore.load();
+        yaml = await configStore.load();
+      } catch (e) {
+        // Unless the watcher got through in the meantime.
+        if (lastWrittenRef.current === null) {
+          fileInvalidRef.current = true;
+          setAppAttention(CONFIG_ATTENTION_SOURCE, unreadableConfigAttention(String(e)));
+        }
+        storeReadyRef.current = true;
+        return;
+      }
+      try {
         const legacyRaw = readLocalStorage();
         if (yaml?.trim()) {
           const res = parseConfigYaml(yaml);

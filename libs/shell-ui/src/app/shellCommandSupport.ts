@@ -76,13 +76,17 @@ export function completeWorkspaceName(
     .map((n) => `${lineHead}${n.includes(' ') ? `"${n}"` : n}`);
 }
 
-/** Shell-ish tokenizer for command args — honours single/double quotes. */
+/**
+ * Shell-ish tokenizer for command args. A token that starts with a quote may
+ * be made of several quoted parts (`"it's "'"x"'`), which is how the CLI
+ * passes text holding both kinds (`quote_arg` in cli.rs); any other one ends
+ * at the next space. No escapes: a backslash is a backslash.
+ */
 export function shellTokens(arg: string): string[] {
-  const out: string[] = [];
-  const re = /"([^"]*)"|'([^']*)'|(\S+)/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(arg))) out.push(m[1] ?? m[2] ?? m[3]);
-  return out;
+  const token = /(?:"[^"]*"|'[^']*')(?:"[^"]*"|'[^']*'|[^\s"'])*|\S+/g;
+  return (arg.match(token) ?? []).map((t) =>
+    /^(?:"[^"]*"|'[^']*')/.test(t) ? t.replace(/"([^"]*)"|'([^']*)'/g, (_, d, s) => d ?? s) : t,
+  );
 }
 
 /** `axn-session`/`axn-session create` options — `-w`/`--workspace`, `-n`/`--name`, `--background`, `--create-ws`, `--summary`, `--remote [host]`. */

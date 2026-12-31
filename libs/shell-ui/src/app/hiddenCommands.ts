@@ -16,9 +16,13 @@ const OSC_COLOR_REPORT_RE = /^(\x1b\]1[012];[^\x07\x1b]+(?:\x07|\x1b\\))+$/;
  * intercepted line — the handler writes the text around that line itself,
  * in order, and holds later input while an async line outcome is pending).
  *
- * Tracking desyncs on escape sequences (arrows, history navigation — the
- * buffer contents can no longer be trusted) and resumes on the next Enter.
+ * Tracking desyncs on escape sequences and control keys (arrows, history
+ * navigation, Tab, Ctrl-W — the buffer contents can no longer be trusted)
+ * and resumes on the next Enter.
  */
+
+/** Tab, Ctrl-D, Ctrl-Z, Ctrl-\ : at an empty prompt they leave it empty. */
+const KEEPS_EMPTY_LINE = new Set(['\t', '\x04', '\x1a', '\x1c']);
 
 export type HiddenCommandMode = 'full' | 'agent' | 'off';
 
@@ -209,8 +213,13 @@ export function createHiddenCommandInput(
   // line exists desyncs (lineBuffer=null) as before.
   let escState: 'one' | 'csi' | 'osc' | 'osc-esc' | null = null;
   let escBuf = '';
+  // Between the bracketed-paste markers every character is text the program
+  // inserts, a line break included — only an Enter outside runs the line.
+  let inPaste = false;
   const escDone = () => {
-    const benign = /\[20[01]~$/.test(escBuf) || /^\x1b\]1[012];/.test(escBuf);
+    const paste = /\[20([01])~$/.exec(escBuf);
+    if (paste) inPaste = paste[1] === '0';
+    const benign = paste !== null || /^\x1b\]1[012];/.test(escBuf);
     if (!benign && lineBuffer !== '') lineBuffer = null;
     escState = null;
     escBuf = '';
@@ -239,6 +248,7 @@ export function createHiddenCommandInput(
       data === '\t' &&
       mode === 'full' &&
       lineBuffer !== null &&
+      !lineBuffer.includes('\n') &&
       /^\s*axn-\S*(\s+\S*)*$/.test(lineBuffer)
     ) {
       const line = lineBuffer;
@@ -315,8 +325,18 @@ export function createHiddenCommandInput(
         escBuf = '\x1b';
         continue;
       }
+      if (inPaste) {
+        if (lineBuffer !== null) lineBuffer += ch === '\r' ? '\n' : ch;
+        continue;
+      }
       if (ch === '\x03') {
         lineBuffer = '';
+        continue;
+      }
+      if (ch === '\x15' && !lineBuffer?.includes('\n')) {
+        // Without a cursor move the whole line is before the cursor. A line
+        // that is already unknown may have text behind it, and stays unknown.
+        if (lineBuffer !== null) lineBuffer = '';
         continue;
       }
       if (ch === '\x7f') {
@@ -324,9 +344,17 @@ export function createHiddenCommandInput(
         continue;
       }
       if (ch === '\r' || ch === '\n') {
-        const line = lineBuffer;
+        const pasted = lineBuffer;
         lineBuffer = '';
-        if (line === null) continue;
+        if (pasted === null) continue;
+        // Only line breaks at the end of a paste leave one command; several
+        // lines are the shell's.
+        const line = pasted.replace(/\n+$/, '');
+        if (line.includes('\n')) continue;
+        // Ctrl-U may clear the last line only (zsh): take the breaks away.
+        const joinLines = () => {
+          if (pasted !== line) deps.write('\x7f'.repeat(pasted.length - line.length));
+        };
         if (mode === 'agent') {
           if (line.trim() === '/exit') deps.onSessionCommand?.(line);
           // Agent TUIs keep non-axn input — a stale or misdetected
@@ -343,6 +371,7 @@ export function createHiddenCommandInput(
         const rest = data.slice(i);
         const claimed = (apply: () => void): true => {
           flush(at);
+          joinLines();
           apply();
           if (rest && !handle(rest)) deps.write(rest);
           return true;
@@ -386,6 +415,7 @@ export function createHiddenCommandInput(
           // so a pass-through never loses what the user typed. The rest of
           // the chunk and any later input wait behind it.
           flush(at);
+          joinLines();
           held = rest ? [rest] : [];
           const settle = (resolved: SessionCommandResult) => {
             try {
@@ -404,7 +434,13 @@ export function createHiddenCommandInput(
         }
         continue;
       }
-      if (lineBuffer !== null && ch >= ' ') lineBuffer += ch;
+      if (ch >= ' ') {
+        if (lineBuffer !== null) lineBuffer += ch;
+      } else if (ch !== '\x0c' && (lineBuffer !== '' || (mode === 'full' && !KEEPS_EMPTY_LINE.has(ch)))) {
+        // Completion, history search, word erase, yank, …: what the shell
+        // makes of the line is unknown. Ctrl-L only redraws it.
+        lineBuffer = null;
+      }
     }
     if (flushed > 0) {
       // Parts of the chunk were already written (e.g. an embedded OSC

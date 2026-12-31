@@ -391,6 +391,20 @@ export function ptyIdOf(session: ShellSession): string {
 }
 
 /**
+ * The container a session's shells run in: the one it was spawned into — it
+ * keeps that one when the workspace's changes later — else its workspace's.
+ */
+export function sandboxContainerOf(
+  session: ShellSession,
+  workspaces: readonly Workspace[],
+): string | undefined {
+  return (
+    session.sandboxContainer ??
+    workspaces.find((w) => w.id === session.workspaceId)?.sandbox?.container
+  );
+}
+
+/**
  * Display name — `session.name` can be empty (no custom name, no detected
  * process title yet); fall back to the running process, then a label, so
  * panels/tiles/broadcast headers never render a blank row.

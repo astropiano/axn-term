@@ -5,6 +5,7 @@ import { cleanupEditor, container, edit, editors, renderEditor, saveEditor } fro
 import { editorDrafts } from './editorDrafts';
 import type { EditorHandle } from './EditorView';
 
+const note = { host: '', path: '/note.txt' };
 const mkService = (disk = { text: 'on disk' }) => ({
   readFile: vi.fn(async () => disk.text),
   writeFile: vi.fn(async (_p: string, _c: string | undefined, text: string) => { disk.text = text; }),
@@ -12,7 +13,7 @@ const mkService = (disk = { text: 'on disk' }) => ({
 
 afterEach(async () => {
   await cleanupEditor();
-  editorDrafts.drop('/note.txt');
+  editorDrafts.drop(note);
 });
 
 it('restores unsaved text, still marked unsaved, when the editor is mounted again', async () => {
@@ -35,7 +36,7 @@ it('forgets the draft once saved', async () => {
   await edit('saved text');
   await saveEditor();
   await cleanupEditor();
-  expect(editorDrafts.has('/note.txt')).toBe(false);
+  expect(editorDrafts.has(note)).toBe(false);
   await renderEditor({ path: '/note.txt', fileService });
   expect(editors[editors.length - 1].getValue()).toBe('saved text');
 });
@@ -54,7 +55,7 @@ it('keeps nothing when the changes were discarded', async () => {
 it('keeps nothing for an editor that was never changed', async () => {
   await renderEditor({ path: '/note.txt', fileService: mkService() });
   await cleanupEditor();
-  expect(editorDrafts.has('/note.txt')).toBe(false);
+  expect(editorDrafts.has(note)).toBe(false);
 });
 
 const setAutoSave = (v?: string) => { (globalThis as { __autoSave?: string }).__autoSave = v; };
@@ -96,4 +97,45 @@ it('autosaves on focus leaving, and when hidden, but not when off', async () => 
   await edit('manual');
   await cleanupEditor();
   expect(off.writeFile).not.toHaveBeenCalled();
+});
+
+it('gives away the text of an open editor and keeps none of it', async () => {
+  const fileService = mkService();
+  await renderEditor({ path: '/note.txt', fileService });
+  await edit('typed, not saved');
+  expect(editorDrafts.collect((file) => file.path === '/other.txt')).toEqual([]);
+  expect(editorDrafts.collect((file) => file.path === '/note.txt')).toEqual([
+    { ...note, text: 'typed, not saved', base: 'on disk' },
+  ]);
+
+  editorDrafts.forget(note);
+  await cleanupEditor();
+  expect(editorDrafts.has(note)).toBe(false);
+});
+
+it("does not show one machine's unsaved text in the same path of another", async () => {
+  const remote = mkService({ text: 'remote config' });
+  const local = mkService({ text: 'local config' });
+  await renderEditor({ path: '/note.txt', host: 'h1', fileService: remote });
+  await edit('remote config, edited');
+  await cleanupEditor();
+  await renderEditor({ path: '/note.txt', fileService: local });
+  expect(editors[editors.length - 1].getValue()).toBe('local config');
+  await cleanupEditor();
+  await renderEditor({ path: '/note.txt', host: 'h1', fileService: remote });
+  expect(editors[editors.length - 1].getValue()).toBe('remote config, edited');
+  editorDrafts.drop({ host: 'h1', path: '/note.txt' });
+});
+
+it('still shows unsaved text when the file cannot be read any more', async () => {
+  const fileService = mkService();
+  const ref = createRef<EditorHandle>();
+  await renderEditor({ path: '/note.txt', fileService });
+  await edit('typed, not saved');
+  await cleanupEditor();
+  fileService.readFile.mockRejectedValue(new Error('no such file'));
+  await renderEditor({ path: '/note.txt', fileService, ref });
+  expect(editors[editors.length - 1].getValue()).toBe('typed, not saved');
+  expect(ref.current!.isDirty()).toBe(true);
+  expect(container.textContent).toContain('no such file');
 });

@@ -979,6 +979,8 @@ function ShareDeviceSection({
   if (!host) return null;
 
   const running = status?.state === 'running';
+  // Why the host is off when nobody switched it off.
+  const hostError = error ?? (status?.state === 'error' ? status.error : null);
   const remaining = issue ? Math.max(0, Math.ceil((Date.parse(issue.expiresAt) - now) / 1000)) : 0;
 
   const toggle = () => {
@@ -1101,7 +1103,7 @@ function ShareDeviceSection({
                   </label>
                 </div>
               ) : null}
-              {error ? <ErrorText>{error}</ErrorText> : null}
+              {hostError ? <ErrorText>{hostError}</ErrorText> : null}
               {pairing ? (
                 <div className="flex flex-wrap items-start gap-4 rounded-[var(--radius-lg)] bg-[var(--bg)] p-3.5 shadow-[inset_0_0_0_1px_var(--hairline)]">
                   {qr ? (

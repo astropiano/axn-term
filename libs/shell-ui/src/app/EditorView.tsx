@@ -4,7 +4,9 @@ import { useSettings } from '../SettingsProvider';
 import { monaco, applyAxnMonacoTheme, languageForPath, AXN_MONACO_THEME } from './monacoSetup';
 import { bindEditorClipboard } from './monacoClipboard';
 import { resolvePath, type FileService } from './fileService';
-import { editorDrafts } from './editorDrafts';
+import { editorDrafts, type MountedEditor } from './editorDrafts';
+import { fileText, replaceText } from './monacoText';
+import { conflictMessage, saveFile } from './saveFile';
 import { registerViewFocus } from './viewFocus';
 import { shellServices } from '../services';
 import { isMac } from '../platform';
@@ -29,6 +31,8 @@ interface EditorViewProps {
   ref?: Ref<EditorHandle>;
   path: string;
   cwd?: string;
+  /** Paired host `fileService` reads from; absent for this machine. */
+  host?: string;
   isVisible?: boolean;
   fileService: FileService;
   onDirtyChange?: (dirty: boolean) => void;
@@ -41,14 +45,14 @@ interface EditorViewProps {
   onGlobalSearch?: () => void;
 }
 
-export function EditorView({ ref, path, cwd, isVisible, fileService, onDirtyChange, focusId, onGlobalSearch }: EditorViewProps) {
+export function EditorView({ ref, path, cwd, host = '', isVisible, fileService, onDirtyChange, focusId, onGlobalSearch }: EditorViewProps) {
   // Resolve relative paths once per file, against the directory at open time.
   // A session's live cwd is not part of an already-open buffer's identity.
-  const fileRef = useRef({ path, resolvedPath: resolvePath(cwd, path) });
+  const fileRef = useRef({ path, host, resolvedPath: resolvePath(cwd, path) });
   if (fileRef.current.path !== path) {
-    fileRef.current = { path, resolvedPath: resolvePath(cwd, path) };
+    fileRef.current = { path, host, resolvedPath: resolvePath(cwd, path) };
   }
-  const resolvedPath = fileRef.current.resolvedPath;
+  const { resolvedPath, host: fileHost } = fileRef.current;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -61,6 +65,9 @@ export function EditorView({ ref, path, cwd, isVisible, fileService, onDirtyChan
   const dirtyRef = useRef(false);
   const discardedRef = useRef(false);
   const savingRef = useRef(false);
+  const checkingRef = useRef(false);
+  /** The mounted file with the disk text its buffer is based on. */
+  const openRef = useRef<MountedEditor['file'] | null>(null);
   const onDirtyChangeRef = useRef(onDirtyChange);
   onDirtyChangeRef.current = onDirtyChange;
   const onGlobalSearchRef = useRef(onGlobalSearch);
@@ -81,19 +88,45 @@ export function EditorView({ ref, path, cwd, isVisible, fileService, onDirtyChan
     onDirtyChangeRef.current?.(value);
   }, []);
 
-  const save = useCallback(async () => {
+  const showDisk = useCallback(
+    (editor: monaco.editor.IStandaloneCodeEditor, file: MountedEditor['file'], text: string) => {
+      replaceText(editor, text);
+      file.base = text;
+      markDirty(false);
+      editorDrafts.drop(file);
+    },
+    [markDirty],
+  );
+
+  /** An automatic save never asks: the text stays unsaved when the file changed. */
+  const save = useCallback(async (automatic = false) => {
     const editor = editorRef.current;
-    if (!editor || savingRef.current || !loadedRef.current) return false;
-    const contents = editor.getValue();
+    const file = openRef.current;
+    if (!editor || !file || savingRef.current || !loadedRef.current) return false;
+    const contents = fileText(editor);
     savingRef.current = true;
     setSaving(true);
     try {
-      await fileServiceRef.current.writeFile(resolvedPath, undefined, contents);
-      if (editorRef.current !== editor) return false;
-      const changed = editor.getValue() !== contents;
-      markDirty(changed);
-      if (!changed) editorDrafts.drop(resolvedPath);
+      const result = await saveFile(fileServiceRef.current, file, contents, !automatic);
+      if (editorRef.current !== editor) {
+        // Unmounted meanwhile: its text is a draft now.
+        if (result.outcome === 'saved') editorDrafts.saved(file, contents);
+        else if (result.outcome === 'reload') editorDrafts.drop(file);
+        return false;
+      }
+      if (result.outcome === 'conflict') {
+        setError(conflictMessage(result));
+        return false;
+      }
       setError(null);
+      if (result.outcome === 'reload') {
+        showDisk(editor, file, result.text);
+        return false;
+      }
+      file.base = contents;
+      const changed = fileText(editor) !== contents;
+      markDirty(changed);
+      if (!changed) editorDrafts.drop(file);
       return !changed;
     } catch (e) {
       if (editorRef.current === editor) setError(String(e));
@@ -102,13 +135,43 @@ export function EditorView({ ref, path, cwd, isVisible, fileService, onDirtyChan
       savingRef.current = false;
       setSaving(false);
     }
-  }, [resolvedPath, markDirty]);
+  }, [markDirty, showDisk]);
   const saveRef = useRef(save);
   saveRef.current = save;
+
+  /**
+   * The file may have changed while the user was elsewhere (an agent, a
+   * `git checkout`). A clean buffer follows it; unsaved text stays.
+   */
+  const recheck = useCallback(async () => {
+    const editor = editorRef.current;
+    const file = openRef.current;
+    if (!editor || !file || !loadedRef.current || savingRef.current || checkingRef.current) return;
+    const { base } = file;
+    checkingRef.current = true;
+    let disk: string;
+    try {
+      disk = await fileServiceRef.current.readFile(file.path);
+    } catch {
+      return;
+    } finally {
+      checkingRef.current = false;
+    }
+    // Saved or closed while the read was under way: it is outdated.
+    if (disk === base || editorRef.current !== editor || savingRef.current || file.base !== base) return;
+    if (dirtyRef.current) {
+      setError(conflictMessage({}));
+    } else {
+      showDisk(editor, file, disk);
+      setError(null);
+    }
+  }, [showDisk]);
   // Parent dirty-state updates replace callback refs. Keep the registered
   // handle stable so an in-flight Save-and-close still targets this editor.
   const handleRef = useRef<EditorHandle>({
-    isDirty: () => dirtyRef.current,
+    // Before the file is read, unsaved text is still in the draft.
+    isDirty: () =>
+      dirtyRef.current || (!loadedRef.current && !!openRef.current && editorDrafts.has(openRef.current)),
     save: () => saveRef.current(),
     focus: () => editorRef.current?.focus(),
     discard: () => {
@@ -160,7 +223,9 @@ export function EditorView({ ref, path, cwd, isVisible, fileService, onDirtyChan
       if (!dirtyRef.current) markDirty(true);
       if (autoSaveRef.current === 'afterDelay' && loadedRef.current) {
         clearTimeout(autoSaveTimer);
-        autoSaveTimer = setTimeout(() => void saveRef.current(), AUTOSAVE_DELAY_MS);
+        autoSaveTimer = setTimeout(() => {
+          if (dirtyRef.current) void saveRef.current(true);
+        }, AUTOSAVE_DELAY_MS);
       }
     });
 
@@ -179,48 +244,79 @@ export function EditorView({ ref, path, cwd, isVisible, fileService, onDirtyChan
     const services = shellServices();
     if (services) bindEditorClipboard(editor, services);
 
-    fileServiceRef.current
-      .readFile(resolvedPath)
-      .then((contents) => {
+    const unsaved = () => loadedRef.current && dirtyRef.current && !discardedRef.current;
+    const file: MountedEditor['file'] = { host: fileHost, path: resolvedPath, base: '' };
+    openRef.current = file;
+    const mounted: MountedEditor = {
+      file,
+      opened: '',
+      park: () => {
+        if (unsaved()) editorDrafts.set({ ...file, text: fileText(editor) });
+      },
+      discard: () => {
+        discardedRef.current = true;
+      },
+    };
+    const unregisterDraft = editorDrafts.mount(mounted);
+    const show = (text: string, base: string) => {
+      file.base = base;
+      mounted.opened = text;
+      editor.setValue(text);
+      markDirty(text !== base);
+      editor.updateOptions({ readOnly: false });
+      loadedRef.current = true;
+      setLoaded(true);
+    };
+
+    fileServiceRef.current.readFile(resolvedPath).then(
+      (contents) => {
         if (disposed) return;
         // Unsaved text from an earlier mount of this file wins over disk.
-        const draft = editorDrafts.get(resolvedPath);
-        editor.setValue(draft ?? contents);
-        markDirty(draft !== undefined && draft !== contents);
-        if (draft === contents) editorDrafts.drop(resolvedPath);
-        editor.updateOptions({ readOnly: false });
-        loadedRef.current = true;
-        setLoaded(true);
-      })
-      .catch((e) => {
-        if (!disposed) setError(`${String(e)} (not loaded, saving disabled)`);
-      });
+        const draft = editorDrafts.get(file);
+        if (draft && draft.text !== contents) {
+          show(draft.text, draft.base);
+          setError(draft.base === contents ? null : conflictMessage({}));
+        } else {
+          editorDrafts.drop(file);
+          show(contents, contents);
+          setError(null);
+        }
+      },
+      (e) => {
+        if (disposed) return;
+        // Without the file there is still the text typed into it.
+        const draft = editorDrafts.get(file);
+        if (draft) show(draft.text, draft.base);
+        setError(draft ? String(e) : `${String(e)} (not loaded, saving disabled)`);
+      },
+    );
 
     return () => {
       disposed = true;
+      unregisterDraft();
       clearTimeout(autoSaveTimer);
-      if (loadedRef.current && dirtyRef.current && !discardedRef.current) {
-        const contents = editor.getValue();
-        editorDrafts.set(resolvedPath, contents);
+      if (unsaved()) {
+        const contents = fileText(editor);
+        editorDrafts.set({ ...file, text: contents });
         // Autosave also covers the editor being hidden or closed; the draft
-        // stays as the fallback when the write fails.
+        // stays when the write fails or the file changed on disk.
         if (autoSaveRef.current !== 'off') {
-          void fileServiceRef.current
-            .writeFile(resolvedPath, undefined, contents)
-            .then(() => {
-              if (editorDrafts.get(resolvedPath) === contents) editorDrafts.drop(resolvedPath);
+          void saveFile(fileServiceRef.current, file, contents, false)
+            .then((result) => {
+              if (result.outcome === 'saved') editorDrafts.saved(file, contents);
             })
             .catch(() => {});
         }
       } else if (discardedRef.current) {
-        editorDrafts.drop(resolvedPath);
+        editorDrafts.drop(file);
       }
       resizeObserver?.disconnect();
       changeSub.dispose();
       editor.dispose();
       editorRef.current = null;
+      openRef.current = null;
     };
-  }, [resolvedPath, markDirty]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [resolvedPath, fileHost, markDirty]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     applyAxnMonacoTheme(activeTheme);
@@ -229,8 +325,16 @@ export function EditorView({ ref, path, cwd, isVisible, fileService, onDirtyChan
   useEffect(() => {
     if (isVisible && editorRef.current) {
       editorRef.current.layout();
+      void recheck();
     }
-  }, [isVisible]);
+  }, [isVisible, recheck]);
+
+  useEffect(() => {
+    if (!isVisible) return;
+    const onFocus = () => void recheck();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [isVisible, recheck]);
 
   // The tab's focus target for app navigation — session/tab switching
   // shortcuts land here instead of leaving focus in the panel.
@@ -245,10 +349,13 @@ export function EditorView({ ref, path, cwd, isVisible, fileService, onDirtyChan
       // Monaco's own bindings only fire while its textarea is focused; this
       // catches ⌘S/Ctrl+S and ⌘F/Ctrl+F pressed with focus anywhere else in
       // the view (⇧⌘F delegates to the container-wide search, if any).
+      onFocus={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) void recheck();
+      }}
       onBlur={(event) => {
         if (autoSaveRef.current !== 'onFocusChange') return;
         if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
-        if (dirtyRef.current) void saveRef.current();
+        if (dirtyRef.current) void saveRef.current(true);
       }}
       onKeyDown={(event) => {
         if (!event.metaKey && !event.ctrlKey) return;
@@ -286,7 +393,7 @@ export function EditorView({ ref, path, cwd, isVisible, fileService, onDirtyChan
               editor.getAction('actions.find')?.run();
             }
           }}
-          disabled={!!error}
+          disabled={!loaded}
           data-tip={findTip}
           aria-label={findTip}
           className="flex h-5 w-5 items-center justify-center rounded text-[var(--text-secondary)] transition hover:bg-[var(--surface)] hover:text-[var(--accent)] disabled:opacity-50"

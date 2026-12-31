@@ -127,6 +127,11 @@ Two hub deployments, same protocol:
 - Each pairing's refresh token sits in the keychain
   (`host-refresh-<hostId>`); `remoteAuth.getAccessToken(hostId)` mints
   per-host JWTs; `forgetDevice(hostId)` removes one pairing.
+- Refresh tokens rotate on every use. If the answer got lost, the old
+  token returns the same successor again — until the successor, or an
+  access token issued with it, was used. From then on the old one counts
+  as stolen and unpairs the device; for the first minute it is only
+  refused (409), so two windows sharing a keychain can converge.
 - Mobile pairing UI lives in the Remote view (`MobilePairingSection`) —
   the rail icon must therefore be visible even with zero pairings.
 - Device identity (`dev` claim) is minted at pairing; the host dedupes
@@ -159,7 +164,10 @@ Two hub deployments, same protocol:
   - **Viewing now**: live viewers and how many sessions each has open.
     A viewer id is not a paired-device id, so the two lists stay apart.
   - **Paired devices**: the roster, those in use first, each with
-    Revoke; past authorizations fold under History.
+    Revoke; past authorizations fold under History. Revoking takes effect
+    at once: the host ends the device's open shells and `/remote`
+    connections and refuses its access tokens. Other devices stay
+    connected.
   - **Hosts**: paired hosts with state and **Open session**; address,
     ids, publish state and Forget sit behind the row's chevron.
   - Clients (web/phone) get where they are attached, pause-viewport in
