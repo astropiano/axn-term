@@ -1007,7 +1007,10 @@ export class RemoteAuthority {
           return { ok: false, error: `stat failed: ${String(e)}` };
         }
         return stat
-          ? { ok: true, resolved: stat.path, isFile: stat.isFile, isDir: stat.isDir }
+          ? {
+              ok: true, resolved: stat.path, isFile: stat.isFile, isDir: stat.isDir,
+              modifiedAt: stat.modifiedAt, size: stat.size,
+            }
           : { ok: false, error: 'not found' };
       }
       case 'fsList': {

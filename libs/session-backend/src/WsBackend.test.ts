@@ -252,6 +252,9 @@ describe('WsBackend connection lifecycle', () => {
     const found = backend.statPath('s1', '/', 'a.md');
     answer({ ok: true, resolved: '/w/a.md', isFile: true, isDir: false });
     expect(await found).toEqual({ path: '/w/a.md', isFile: true, isDir: false });
+    const dated = backend.statPath('s1', '/', 'a.md');
+    answer({ ok: true, resolved: '/w/a.md', isFile: true, isDir: false, modifiedAt: 5, size: 7 });
+    expect(await dated).toEqual({ path: '/w/a.md', isFile: true, isDir: false, modifiedAt: 5, size: 7 });
 
     const missing = backend.statPath('s1', '/', 'new.md');
     answer({ ok: false, error: 'no such file or directory', resolved: '/w/new.md' });

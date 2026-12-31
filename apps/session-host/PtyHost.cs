@@ -563,6 +563,7 @@ public sealed class PtyHost
         {
             ["ok"] = true, ["isFile"] = isFile, ["isDir"] = isDir, ["resolved"] = resolved,
             ["modifiedAt"] = modifiedAt,
+            ["size"] = isFile ? new FileInfo(resolved).Length : 0,
         };
     }
 

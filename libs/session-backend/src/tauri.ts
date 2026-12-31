@@ -28,6 +28,9 @@ interface SubshellExited {
   exit_code: number | null;
 }
 
+/** A Rust `Result<Option<String>, String>`. */
+type PtyAnswer = { Ok: string | null } | { Err: string };
+
 const idDecoder = new TextDecoder();
 /** Acknowledge received output in steps of this much… */
 const ACK_BATCH_BYTES = 64 * 1024;
@@ -52,6 +55,12 @@ export class TauriBackend implements SessionBackend {
   readonly localFiles = true;
   private outputCbs = new Map<string, Set<(data: Uint8Array) => void>>();
   private anyOutputCbs = new Set<(sessionId: string, data: Uint8Array) => void>();
+  private questions: {
+    kind: 'cwd' | 'process';
+    sessionId: string;
+    resolve: (value: string | null) => void;
+    reject: (reason: unknown) => void;
+  }[] = [];
   private outputChannel: Channel<ArrayBuffer> | null = null;
   private unackedBytes = 0;
   private ackTimer: ReturnType<typeof setTimeout> | null = null;
@@ -146,8 +155,35 @@ export class TauriBackend implements SessionBackend {
     return () => set.delete(cb);
   }
 
+  /**
+   * Folder and foreground program are asked for every session and tab once a
+   * second. Questions of one task leave as one call.
+   */
+  private ask(kind: 'cwd' | 'process', sessionId: string): Promise<string | null> {
+    return new Promise((resolve, reject) => {
+      this.questions.push({ kind, sessionId, resolve, reject });
+      if (this.questions.length === 1) queueMicrotask(() => void this.sendQuestions());
+    });
+  }
+
+  private async sendQuestions(): Promise<void> {
+    const questions = this.questions.splice(0);
+    try {
+      const answers = await invoke<PtyAnswer[]>('query_sessions', {
+        queries: questions.map((q) => [q.kind, q.sessionId]),
+      });
+      questions.forEach((q, i) => {
+        const answer = answers[i];
+        if (answer && 'Ok' in answer) q.resolve(answer.Ok);
+        else q.reject(answer?.Err ?? 'no answer');
+      });
+    } catch (e) {
+      for (const q of questions) q.reject(e);
+    }
+  }
+
   getForegroundProcess(sessionId: string): Promise<string | null> {
-    return invoke<string | null>('get_foreground_process', { sessionId });
+    return this.ask('process', sessionId);
   }
 
   getTty(sessionId: string): Promise<string | null> {
@@ -155,7 +191,7 @@ export class TauriBackend implements SessionBackend {
   }
 
   getCwd(sessionId: string): Promise<string | null> {
-    return invoke<string | null>('get_session_cwd', { sessionId });
+    return this.ask('cwd', sessionId);
   }
 
   getDefaultShell(): Promise<string> {
