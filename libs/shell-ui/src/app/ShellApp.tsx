@@ -41,7 +41,7 @@ import { RemoteStatusView, type RemoteViewState } from './RemoteStatusView';
 import { EmptyState } from './EmptyState';
 import { perfMark } from '../perf';
 import { AcpSessionTab } from './acp/AcpSessionTab';
-import { editorDrafts, tabsEditFile } from './editorDrafts';
+import { editorDrafts, tabsEditFile, type HostFile } from './editorDrafts';
 import { backendFileService, resolvePath } from './fileService';
 import { buildWorkspaceSet, keepPluginSecrets } from './workspaceSet';
 import { useShellSessions, MAX_OUTPUT_LENGTH } from './useShellSessions';
@@ -65,6 +65,7 @@ import { createFileDrop } from './fileDrop';
 import { MoveToWorkspaceModal } from './MoveToWorkspaceModal';
 import { runSubShellClosers } from './subShellAgents';
 import { PickerHost } from './pickerHost';
+import { SaveConflictHost } from './saveConflict';
 import { TagHost } from './tagHost';
 import {
   requestAdopt,
@@ -279,6 +280,14 @@ export function ShellApp({ backend, remoteBackendFor, services, platform, fileRe
     </ShellPlatformProvider>
   );
 }
+
+/** The paired host a session's files are on; empty for this machine. */
+const hostOf = (session: ShellSession | undefined) => session?.remote?.hostId ?? '';
+const editorsOf = (session: ShellSession) => ({
+  host: hostOf(session),
+  cwd: session.cwd,
+  tabs: session.editors,
+});
 
 /** Any live session id — set by the inner component once sessions load. */
 let liveSessionResolver: (() => string | null) | null = null;
@@ -1585,7 +1594,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         if (data) replay[id] = data;
       }
       // Unsaved text lives in this window's memory only.
-      const drafts = editorDrafts.collect((path) => tabsEditFile(session.editors, session.cwd, path));
+      const drafts = editorDrafts.collect((file) => tabsEditFile(editorsOf(session), file));
       const result = await requestAdopt(peers, {
         to: target.windowId,
         from: windowId,
@@ -1613,10 +1622,12 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       spawnHandlesRef.current.get(sessionId)?.release(true);
       // The unsaved text is the other window's now — unless a tab that stays
       // here has the file open too.
-      const staysOpen = (path: string) =>
-        sessionsRef.current.some((s) => s.id !== sessionId && tabsEditFile(s.editors, s.cwd, path)) ||
-        Object.values(pluginTabsRef.current).some((set) => tabsEditFile(set.editors, undefined, path));
-      for (const path of Object.keys(drafts)) if (!staysOpen(path)) editorDrafts.forget(path);
+      const staysOpen = (file: HostFile) =>
+        sessionsRef.current.some((s) => s.id !== sessionId && tabsEditFile(editorsOf(s), file)) ||
+        Object.values(pluginTabsRef.current).some((set) =>
+          tabsEditFile({ host: hostOf(sessionsRef.current[0]), tabs: set.editors }, file),
+        );
+      for (const draft of drafts) if (!staysOpen(draft)) editorDrafts.forget(draft);
       closeSession(sessionId, 'moved to other window');
     },
     [platform.peers, windowId, closeSession, buildPluginApi, liveSessionWithPending],
@@ -1645,14 +1656,14 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         return;
       }
       // Two unsaved versions of one file: neither may replace the other.
-      const drafts = req.drafts ?? {};
-      const own = editorDrafts.collect((path) => path in drafts);
-      const clash = Object.keys(own).find((path) => own[path] !== drafts[path]);
+      const drafts = req.drafts ?? [];
+      editorDrafts.collect(() => false); // parks what open editors hold
+      const clash = drafts.find((d) => (editorDrafts.get(d)?.text ?? d.text) !== d.text)?.path;
       if (clash) {
         ack(false, t`${clash} has other unsaved changes in that window — save or discard them first`);
         return;
       }
-      for (const [path, text] of Object.entries(drafts)) editorDrafts.set(path, text);
+      for (const draft of drafts) editorDrafts.set(draft);
       // A session that comes back: no view may have read the marks of its
       // way out, and they would keep its PTYs running once it is closed here.
       for (const id of [
@@ -3435,6 +3446,8 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                         path={ed.path}
                         cwd={session.cwd}
                         sessionId={session.id}
+                        host={hostOf(session)}
+                        dirty={ed.dirty}
                         isVisible={visible}
                         focusId={ed.id}
                         fileService={backendFileService(backend, session.id)}
@@ -3480,6 +3493,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                         ref={(handle) => registerEditor(ed.id, handle)}
                         path={ed.path}
                         cwd={session.cwd}
+                        host={hostOf(session)}
                         isVisible={visible}
                         focusId={ed.id}
                         fileService={backendFileService(backend, session.id)}
@@ -4234,6 +4248,8 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                       <EditorView
                         ref={(handle) => registerEditor(ed.id, handle)}
                         path={ed.path}
+                        // The session `resolveAnySessionId` names.
+                        host={hostOf(sessionsRef.current[0])}
                         isVisible={viewTab === ed.id}
                         focusId={ed.id}
                         fileService={backendFileService(backend, resolveAnySessionId() ?? '')}
@@ -4341,6 +4357,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         workspaces={workspaces}
       />
       <PickerHost />
+      <SaveConflictHost />
       {appCommands.ui}
       <TagHost />
       {appMenu && (

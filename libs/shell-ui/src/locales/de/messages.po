@@ -633,6 +633,7 @@ msgstr "von {0}"
 #: libs/shell-ui/src/app/FilePickerModal.tsx
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx
 #: libs/shell-ui/src/app/PluginConfirmModal.tsx
+#: libs/shell-ui/src/app/saveConflict.tsx
 #: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
@@ -685,6 +686,10 @@ msgstr "Status ändern…"
 #: libs/shell-ui/src/app/settings/ThemeControl.tsx
 msgid "Change: {name}"
 msgstr "Ändern: {name}"
+
+#: libs/shell-ui/src/app/saveFile.ts
+msgid "Changed on disk, your text is not saved. Save to choose a version."
+msgstr "Auf der Festplatte geändert, dein Text ist nicht gespeichert. Speichere, um eine Version zu wählen."
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx
 msgid "Changes"
@@ -1905,6 +1910,10 @@ msgstr "Issue-Details"
 msgid "It connects to other machines, and nothing connects to it."
 msgstr "Es verbindet sich mit anderen Rechnern, aber keiner mit ihm."
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "It may have been deleted or moved since you opened it. Save your version there anyway?"
+msgstr "Sie wurde vielleicht gelöscht oder verschoben, seit du sie geöffnet hast. Deine Version trotzdem dort speichern?"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 #~ msgid "items"
 #~ msgstr "Einträge"
@@ -2030,6 +2039,10 @@ msgstr "Trage die Projekte oder Gruppen, deren Issue-Boards du sehen willst, unt
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx
 msgid "List view"
 msgstr "Listenansicht"
+
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "Load from disk"
+msgstr "Von der Festplatte laden"
 
 #: libs/shell-ui/src/app/commands.ts
 msgid "Load workspace set"
@@ -2861,6 +2874,10 @@ msgstr "Andere Apps"
 #~ msgid "Overall UI scale in percent — panel, tabs, banners, menus. The terminal uses its own font size."
 #~ msgstr "Gesamte UI-Skalierung in Prozent — Panel, Tabs, Banner, Menüs. Das Terminal nutzt seine eigene Schriftgröße."
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "Overwrite"
+msgstr "Überschreiben"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Pair a device"
 msgstr "Gerät koppeln"
@@ -3443,6 +3460,10 @@ msgstr "sandboxed — keine Berechtigungen (kein Shell-, Datei- oder Terminalzug
 msgid "Save"
 msgstr "Speichern"
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "Save anyway"
+msgstr "Trotzdem speichern"
+
 #: libs/shell-ui/src/app/useEditorClose.tsx
 msgid "Save changes before closing?"
 msgstr "Änderungen vor dem Schließen speichern?"
@@ -3804,6 +3825,10 @@ msgstr "Angemeldet"
 msgid "Signed in as {0}"
 msgstr "Angemeldet als {0}"
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "Something else changed it since you opened it. Overwrite it with your version, or load the version on disk into the editor (Undo brings yours back)?"
+msgstr "Etwas anderes hat sie geändert, seit du sie geöffnet hast. Mit deiner Version überschreiben oder die Version von der Festplatte in den Editor laden (Rückgängig holt deine zurück)?"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 msgid "Sort"
 msgstr "Sortierung"
@@ -4022,6 +4047,14 @@ msgstr "Das Kommandozeilenwerkzeug wurde auf diesem Rechner nicht gefunden. Von 
 msgid "The default folder of “{0}” does not exist:"
 msgstr "Der Standardordner von „{0}“ existiert nicht:"
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "The file can no longer be read"
+msgstr "Die Datei kann nicht mehr gelesen werden"
+
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "The file changed on disk"
+msgstr "Die Datei wurde auf der Festplatte geändert"
+
 #: libs/shell-ui/src/app/useEditorClose.tsx
 msgid "The file has unsaved changes. Check the editor for a save error and try again."
 msgstr "Die Datei enthält ungespeicherte Änderungen. Prüfe den Editor auf einen Speicherfehler und versuche es erneut."
@@ -4113,6 +4146,10 @@ msgstr "Dieser Editor ist nicht verfügbar. Brich ab, um zur Datei zurückzukehr
 #: libs/shell-ui/src/app/ShellApp.tsx
 msgid "This ends the terminal on that device, not only the view here. Anything still running there is stopped."
 msgstr "Damit wird das Terminal auf diesem Gerät beendet, nicht nur die Ansicht hier. Alles, was dort noch läuft, wird gestoppt."
+
+#: libs/shell-ui/src/app/GitInspectView.tsx
+msgid "This file cannot be shown: it is not UTF-8 text, or it cannot be read."
+msgstr "Diese Datei kann nicht angezeigt werden: Sie ist kein UTF-8-Text oder kann nicht gelesen werden."
 
 #: libs/shell-ui/src/app/session-plugins/mrMap.tsx
 msgid "This list is empty — nothing matches the current filters."

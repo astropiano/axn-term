@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { EditorDraft } from './editorDrafts';
 import type { PeerChannel } from '../platform';
 import type { ShellSession, Workspace } from '../types';
 
@@ -46,8 +47,8 @@ export interface AdoptRequest {
    * session id / sub-shell tab id) — the target's terminals start with it.
    */
   replay?: Record<string, string>;
-  /** Unsaved text of the session's open files, by path (`editorDrafts`). */
-  drafts?: Record<string, string>;
+  /** Unsaved text of the session's open files (`editorDrafts`). */
+  drafts?: EditorDraft[];
 }
 
 export interface AdoptAck {
