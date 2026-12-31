@@ -97,3 +97,15 @@ it('autosaves on focus leaving, and when hidden, but not when off', async () => 
   await cleanupEditor();
   expect(off.writeFile).not.toHaveBeenCalled();
 });
+
+it('gives away the text of an open editor and keeps none of it', async () => {
+  const fileService = mkService();
+  await renderEditor({ path: '/note.txt', fileService });
+  await edit('typed, not saved');
+  expect(editorDrafts.collect((path) => path === '/other.txt')).toEqual({});
+  expect(editorDrafts.collect((path) => path === '/note.txt')).toEqual({ '/note.txt': 'typed, not saved' });
+
+  editorDrafts.forget('/note.txt');
+  await cleanupEditor();
+  expect(editorDrafts.has('/note.txt')).toBe(false);
+});

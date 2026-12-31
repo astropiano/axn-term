@@ -97,6 +97,10 @@ msgstr "{agent} 正在主检出中运行 — 要隔离到 worktree 吗？"
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount} 个等待中"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "{clash} has other unsaved changes in that window — save or discard them first"
+msgstr "{clash} 在该窗口中有其他未保存的更改，请先保存或放弃它们"
+
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx
 msgid "{cli} is installed"
 msgstr "已安装 {cli}"
@@ -3844,6 +3848,10 @@ msgstr "启动整个堆栈"
 msgid "Start when axn-term opens"
 msgstr "打开 axn-term 时启动"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Start with a new window"
+msgstr "以新窗口开始"
+
 #: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx
 msgid "Start workflow…"
 msgstr "启动工作流…"
@@ -4063,6 +4071,10 @@ msgstr "主题"
 #~ msgid "These tools were found where your sessions run."
 #~ msgstr ""
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "They were not changed. Try again; if that keeps failing, you can start with a new window, which replaces them."
+msgstr "它们未被更改。请重试；如果仍然失败，可以以新窗口开始，但这会替换已保存的会话。"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 msgid "This board has no backlog apart from its columns."
 msgstr "此看板在其列之外没有待办事项列表。"
@@ -4179,6 +4191,10 @@ msgstr "运行"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 #~ msgid "Tracker"
 #~ msgstr "Tracker"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Try again"
+msgstr "重试"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx
 msgid "Turn into workspace"
@@ -4406,6 +4422,10 @@ msgstr "你正从本设备操作那台电脑。"
 #: libs/shell-ui/src/app/PluginDetectModal.tsx
 #~ msgid "You can enable plugins any time in Settings → Plugins."
 #~ msgstr ""
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Your saved sessions could not be read"
+msgstr "无法读取已保存的会话"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Your sessions"

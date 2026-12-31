@@ -97,6 +97,10 @@ msgstr "{agent} è in esecuzione nel checkout principale — isolarlo in un work
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount} in attesa"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "{clash} has other unsaved changes in that window — save or discard them first"
+msgstr "{clash} ha altre modifiche non salvate in quella finestra: salvale o scartale prima"
+
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx
 msgid "{cli} is installed"
 msgstr "{cli} è installato"
@@ -3844,6 +3848,10 @@ msgstr "Avvia l'intero stack"
 msgid "Start when axn-term opens"
 msgstr "Avvia all'apertura di axn-term"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Start with a new window"
+msgstr "Inizia con una nuova finestra"
+
 #: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx
 msgid "Start workflow…"
 msgstr "Avvia workflow…"
@@ -4063,6 +4071,10 @@ msgstr "Tema"
 #~ msgid "These tools were found where your sessions run."
 #~ msgstr ""
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "They were not changed. Try again; if that keeps failing, you can start with a new window, which replaces them."
+msgstr "Non sono state modificate. Riprova; se continua a non riuscire, puoi iniziare con una nuova finestra, che le sostituisce."
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 msgid "This board has no backlog apart from its columns."
 msgstr "Questa bacheca non ha un backlog oltre alle sue colonne."
@@ -4179,6 +4191,10 @@ msgstr "esegui"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 #~ msgid "Tracker"
 #~ msgstr "Tracker"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Try again"
+msgstr "Riprova"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx
 msgid "Turn into workspace"
@@ -4406,6 +4422,10 @@ msgstr "Stai lavorando su quel computer da questo dispositivo."
 #: libs/shell-ui/src/app/PluginDetectModal.tsx
 #~ msgid "You can enable plugins any time in Settings → Plugins."
 #~ msgstr ""
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Your saved sessions could not be read"
+msgstr "Impossibile leggere le sessioni salvate"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Your sessions"

@@ -97,6 +97,10 @@ msgstr "{agent} is running in the main checkout — isolate it in a worktree?"
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount} waiting"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "{clash} has other unsaved changes in that window — save or discard them first"
+msgstr "{clash} has other unsaved changes in that window — save or discard them first"
+
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx
 msgid "{cli} is installed"
 msgstr "{cli} is installed"
@@ -3847,6 +3851,10 @@ msgstr "Start the whole stack"
 msgid "Start when axn-term opens"
 msgstr "Start when axn-term opens"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Start with a new window"
+msgstr "Start with a new window"
+
 #: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx
 msgid "Start workflow…"
 msgstr "Start workflow…"
@@ -4066,6 +4074,10 @@ msgstr "Theme"
 #~ msgid "These tools were found where your sessions run."
 #~ msgstr "These tools were found where your sessions run."
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "They were not changed. Try again; if that keeps failing, you can start with a new window, which replaces them."
+msgstr "They were not changed. Try again; if that keeps failing, you can start with a new window, which replaces them."
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 msgid "This board has no backlog apart from its columns."
 msgstr "This board has no backlog apart from its columns."
@@ -4182,6 +4194,10 @@ msgstr "to run"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 #~ msgid "Tracker"
 #~ msgstr "Tracker"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Try again"
+msgstr "Try again"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx
 msgid "Turn into workspace"
@@ -4409,6 +4425,10 @@ msgstr "You are working on that computer from this device."
 #: libs/shell-ui/src/app/PluginDetectModal.tsx
 #~ msgid "You can enable plugins any time in Settings → Plugins."
 #~ msgstr "You can enable plugins any time in Settings → Plugins."
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Your saved sessions could not be read"
+msgstr "Your saved sessions could not be read"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Your sessions"

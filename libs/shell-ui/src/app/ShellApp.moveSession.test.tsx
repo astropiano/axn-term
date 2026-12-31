@@ -6,10 +6,11 @@ import type { SessionBackend } from '@axn-term/session-backend';
 import type { PeerChannel, ShellPlatform } from '../platform';
 import type { WindowState } from '../types';
 import { SettingsProvider } from '../SettingsProvider';
+import { editorDrafts } from './editorDrafts';
 import { TOPIC_SESSION_DROP } from './sessionTearOff';
 import { ShellApp } from './ShellApp';
 import { storyBackend, storyPlatform, storySessions } from './storyMocks';
-import { TOPIC_ADOPT, TOPIC_ADOPT_ACK, type AdoptRequest } from './windowPeers';
+import { TOPIC_ADOPT, TOPIC_ADOPT_ACK, type AdoptAck, type AdoptRequest } from './windowPeers';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -69,7 +70,9 @@ beforeEach(async () => {
         Promise.resolve({
           id: 'main',
           workspaces: [{ id: 'w1', name: 'one' }, { id: 'w2', name: 'two' }],
-          sessions: storySessions,
+          sessions: storySessions.map((s) =>
+            s.id === 'sess-3' ? { ...s, editors: [{ id: 'ed', path: '/note.txt', kind: 'editor' as const }] } : s,
+          ),
           selectedWorkspaceId: 'w1',
           selectedSessionId: 'sess-1',
         } as WindowState),
@@ -128,4 +131,48 @@ it('ends the shell as usual when the other window refused the session', async ()
   await act(async () => exit!('sess-3'));
   await settle();
   expect(close).toHaveBeenCalledWith('sess-3');
+});
+
+it('takes unsaved editor text along to the other window', async () => {
+  editorDrafts.set('/note.txt', 'an hour of unsaved work');
+  editorDrafts.set('/other.txt', 'open elsewhere');
+  await moveAway('sess-3');
+  expect(handedOver?.drafts).toEqual({ '/note.txt': 'an hour of unsaved work' });
+  expect(editorDrafts.has('/note.txt')).toBe(false);
+  expect(editorDrafts.has('/other.txt')).toBe(true);
+  editorDrafts.drop('/other.txt');
+});
+
+it('keeps unsaved editor text when the other window refused the session', async () => {
+  answer = { ok: false, error: 'no' };
+  editorDrafts.set('/note.txt', 'an hour of unsaved work');
+  await moveAway('sess-3');
+  expect(editorDrafts.get('/note.txt')).toBe('an hour of unsaved work');
+  editorDrafts.drop('/note.txt');
+});
+
+it('receives unsaved editor text, but never over other unsaved text of the same file', async () => {
+  await moveAway('sess-3');
+  const acks: AdoptAck[] = [];
+  peers.subscribe(TOPIC_ADOPT_ACK, (ack) => acks.push(ack as AdoptAck));
+  const bringBack = async () => {
+    await act(async () =>
+      peers.publish(TOPIC_ADOPT, {
+        to: 'main', from: 'win-2', requestId: 'r1', workspaceId: 'w2', session: handedOver!.session,
+        drafts: { '/note.txt': 'typed there' },
+      }),
+    );
+    await settle();
+  };
+  editorDrafts.set('/note.txt', 'typed here');
+  await bringBack();
+  expect(acks.at(-1)).toMatchObject({ ok: false, error: expect.stringContaining('/note.txt') });
+  expect(editorDrafts.get('/note.txt')).toBe('typed here');
+  expect(rows()).not.toContain('docs · claude');
+
+  editorDrafts.drop('/note.txt');
+  await bringBack();
+  expect(acks.at(-1)).toMatchObject({ ok: true });
+  expect(editorDrafts.get('/note.txt')).toBe('typed there');
+  editorDrafts.drop('/note.txt');
 });

@@ -46,6 +46,8 @@ export interface AdoptRequest {
    * session id / sub-shell tab id) — the target's terminals start with it.
    */
   replay?: Record<string, string>;
+  /** Unsaved text of the session's open files, by path (`editorDrafts`). */
+  drafts?: Record<string, string>;
 }
 
 export interface AdoptAck {
