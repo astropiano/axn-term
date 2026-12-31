@@ -197,7 +197,9 @@ Every hand-over carries terminal history: PTYs only stream new output, so
 the source serializes each xterm (`serializeTerminal`,
 `@xterm/addon-serialize` — colors, modes, alt screen) into the adopt
 request's `replay`, and the target's views write it (`takePendingReplay`)
-before live output. The receiving window takes focus
+before live output. Unsaved editor text goes along too (`drafts`, from
+`editorDrafts`); a window that holds other unsaved text of the same file
+refuses the session. The receiving window takes focus
 (`platform.window.focus`). A secondary window emptied this way while others
 remain deletes its saved state instead of restoring empty next launch —
 unless it holds `pluginData`/`pluginTabs`; `main` and the last window always

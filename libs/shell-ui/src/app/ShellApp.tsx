@@ -41,7 +41,9 @@ import { RemoteStatusView, type RemoteViewState } from './RemoteStatusView';
 import { EmptyState } from './EmptyState';
 import { perfMark } from '../perf';
 import { AcpSessionTab } from './acp/AcpSessionTab';
+import { editorDrafts, tabsEditFile } from './editorDrafts';
 import { backendFileService, resolvePath } from './fileService';
+import { buildWorkspaceSet, keepPluginSecrets } from './workspaceSet';
 import { useShellSessions, MAX_OUTPUT_LENGTH } from './useShellSessions';
 import { useAgentTasks, type TasksWsResolver } from './useAgentTasks';
 import { MemoryStatsProvider } from './useMemoryStats';
@@ -164,7 +166,9 @@ import { nextKeptViews } from './keptViews';
 import { publishActiveView, registerViewHost, setFrameOriginAllower, useRuntimeViews } from './viewHost';
 import type { RailEntry } from './session-plugins/plugin';
 import {
+  dialogButtonClass,
   dialogPanelClass,
+  dialogPrimaryButtonClass,
   ghostButtonClass,
   primaryButtonClass,
   quietButtonClass,
@@ -322,6 +326,9 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     appendSessionOutput,
     sessionOutput,
     loaded,
+    loadError,
+    retryLoad,
+    startFresh,
     startedEmpty,
     closeSession,
     saveNow,
@@ -1577,6 +1584,8 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         const data = serializeTerminal(id);
         if (data) replay[id] = data;
       }
+      // Unsaved text lives in this window's memory only.
+      const drafts = editorDrafts.collect((path) => tabsEditFile(session.editors, session.cwd, path));
       const result = await requestAdopt(peers, {
         to: target.windowId,
         from: windowId,
@@ -1585,6 +1594,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         session: { ...(liveSessionWithPending(sessionId) ?? session), workspaceId: target.workspace.id },
         beforeSessionId: beforeSessionId ?? null,
         replay,
+        drafts,
       });
       if (!result.ok) {
         for (const id of ptyIds) takePtyKeepAlive(id);
@@ -1601,6 +1611,12 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       // The session layer owns the PTY too, and is its only owner while no
       // view shows it: `keepPtyAlive` is read by views alone.
       spawnHandlesRef.current.get(sessionId)?.release(true);
+      // The unsaved text is the other window's now — unless a tab that stays
+      // here has the file open too.
+      const staysOpen = (path: string) =>
+        sessionsRef.current.some((s) => s.id !== sessionId && tabsEditFile(s.editors, s.cwd, path)) ||
+        Object.values(pluginTabsRef.current).some((set) => tabsEditFile(set.editors, undefined, path));
+      for (const path of Object.keys(drafts)) if (!staysOpen(path)) editorDrafts.forget(path);
       closeSession(sessionId, 'moved to other window');
     },
     [platform.peers, windowId, closeSession, buildPluginApi, liveSessionWithPending],
@@ -1628,6 +1644,15 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         ack(false, 'the session is already in that window');
         return;
       }
+      // Two unsaved versions of one file: neither may replace the other.
+      const drafts = req.drafts ?? {};
+      const own = editorDrafts.collect((path) => path in drafts);
+      const clash = Object.keys(own).find((path) => own[path] !== drafts[path]);
+      if (clash) {
+        ack(false, t`${clash} has other unsaved changes in that window — save or discard them first`);
+        return;
+      }
+      for (const [path, text] of Object.entries(drafts)) editorDrafts.set(path, text);
       // A session that comes back: no view may have read the marks of its
       // way out, and they would keep its PTYs running once it is closed here.
       for (const id of [
@@ -1651,7 +1676,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       // The user just sent a session here — show it.
       platform.window?.focus?.();
     });
-  }, [platform.peers, windowId, adoptSession, moveSessionToWorkspace, setSelectedSessionId, saveNow]);
+  }, [platform.peers, windowId, adoptSession, moveSessionToWorkspace, setSelectedSessionId, saveNow, t]);
 
   const pickMoveTarget = useCallback(
     (sessionId: string, target: WorkspaceTarget) => {
@@ -2753,9 +2778,8 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   }, []);
 
   const handleSaveWorkspaces = useCallback(async () => {
-    const snapshot = {
-      version: 1,
-      windowState: {
+    const snapshot = buildWorkspaceSet(
+      {
         id: windowId,
         workspaces,
         sessions: sessions.map((s) => ({
@@ -2768,10 +2792,13 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         })),
         selectedWorkspaceId,
         selectedSessionId,
-      } as WindowState,
+        pluginTabs,
+        pluginData,
+      },
       settings,
       pluginSettings,
-    };
+      getSessionViewPlugins(),
+    );
     const content = JSON.stringify(snapshot, null, 2);
     try {
       await platform.workspaceSetStorage.save(content, 'axn-term-state.json');
@@ -2779,7 +2806,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     } catch (err) {
       axnLog('error', 'workspace-set', `failed to save workspace set: ${String(err)}`);
     }
-  }, [windowId, workspaces, sessions, selectedWorkspaceId, selectedSessionId, settings, pluginSettings]);
+  }, [windowId, workspaces, sessions, selectedWorkspaceId, selectedSessionId, pluginTabs, pluginData, settings, pluginSettings]);
 
   const handleLoadWorkspaces = useCallback(async () => {
     try {
@@ -2803,7 +2830,11 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         typeof snapshot.pluginSettings === 'object' &&
         !Array.isArray(snapshot.pluginSettings)
       ) {
-        const normalized = normalizePluginSettings(snapshot.pluginSettings);
+        const normalized = keepPluginSecrets(
+          normalizePluginSettings(snapshot.pluginSettings),
+          pluginSettings,
+          getSessionViewPlugins(),
+        );
         const yaml = dump(pluginSettingsToYaml(normalized), { sortKeys: true });
         platform.pluginSettingsStore.write(yaml).catch((err) =>
           axnLog('error', 'workspace-set', `failed to write plugins: ${String(err)}`),
@@ -2814,7 +2845,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     } catch (err) {
       axnLog('error', 'workspace-set', `failed to load workspace set: ${String(err)}`);
     }
-  }, [importWindowState, updateSettings, setPluginSettings]);
+  }, [importWindowState, updateSettings, setPluginSettings, pluginSettings]);
 
   const openEditor = useCallback(
     (sessionId: string, path: string, ptyId?: string) => {
@@ -3311,6 +3342,35 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       )}
     </button>
   );
+
+  if (loadError !== null) {
+    return (
+      <div
+        role="alert"
+        className="flex h-screen w-full flex-col items-center justify-center gap-3 bg-[var(--chrome)] p-6 text-center text-[13px] text-[var(--text-secondary)]"
+        data-tauri-drag-region
+      >
+        <p className="font-semibold text-[var(--text-primary)]">
+          <Trans>Your saved sessions could not be read</Trans>
+        </p>
+        <p className="max-w-md">
+          <Trans>
+            They were not changed. Try again; if that keeps failing, you can start with a new
+            window, which replaces them.
+          </Trans>
+        </p>
+        <p className="max-w-md break-all text-[11px]">{loadError}</p>
+        <div className="flex gap-2">
+          <button type="button" onClick={startFresh} className={dialogButtonClass}>
+            <Trans>Start with a new window</Trans>
+          </button>
+          <button type="button" autoFocus onClick={retryLoad} className={dialogPrimaryButtonClass}>
+            <Trans>Try again</Trans>
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (!loaded) {
     return (

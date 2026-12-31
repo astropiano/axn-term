@@ -97,6 +97,10 @@ msgstr "{agent} がメインチェックアウトで実行中 — worktree に�
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount} 件待機中"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "{clash} has other unsaved changes in that window — save or discard them first"
+msgstr "{clash} には、そのウィンドウに別の未保存の変更があります。先に保存するか破棄してください"
+
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx
 msgid "{cli} is installed"
 msgstr "{cli} はインストール済みです"
@@ -3836,6 +3840,10 @@ msgstr "スタック全体を開始"
 msgid "Start when axn-term opens"
 msgstr "axn-term の起動時に開始"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Start with a new window"
+msgstr "新しいウィンドウで開始"
+
 #: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx
 msgid "Start workflow…"
 msgstr "ワークフローを開始…"
@@ -4055,6 +4063,10 @@ msgstr "テーマ"
 #~ msgid "These tools were found where your sessions run."
 #~ msgstr ""
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "They were not changed. Try again; if that keeps failing, you can start with a new window, which replaces them."
+msgstr "セッションは変更されていません。もう一度お試しください。失敗が続く場合は新しいウィンドウで開始できますが、保存済みのセッションは置き換えられます。"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 msgid "This board has no backlog apart from its columns."
 msgstr "このボードには列以外のバックログがありません。"
@@ -4171,6 +4183,10 @@ msgstr "実行"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 #~ msgid "Tracker"
 #~ msgstr "トラッカー"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Try again"
+msgstr "再試行"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx
 msgid "Turn into workspace"
@@ -4398,6 +4414,10 @@ msgstr "このデバイスからそのコンピューターを操作していま
 #: libs/shell-ui/src/app/PluginDetectModal.tsx
 #~ msgid "You can enable plugins any time in Settings → Plugins."
 #~ msgstr ""
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Your saved sessions could not be read"
+msgstr "保存済みのセッションを読み込めませんでした"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Your sessions"

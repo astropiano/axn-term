@@ -196,10 +196,22 @@ export function EditorView({ ref, path, cwd, isVisible, fileService, onDirtyChan
         if (!disposed) setError(`${String(e)} (not loaded, saving disabled)`);
       });
 
+    const unsaved = () => loadedRef.current && dirtyRef.current && !discardedRef.current;
+    const unregisterDraft = editorDrafts.mount({
+      path: resolvedPath,
+      park: () => {
+        if (unsaved()) editorDrafts.set(resolvedPath, editor.getValue());
+      },
+      discard: () => {
+        discardedRef.current = true;
+      },
+    });
+
     return () => {
       disposed = true;
+      unregisterDraft();
       clearTimeout(autoSaveTimer);
-      if (loadedRef.current && dirtyRef.current && !discardedRef.current) {
+      if (unsaved()) {
         const contents = editor.getValue();
         editorDrafts.set(resolvedPath, contents);
         // Autosave also covers the editor being hidden or closed; the draft
