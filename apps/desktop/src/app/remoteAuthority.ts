@@ -1,3 +1,4 @@
+import { useMemo, useRef } from 'react';
 import { RemoteAuthority, type PublishedPty } from '@axn-term/session-backend/remote';
 import { SharedPtySizes, type SessionOpenRequest } from '@axn-term/session-backend';
 import { tauriBackend } from '@axn-term/session-backend/tauri';
@@ -111,32 +112,48 @@ export function createRemoteAuthority(opts?: {
 }
 
 /**
- * stateStore decorator: every persisted WindowState is mirrored into the
- * authority's replica (structural changes save eagerly, so the replica
- * tracks adds/closes/renames in near-real-time).
+ * The desktop's platform, publishing through `authority` while there is one:
+ * every persisted WindowState is mirrored into the authority's replica
+ * (structural changes save eagerly, so the replica tracks adds/closes/renames
+ * in near-real-time).
+ *
+ * The stateStore stays the same object for good: another one means that
+ * another computer was selected, which takes the sessions off the screen and
+ * their shells with them. The authority comes and goes with every sign-in.
  */
-export function withAuthorityReflect(
-  authority: RemoteAuthority,
-  platform: typeof desktopPlatform,
+export function useAuthorityPlatform(
+  authority: RemoteAuthority | undefined,
+  remoteChannels: typeof desktopPlatform.remoteChannels,
 ): typeof desktopPlatform {
-  const inner = platform.stateStore;
-  return {
-    ...platform,
-    remoteAuthorityStatus: authorityStatus,
-    remoteConsole: authority.remoteConsole,
-    publishSharedState: (key, data) => authority.setSharedState(key, data),
-    stateStore: {
+  const current = useRef(authority);
+  current.current = authority;
+  const stateStore = useMemo<typeof desktopPlatform.stateStore>(() => {
+    const inner = desktopPlatform.stateStore;
+    return {
       ...inner,
       save: async (windowId, state, outputs) => {
         try {
-          authority.reflectPtys(ptysFromWindowState(state), workspacesFromWindowState(state));
+          current.current?.reflectPtys(ptysFromWindowState(state), workspacesFromWindowState(state));
         } catch {
           // model reflection must never block a save
         }
         return inner.save(windowId, state, outputs);
       },
-    },
-  };
+    };
+  }, []);
+  return useMemo(
+    () => ({
+      ...desktopPlatform,
+      stateStore,
+      remoteChannels,
+      ...(authority && {
+        remoteAuthorityStatus: authorityStatus,
+        remoteConsole: authority.remoteConsole,
+        publishSharedState: (key: string, data: string) => authority.setSharedState(key, data),
+      }),
+    }),
+    [authority, remoteChannels, stateStore],
+  );
 }
 
 /** WindowState → the published workspace list (id + display name). */

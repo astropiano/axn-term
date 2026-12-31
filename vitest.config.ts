@@ -7,6 +7,6 @@ import { defineConfig } from 'vitest/config';
 // throws "executed outside the context of compilation".
 export default defineConfig({
   test: {
-    projects: ['libs/*/vitest.config.ts', 'apps/*/vitest.config.ts'],
+    projects: ['libs/*/vitest.config.ts', 'apps/desktop/vite.config.ts', 'apps/web/vite.config.mts'],
   },
 });
