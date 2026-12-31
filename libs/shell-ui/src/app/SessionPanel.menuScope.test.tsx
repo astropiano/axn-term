@@ -7,7 +7,7 @@ import { SessionPanel } from './SessionPanel';
 import { StoryShellProviders } from './storyMocks';
 import { ShellServicesProvider } from '../services';
 import type { ShellSession, Workspace } from '../types';
-import type { SessionViewPlugin } from './session-plugins/plugin';
+import type { PluginApi, SessionViewContext, SessionViewPlugin } from './session-plugins/plugin';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -140,4 +140,48 @@ it('offers workspaceActions rows on a workspace with no sessions and merges stat
   expect(updateWorkspace).toHaveBeenCalledWith('ws-2', {
     pluginState: { other: { x: 1 }, probe: { tags: ['a'] } },
   });
+});
+
+it('gives plugins the same actions and data on a card, in both menus and in the search', async () => {
+  const seen: Record<string, PluginApi & SessionViewContext> = {};
+  const mergePluginData = vi.fn();
+  const onAddSession = vi.fn();
+  const onOpenTab = vi.fn();
+  const plugin: SessionViewPlugin = {
+    id: 'git-status', // its branch field is in the default card layout
+    title: 'p',
+    sessionColors: (ctx) => ((seen.card = ctx), []),
+    sessionMenuItems: (ctx) => ((seen.sessionMenu = ctx), [{ label: 'Probe', onClick: () => {} }]),
+    workspaceMenuItems: (ctx) => ((seen.workspaceMenu = ctx), []),
+    sessionFields: [
+      {
+        id: 'branch',
+        label: 'branch',
+        kind: 'inline',
+        zone: 'title',
+        search: (ctx) => ((seen.search = ctx), 'needle'),
+        value: () => 'needle',
+      },
+    ],
+  };
+  await render({ plugins: [plugin], pluginData: { 'git-status': { shared: 1 } }, mergePluginData, onAddSession, onOpenTab });
+  await openSessionMenu('server');
+  const header = container.querySelector<HTMLElement>('[data-tip$="right-click for options)"]')!;
+  await act(async () => {
+    header.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
+  });
+  const filter = container.querySelector<HTMLInputElement>('input')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(filter, 'needle');
+    filter.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  expect(Object.keys(seen).sort()).toEqual(['card', 'search', 'sessionMenu', 'workspaceMenu']);
+  for (const api of Object.values(seen)) {
+    expect(api.appState).toEqual({ shared: 1 });
+    api.updateAppState({ x: 1 });
+    expect(mergePluginData).toHaveBeenLastCalledWith('git-status', { x: 1 });
+    api.openTab({ kind: 'preview', path: '/a' } as never);
+    expect(onOpenTab).toHaveBeenLastCalledWith(api.session.id, expect.objectContaining({ path: '/a' }));
+  }
 });

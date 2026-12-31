@@ -684,8 +684,13 @@ export class RemoteBackend implements SessionBackend {
       this.adoptControlStream(stream);
       return;
     }
-    const id = ptyIdOf(stream.name);
+    const { id, viewer } = ptyStreamRef(stream.name);
     if (id === undefined) return;
+    // `pty:<id>@<viewer>` was opened by one client, but the server announces it
+    // to all. Only the one we are pulling is ours: another viewer hiding its
+    // tab closes its stream, not the terminal. Our viewer id alone does not
+    // tell — every tab of this browser has the same one.
+    if (viewer !== undefined && !(viewer === this.viewerId && this.pulls.has(id) && !stream.closed)) return;
 
     if (stream.closed) {
       this.handleStreamClosed(id, stream.closeReason);
@@ -1399,7 +1404,9 @@ async function invoke(
   return (value ?? {}) as ResultBody;
 }
 
-function ptyIdOf(streamName: string): string | undefined {
-  const ref = streamName.startsWith('pty:') ? streamName.slice(4) : undefined;
-  return ref?.split('@')[0];
+/** `pty:<id>` (the host's own stream) or `pty:<id>@<viewer>` (a client's). */
+function ptyStreamRef(streamName: string): { id?: string; viewer?: string } {
+  if (!streamName.startsWith('pty:')) return {};
+  const [id, viewer] = streamName.slice(4).split('@');
+  return { id, viewer };
 }

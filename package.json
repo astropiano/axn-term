@@ -25,6 +25,7 @@
   },
   "devDependencies": {
     "@lingui/cli": "6.9.0",
+    "@lingui/format-po": "6.9.0",
     "@nx/vite": "22.5.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",

@@ -195,27 +195,88 @@ pub(crate) async fn plugin_exec(cwd: Option<String>, command: String) -> Result<
 /// inherit launchd's minimal PATH (`/usr/bin:/bin:/usr/sbin:/sbin`), which
 /// misses Homebrew (`/opt/homebrew/bin`) and anything the user's profile
 /// adds — so `sh -c glab ...` fails with "command not found" while session
-/// PTYs work (portable-pty runs them as login shells). Captured once, lazily.
+/// PTYs work (portable-pty runs them as login shells). Captured once: `setup`
+/// starts it on a background thread, a caller that comes earlier waits for it.
+/// `None` (shell failed or timed out) leaves callers on the inherited PATH.
 #[cfg(unix)]
 pub(crate) fn login_shell_path() -> Option<String> {
     use std::sync::OnceLock;
     static PATH: OnceLock<Option<String>> = OnceLock::new();
     PATH.get_or_init(|| {
-        let output = std::process::Command::new(resolve_shell(None))
-            .args(["-l", "-i", "-c", "env"])
-            .stdin(std::process::Stdio::null())
-            .output()
-            .ok()?;
-        if !output.status.success() {
-            return None;
-        }
-        String::from_utf8_lossy(&output.stdout)
-            .lines()
-            .filter_map(|line| line.strip_prefix("PATH="))
-            .rfind(|p| !p.is_empty())
-            .map(|p| p.to_string())
+        let mut cmd = std::process::Command::new(resolve_shell(None));
+        cmd.args(["-l", "-i", "-c", "env"]);
+        path_from_env_output(cmd, LOGIN_SHELL_TIMEOUT)
     })
     .clone()
+}
+
+/// A startup file that hangs must not hold terminals back forever.
+#[cfg(unix)]
+const LOGIN_SHELL_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// The last non-empty `PATH=` line `cmd` prints. Waits for `cmd` itself, not
+/// for EOF: a job its startup files left in the background keeps stdout open.
+#[cfg(unix)]
+fn path_from_env_output(mut cmd: std::process::Command, timeout: Duration) -> Option<String> {
+    use std::process::Stdio;
+
+    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    // A session of its own, so a timeout can kill the whole tree. Only a
+    // process group would leave an interactive shell in the background of the
+    // terminal the app was started from, where SIGTTIN/SIGTTOU stop it.
+    crate::devhmr::own_process_group(&mut cmd);
+    let mut child = cmd.spawn().ok()?;
+    let mut stdout = child.stdout.take()?;
+    let deadline = std::time::Instant::now() + timeout;
+    let mut output = Vec::new();
+    let status = loop {
+        // Before the read: once the shell has exited, all it wrote is in the
+        // pipe.
+        let status = child.try_wait();
+        read_available(&mut stdout, &mut output);
+        match status {
+            Ok(Some(status)) => break status,
+            Ok(None) if std::time::Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            _ => {
+                crate::devhmr::kill_process_group(&mut child);
+                log::warn!("login shell did not finish within {timeout:?}, using the inherited PATH");
+                return None;
+            }
+        }
+    };
+    // A leftover job may still print; closing the pipe would kill it (SIGPIPE).
+    std::thread::spawn(move || std::io::copy(&mut stdout, &mut std::io::sink()));
+    if !status.success() {
+        return None;
+    }
+    String::from_utf8_lossy(&output)
+        .lines()
+        .filter_map(|line| line.strip_prefix("PATH="))
+        .rfind(|p| !p.is_empty())
+        .map(|p| p.to_string())
+}
+
+/// Append what `pipe` holds right now, without waiting for more. At most
+/// 1 MiB (the largest pipe Linux gives a user), so that a job that never
+/// stops printing cannot keep this going.
+#[cfg(unix)]
+fn read_available(pipe: &mut std::process::ChildStdout, output: &mut Vec<u8>) {
+    use nix::poll::{poll, PollFd, PollFlags};
+    use std::io::Read;
+    use std::os::fd::AsFd;
+
+    let mut buf = vec![0u8; 64 * 1024];
+    for _ in 0..16 {
+        if !matches!(poll(&mut [PollFd::new(pipe.as_fd(), PollFlags::POLLIN)], 0u8), Ok(1)) {
+            return;
+        }
+        match pipe.read(&mut buf) {
+            Ok(0) | Err(_) => return,
+            Ok(n) => output.extend_from_slice(&buf[..n]),
+        }
+    }
 }
 
 /// `name` (an executable basename, no separators) resolves on `path` —
@@ -256,9 +317,16 @@ fn executable_on_path(name: &str, path: Option<&str>) -> bool {
 /// Which of `names` resolve as executables on the PATH sessions see —
 /// the captured login-shell PATH on unix (GUI apps inherit launchd's
 /// minimal PATH, see `login_shell_path`), the process PATH on Windows.
-/// Used by the plugin-enable suggestion to spot tools that exist.
+/// Used by the plugin-enable suggestion to spot tools that exist. Async +
+/// spawn_blocking: it runs at launch and may wait for the login shell.
 #[tauri::command]
-pub(crate) fn resolve_processes(names: Vec<String>) -> Vec<String> {
+pub(crate) async fn resolve_processes(names: Vec<String>) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || resolve_processes_blocking(names))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+fn resolve_processes_blocking(names: Vec<String>) -> Vec<String> {
     #[cfg(unix)]
     let path = login_shell_path().or_else(|| std::env::var("PATH").ok());
     #[cfg(windows)]
@@ -606,5 +674,69 @@ mod exec_tests {
         let err = output_with_timeout(cmd, Duration::from_millis(300), None).unwrap_err();
         assert!(err.contains("timed out"), "{err}");
         assert!(start.elapsed() < Duration::from_secs(10));
+    }
+
+    #[cfg(unix)]
+    fn path_from_script(script: &str, timeout: Duration) -> (Option<String>, Duration) {
+        let mut cmd = std::process::Command::new("sh");
+        cmd.args(["-c", script]);
+        let start = std::time::Instant::now();
+        let path = path_from_env_output(cmd, timeout);
+        (path, start.elapsed())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn login_shell_path_is_the_last_one_printed() {
+        // More than a pipe holds, so the output has to be read while the
+        // shell still runs.
+        let noisy = "head -c 300000 /dev/zero | tr '\\0' x; echo; PATH=/a/bin:/b/bin /usr/bin/env";
+        let long = Duration::from_secs(10);
+        assert_eq!(path_from_script(noisy, long).0.as_deref(), Some("/a/bin:/b/bin"));
+        let twice = "echo PATH=/from/rc; echo PATH=/real; echo PATH=";
+        assert_eq!(path_from_script(twice, long).0.as_deref(), Some("/real"));
+        assert_eq!(path_from_script("echo PATH=/a; exit 1", long).0, None);
+        assert_eq!(path_from_script("true", long).0, None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn hanging_login_shell_is_killed_at_the_timeout() {
+        let pid_file = std::env::temp_dir().join(format!("axn-login-shell-{}", std::process::id()));
+        let script = format!("echo $$ > '{}'; echo PATH=/a; sleep 5; true", pid_file.display());
+        let (path, took) = path_from_script(&script, Duration::from_millis(300));
+        assert_eq!(path, None);
+        assert!(took < Duration::from_secs(3), "{took:?}");
+        // Gone with its `sleep`, and reaped: a zombie would still take signals.
+        let pid = std::fs::read_to_string(&pid_file).unwrap().trim().parse().unwrap();
+        let alive = nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid), None);
+        assert_eq!(alive, Err(nix::errno::Errno::ESRCH));
+        let _ = std::fs::remove_file(&pid_file);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn background_job_of_the_login_shell_is_neither_awaited_nor_broken() {
+        let done = std::env::temp_dir().join(format!("axn-login-shell-job-{}", std::process::id()));
+        let _ = std::fs::remove_file(&done);
+        // Writing to a closed stdout would kill the job before `touch`.
+        let script = format!("(sleep 2; echo late; touch '{}') & echo PATH=/a/bin", done.display());
+        let (path, took) = path_from_script(&script, Duration::from_secs(10));
+        assert_eq!(path.as_deref(), Some("/a/bin"));
+        assert!(took < Duration::from_millis(1500), "{took:?}");
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        while !done.exists() && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(done.exists());
+        let _ = std::fs::remove_file(&done);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn resolve_processes_keeps_the_names_on_the_path() {
+        let names = vec!["sh".to_string(), "no-such-tool-axn".to_string(), "/bin/sh".to_string()];
+        let found = tauri::async_runtime::block_on(resolve_processes(names));
+        assert_eq!(found, Ok(vec!["sh".to_string()]));
     }
 }

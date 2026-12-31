@@ -147,18 +147,19 @@ public class UserIdentityTests
     public void UserQueryParameterIsNeverForwardedOrUsed()
     {
         // The `?user=` fallback is gone: identity comes from claims only, and
-        // the query the session host sees carries just cmd/cwd.
+        // the query the session host sees carries just cmd/cwd/container.
         var query = new QueryCollection(new Dictionary<string, StringValues>
         {
             ["user"] = "bob",
             ["access_token"] = "secret-token",
             ["cmd"] = "ls -la",
             ["cwd"] = "/tmp",
+            ["container"] = "team-box",
         });
 
         Assert.Null(UserIdentity.Resolve(Principal()));
         var forwarded = WebSocketProxy.ForwardedQuery(query);
-        Assert.Equal("?cmd=ls%20-la&cwd=%2Ftmp", forwarded);
+        Assert.Equal("?cmd=ls%20-la&cwd=%2Ftmp&container=team-box", forwarded);
         Assert.Equal("", WebSocketProxy.ForwardedQuery(new QueryCollection(new Dictionary<string, StringValues>
         {
             ["access_token"] = "secret-token",

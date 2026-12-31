@@ -640,7 +640,8 @@ function WorkspaceHeader({
   hasSession: boolean;
   /** Starts an agent session in this workspace with the picked argv; absent where no process backend exists. */
   onNewAgentSession?: (acpCommand: string[]) => void;
-  pluginItems?: RepoMenuItem[];
+  /** The plugins' menu entries — asked for only while the menu is open. */
+  pluginItems?: () => RepoMenuItem[];
   /** Active panel filter — matched name substring is highlighted. */
   searchQuery?: string;
   onDragStart: (e: React.DragEvent) => void;
@@ -808,7 +809,7 @@ function WorkspaceHeader({
             canPickShell ? (sh) => onAddSession(sh) : undefined
           }
           shellChoices={shellChoices}
-          pluginItems={pluginItems}
+          pluginItems={pluginItems?.()}
         />
       )}
     </>
@@ -1292,6 +1293,56 @@ export function SessionIcon({
   );
 }
 
+/** Builds the API a plugin gets for one session. */
+type PluginApiFor = (session: ShellSession, plugin: SessionViewPlugin) => ReturnType<typeof createPluginApi>;
+
+/**
+ * The one place the panel builds plugin APIs: cards, their menus, workspace
+ * menus and the search all hand plugins the same actions and data.
+ */
+export function usePanelPluginApi({
+  workspaces,
+  updateSession,
+  mergePluginState,
+  plugins,
+  onOpenBrowser,
+  onOpenTab,
+  onOpenSubShell,
+  onAddSession,
+  pluginData,
+  mergePluginData,
+}: Pick<
+  SessionPanelProps,
+  | 'workspaces'
+  | 'updateSession'
+  | 'mergePluginState'
+  | 'plugins'
+  | 'onOpenBrowser'
+  | 'onOpenTab'
+  | 'onOpenSubShell'
+  | 'onAddSession'
+  | 'pluginData'
+  | 'mergePluginData'
+>): PluginApiFor {
+  const backend = useSessionBackend();
+  const { pluginSettings } = usePluginSettings();
+  return (session, plugin) =>
+    createPluginApi(session, plugin, {
+      backend,
+      updateSession,
+      mergePluginState,
+      pluginSettings,
+      plugins,
+      openBrowser: onOpenBrowser,
+      openTab: onOpenTab,
+      openSubShell: onOpenSubShell,
+      openSession: onAddSession,
+      getWorkspaces: () => workspaces,
+      pluginData,
+      mergePluginData,
+    });
+}
+
 /** The modifier keys a selection reads: Shift = range, Ctrl/⌘ = toggle. */
 type SelectModifiers = Pick<React.MouseEvent, 'shiftKey' | 'metaKey' | 'ctrlKey'>;
 
@@ -1314,14 +1365,10 @@ export function SessionItem({
   onDuplicate,
   onCloseSession,
   updateSession,
-  mergePluginState,
   plugins,
+  pluginApi,
   onOpenBrowser,
   onOpenIde,
-  onOpenTab,
-  onAddSession,
-  pluginData,
-  mergePluginData,
   isDragging,
   dropBefore,
   searchQuery,
@@ -1360,22 +1407,12 @@ export function SessionItem({
     label?: string,
     agent?: AgentCli,
   ) => string | undefined;
-  onAddSession: (
-    workspaceId?: string,
-    cwd?: string,
-    name?: string,
-    background?: boolean,
-    opts?: { mainView?: 'shell' | 'agent'; acpCommand?: string[]; shell?: string },
-  ) => void;
   onTurnIntoWorkspace: (sessionId: string) => void;
   updateSession: (sessionId: string, patch: Partial<ShellSession>) => void;
-  mergePluginState: (sessionId: string, stateKey: string, patch: Record<string, unknown>) => void;
   plugins: readonly SessionViewPlugin[];
+  pluginApi: PluginApiFor;
   onOpenBrowser: (sessionId: string, path: string) => void;
   onOpenIde: (sessionId: string, path: string) => void;
-  onOpenTab: (sessionId: string, tab: SessionTabRequest) => void;
-  pluginData: Record<string, unknown>;
-  mergePluginData: (key: string, patch: Record<string, unknown>) => void;
   isDragging: boolean;
   dropBefore: boolean;
   onDragStart: (e: React.DragEvent) => void;
@@ -1499,25 +1536,10 @@ export function SessionItem({
   // the selected card — comes from the `sessionCard` layout setting.
   const fieldMetas: FieldMeta[] = [...CORE_FIELDS];
   const pluginFieldValues = new Map<string, { value: () => ReactNode; tip?: () => string | string[] | null }>();
-  const apiFor = (plugin: SessionViewPlugin, target: ShellSession = session) =>
-    createPluginApi(target, plugin, {
-      backend,
-      updateSession,
-      mergePluginState,
-      pluginSettings,
-      plugins,
-      openBrowser: onOpenBrowser,
-      openTab: onOpenTab,
-      openSubShell: onOpenSubShell,
-      openSession: onAddSession,
-      getWorkspaces: () => workspaces,
-      pluginData,
-      mergePluginData,
-    });
   const colours = plugins
     .flatMap((plugin) => {
       try {
-        return plugin.sessionColors?.(apiFor(plugin)) ?? [];
+        return plugin.sessionColors?.(pluginApi(session, plugin)) ?? [];
       } catch {
         return [];
       }
@@ -1529,7 +1551,7 @@ export function SessionItem({
   for (const plugin of plugins) {
     const fields = pluginSessionFields(plugin);
     if (fields.length === 0) continue;
-    const api = apiFor(plugin);
+    const api = pluginApi(session, plugin);
     for (const field of fields) {
       const id = `${plugin.id}.${field.id}`;
       fieldMetas.push({ id, label: field.label, kind: field.kind, zone: field.zone });
@@ -2013,8 +2035,8 @@ export function SessionItem({
               const targetSessions = bulkIds
                 ? allSessions.filter((s) => bulkIds.includes(s.id))
                 : [session];
-              return plugin.sessionMenuItems(apiFor(plugin), {
-                targets: targetSessions.map((s) => apiFor(plugin, s)),
+              return plugin.sessionMenuItems(pluginApi(session, plugin), {
+                targets: targetSessions.map((s) => pluginApi(s, plugin)),
                 sessions: allSessions,
                 workspaces,
               });
@@ -2145,6 +2167,18 @@ export function SessionPanel({
   hiddenStatusSources,
   onOpenPluginView,
 }: SessionPanelProps) {
+  const pluginApi = usePanelPluginApi({
+    workspaces,
+    updateSession,
+    mergePluginState,
+    plugins,
+    onOpenBrowser,
+    onOpenTab,
+    onOpenSubShell,
+    onAddSession,
+    pluginData,
+    mergePluginData,
+  });
   const { t } = useLingui();
   const { settings, activeTheme } = useSettings();
   const [dragSessionId, setDragSessionId] = useState<string | null>(null);
@@ -2292,20 +2326,7 @@ export function SessionPanel({
       if (!plugin.workspaceMenuItems) return [];
       try {
         return plugin.workspaceMenuItems(
-          createPluginApi(rep, plugin, {
-            backend,
-            updateSession,
-            mergePluginState,
-            pluginSettings,
-            plugins,
-            openBrowser: onOpenBrowser,
-            openTab: onOpenTab,
-            openSubShell: onOpenSubShell,
-            openSession: onAddSession,
-            getWorkspaces: () => workspaces,
-            pluginData,
-            mergePluginData,
-          }),
+          pluginApi(rep, plugin),
           workspace,
         );
       } catch {
@@ -2502,21 +2523,7 @@ export function SessionPanel({
             plugins,
             placed,
             { sessionSummaries: settings.sessionSummaries !== false },
-            (plugin) =>
-              createPluginApi(s, plugin, {
-                backend,
-                updateSession,
-                mergePluginState,
-                pluginSettings,
-                plugins,
-                openBrowser: onOpenBrowser,
-                openTab: onOpenTab,
-                openSubShell: onOpenSubShell,
-                openSession: onAddSession,
-                getWorkspaces: () => workspaces,
-                pluginData,
-                mergePluginData,
-              }),
+            (plugin) => pluginApi(s, plugin),
           ),
           q,
         );
@@ -2746,6 +2753,7 @@ export function SessionPanel({
           // A filter hides collapsed groups' content — force-expand while it
           // is active so matches stay visible.
           const isCollapsed = filtering ? false : (workspace.collapsed ?? false);
+          const tint = workspaceTint(workspace);
 
           return (
             <Fragment key={workspace.id}>
@@ -2756,9 +2764,9 @@ export function SessionPanel({
                   so content stays aligned) to show the container it paints. */}
               <div
                 data-workspace-block={workspace.id}
-                style={tintStyle(workspaceTint(workspace))}
+                style={tintStyle(tint)}
                 className={`mb-3 transition ${
-                  workspaceTint(workspace)
+                  tint
                     ? `-mx-1 rounded-[var(--radius-lg)] px-1 py-1 ${TINT_CLASS}`
                     : 'rounded'
                 } ${
@@ -2808,7 +2816,7 @@ export function SessionPanel({
                       ? (argv) => onNewAgentSession(workspace.id, workspace.defaultFolder, argv)
                       : undefined
                   }
-                  pluginItems={workspacePluginItems(workspace)}
+                  pluginItems={() => workspacePluginItems(workspace)}
                   searchQuery={q}
                   onDragStart={(e) => handleWorkspaceDragStart(e, workspace.id)}
                   onDragEnd={handleWorkspaceDragEnd}
@@ -2854,16 +2862,12 @@ export function SessionPanel({
                         onDuplicate={() => onDuplicateSession(session.id)}
                         onCloseSession={() => onCloseSession(session.id)}
                         updateSession={updateSession}
-                        mergePluginState={mergePluginState}
                         plugins={plugins}
+                        pluginApi={pluginApi}
                         onOpenBrowser={onOpenBrowser}
                         onOpenIde={onOpenIde}
-                        onOpenTab={onOpenTab}
                         onOpenSubShell={onOpenSubShell}
-                        onAddSession={onAddSession}
                         onTurnIntoWorkspace={onTurnIntoWorkspace}
-                        pluginData={pluginData}
-                        mergePluginData={mergePluginData}
                         isDragging={dragSessionId === session.id}
                         searchQuery={q}
                         dropBefore={

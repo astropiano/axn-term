@@ -15,7 +15,7 @@ import type { WindowState } from '../types';
 let root: Root | undefined;
 let container: HTMLDivElement;
 
-async function mountApp(platform: ShellPlatform) {
+async function mountApp(platform: ShellPlatform, backend = storyBackend) {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -23,7 +23,7 @@ async function mountApp(platform: ShellPlatform) {
     root!.render(
       <SettingsProvider>
         <ShellApp
-          backend={storyBackend}
+          backend={backend}
           services={{ copyText: () => Promise.resolve(), openExternal: () => {} }}
           platform={platform}
           fileReader={() => undefined}
@@ -203,4 +203,50 @@ it('shows no shortcut for an action the browser keeps the key of', async () => {
   expect(newSession.hasAttribute('aria-keyshortcuts')).toBe(false);
   // Only the palette's key is left.
   expect(container.querySelectorAll('kbd')).toHaveLength(1);
+});
+
+it('keeps the last folder a Windows shell reported when an earlier check answers last', async () => {
+  registerSessionViewPlugin({
+    id: 'cwd-test',
+    title: 'Cwd test',
+    renderRail: ({ sessions }) => <span data-testid="cwd-test">{sessions[0]?.cwd}</span>,
+  });
+  const session = { ...storySessions[0], shell: 'pwsh.exe', cwd: 'C:\\start' };
+  const outputs = new Set<(bytes: Uint8Array) => void>();
+  const answer = new Map<string, () => void>();
+  await mountApp(
+    {
+      ...storyPlatform,
+      stateStore: {
+        ...storyPlatform.stateStore,
+        load: () =>
+          Promise.resolve({
+            id: 'main',
+            workspaces: [{ id: 'w1', name: 'ws' }],
+            sessions: [session],
+            selectedWorkspaceId: 'w1',
+            selectedSessionId: session.id,
+          }),
+      },
+    },
+    {
+      ...storyBackend,
+      onOutput: (_id, cb) => {
+        outputs.add(cb);
+        return () => outputs.delete(cb);
+      },
+      statPath: (_id, _cwd, path) =>
+        new Promise((r) => answer.set(path, () => r({ path, isDir: true, isFile: false }))),
+    },
+  );
+  const cwd = () => container.querySelector('[data-testid="cwd-test"]')?.textContent;
+  for (const dir of ['C:\\slow', 'C:\\fast']) {
+    outputs.forEach((cb) => cb(new TextEncoder().encode(`\x1b]0;${dir}\x07`)));
+  }
+  await vi.waitFor(() => expect(answer.has('C:\\fast')).toBe(true));
+
+  await act(async () => answer.get('C:\\fast')!());
+  expect(cwd()).toBe('C:\\fast');
+  await act(async () => answer.get('C:\\slow')!());
+  expect(cwd()).toBe('C:\\fast');
 });

@@ -19,6 +19,7 @@ import { progressPlugin } from './progress';
 import { ramPlugin } from './ram';
 import { dockerPlugin } from './docker';
 import { axnDevPlugin } from './axnDev';
+import { axnFlowsPlugin } from './axnFlows';
 import { worktreesPlugin } from './worktrees';
 import { scratchpadPlugin } from './scratchpad';
 import { remoteLinkPlugin } from './remoteLink';
@@ -32,7 +33,7 @@ import type { ExternalPreviewSpec } from '../preview-plugins';
 import { sandboxedPlugin } from './sandbox';
 import type { SandboxPluginSpec } from './sandbox';
 import { axnLog } from '../log';
-import { registerIconPlugin } from '../iconModel';
+import { registerSessionViewPlugin, seedSessionViewPlugins } from './pluginRegistry';
 
 export * from './plugin';
 export { gitStatusPlugin } from './gitStatus';
@@ -58,6 +59,7 @@ export { progressPlugin } from './progress';
 export { ramPlugin } from './ram';
 export { dockerPlugin } from './docker';
 export { axnDevPlugin } from './axnDev';
+export { axnFlowsPlugin } from './axnFlows';
 export { worktreesPlugin } from './worktrees';
 export { scratchpadPlugin } from './scratchpad';
 export { agentsPlugin } from './agents';
@@ -88,6 +90,7 @@ const defaultPlugins: SessionViewPlugin[] = [
   ramPlugin,
   dockerPlugin,
   axnDevPlugin,
+  axnFlowsPlugin,
   worktreesPlugin,
   scratchpadPlugin,
   agentsPlugin,
@@ -96,18 +99,9 @@ const defaultPlugins: SessionViewPlugin[] = [
   remoteLinkPlugin,
 ];
 
-let plugins: SessionViewPlugin[] = [...defaultPlugins];
+seedSessionViewPlugins(defaultPlugins);
 
-plugins.forEach(registerIconPlugin);
-
-export function getSessionViewPlugins(): readonly SessionViewPlugin[] {
-  return plugins;
-}
-
-export function registerSessionViewPlugin(plugin: SessionViewPlugin): void {
-  plugins = [...plugins.filter((p) => p.id !== plugin.id), plugin];
-  registerIconPlugin(plugin);
-}
+export { getSessionViewPlugins, registerSessionViewPlugin } from './pluginRegistry';
 
 /**
  * Load external plugins from ~/.axn-term/plugins/*.mjs. Each module must

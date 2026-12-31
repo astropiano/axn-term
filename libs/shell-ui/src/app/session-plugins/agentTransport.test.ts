@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { agentHookScript, readHookLog } from '@axn-term/plugin-sdk';
+import { pollHookEvents, type HookEventSource } from './agentHookBridge';
 
 const roots: string[] = [];
 afterEach(() => roots.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true })));
@@ -13,7 +14,7 @@ function setup() {
   roots.push(root);
   const script = join(root, 'agent-hook.sh');
   writeFileSync(script, agentHookScript(), { mode: 0o700 });
-  const env = { ...process.env, AXN_TERM_STATE_DIR: root, AXN_TERM_PTY_ID: 'test-session' };
+  const env: NodeJS.ProcessEnv = { ...process.env, AXN_TERM_STATE_DIR: root, AXN_TERM_PTY_ID: 'test-session' };
   const run = (agent: string, event: unknown, name?: string) =>
     spawnSync(script, name ? [agent, name] : [agent], { input: JSON.stringify(event, null, 2), encoding: 'utf8', env });
   const log = (agent: string) => join(root, `${agent}-events/pty-test-session.jsonl`);
@@ -79,6 +80,36 @@ describe('real command-hook transport', () => {
     expect(all.sort((a, b) => a - b)).toEqual(Array.from({ length: 40 }, (_, i) => i));
   });
 
+  it('leaves the rotation to the lock holder, even where mkdir also succeeds on an existing directory', () => {
+    const t = setup();
+    // mkdir of the Rust coreutils (Ubuntu 26.04) does that when two processes race.
+    mkdirSync(join(t.root, 'bin'));
+    writeFileSync(join(t.root, 'bin/mkdir'), '#!/bin/sh\nexit 0\n', { mode: 0o700 });
+    t.env.PATH = `${join(t.root, 'bin')}:${process.env.PATH}`;
+    mkdirSync(join(t.root, 'claude-events'));
+    writeFileSync(t.log('claude'), 'x'.repeat(70_000) + '\n');
+    writeFileSync(`${t.log('claude')}.lock`, '');
+    t.run('claude', { hook_event_name: 'Stop' });
+    expect(existsSync(`${t.log('claude')}.1`)).toBe(false);
+    expect(readFileSync(t.log('claude'), 'utf8')).toContain('"Stop"');
+  });
+
+  it('clears a stale lock, also the directory older versions left', () => {
+    for (const make of [mkdirSync, (p: string) => writeFileSync(p, '')]) {
+      const t = setup();
+      mkdirSync(join(t.root, 'claude-events'));
+      writeFileSync(t.log('claude'), 'x'.repeat(70_000) + '\n');
+      const lock = `${t.log('claude')}.lock`;
+      make(lock);
+      const old = new Date(Date.now() - 5 * 60_000);
+      utimesSync(lock, old, old);
+      t.run('claude', { hook_event_name: 'Stop' });
+      expect(existsSync(lock)).toBe(false);
+      expect(existsSync(`${t.log('claude')}.1`)).toBe(true);
+      expect(t.events('claude')).toEqual([{ hook_event_name: 'Stop' }]);
+    }
+  });
+
   it('rotates past 64 KB and the reader picks up across the rotation', async () => {
     const t = setup();
     const read = async (p: string) => readFileSync(p, 'utf8');
@@ -119,5 +150,57 @@ describe('readHookLog', () => {
     files['/l.1'] = 'a\nb\nc\n';
     files['/l'] = 'd\n';
     expect((await readHookLog(fs(files), '/l', r1!.cursor))!.lines).toEqual(['c', 'd']);
+  });
+});
+
+describe('pollHookEvents with file stats', () => {
+  const setup = () => {
+    const disk = new Map<string, { text: string; modifiedAt: number }>();
+    const reads: string[] = [];
+    const src: HookEventSource = {};
+    let clock = 0;
+    const poll = async (stat = true) => {
+      const events = await pollHookEvents(
+        async (p) => {
+          reads.push(p);
+          const f = disk.get(p);
+          if (!f) throw new Error('ENOENT');
+          return f.text;
+        },
+        ['/e/pty.json'],
+        src,
+        stat ? async (p) => { const f = disk.get(p); return f ? { modifiedAt: f.modifiedAt, size: f.text.length } : null; } : undefined,
+      );
+      return events.map((e) => e.n);
+    };
+    const put = (p: string, text: string) => void disk.set(p, { text, modifiedAt: ++clock });
+    return { disk, reads, poll, put };
+  };
+  const ev = (n: number) => `{"hook_event_name":"E","n":${n}}\n`;
+
+  it('reads an unchanged log only once and still sees every later event', async () => {
+    const t = setup();
+    t.put('/e/pty.jsonl', ev(1));
+    expect(await t.poll()).toEqual([1]);
+    expect(await t.poll()).toEqual([]);
+    expect(await t.poll()).toEqual([]);
+    expect(t.reads).toHaveLength(1);
+    t.put('/e/pty.jsonl', ev(1) + ev(2));
+    expect(await t.poll()).toEqual([2]);
+    // rotated
+    t.put('/e/pty.jsonl.1', ev(1) + ev(2) + ev(3));
+    t.put('/e/pty.jsonl', ev(4));
+    expect(await t.poll()).toEqual([3, 4]);
+  });
+
+  it('finds a log that appears later, and reads every time without stats', async () => {
+    const t = setup();
+    expect(await t.poll()).toEqual([]);
+    t.put('/e/pty.jsonl', ev(1));
+    expect(await t.poll()).toEqual([1]);
+    t.reads.length = 0;
+    await t.poll(false);
+    await t.poll(false);
+    expect(t.reads).toHaveLength(2);
   });
 });

@@ -181,6 +181,26 @@ it('keeps a name given to addSession when the terminal reports its own title', a
   expect(byId(plain).name).toBe('/tmp');
 });
 
+it('ignores a terminal title that repeats: no render, no save', async () => {
+  const save = vi.fn(() => Promise.resolve());
+  await mount({ load: () => Promise.resolve(saved), save, delete: () => Promise.resolve() });
+  await act(async () => hook.applySessionAutoName('s1', '~/repo'));
+  await tick();
+  save.mockClear();
+  const [sessions, before] = [hook.sessions, renders];
+
+  // A shell reports its title with every prompt.
+  for (let i = 0; i < 10; i++) await act(async () => hook.applySessionAutoName('s1', '~/repo'));
+  await tick();
+  expect(hook.sessions).toBe(sessions);
+  // React may call the component once more before it sees the state is the same.
+  expect(renders).toBeLessThanOrEqual(before + 1);
+  expect(save).not.toHaveBeenCalled();
+
+  await act(async () => hook.applySessionAutoName('s1', '~/other'));
+  expect(hook.sessions[0].name).toBe('~/other');
+});
+
 describe('retained output', () => {
   /** A store that saves at once; the initial load's flush is already done. */
   async function settled(initial: WindowState = saved) {

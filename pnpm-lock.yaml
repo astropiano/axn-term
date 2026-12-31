@@ -30,6 +30,9 @@ importers:
       '@lingui/cli':
         specifier: 6.9.0
         version: 6.9.0(patch_hash=dfcc10b87699dce93bf7bb429cc03113c732083badb92a2fe6e2bd07deb564de)(babel-plugin-macros@3.1.0)(esbuild@0.28.2)
+      '@lingui/format-po':
+        specifier: 6.9.0
+        version: 6.9.0
       '@nx/vite':
         specifier: 22.5.2
         version: 22.5.2(@babel/traverse@7.29.8)(nx@22.5.2)(typescript@5.8.3)(vite@7.3.6(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(vitest@4.1.11(@types/node@26.6.12)(happy-dom@20.14.5)(jsdom@30.1.1(@noble/hashes@2.5.1))(vite@7.3.6(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)))

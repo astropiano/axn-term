@@ -4,6 +4,7 @@ import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { useSessionBackend, useShellServices } from '../services';
 import { backendFileService } from './fileService';
+import { everySecond } from './pollClock';
 import { createTabHookWatcher } from './subShellHooks';
 import { useSettings } from '../SettingsProvider';
 import { getXtermColors, resolveShellFont } from '../themes';
@@ -343,7 +344,7 @@ export function SubShellView({
 
     // Poll the sub-shell's foreground process — hidden commands are only
     // intercepted at a bare shell prompt (same rule as the main terminal).
-    let fgPoll: ReturnType<typeof setInterval> | null = null;
+    let stopFgPoll: (() => void) | undefined;
     // Hook status of an agent running in this tab (subShellHooks.ts). A
     // previous run's non-final status/flag is stale by now.
     if (tabRef.current.hookAttention || (tabRef.current.hookStatus ?? 'completed') !== 'completed') {
@@ -352,6 +353,7 @@ export function SubShellView({
     const hookWatcher = createTabHookWatcher({
       tabId: tab.id,
       read: (path) => backendFileService(backend, tab.id).readFile(path),
+      stat: async (path) => (await backend.statPath?.(tab.id, '/', path)) ?? null,
       stateDir: async () =>
         (await backend.exec?.(tab.id, 'printf %s "${AXN_TERM_STATE_DIR:-$HOME/.axn-term}"'))?.trim() || undefined,
       getTab: () => tabRef.current,
@@ -374,7 +376,7 @@ export function SubShellView({
           shellNameRef.current = (s.split(/[/\\]/).pop() ?? s).toLowerCase();
         })
         .catch(() => {});
-      fgPoll = setInterval(() => {
+      stopFgPoll = everySecond(() => {
         void backend
           .getForegroundProcess?.(tab.id)
           .then((p) => {
@@ -399,7 +401,7 @@ export function SubShellView({
             if (tasks) onUpdateTabRef.current?.(tasks);
           })
           .catch(() => {});
-      }, 1000);
+      });
     }
 
     // An unclosed OSC 8 hyperlink underlines every subsequent cell; the
@@ -483,7 +485,7 @@ export function SubShellView({
       safely('OSC 52 handler', () => clipboardWrites.dispose());
       unregisterTerminal(tab.id, t);
       safely('sub-shell exit listener', () => unlistenExit?.());
-      if (fgPoll) clearInterval(fgPoll);
+      stopFgPoll?.();
       safely('sub-shell input listener', () => onData.dispose());
       safely('sub-shell resize listener', () => onResize.dispose());
       window.removeEventListener('resize', fitWindow);
