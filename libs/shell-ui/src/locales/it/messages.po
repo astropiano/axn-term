@@ -1311,6 +1311,10 @@ msgstr "Duplica sessione"
 msgid "Each view gets its own rail item. Give a URL, or a command that prints one when the view opens (for addresses carrying a token — it is never saved)."
 msgstr "Ogni vista ha il proprio elemento nella barra. Indica un URL, o un comando che ne stampa uno all’apertura (per indirizzi con token: non viene mai salvato)."
 
+#: libs/shell-ui/src/app/acp/AcpChatView.tsx
+msgid "Earlier messages are no longer kept."
+msgstr "I messaggi precedenti non vengono più conservati."
+
 #: libs/shell-ui/src/PathActionMenu.tsx
 msgid "Edit"
 msgstr "Modifica"
@@ -3294,6 +3298,11 @@ msgstr "Ripristina il nome del processo"
 #: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx
 msgid "Response"
 msgstr "Risposta"
+
+#: libs/shell-ui/src/app/acp/AcpChatView.tsx
+#: libs/shell-ui/src/app/acp/AcpSessionTab.tsx
+msgid "Restart agent"
+msgstr "Riavvia agente"
 
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx
 msgid "Restart the whole stack"

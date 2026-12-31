@@ -342,6 +342,15 @@ window runs collect+save+destroy (remote-control `POST /close` uses the
 same event; 10 s countdown + Enter default to it). `closeNow` kills PTYs
 after the save; exit handlers ignore exits while `closingRef` is set.
 
+**Agent chats** (`kind: 'acp'` tabs and agent-first sessions) are owned by
+their tab, not by the view: `AcpChat` (`app/acp/acpChat.ts`) holds the agent
+process and the conversation, starts on first show and works on while another
+session is on screen, keeping a bounded part of the conversation.
+`closeAcpChats` ends the agent and the terminals it opened: ShellApp calls it
+with the tabs that still exist whenever the sessions change (tab or session
+closed, session moved — the other window resumes with `session/load`), and for
+all of them when the window closes or reloads.
+
 No child outlives the process: `RunEvent::Exit`, the watchdogs and remote
 `/close` all call `shutdown_children` (`lib.rs`) — `std::process::exit`
 skips destructors and `destroy()` never releases PTY leases. It stops the

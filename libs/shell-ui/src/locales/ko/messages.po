@@ -1311,6 +1311,10 @@ msgstr "세션 복제"
 msgid "Each view gets its own rail item. Give a URL, or a command that prints one when the view opens (for addresses carrying a token — it is never saved)."
 msgstr "각 보기는 레일에 고유한 항목을 갖습니다. URL을 입력하거나, 열 때 URL을 출력하는 명령을 입력하세요(토큰이 포함된 주소용 — 저장되지 않습니다)."
 
+#: libs/shell-ui/src/app/acp/AcpChatView.tsx
+msgid "Earlier messages are no longer kept."
+msgstr "이전 메시지는 더 이상 보관되지 않습니다."
+
 #: libs/shell-ui/src/PathActionMenu.tsx
 msgid "Edit"
 msgstr "편집"
@@ -3296,6 +3300,11 @@ msgstr "프로세스 이름으로 재설정"
 #: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx
 msgid "Response"
 msgstr "응답"
+
+#: libs/shell-ui/src/app/acp/AcpChatView.tsx
+#: libs/shell-ui/src/app/acp/AcpSessionTab.tsx
+msgid "Restart agent"
+msgstr "에이전트 다시 시작"
 
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx
 msgid "Restart the whole stack"
