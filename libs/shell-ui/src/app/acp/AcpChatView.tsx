@@ -5,6 +5,7 @@ import { IconButton } from '../IconButton';
 import { useSettings } from '../../SettingsProvider';
 import { resolveShellFont } from '../../themes';
 import { dialogButtonClass } from '../chromeStyles';
+import { registerViewFocus } from '../viewFocus';
 import type { ToolCall } from './types';
 import type { AcpChat } from './acpChat';
 
@@ -38,9 +39,12 @@ function toolText(call: ToolCall): string {
 
 export function AcpChatView({
   chat,
+  focusId,
   onAxnCommand,
 }: {
   chat: AcpChat;
+  /** Id under which app navigation gives the message field the focus. */
+  focusId?: string;
   /**
    * Route an `/axn-*` composer line to axn-term's command dispatch (the
    * leading slash is stripped before the call). Mirrors the shell prompt's
@@ -62,6 +66,9 @@ export function AcpChatView({
   };
   const ready = phase === 'ready' && !prompting;
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (focusId) return registerViewFocus(focusId, () => inputRef.current?.focus());
+  }, [focusId]);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
