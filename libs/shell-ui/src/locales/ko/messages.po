@@ -2900,6 +2900,10 @@ msgstr "덮어쓰기"
 msgid "Pair a device"
 msgstr "기기 페어링"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Pair again"
+msgstr "다시 페어링"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Paired devices"
 msgstr "페어링된 기기"
@@ -4064,6 +4068,11 @@ msgstr "텍스트"
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx
 msgid "Text size"
 msgstr "텍스트 크기"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "That computer removed this device. Pair it again to keep working there."
+msgstr "해당 컴퓨터에서 이 기기를 제거했습니다. 계속 작업하려면 다시 페어링하세요."
 
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx
 msgid "The command line tool was not found on this machine. Install it from <0>{installUrl}</0>, then check again."

@@ -2898,6 +2898,10 @@ msgstr "Überschreiben"
 msgid "Pair a device"
 msgstr "Gerät koppeln"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Pair again"
+msgstr "Erneut koppeln"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Paired devices"
 msgstr "Gekoppelte Geräte"
@@ -4062,6 +4066,11 @@ msgstr "Text"
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx
 msgid "Text size"
 msgstr "Textgröße"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "That computer removed this device. Pair it again to keep working there."
+msgstr "Der Computer hat dieses Gerät entfernt. Kopple es erneut, um dort weiterzuarbeiten."
 
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx
 msgid "The command line tool was not found on this machine. Install it from <0>{installUrl}</0>, then check again."

@@ -137,10 +137,12 @@ type RemoteAuthSnap = {
   userCode?: string;
   verificationUri?: string;
   error?: string;
+  needsPairing?: boolean;
 };
 type RemoteAuthActions = {
   signIn(opts?: { openBrowser?: boolean }): Promise<void>;
   signOut(): Promise<void>;
+  cancelSignIn?(): void;
 };
 
 /** Sign-in/out controls — one actionable button per auth state, so a
@@ -212,7 +214,7 @@ export function RemoteAuthRow({
           <button
             type="button"
             className={secondaryBtn}
-            onClick={() => void onSignOut()}
+            onClick={() => (remoteAuth.cancelSignIn ? remoteAuth.cancelSignIn() : void onSignOut())}
           >
             <Trans>Cancel</Trans>
           </button>
@@ -1849,6 +1851,15 @@ function RemoteConsoleView({
                   )}
                 </Lead>
                 {snap.error ? <ErrorText>{snap.error}</ErrorText> : null}
+                {platform.mobilePairing && remoteAuth && auth.state !== 'signedIn' ? (
+                  auth.needsPairing ? (
+                    <ErrorText>
+                      <Trans>That computer removed this device. Pair it again to keep working there.</Trans>
+                    </ErrorText>
+                  ) : (
+                    <RemoteAuthRow auth={auth} remoteAuth={remoteAuth} canSignIn />
+                  )
+                ) : null}
               </div>
 
               {/* Several desktops publish under this account — pick one. */}

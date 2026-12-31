@@ -2898,6 +2898,10 @@ msgstr "Écraser"
 msgid "Pair a device"
 msgstr "Appairer un appareil"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Pair again"
+msgstr "Appairer à nouveau"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Paired devices"
 msgstr "Appareils appairés"
@@ -4062,6 +4066,11 @@ msgstr "Texte"
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx
 msgid "Text size"
 msgstr "Taille du texte"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "That computer removed this device. Pair it again to keep working there."
+msgstr "Cet ordinateur a supprimé cet appareil. Appairez-le à nouveau pour continuer à y travailler."
 
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx
 msgid "The command line tool was not found on this machine. Install it from <0>{installUrl}</0>, then check again."
