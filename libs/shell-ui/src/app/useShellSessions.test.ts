@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mergeMirrorSessions } from './useShellSessions';
-import type { ShellSession } from '../types';
+import { shownTab, type ShellSession } from '../types';
 
 const session = (id: string, over: Partial<ShellSession> = {}): ShellSession => ({
   id,
@@ -58,6 +58,23 @@ describe('mergeMirrorSessions', () => {
     expect(merged.topic).toBe('investigate');
     expect(merged.agentInput).toBe('devin');
     expect(merged.activeTab).toBe('sh-1');
+  });
+
+  it('keeps tabs opened on this device; sub-shells follow the mirror', () => {
+    const file = { id: 'ed-1', path: '/repo/a.ts', kind: 'editor' as const };
+    const view = { id: 'br-1', path: '/repo', kind: 'browser' as const };
+    const shell = (id: string, label: string) => ({ id, path: id, kind: 'shell' as const, label });
+    const prev = [session('s1', { editors: [shell('sh-1', 'old'), file, shell('sh-2', 'closed'), view], activeTab: 'br-1' })];
+    const fresh = [session('s1', { editors: [shell('sh-1', 'renamed'), shell('sh-3', 'new')] })];
+    const merged = mergeMirrorSessions(prev, fresh)[0];
+    expect(merged.editors).toEqual([shell('sh-1', 'renamed'), shell('sh-3', 'new'), file, view]);
+    expect(shownTab(merged)).toBe('br-1');
+  });
+
+  it('shows the terminal when the active sub-shell was closed on the other side', () => {
+    const prev = [session('s1', { editors: [{ id: 'sh-1', path: 'sh-1', kind: 'shell' }], activeTab: 'sh-1' })];
+    expect(shownTab(prev[0])).toBe('sh-1');
+    expect(shownTab(mergeMirrorSessions(prev, [session('s1', { editors: [] })])[0])).toBe('shell');
   });
 
   it('keeps the authority-owned fields from the mirror', () => {

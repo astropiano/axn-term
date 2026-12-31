@@ -1,7 +1,7 @@
 import { msg } from '@lingui/core/macro';
 import type { MessageDescriptor } from '@lingui/core';
 import type { ThemeMode } from '../themes';
-import type { ShellSession, Workspace } from '../types';
+import { shownTab, type ShellSession, type Workspace } from '../types';
 import { shortcutTitle, type ShortcutEnv, type ShortcutId } from './shortcuts';
 
 /**
@@ -150,7 +150,7 @@ export interface AppCommand {
 
 const hasSession = (app: CommandContext) => app.session !== undefined;
 const hasWorkspace = (app: CommandContext) => app.workspace !== undefined;
-const activeTabOf = (app: CommandContext) => app.session?.activeTab ?? 'shell';
+const activeTabOf = (app: CommandContext) => (app.session ? shownTab(app.session) : 'shell');
 const subShells = (session: ShellSession | undefined) => (session?.editors ?? []).filter((e) => e.kind === 'shell');
 
 /** A command that runs a built-in `axn-*` line for the session on screen. */
