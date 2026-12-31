@@ -79,11 +79,12 @@ pub(crate) fn quarantine_file(path: &Path) -> Result<String, String> {
         .unwrap_or_default())
 }
 
-/// Read `path` as text: `Ok(None)` when it does not exist, `Err` for any
-/// other I/O error (EMFILE, permissions, …) — callers must not mistake a
-/// transient read failure for a missing or corrupt file and write over it.
-pub(crate) fn read_optional(path: &Path) -> Result<Option<String>, String> {
-    match std::fs::read_to_string(path) {
+/// Read `path`: `Ok(None)` when it does not exist, `Err` for any other I/O
+/// error (EMFILE, permissions, …) — callers must not mistake a transient
+/// read failure for a missing or corrupt file and write over it. Bytes, not
+/// text: invalid UTF-8 is a corrupt file, not a read error.
+pub(crate) fn read_optional(path: &Path) -> Result<Option<Vec<u8>>, String> {
+    match std::fs::read(path) {
         Ok(raw) => Ok(Some(raw)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(format!("failed to read {}: {}", path.display(), e)),
@@ -122,7 +123,7 @@ pub(crate) struct LoadedShellState {
 pub(crate) fn read_shell_state() -> Result<LoadedShellState, String> {
     let path = state_file()?;
     if let Some(raw) = read_optional(&path)? {
-        match serde_json::from_str(&raw) {
+        match serde_json::from_slice(&raw) {
             Ok(state) => return Ok(LoadedShellState {
                 state,
                 current_valid: true,
@@ -134,7 +135,7 @@ pub(crate) fn read_shell_state() -> Result<LoadedShellState, String> {
         // Read the backup of the last successfully written state first: an
         // I/O error there aborts before anything is moved.
         let backup = match read_optional(&backup_file()?)? {
-            Some(raw) => match serde_json::from_str::<ShellState>(&raw) {
+            Some(raw) => match serde_json::from_slice::<ShellState>(&raw) {
                 Ok(state) => Some(state),
                 Err(e) => {
                     log::warn!("state.json.bak is corrupt: {}", e);
@@ -160,7 +161,7 @@ pub(crate) fn read_shell_state() -> Result<LoadedShellState, String> {
     }
 
     if let Some(raw) = read_optional(&legacy_file()?)? {
-        match serde_json::from_str::<JsonValue>(&raw) {
+        match serde_json::from_slice::<JsonValue>(&raw) {
             Ok(mut value) => {
                 let mut window = serde_json::json!({
                     "id": "main",
@@ -194,11 +195,52 @@ pub(crate) fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(name)
 }
 
-/// Create/truncate `path`, write `contents` and fsync it.
+/// Create the state dir or a folder in it and close it to other users:
+/// terminal output, window state and plugin tokens are in there. A folder
+/// from an earlier version is open and gets closed here too.
+pub(crate) fn create_private_dir(dir: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dir)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(dir)?.permissions().mode();
+        if mode & 0o077 != 0 {
+            // Not fatal: the files are private on their own.
+            if let Err(e) = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(mode & 0o700)) {
+                log::warn!("could not make {} private: {}", dir.display(), e);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Create/truncate `path` readable by the user only, write `contents` and
+/// fsync it.
 pub(crate) fn write_synced(path: &Path, contents: &[u8]) -> std::io::Result<()> {
-    let mut file = std::fs::File::create(path)?;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(path)?;
+    // A temp file left by a crashed write keeps the mode it had.
+    #[cfg(unix)]
+    file.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
     file.write_all(contents)?;
     file.sync_all()
+}
+
+/// The file `path` stands for: itself, or the end of a chain of symbolic
+/// links, which need not exist yet (`canonicalize` would fail on that).
+fn link_target(path: &Path) -> std::io::Result<PathBuf> {
+    let mut target = path.to_path_buf();
+    for _ in 0..40 {
+        let Ok(next) = std::fs::read_link(&target) else { return Ok(target) };
+        target = match target.parent() {
+            Some(dir) => dir.join(next),
+            None => next,
+        };
+    }
+    Err(std::io::Error::other("too many levels of symbolic links"))
 }
 
 /// fsync `path`'s directory so a rename into it survives a crash. Best
@@ -219,8 +261,27 @@ pub(crate) fn sync_parent_dir(path: &Path) {
 /// failed write leaves the previous file intact — readers (the ~1.5 s
 /// config/plugins watchers, kv_get) never see a half-written file.
 pub(crate) fn atomic_write(path: &Path, contents: &[u8]) -> Result<(), String> {
+    replace_file(path, contents, None)
+}
+
+/// `atomic_write` for the files users edit themselves (config.yaml,
+/// plugins.yaml): a symbolic link into a dotfiles folder stays a link, and
+/// an existing file keeps its mode.
+pub(crate) fn atomic_write_user_file(path: &Path, contents: &[u8]) -> Result<(), String> {
+    let path = link_target(path).map_err(|e| format!("failed to write {}: {}", path.display(), e))?;
+    let permissions = std::fs::metadata(&path).ok().map(|m| m.permissions());
+    replace_file(&path, contents, permissions)
+}
+
+/// `permissions` of the new file, the user's only when `None`.
+fn replace_file(
+    path: &Path,
+    contents: &[u8],
+    permissions: Option<std::fs::Permissions>,
+) -> Result<(), String> {
     let tmp = with_suffix(path, ".tmp");
     write_synced(&tmp, contents)
+        .and_then(|()| permissions.map_or(Ok(()), |p| std::fs::set_permissions(&tmp, p)))
         .and_then(|()| std::fs::rename(&tmp, path))
         .map_err(|e| {
             let _ = std::fs::remove_file(&tmp);
@@ -467,7 +528,7 @@ fn commit_shell_state(
     }
 
     if !writes.is_empty() {
-        std::fs::create_dir_all(&dir)
+        create_private_dir(&dir)
             .map_err(|e| format!("failed to create {}: {}", dir.display(), e))?;
         for (id, text) in &writes {
             write_session_output(&dir, id, text)?;
@@ -616,7 +677,7 @@ pub(crate) fn save_window_state_blocking(
         log::error!("save_window_state state_dir error: {}", e);
         e
     })?;
-    if let Err(e) = std::fs::create_dir_all(&dir) {
+    if let Err(e) = create_private_dir(&dir) {
         log::error!("save_window_state create_dir_all error: {}", e);
         return Err(e.to_string());
     }
@@ -658,7 +719,7 @@ pub(crate) fn delete_window_state_sync(state: &AppState, window_id: &str) -> Res
         log::error!("delete_window_state state_dir error: {}", e);
         e
     })?;
-    if let Err(e) = std::fs::create_dir_all(&dir) {
+    if let Err(e) = create_private_dir(&dir) {
         log::error!("delete_window_state create_dir_all error: {}", e);
         return Err(e.to_string());
     }
@@ -830,12 +891,12 @@ pub(crate) fn write_plugins(content: String) -> Result<(), String> {
         log::error!("write_plugins state_dir error: {}", e);
         e
     })?;
-    if let Err(e) = std::fs::create_dir_all(&dir) {
+    if let Err(e) = create_private_dir(&dir) {
         log::error!("write_plugins create_dir_all error: {}", e);
         return Err(e.to_string());
     }
     let path = plugins_file()?;
-    if let Err(e) = atomic_write(&path, content.as_bytes()) {
+    if let Err(e) = atomic_write_user_file(&path, content.as_bytes()) {
         log::error!("write_plugins write error: {}", e);
         return Err(e);
     }
@@ -865,12 +926,12 @@ pub(crate) fn write_config(content: String) -> Result<(), String> {
         log::error!("write_config state_dir error: {}", e);
         e
     })?;
-    if let Err(e) = std::fs::create_dir_all(&dir) {
+    if let Err(e) = create_private_dir(&dir) {
         log::error!("write_config create_dir_all error: {}", e);
         return Err(e.to_string());
     }
     let path = config_file()?;
-    if let Err(e) = atomic_write(&path, content.as_bytes()) {
+    if let Err(e) = atomic_write_user_file(&path, content.as_bytes()) {
         log::error!("write_config write error: {}", e);
         return Err(e);
     }
@@ -890,7 +951,7 @@ pub(crate) fn read_kv_store() -> Result<serde_json::Map<String, JsonValue>, Stri
     let Some(raw) = read_optional(&path)? else {
         return Ok(serde_json::Map::new());
     };
-    match serde_json::from_str::<JsonValue>(&raw) {
+    match serde_json::from_slice::<JsonValue>(&raw) {
         Ok(JsonValue::Object(map)) => Ok(map),
         parsed => {
             let reason = match parsed {
@@ -906,7 +967,7 @@ pub(crate) fn read_kv_store() -> Result<serde_json::Map<String, JsonValue>, Stri
 
 pub(crate) fn write_kv_store(store: &serde_json::Map<String, JsonValue>) -> Result<(), String> {
     let dir = state_dir()?;
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    create_private_dir(&dir).map_err(|e| e.to_string())?;
     let json = serde_json::to_string(store).map_err(|e| e.to_string())?;
     atomic_write(&kv_file()?, json.as_bytes())
 }
@@ -1457,6 +1518,109 @@ mod state_backup_tests {
         std::fs::create_dir(dir.join("kv.json.tmp")).unwrap();
         assert!(atomic_write(&path, b"{}").is_err());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "{\"a\":\"2\"}");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Invalid UTF-8 is a corrupt file, not a read error: every load and
+    /// save would fail until the user repairs it by hand.
+    #[test]
+    fn invalid_utf8_is_corruption() {
+        let (_guard, dir) = temp_state_dir("utf8");
+        std::fs::write(dir.join("state.json.bak"), r#"{"windows":[{"id":"main"}]}"#).unwrap();
+        std::fs::write(dir.join("state.json"), b"{\"windows\":[{\"id\":\"ma\xff\"}]}").unwrap();
+        let loaded = read_shell_state().unwrap();
+        assert!(loaded.restored_from_backup);
+        assert_eq!(loaded.failed_file.as_deref(), Some("state.json.failed"));
+
+        std::fs::write(dir.join("kv.json"), b"{\"a\":\"\xff\"}").unwrap();
+        assert_eq!(kv_get("a".into()).unwrap(), None);
+        assert_eq!(std::fs::read(dir.join("kv.json.failed")).unwrap(), b"{\"a\":\"\xff\"}");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[cfg(unix)]
+    fn mode(path: &Path) -> u32 {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::metadata(path).unwrap().permissions().mode() & 0o777
+    }
+
+    #[cfg(unix)]
+    fn chmod(path: &Path, mode: u32) {
+        std::fs::set_permissions(path, std::os::unix::fs::PermissionsExt::from_mode(mode)).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn state_and_output_are_private() {
+        let (_guard, dir) = temp_state_dir("private");
+        // As an earlier version left them.
+        std::fs::create_dir(dir.join("scrollback")).unwrap();
+        for folder in [dir.clone(), dir.join("scrollback")] {
+            chmod(&folder, 0o755);
+        }
+        for file in ["state.json", "state.json.tmp", "scrollback/sess-1.txt", "kv.json"] {
+            std::fs::write(dir.join(file), "{}").unwrap();
+            chmod(&dir.join(file), 0o644);
+        }
+
+        save_window_state_blocking(
+            &crate::AppState::new(false),
+            "main".into(),
+            serde_json::json!({"sessions": [{"id": "sess-1"}]}),
+            outputs(&[("sess-1", "secret\n")]),
+        )
+        .unwrap();
+        kv_set("a".into(), Some("1".into())).unwrap();
+        write_config("theme: dark\n".into()).unwrap();
+        for folder in ["", "scrollback"] {
+            assert_eq!(mode(&dir.join(folder)), 0o700, "{folder}");
+        }
+        for file in ["state.json", "scrollback/sess-1.txt", "kv.json", "config.yaml"] {
+            assert_eq!(mode(&dir.join(file)), 0o600, "{file}");
+        }
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_the_user_edits_keeps_its_mode() {
+        let (_guard, dir) = temp_state_dir("mode");
+        for (file, set) in [("plugins.yaml", 0o600), ("config.yaml", 0o640)] {
+            std::fs::write(dir.join(file), "a: 1\n").unwrap();
+            chmod(&dir.join(file), set);
+        }
+        write_plugins("a: 2\n".into()).unwrap();
+        write_config("a: 2\n".into()).unwrap();
+        assert_eq!(mode(&dir.join("plugins.yaml")), 0o600);
+        assert_eq!(mode(&dir.join("config.yaml")), 0o640);
+        assert_eq!(read_config().unwrap().as_deref(), Some("a: 2\n"));
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_config_is_written_through_the_link() {
+        use std::os::unix::fs::symlink;
+        let (_guard, dir) = temp_state_dir("link");
+        let dotfiles = dir.join("dotfiles");
+        std::fs::create_dir(&dotfiles).unwrap();
+        // A chain of relative links whose end does not exist yet.
+        symlink("dotfiles/axn.yaml", dir.join("config.yaml")).unwrap();
+        symlink("../dotfiles/real.yaml", dotfiles.join("axn.yaml")).unwrap();
+        for text in ["a: 1\n", "a: 2\n"] {
+            write_config(text.into()).unwrap();
+            assert_eq!(std::fs::read_link(dir.join("config.yaml")).unwrap(), Path::new("dotfiles/axn.yaml"));
+            assert_eq!(std::fs::read_link(dotfiles.join("axn.yaml")).unwrap(), Path::new("../dotfiles/real.yaml"));
+            assert_eq!(std::fs::read_to_string(dotfiles.join("real.yaml")).unwrap(), text);
+        }
+        assert_eq!(std::fs::read_dir(&dotfiles).unwrap().count(), 2, "no temp file left");
+
+        symlink("plugins.yaml", dir.join("plugins.yaml")).unwrap();
+        assert!(write_plugins("a: 1\n".into()).is_err(), "a link to itself has no end");
 
         std::fs::remove_dir_all(&dir).ok();
     }
