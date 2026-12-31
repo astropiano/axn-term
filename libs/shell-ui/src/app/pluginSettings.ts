@@ -103,6 +103,15 @@ export function pluginSettingsToYaml(
   return out;
 }
 
+/** The explicit enabled flags, as the `app:axn-plugins` digest carries them. */
+export function enabledFlags(settings: PluginSettings): Record<string, boolean> {
+  const flags: Record<string, boolean> = {};
+  for (const [key, section] of Object.entries(settings)) {
+    if (typeof section.enabled === 'boolean') flags[key] = section.enabled;
+  }
+  return flags;
+}
+
 /**
  * Merge a shared enabled-flag digest ({settingsKey: bool}) into a
  * plugins.yaml document — the authority-side apply of `app:axn-plugins`

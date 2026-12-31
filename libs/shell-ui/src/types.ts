@@ -431,6 +431,11 @@ export interface WindowState {
   /** Name of the preserved failed state file, when one exists. */
   failedStateFile?: string;
   /**
+   * A mirror that is still connecting: an empty stand-in to render, nothing
+   * in it comes from the remote. The real model follows through `watch`.
+   */
+  connecting?: boolean;
+  /**
    * Detached sub-view tabs hosted by plugin views, keyed by plugin id. Only
    * plugins declaring `hostsTabs` collect entries; sub-shell tabs are never
    * hosted (their PTY stays bound to the owning session).

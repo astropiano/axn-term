@@ -100,6 +100,20 @@ Spawning on a *mirrored* host can't attach a client-side pty (the model
 owns sessions), so `openSession({remote: mirrorHostId})` invokes
 `/vm/openSession` on the authority — the host opens a real session and it
 lands in the shared model on every device via the replica merge.
+Every plain "New session" in a mirrored context goes the same way, in the
+browser too. The host opens it in the background; the device that asked
+selects it once the replica brings it, unless the user picked another
+session meanwhile, and shows the reason if the host refuses. Arguments:
+name, cwd, workspace id and, only when chosen, a JSON string with `shell`,
+`mainView` and `acpCommand` — older hosts ignore it and open their default.
+
+**Opening a remote writes nothing to its shared settings.** Icons
+(`app:icons`), plugin switches (`app:axn-plugins`) and rail order
+(`app:axn-rail`) are published by the host; a mirror sends one only when
+the user changes it there, as the host's current value plus that change.
+Until the replica has arrived the mirror shows an empty stand-in
+(`WindowState.connecting`), which is never saved or published. The rail
+order is a bare list on the wire; readers also accept `{ order }`.
 
 ## Where the hub lives
 

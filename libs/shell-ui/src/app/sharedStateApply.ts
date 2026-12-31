@@ -1,3 +1,5 @@
+import type { SessionOpenRequest } from '@axn-term/session-backend';
+
 /** Shared-plane key the rail order publishes under (pluginData `axn-rail`
  *  folded back on viewers). */
 export const RAIL_ORDER_SHARED_KEY = 'app:axn-rail';
@@ -20,7 +22,27 @@ export const applySharedState: {
  * the new session id (undefined = not opened).
  */
 export const openSessionSink: {
-  current:
-    | ((opts: { name?: string; cwd?: string; workspaceId?: string }) => string | undefined)
-    | undefined;
+  current: ((opts: SessionOpenRequest) => string | undefined) | undefined;
 } = { current: undefined };
+
+/**
+ * What a mirror sends when this device's own values went from `before` to
+ * `own`: the remote's entries with just those changes on top. Undefined when
+ * nothing changed here — opening a remote must not write anything to it.
+ */
+export function sharedAfterLocalEdit<T>(
+  before: Record<string, T>,
+  own: Record<string, T>,
+  shared: Record<string, T>,
+): Record<string, T> | undefined {
+  const edited = [...new Set([...Object.keys(before), ...Object.keys(own)])].filter(
+    (key) => before[key] !== own[key],
+  );
+  if (edited.length === 0) return undefined;
+  const next = { ...shared };
+  for (const key of edited) {
+    if (key in own) next[key] = own[key];
+    else delete next[key];
+  }
+  return next;
+}

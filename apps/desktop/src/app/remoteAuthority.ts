@@ -1,4 +1,5 @@
 import { RemoteAuthority, type PublishedPty } from '@axn-term/session-backend/remote';
+import type { SessionOpenRequest } from '@axn-term/session-backend';
 import { tauriBackend } from '@axn-term/session-backend/tauri';
 import { ptyIdOf, serializeTerminal, terminalSize, type ShellSession } from '@axn-term/shell-ui';
 import { desktopPlatform } from './platform';
@@ -54,11 +55,7 @@ export function createRemoteAuthority(opts?: {
   /** Client shared-state writes (e.g. `app:icons`) land here — applied into config. */
   onSharedState?: (key: string, data: string | undefined) => void;
   /** A viewer asks this host to open a session in the shared model. */
-  onOpenSession?: (opts: {
-    name?: string;
-    cwd?: string;
-    workspaceId?: string;
-  }) => string | undefined | Promise<string | undefined>;
+  onOpenSession?: (opts: SessionOpenRequest) => string | undefined | Promise<string | undefined>;
 }): RemoteAuthority | undefined {
   const url = (opts?.url ?? authorityUrl)?.trim();
   if (!url) return undefined;

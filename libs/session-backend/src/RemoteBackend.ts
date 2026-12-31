@@ -11,6 +11,7 @@ import type {
   RemoteConsole,
   RemoteConsoleSnapshot,
   SessionBackend,
+  SessionOpenRequest,
   SubshellSpawnOptions,
   Unsubscribe,
 } from './types';
@@ -441,20 +442,20 @@ export class RemoteBackend implements SessionBackend {
    * equivalent of spawning a shell: the host creates it, every attached
    * device sees it via the next replica patch.
    */
-  private async requestSessionOpen(opts: {
-    name?: string;
-    cwd?: string;
-    workspaceId?: string;
-  }): Promise<string | undefined> {
+  private async requestSessionOpen(opts: SessionOpenRequest): Promise<string> {
     const session = await this.connect();
+    const { name, cwd, workspaceId, ...view } = opts;
+    const viewJson = JSON.stringify(view);
     const res = await invoke(
       session,
       'openSession',
-      opts.name,
-      opts.cwd,
-      opts.workspaceId,
+      name,
+      cwd,
+      workspaceId,
+      ...(viewJson === '{}' ? [] : [viewJson]),
     );
-    return typeof res?.id === 'string' ? res.id : undefined;
+    if (typeof res.id === 'string') return res.id;
+    throw new Error(typeof res.error === 'string' ? res.error : 'session not opened');
   }
 
   private async connect(): Promise<RamphastosSession> {

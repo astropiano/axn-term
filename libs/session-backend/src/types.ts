@@ -440,9 +440,20 @@ export interface RemoteConsole {
    * Ask the authority to open a session in the shared model — the mirrored
    * way to "open a remote session": the session spawns on the host and
    * arrives here through the next replica patch. Resolves the new session
-   * id, undefined when the authority can't open sessions.
+   * id, rejects when the authority can't or won't open one.
    */
-  openSession?(opts: { name?: string; cwd?: string; workspaceId?: string }): Promise<string | undefined>;
+  openSession?(opts: SessionOpenRequest): Promise<string>;
+}
+
+/** What a viewer may ask for when the authority opens a session. */
+export interface SessionOpenRequest {
+  name?: string;
+  cwd?: string;
+  workspaceId?: string;
+  /** Older desktops ignore the three below and open their default. */
+  shell?: string;
+  mainView?: 'shell' | 'agent';
+  acpCommand?: string[];
 }
 
 /**

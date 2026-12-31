@@ -1101,6 +1101,10 @@ msgstr "URL 복사"
 msgid "Could not open {0}"
 msgstr "{0}을(를) 열 수 없습니다"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Could not open a session on the remote: {reason}"
+msgstr "원격 호스트에서 세션을 열 수 없습니다: {reason}"
+
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx
 msgid "Could not parse the file as YAML."
 msgstr "파일을 YAML로 파싱할 수 없습니다."

@@ -1101,6 +1101,10 @@ msgstr "复制 URL"
 msgid "Could not open {0}"
 msgstr "无法打开 {0}"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Could not open a session on the remote: {reason}"
+msgstr "无法在远程主机上打开会话：{reason}"
+
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx
 msgid "Could not parse the file as YAML."
 msgstr "无法将该文件解析为 YAML。"

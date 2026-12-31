@@ -548,6 +548,25 @@ describe('RemoteAuthority', () => {
     });
   });
 
+  it.each([
+    ['{"shell":"fish","mainView":"agent","acpCommand":["vibe","--acp"]}',
+      { shell: 'fish', mainView: 'agent', acpCommand: ['vibe', '--acp'] }],
+    // Anything it does not understand is left out, never a failed request.
+    ['{"shell":7,"mainView":"other","acpCommand":["vibe",1]}', {}],
+    ['not json', {}],
+    ['null', {}],
+    [undefined, {}],
+  ])('/vm/openSession passes on the view a viewer chose: %s', async (raw, view) => {
+    const onOpenSession = vi.fn(async (_: unknown) => 'pty-9');
+    const a = new RemoteAuthority({
+      url: 'ws://h', sessionId: 's1', backend: fakeBackend(), onOpenSession,
+    });
+    await a.start();
+    const args = [null, null, 'w1', ...(raw === undefined ? [] : [raw])];
+    expect(await inner(a).invokeCb!({ path: '/vm/openSession', args })).toEqual({ ok: true, id: 'pty-9' });
+    expect(onOpenSession.mock.calls[0][0]).toEqual({ workspaceId: 'w1', ...view });
+  });
+
   it('/vm/openSession answers ok:false when the app is not wired or declines', async () => {
     const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend: fakeBackend() });
     await a.start();

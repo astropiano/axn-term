@@ -1,5 +1,5 @@
 import { RamphastosAuthority, RamphastosStream } from 'ramphastos-client';
-import type { PathStat, RemoteConsole, RemoteConsoleSnapshot, SessionBackend, Unsubscribe } from './types';
+import type { PathStat, RemoteConsole, RemoteConsoleSnapshot, SessionBackend, SessionOpenRequest, Unsubscribe } from './types';
 import { scopeSessionId } from './remoteScope.ts';
 
 /** One published terminal in the authority's replicated model. */
@@ -65,11 +65,7 @@ export interface RemoteAuthorityOptions {
    * every attached device). Absent → `/vm/openSession` answers
    * `{ok:false}` and callers fall back to whatever they can do locally.
    */
-  onOpenSession?: (opts: {
-    name?: string;
-    cwd?: string;
-    workspaceId?: string;
-  }) => string | undefined | Promise<string | undefined>;
+  onOpenSession?: (opts: SessionOpenRequest) => string | undefined | Promise<string | undefined>;
   /**
    * Allow remote clients to spawn PTYs (`createPty`). Off by default: a
    * mirroring authority's model comes from the host's window state, and a
@@ -916,6 +912,7 @@ export class RemoteAuthority {
           name: a[0] === undefined ? undefined : String(a[0]),
           cwd: a[1] === undefined ? undefined : String(a[1]),
           workspaceId: a[2] === undefined ? undefined : String(a[2]),
+          ...sessionViewOf(a[3]),
         });
         return id ? { ok: true, id } : { ok: false, error: 'session not opened' };
       }
@@ -1160,4 +1157,23 @@ function hostname(): string {
   // Browser/tauri runtimes don't expose os.hostname(); the meta/device
   // identity carries the real name — this is a display fallback.
   return 'desktop';
+}
+
+/** The view part of a `/vm/openSession` request — a JSON string, absent from
+ *  older viewers. Anything malformed falls back to the desktop's defaults. */
+function sessionViewOf(raw: unknown): Pick<SessionOpenRequest, 'shell' | 'mainView' | 'acpCommand'> {
+  let view: Record<string, unknown> | null = null;
+  try {
+    view = typeof raw === 'string' ? (JSON.parse(raw) as Record<string, unknown> | null) : null;
+  } catch {
+    // malformed
+  }
+  const { shell, mainView, acpCommand } = view ?? {};
+  return {
+    ...(typeof shell === 'string' ? { shell } : {}),
+    ...(mainView === 'shell' || mainView === 'agent' ? { mainView } : {}),
+    ...(Array.isArray(acpCommand) && acpCommand.length > 0 && acpCommand.every((x) => typeof x === 'string')
+      ? { acpCommand: acpCommand as string[] }
+      : {}),
+  };
 }
