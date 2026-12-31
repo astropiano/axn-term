@@ -13,6 +13,60 @@ export function shellWord(value: string): string {
   return /^[A-Za-z0-9_./:@-]+$/.test(value) ? value : shellQuote(value);
 }
 
+/**
+ * The shell family a typed command line must be written for, resolved from
+ * the session's recorded `shell` (an exe path or a bare name). The canonical
+ * `cd 'dir' && cmd` form is POSIX: powershell.exe (5.1) has no `&&` at all
+ * and cmd.exe takes single quotes literally, so both need a rewrite. `pwsh`
+ * parses `&&` and single-quoted literals, and MSYS bash is POSIX — they
+ * keep the canonical form.
+ */
+export type ShellFamily = 'powershell' | 'cmd' | 'posix';
+
+export function shellFamilyOf(shell: string | undefined): ShellFamily {
+  const base = (shell ?? '')
+    .trim()
+    .split(/[\\/]/)
+    .pop()
+    ?.replace(/\.exe$/i, '')
+    .toLowerCase();
+  if (base === 'powershell') return 'powershell';
+  if (base === 'cmd') return 'cmd';
+  return 'posix';
+}
+
+// The `cd <dir> && <rest>` prefix of a canonical resume line — single- or
+// double-quoted or a bare word; `;` is accepted on read so a powershell
+// line emitted earlier still parses.
+const CD_CHAIN_RE =
+  /^\s*cd\s+(?:'((?:[^']|'\\'')*)'|"((?:[^"\\]|\\.)*)"|([^\s;&|]+))\s*(?:&&|;)\s*(.+)$/;
+
+/**
+ * A canonical `cd 'dir' && <command>` line rewritten for the session's
+ * shell: cmd.exe gets `cd /d "dir" && cmd`, powershell.exe `cd 'dir'; cmd`.
+ * Lines without a `cd … &&` prefix — and every POSIX-family shell —
+ * pass through unchanged.
+ */
+export function commandForShell(line: string, shell: string | undefined): string {
+  const m = CD_CHAIN_RE.exec(line);
+  if (!m) return line;
+  const cwd =
+    m[1] !== undefined
+      ? m[1].replace(/'\\''/g, `'`)
+      : m[2] !== undefined
+        ? m[2].replace(/\\(["\\$`])/g, '$1')
+        : m[3];
+  const rest = m[4];
+  switch (shellFamilyOf(shell)) {
+    case 'cmd':
+      return `cd /d "${cwd}" && ${rest}`;
+    case 'powershell':
+      return `cd '${cwd.replace(/'/g, `''`)}'; ${rest}`;
+    default:
+      return line;
+  }
+}
+
 function toBase64(text: string): string {
   const bytes = new TextEncoder().encode(text);
   let bin = '';

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Windows devin restore: the seeded state marks devin active, so the app
+  relaunches `devin -r <name>` on open. ConPTY has no foreground process
+  group, so `session.process` — and with it agent detection, devinActive
+  and the restore path — depends on the toolhelp process table. A compiled
+  fake devin.exe (see the adapter's win32 branch) stands in for the CLI.
+-->
+<flows>
+  <flow name="axn-term - windows devin session restore">
+    <tags><tag>windows</tag></tags>
+    <setup>
+      <env>
+        <var name="AXN_TERM_BINARY" value="${AXN_TERM_BINARY:-target/release/axn-term}" />
+        <var name="AXN_TERM_TEST_VARIANT" value="single" />
+      </env>
+    </setup>
+    <steps>
+      <step adapter="axn-term" action="prepare" description="Seeded state: devin session marked active — app restores it on open">
+        <assert that="contains" value="state dir prepared" />
+      </step>
+      <step adapter="axn-term" action="start" description="Launch axn-term — devin -r is injected by the restore">
+        <assert that="contains" value="app started" />
+      </step>
+      <step adapter="axn-term" action="restoreDevinWin" description="Restored devin is foreground and the resume line ran">
+        <assert that="contains" value="restored devin" />
+      </step>
+      <step adapter="axn-term" action="close" description="Close axn-term">
+        <assert that="contains" value="app closed" />
+      </step>
+    </steps>
+  </flow>
+</flows>
