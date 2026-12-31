@@ -115,6 +115,12 @@ it('renders configured agent workspace menus without queuing app-state saves', a
     }, workspace),
   );
   await render({ plugins: [{ ...agentsPlugin, workspaceMenuItems }], mergePluginData });
+  // Plugins are asked for their entries when the menu opens, not per render.
+  expect(workspaceMenuItems).not.toHaveBeenCalled();
+  const header = [...container.querySelectorAll('span')].find((el) => el.textContent === workspaces[0].name)!;
+  await act(async () => {
+    header.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
+  });
   expect(workspaceMenuItems).toHaveBeenCalled();
   expect(mergePluginData).not.toHaveBeenCalled();
   expect(container.textContent).toContain('server');

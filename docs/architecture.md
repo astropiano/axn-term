@@ -98,7 +98,10 @@ The Rust side owns everything a browser can't do:
 - `remote.rs` — the token-gated remote-control HTTP server
   (`AXN_TERM_REMOTE_CONTROL_PORT`) the flow tests drive the app through.
 - `procinfo.rs`, `exec.rs`, `files.rs`, `git.rs` — foreground-process/cwd
-  probes and the fs/exec/git helpers behind backend commands.
+  probes and the fs/exec/git helpers behind backend commands. File reads
+  and child processes run on a blocking pool, never the main thread (a dead
+  network mount would freeze every window), so their answers can arrive out
+  of order.
 - `devhmr.rs` — the axn-term-hmr dev variant: spawns
   `pnpm exec vite --port 5914 --strictPort` in a picked checkout, tracks
   its status/log, and points session windows at the external origin.

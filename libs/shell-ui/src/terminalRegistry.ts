@@ -1,6 +1,7 @@
 import { Terminal } from '@xterm/xterm';
 import { SerializeAddon } from '@xterm/addon-serialize';
 import { createOutputScheduler } from './app/outputScheduler';
+import { registerDeviceStatus } from './terminalRenderer';
 
 /**
  * Live xterm instances keyed by session id. ShellTerminal registers itself so
@@ -39,8 +40,14 @@ const screenBuffers = new Map<string, Terminal>();
 export interface BufferBackpressure {
   pause(): void;
   resume(): void;
+  /**
+   * Ordered PTY writer for the buffer's replies to terminal queries —
+   * the buffer is the session's always-on answerer (see trackSessionBuffer).
+   */
+  write?(data: string): void;
 }
 const bufferBackpressure = new Map<string, BufferBackpressure>();
+const bufferWriters = new Map<string, (data: string) => void>();
 
 /**
  * Paces the writes into the headless buffers (see outputScheduler.ts): a
@@ -59,8 +66,19 @@ export function trackSessionBuffer(id: string, backpressure?: BufferBackpressure
     const created = new Terminal({ allowProposedApi: true });
     screenBuffers.set(id, (term = created));
     bufferScheduler.register(id, { write: (data, done) => created.write(data, done) });
+    // The buffer parses this PTY's output for the session's whole lifetime,
+    // mounted view or not — it is the always-on answerer for terminal
+    // queries. ConPTY shells block on the startup cursor-position query
+    // until a reply arrives, and a view's answer only exists once its
+    // onData listener is wired, which the query reliably races. Views
+    // sharing this PTY suppress their own DSR reply (see ShellTerminal)
+    // so the PTY receives exactly one answer.
+    registerDeviceStatus(created, (data) => bufferWriters.get(id)?.(data));
   }
-  if (backpressure) bufferBackpressure.set(id, backpressure);
+  if (backpressure) {
+    bufferBackpressure.set(id, backpressure);
+    if (backpressure.write) bufferWriters.set(id, backpressure.write);
+  }
   return term;
 }
 
@@ -92,6 +110,7 @@ export function resizeSessionBuffer(id: string, cols: number, rows: number): voi
 export function dropSessionBuffer(id: string): void {
   bufferScheduler.unregister(id);
   bufferBackpressure.delete(id);
+  bufferWriters.delete(id);
   // A dropped buffer object is never adoptable again; a claim on its id
   // must not block the next buffer tracked under it.
   claimedBuffers.delete(id);

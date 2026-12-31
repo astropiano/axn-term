@@ -320,41 +320,63 @@ pub(crate) fn macos_cwd(pid: u32) -> Option<String> {
     (!cwd.is_empty()).then(|| cwd.into_owned())
 }
 
-// Polled ~1/s per terminal — process_name/process_cwd read /proc (Linux) or
-// call sysctl/proc_pidinfo (macOS) and never spawn a process.
-#[tauri::command]
-pub(crate) async fn get_foreground_process(
-    app: AppHandle,
-    session_id: String,
-) -> Result<Option<String>, String> {
-    with_state_blocking(app, move |state| {
-        let sessions = state.sessions.lock().map_err(|e| e.to_string())?;
-        let session = sessions.get(&session_id).ok_or("session not found")?;
+/// What `query_sessions` can tell about a PTY.
+#[derive(Clone, Copy, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum PtyQuery {
+    /// Folder of its shell.
+    Cwd,
+    /// Name of the program in front; none while that is the shell itself.
+    Process,
+}
 
-        #[cfg(unix)]
-        {
-            let pid = {
-                let master = session.master.lock().map_err(|e| e.to_string())?;
-                master.process_group_leader().ok_or("no process group leader")?
-            };
-            // The shell itself in the foreground means an idle prompt — the
-            // comm name comparison lives in the frontend but wrappers
-            // (login shims, `exec` chains) make it unreliable, so answer
-            // the identity question here where the shell pid is known.
-            let shell_pid = session.shell_pid as i32;
-            drop(sessions);
-            if pid == shell_pid {
-                return Ok(None);
-            }
-            Ok(process_name(pid as u32))
-        }
-        #[cfg(not(unix))]
-        {
-            let _ = session;
-            Ok(None)
-        }
+/// Folder and foreground program of any number of PTYs, answered in order.
+/// The frontend asks for all of its sessions and tabs once a second: one call
+/// here instead of two per session. Reads /proc (Linux) or calls
+/// sysctl/proc_pidinfo (macOS) and never spawns a process.
+#[tauri::command]
+pub(crate) async fn query_sessions(
+    app: AppHandle,
+    queries: Vec<(PtyQuery, String)>,
+) -> Result<Vec<Result<Option<String>, String>>, String> {
+    with_state_blocking(app, move |state| {
+        Ok(queries
+            .iter()
+            .map(|(query, id)| match query {
+                PtyQuery::Cwd => session_shell_pid(state, id).map(process_cwd),
+                PtyQuery::Process => foreground_process(state, id),
+            })
+            .collect())
     })
     .await
+}
+
+fn foreground_process(state: &AppState, session_id: &str) -> Result<Option<String>, String> {
+    let sessions = state.sessions.lock().map_err(|e| e.to_string())?;
+    let session = sessions.get(session_id).ok_or("session not found")?;
+
+    #[cfg(unix)]
+    {
+        let pid = {
+            let master = session.master.lock().map_err(|e| e.to_string())?;
+            master.process_group_leader().ok_or("no process group leader")?
+        };
+        // The shell itself in the foreground means an idle prompt — the
+        // comm name comparison lives in the frontend but wrappers
+        // (login shims, `exec` chains) make it unreliable, so answer
+        // the identity question here where the shell pid is known.
+        let shell_pid = session.shell_pid as i32;
+        drop(sessions);
+        if pid == shell_pid {
+            return Ok(None);
+        }
+        Ok(process_name(pid as u32))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = session;
+        Ok(None)
+    }
 }
 
 /// Path of the running axn-term binary — the `axn-install` hidden command uses
@@ -365,14 +387,6 @@ pub(crate) fn current_exe_path() -> Result<String, String> {
     std::env::current_exe()
         .map(|p| p.to_string_lossy().to_string())
         .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-pub(crate) async fn get_session_cwd(app: AppHandle, session_id: String) -> Result<Option<String>, String> {
-    with_state_blocking(app, move |state| {
-        Ok(process_cwd(session_shell_pid(state, &session_id)?))
-    })
-    .await
 }
 
 /// Controlling terminal of the session's PTY (`/dev/ttysNNN`, `/dev/pts/N`) —
@@ -842,5 +856,25 @@ mod process_table_tests {
         assert_eq!(command_name("/Applications/My App.app/Contents/MacOS/app --x"), "My");
         assert_eq!(command_name("-bash"), "bash");
         assert_eq!(command_name(""), "");
+    }
+}
+
+#[cfg(test)]
+mod query_tests {
+    use super::PtyQuery;
+
+    /// The shapes `TauriBackend.sendQuestions` sends and reads.
+    #[test]
+    fn questions_and_answers_have_the_shape_the_frontend_uses() {
+        let queries: Vec<(PtyQuery, String)> =
+            serde_json::from_str(r#"[["cwd","s1"],["process","s2"]]"#).unwrap();
+        assert!(matches!(queries[0], (PtyQuery::Cwd, ref id) if id == "s1"));
+        assert!(matches!(queries[1], (PtyQuery::Process, ref id) if id == "s2"));
+        let answers: Vec<Result<Option<String>, String>> =
+            vec![Ok(Some("/a".into())), Ok(None), Err("session not found".into())];
+        assert_eq!(
+            serde_json::to_string(&answers).unwrap(),
+            r#"[{"Ok":"/a"},{"Ok":null},{"Err":"session not found"}]"#
+        );
     }
 }

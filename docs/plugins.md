@@ -35,8 +35,9 @@ without sessions get no plugin rows).
 Every `PluginApi` ctx comes from one builder,
 `createPluginApi(session, plugin, deps)` (`session-plugins/plugin.ts`):
 ShellApp's lifecycle dispatch passes live lookups (`getLiveSession`,
-`getSessionCount`) and `onAttention` (OS notification); panel/card call
-sites pass snapshots — identical behaviour, so the two cannot drift.
+`getSessionCount`), `confirm` and `onAttention` (OS notification); the
+panel builds its own in `usePanelPluginApi` (`SessionPanel.tsx`) from
+snapshots and without those four.
 
 `PluginApi` provides: `writeToSession`, `pluginState`/`updatePluginState`
 (merged against latest state; per-session, persisted in `state.json` under
@@ -680,8 +681,10 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   `tracker/storyFixtures.ts`); live read-only check: `TRACKER_LIVE=1 pnpm
   exec vitest run tracker.live`.
 - **git-status** / **git-inspect** — git-status (titled `git`) reports
-  repo/branch fields; git-inspect (`dependsOn git-status`) owns entry points
-  only: `repoMenuItems` rows + `axn-git [ref]` → `ctx.openTab({ path, kind:
+  repo/branch fields, refreshed once output settles, one `git status` per
+  session at a time and ≥1.5 s after the last one ended;
+  git-inspect (`dependsOn git-status`) owns entry points only:
+  `repoMenuItems` rows + `axn-git [ref]` → `ctx.openTab({ path, kind:
   'git', base? })`. The `git` tab view itself lives in the app
   (`GitInspectView`), so persisted tabs survive a disabled plugin. Its
   `review-agent` setting (off/Devin/Claude/Gemini/Codex) enables "Explain
@@ -761,7 +764,8 @@ preserved, removed on disable). The manifest tier has no `hookSpec` —
   podman-machine, host on native Linux); `docker stats` sums are the
   tooltip fallback; disk prefers `docker exec <cid> df -k /`. Two probes:
   fast `DOCKER_STATS_CMD` every `docker.refresh-interval-seconds` (15, min
-  5), slow `DOCKER_DISK_CMD` every `DISK_POLL_EVERY` (4) polls. Hides when
+  5), slow `DOCKER_DISK_CMD` every `DISK_POLL_EVERY` (4) polls; both pause
+  while the app is hidden and catch up when it shows again. Hides when
   docker/exec unavailable. ≥80/≥90 % disk or memory → warning/critical app
   attention. The view's compose-project headers carry start / restart /
   stop for the whole stack (`runStackOp`: `docker compose -p <project>

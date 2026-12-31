@@ -28,3 +28,28 @@ describe('session buffer size', () => {
     dropSessionBuffer('narrow');
   });
 });
+
+describe('device status answers', () => {
+  // ConPTY shells (PowerShell, Git Bash) block on ESC[6n before their first
+  // prompt — the buffer answers whether or not a view is mounted.
+  it('the buffer replies to ESC[6n through its writer', async () => {
+    const replies: string[] = [];
+    trackSessionBuffer('dsr', { pause() {}, resume() {}, write: (d) => replies.push(d) });
+    await written('dsr', '\x1b[6n');
+    expect(replies).toEqual(['\x1b[1;1R']);
+    dropSessionBuffer('dsr');
+  });
+
+  it('the reply carries the buffer cursor position', async () => {
+    const replies: string[] = [];
+    trackSessionBuffer('dsr-pos', { pause() {}, resume() {}, write: (d) => replies.push(d) });
+    await written('dsr-pos', 'line1\r\nline2\r\n\x1b[6n');
+    expect(replies).toEqual(['\x1b[3;1R']);
+    dropSessionBuffer('dsr-pos');
+  });
+
+  it('a buffer without a writer swallows the query silently', async () => {
+    await written('dsr-mute', '\x1b[6n');
+    dropSessionBuffer('dsr-mute');
+  });
+});

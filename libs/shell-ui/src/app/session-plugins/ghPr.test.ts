@@ -99,6 +99,13 @@ describe('rollupStatus', () => {
         { __typename: 'CheckRun', status: 'IN_PROGRESS', conclusion: null },
       ]),
     ).toBe('pending');
+    // What gh really sends for a check that still runs.
+    expect(
+      rollupStatus([
+        { __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'SUCCESS' },
+        { __typename: 'CheckRun', status: 'IN_PROGRESS', conclusion: '' },
+      ]),
+    ).toBe('pending');
     expect(
       rollupStatus([
         { __typename: 'CheckRun', status: 'IN_PROGRESS', conclusion: null },

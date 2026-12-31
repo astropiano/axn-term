@@ -9,7 +9,7 @@ import type { ShellSession } from './types';
 import { useSettings } from './SettingsProvider';
 import { getXtermColors, resolveShellFont } from './themes';
 import { registerTerminal, resizeSessionBuffer, serializeTerminal, setPendingReplay, takePendingReplay, takeReloadReplay, takePtyKeepAlive, unregisterTerminal, registerTerminalElement, terminalSelection, handleClipboardWrites, terminalHasFocus, registerTerminalInput, unregisterTerminalInput, registerSelectionResolver, unregisterSelectionResolver, claimSessionBuffer, releaseSessionBuffer, hasSessionBuffer, type SelectionResolver, type TerminalInput } from './terminalRegistry';
-import { applyTerminalRenderer, createTerminalInput, isUserInput, OSC_REPORT_RAW_WAIT_MS, oscReportTarget, repaintTerminal, safely } from './terminalRenderer';
+import { applyTerminalRenderer, createTerminalInput, isUserInput, OSC_REPORT_RAW_WAIT_MS, oscReportTarget, registerDeviceStatus, repaintTerminal, safely } from './terminalRenderer';
 import { acquirePty, nudgePtyRedraw } from './ptyLifetime';
 import {
   createLookupCache,
@@ -27,6 +27,8 @@ import {
 } from './terminalLinks';
 import { agentInputPluginFor, agentInputPluginForTitle } from './app/session-plugins/agentHookBridge';
 import { createHiddenCommandInput } from './app/hiddenCommands';
+import { processCwdTracksLocation } from './app/shellTitle';
+import { stampSpawnedShell } from './app/spawnedShell';
 import { isAppChromeShortcut, isAppNavigationShortcut, isReloadShortcut } from './app/shortcuts';
 import { useShellServices } from './services';
 import { axnLog } from './app/log';
@@ -364,6 +366,11 @@ export function ShellTerminal({
       term.options.fontSize = shellFont.size;
       term.options.lineHeight = shellFont.lineHeight;
       perfMark('adopted_session_buffer', sessionId);
+    } else {
+      // The session's headless buffer parses the same PTY bytes and answers
+      // ESC[…n for it (see trackSessionBuffer) — a second reply from this
+      // terminal would be read by the asker as stray typed input.
+      registerDeviceStatus(term);
     }
 
     const fit = new FitAddon();
@@ -687,10 +694,22 @@ export function ShellTerminal({
         const spawned = await pty.start();
         if (!active) return;
 
-        if (spawned) onSessionReadyRef.current?.(sessionRef.current);
+        if (spawned) {
+          onSessionReadyRef.current?.(sessionRef.current);
+          void stampSpawnedShell({
+            backend,
+            session: sessionRef.current,
+            defaultShell: settings.defaultShell,
+            update: (patch) => updateSession?.(sessionRef.current.id, patch),
+          });
+        }
 
         const pollCwd = async () => {
           try {
+            // PowerShell/pwsh never move their process cwd — the backend's
+            // PEB read stays at the spawn dir; their prompt title reports
+            // the cwd instead (handled at session level).
+            if (!processCwdTracksLocation(sessionRef.current.shell)) return;
             const cwd = (await backend.getCwd?.(ptyId)) ?? null;
             if (!active) return;
             if (cwd && cwd !== cwdRef.current) {

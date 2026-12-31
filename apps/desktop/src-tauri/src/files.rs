@@ -33,10 +33,17 @@ pub(crate) struct PathStat {
     is_file: bool,
     is_dir: bool,
     modified_at: Option<u64>,
+    size: u64,
 }
 
 #[tauri::command]
-pub(crate) fn stat_path(cwd: Option<String>, path: String) -> Option<PathStat> {
+pub(crate) async fn stat_path(cwd: Option<String>, path: String) -> Result<Option<PathStat>, String> {
+    tauri::async_runtime::spawn_blocking(move || stat_path_blocking(cwd, path))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+fn stat_path_blocking(cwd: Option<String>, path: String) -> Option<PathStat> {
     let resolved = resolve_fs_path(cwd.as_deref(), &path)?;
     let meta = std::fs::metadata(&resolved).ok()?;
     if !meta.is_file() && !meta.is_dir() {
@@ -51,6 +58,7 @@ pub(crate) fn stat_path(cwd: Option<String>, path: String) -> Option<PathStat> {
             .ok()
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|d| d.as_millis() as u64),
+        size: meta.len(),
     })
 }
 
@@ -70,6 +78,9 @@ pub(crate) struct FsDirEntry {
 // anything via the PTY (`cat`), so gating reads only produced
 // `forbidden path` errors for previews and browsed paths outside $HOME
 // (/tmp, /Volumes, ...). writeFile/mkdir stay on the plugin scope.
+//
+// All of them are async + spawn_blocking: a dead network mount blocks the
+// call for minutes, on the main thread that would freeze every window.
 
 /// Only regular files may be read whole: a device or FIFO would block or
 /// stream forever. `metadata` follows symlinks, like the read itself.
@@ -82,7 +93,13 @@ fn require_regular_file(p: &std::path::Path) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub(crate) fn fs_read_text(cwd: Option<String>, path: String) -> Result<String, String> {
+pub(crate) async fn fs_read_text(cwd: Option<String>, path: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || fs_read_text_blocking(cwd, path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn fs_read_text_blocking(cwd: Option<String>, path: String) -> Result<String, String> {
     let p = resolve_fs_path(cwd.as_deref(), &path).ok_or("path is not absolute")?;
     require_regular_file(&p)?;
     std::fs::read_to_string(&p).map_err(|e| format!("{}: {}", p.display(), e))
@@ -90,10 +107,16 @@ pub(crate) fn fs_read_text(cwd: Option<String>, path: String) -> Result<String, 
 
 /// Raw IPC response (no JSON/base64 copy) — previews read multi-MB images.
 #[tauri::command]
-pub(crate) fn fs_read_bytes(
+pub(crate) async fn fs_read_bytes(
     cwd: Option<String>,
     path: String,
 ) -> Result<tauri::ipc::Response, String> {
+    tauri::async_runtime::spawn_blocking(move || fs_read_bytes_blocking(cwd, path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn fs_read_bytes_blocking(cwd: Option<String>, path: String) -> Result<tauri::ipc::Response, String> {
     let p = resolve_fs_path(cwd.as_deref(), &path).ok_or("path is not absolute")?;
     require_regular_file(&p)?;
     std::fs::read(&p)
@@ -102,7 +125,13 @@ pub(crate) fn fs_read_bytes(
 }
 
 #[tauri::command]
-pub(crate) fn fs_read_dir(cwd: Option<String>, path: String) -> Result<Vec<FsDirEntry>, String> {
+pub(crate) async fn fs_read_dir(cwd: Option<String>, path: String) -> Result<Vec<FsDirEntry>, String> {
+    tauri::async_runtime::spawn_blocking(move || fs_read_dir_blocking(cwd, path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn fs_read_dir_blocking(cwd: Option<String>, path: String) -> Result<Vec<FsDirEntry>, String> {
     let p = resolve_fs_path(cwd.as_deref(), &path).ok_or("path is not absolute")?;
     let rd = std::fs::read_dir(&p).map_err(|e| format!("{}: {}", p.display(), e))?;
     let mut out = Vec::new();
@@ -120,7 +149,13 @@ pub(crate) fn fs_read_dir(cwd: Option<String>, path: String) -> Result<Vec<FsDir
 }
 
 #[tauri::command]
-pub(crate) fn fs_exists(cwd: Option<String>, path: String) -> bool {
+pub(crate) async fn fs_exists(cwd: Option<String>, path: String) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || fs_exists_blocking(cwd, path))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+fn fs_exists_blocking(cwd: Option<String>, path: String) -> bool {
     resolve_fs_path(cwd.as_deref(), &path)
         .map(|p| p.exists())
         .unwrap_or(false)
@@ -463,10 +498,16 @@ fn canonicalize_existing_prefix(path: &std::path::Path) -> PathBuf {
 }
 
 
-/// Small persisted key-value store for UI-side caches (e.g. agent review
-/// explanations). The store is a single JSON object at ~/.axn-term/kv.json.
+/// Installed font families for the font picker. Off the main thread: it
+/// runs `osascript`/`fc-list` or walks the font directories.
 #[tauri::command]
-pub(crate) fn list_fonts() -> Vec<String> {
+pub(crate) async fn list_fonts() -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(list_fonts_blocking)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+fn list_fonts_blocking() -> Vec<String> {
     use std::collections::BTreeSet;
     let mut names = BTreeSet::new();
 
@@ -574,10 +615,8 @@ pub(crate) fn list_fonts() -> Vec<String> {
         }
     }
 
-    // Bundled webfonts always exist — offer them even if not installed.
-    for bundled in ["Monaspace Neon", "Fira Code"] {
-        names.insert(bundled.to_string());
-    }
+    // The bundled webfont always exists — offer it even if not installed.
+    names.insert("Monaspace Neon".to_string());
     names.into_iter().collect()
 }
 
@@ -653,7 +692,7 @@ fn write_dropped_file(root: &std::path::Path, name: &str, bytes: &[u8]) -> Resul
 /// = the percent-encoded name. The runtime dir (`$XDG_RUNTIME_DIR` on Linux,
 /// else the per-user temp dir) is private and cleared on logout/reboot.
 #[tauri::command]
-pub(crate) fn save_dropped_file(request: tauri::ipc::Request<'_>) -> Result<String, String> {
+pub(crate) async fn save_dropped_file(request: tauri::ipc::Request<'_>) -> Result<String, String> {
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
         return Err("expected the file's bytes as a raw body".into());
     };
@@ -663,9 +702,14 @@ pub(crate) fn save_dropped_file(request: tauri::ipc::Request<'_>) -> Result<Stri
         .and_then(|v| v.to_str().ok())
         .map(percent_decode)
         .unwrap_or_default();
-    let root = dirs::runtime_dir().unwrap_or_else(std::env::temp_dir);
-    let path = write_dropped_file(&root, &name, bytes)?;
-    Ok(path.to_string_lossy().into_owned())
+    let bytes = bytes.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let root = dirs::runtime_dir().unwrap_or_else(std::env::temp_dir);
+        let path = write_dropped_file(&root, &name, &bytes)?;
+        Ok(path.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[cfg(test)]
@@ -781,6 +825,7 @@ mod reveal_tests {
 #[cfg(test)]
 mod fs_read_tests {
     use super::*;
+    use tauri::async_runtime::block_on;
 
     #[test]
     fn resolves_absolute_tilde_and_cwd_relative_paths() {
@@ -812,18 +857,18 @@ mod fs_read_tests {
         std::fs::write(&file, "hello").unwrap();
 
         assert_eq!(
-            fs_read_text(None, file.to_string_lossy().into_owned()).as_deref(),
+            block_on(fs_read_text(None, file.to_string_lossy().into_owned())).as_deref(),
             Ok("hello")
         );
-        assert!(fs_read_bytes(None, file.to_string_lossy().into_owned()).is_ok());
-        assert!(fs_exists(None, file.to_string_lossy().into_owned()));
-        assert!(!fs_exists(None, dir.join("missing").to_string_lossy().into_owned()));
+        assert!(block_on(fs_read_bytes(None, file.to_string_lossy().into_owned())).is_ok());
+        assert!(block_on(fs_exists(None, file.to_string_lossy().into_owned())).unwrap());
+        assert!(!block_on(fs_exists(None, dir.join("missing").to_string_lossy().into_owned())).unwrap());
 
         // A directory is not a regular file; a device would stream forever.
-        assert!(fs_read_text(None, dir.to_string_lossy().into_owned()).is_err());
-        assert!(fs_read_bytes(None, dir.to_string_lossy().into_owned()).is_err());
+        assert!(block_on(fs_read_text(None, dir.to_string_lossy().into_owned())).is_err());
+        assert!(block_on(fs_read_bytes(None, dir.to_string_lossy().into_owned())).is_err());
         #[cfg(unix)]
-        assert!(fs_read_bytes(None, "/dev/null".to_string()).is_err());
+        assert!(block_on(fs_read_bytes(None, "/dev/null".to_string())).is_err());
 
         std::fs::remove_dir_all(&dir).ok();
     }
@@ -836,7 +881,7 @@ mod fs_read_tests {
         #[cfg(unix)]
         std::os::unix::fs::symlink("a.txt", dir.join("link")).unwrap();
 
-        let entries = fs_read_dir(None, dir.to_string_lossy().into_owned()).unwrap();
+        let entries = block_on(fs_read_dir(None, dir.to_string_lossy().into_owned())).unwrap();
         let get = |name: &str| entries.iter().find(|e| e.name == name).unwrap();
         assert!(get("a.txt").is_file);
         assert!(get("sub").is_directory);

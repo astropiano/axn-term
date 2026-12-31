@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
 import { shellQuote } from '../../shellQuote';
 import type { PluginSettingsSection } from '../pluginSettings';
-import { assertNotTruncated, forgeCliCommand } from './forge';
+import { assertNotTruncated, forgeCliCommand, forgeShellCommand } from './forge';
 import {
   createForgeIssuePlugin,
   issueKey,
@@ -147,8 +147,10 @@ const searchQuery = (projects: boolean) =>
 function graphqlWithFallback(host: string | undefined, query: (projects: boolean) => string, vars: string[], field: string): string {
   const call = (projects: boolean) =>
     `gh api graphql${hostArg(host)} -f query=${shellQuote(query(projects))} ${vars.join(' ')}${projects ? ` -f field=${shellQuote(field)}` : ''}`;
-  const guard = forgeCliCommand('gh', '').replace(/ gh $/, '');
-  return `${guard} out=$(${call(true)} 2>/dev/null) && printf '%s\\n' "$out" || ${call(false)}`;
+  return forgeShellCommand(
+    'gh',
+    `{ out=$(${call(true)} 2>/dev/null) && printf '%s\\n' "$out" || ${call(false)}; }`,
+  );
 }
 
 const sectionOf = (section?: PluginSettingsSection) => githubSettings({ 'gh-issues': section ?? {} });

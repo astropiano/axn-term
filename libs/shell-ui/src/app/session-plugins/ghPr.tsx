@@ -33,10 +33,11 @@ import type {
   SessionViewContext,
   SessionViewPlugin,
 } from './plugin';
+import { isPluginEnabled } from './plugin';
 import { extractTicketFromTitle } from '../ticketKeys';
 import type { RepoInfo, ShellSession, SessionAttention} from '../../types';
 import { sessionLastSelectedAt } from '../attention';
-import { getSessionViewPlugins, isPluginEnabled } from './index';
+import { getSessionViewPlugins } from './pluginRegistry';
 import { PanelSearch, PluginIcon } from '../SessionPanel';
 import { toggleCollapsedGroup, useCollapsedGroup } from '../collapsedGroups';
 import { RailItem } from '../RailItem';
@@ -86,15 +87,13 @@ import {
   asReviewer,
   openThreads,
   summarizeOpenThreads,
-  SessionMergedChip,
-  SessionMrChip,
-  ThreadIndicator,
-  MrStatusDot,
   type GlabMrItem,
   type ReviewerFacts,
   type MrDiscussion,
   type MrThreadSummary,
-} from './glabMr';
+} from './mrModel';
+import { SessionMergedChip, SessionMrChip, ThreadIndicator } from './mrChips';
+import { MrStatusDot } from './glabMr';
 import {
   MR_SORT_MODES,
   mrHiddenByFlags,
@@ -181,7 +180,8 @@ export function rollupStatus(raw: unknown): string | null {
   if (Array.isArray(raw)) {
     // `gh pr list --json statusCheckRollup` — mixed CheckRun/StatusContext.
     for (const c of raw as Record<string, unknown>[]) {
-      const s = String(c?.conclusion ?? c?.status ?? c?.state ?? '').toUpperCase();
+      // A check that still runs has an empty conclusion, not a missing one.
+      const s = String(c?.conclusion || c?.status || c?.state || '').toUpperCase();
       if (s) states.push(s);
     }
   } else if (typeof raw === 'string' && raw) {

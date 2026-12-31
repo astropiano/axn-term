@@ -76,7 +76,10 @@ export interface DockerDiskStats {
  * prints an `==unavailable==` section (`no-cli` / `daemon-down`) and exits
  * zero — the rail parses that into a "daemon down" indicator instead of
  * silently hiding; a non-zero exit (→ exec rejects) now only means the
- * probe could not run at all. `docker stats` only lists running
+ * probe could not run at all. `docker info` is the expensive call, so one
+ * run serves as the daemon check and as `==limits==`. Its exit code is not
+ * enough: with `--format`, docker 19.03–27 exit zero without a daemon and
+ * only report it in `ServerErrors`. `docker stats` only lists running
  * containers — an empty ==stats== section means zero usage; a failed call
  * prints `unavailable` so the parser falls back gracefully. `==vm==` execs
  * a read-only /proc snapshot inside the first running container: proc is
@@ -87,21 +90,23 @@ export interface DockerDiskStats {
  * and the `==limits==` info JSON (docker `NCPU`/`MemTotal`, podman
  * `host.cpus`/`host.memTotal`).
  */
-const DOCKER_STATS_CMD = `
+export const DOCKER_STATS_CMD = `
 if ! command -v docker >/dev/null 2>&1; then
   echo '==unavailable=='
   echo 'no-cli'
   exit 0
 fi
-if ! docker info >/dev/null 2>&1; then
+daemon_down() {
   echo '==unavailable=='
   echo 'daemon-down'
   exit 0
-fi
+}
+info="$(docker info --format '{{json .}}' 2>/dev/null)" || daemon_down
+case "$info" in *'"ServerErrors":'*) daemon_down ;; esac
 echo '==states=='
 docker ps -a --format '{{.State}}' 2>/dev/null
 echo '==limits=='
-docker info --format '{{json .}}' 2>/dev/null
+printf '%s\\n' "$info"
 echo '==stats=='
 docker stats --no-stream --format '{{.CPUPerc}}|{{.MemUsage}}' 2>/dev/null || echo unavailable
 echo '==vm=='
@@ -492,13 +497,27 @@ function DockerRail({
     };
     void pollLive();
     void pollDisk();
+    // No polling while the app is hidden; catch up on a missed tick as soon
+    // as it shows again.
+    const missed = new Set<() => Promise<void>>();
+    const tick = (poll: () => Promise<void>) => {
+      if (document.hidden) missed.add(poll);
+      else void poll();
+    };
+    const onVisibility = () => {
+      if (document.hidden) return;
+      for (const poll of missed) void poll();
+      missed.clear();
+    };
     const intervalMs = Math.max(5, intervalSec) * 1000;
-    const liveId = setInterval(pollLive, intervalMs);
-    const diskId = setInterval(pollDisk, intervalMs * DISK_POLL_EVERY);
+    const liveId = setInterval(tick, intervalMs, pollLive);
+    const diskId = setInterval(tick, intervalMs * DISK_POLL_EVERY, pollDisk);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       cancelled = true;
       clearInterval(liveId);
       clearInterval(diskId);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [backend, target, intervalSec]);
 

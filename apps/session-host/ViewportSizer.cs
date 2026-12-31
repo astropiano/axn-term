@@ -15,6 +15,13 @@ public sealed class ViewportSizer
     /// <summary>The connection gave up its claim; callers re-fit PTYs after.</summary>
     public bool Remove(string connectionId) => _viewports.Remove(connectionId);
 
+    /// <summary>The smallest columns and rows of all viewports; the current
+    /// size where none claims any.</summary>
+    public static (int cols, int rows) Fit(
+        (int cols, int rows) current, IReadOnlyCollection<(int cols, int rows)> viewports) => (
+        viewports.Where(v => v.cols > 0).Select(v => v.cols).DefaultIfEmpty(current.cols).Min(),
+        viewports.Where(v => v.rows > 0).Select(v => v.rows).DefaultIfEmpty(current.rows).Min());
+
     /// <summary>Record the invoking connection's viewport (when cols/rows
     /// are given), compute the smallest-wins geometry and apply it to the
     /// PTY and its projection. Returns the effective size.</summary>
@@ -27,14 +34,7 @@ public sealed class ViewportSizer
             _viewports[conn.Id] = (cols.Value, rows.Value);
         }
 
-        var ec = pty.Cols;
-        var er = pty.Rows;
-        foreach (var (c, r) in _viewports.Values)
-        {
-            if (c > 0 && c < ec) ec = c;
-            if (r > 0 && r < er) er = r;
-        }
-
+        var (ec, er) = Fit((pty.Cols, pty.Rows), _viewports.Values);
         if (ec != pty.Cols || er != pty.Rows)
         {
             pty.Pty.Resize(ec, er);
