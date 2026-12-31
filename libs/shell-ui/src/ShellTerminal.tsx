@@ -11,6 +11,7 @@ import { getXtermColors, resolveShellFont } from './themes';
 import { registerTerminal, resizeSessionBuffer, serializeTerminal, setPendingReplay, takePendingReplay, takeReloadReplay, takePtyKeepAlive, unregisterTerminal, registerTerminalElement, terminalSelection, handleClipboardWrites, terminalHasFocus, registerTerminalInput, unregisterTerminalInput, registerSelectionResolver, unregisterSelectionResolver, claimSessionBuffer, releaseSessionBuffer, hasSessionBuffer, type SelectionResolver, type TerminalInput } from './terminalRegistry';
 import { applyTerminalRenderer, createTerminalInput, isUserInput, OSC_REPORT_RAW_WAIT_MS, oscReportTarget, refitOnFontLoad, registerDeviceStatus, repaintTerminal, safely } from './terminalRenderer';
 import { acquirePty, nudgePtyRedraw } from './ptyLifetime';
+import { attachTypedInput } from './typedInput';
 import {
   createLookupCache,
   createOsc8LeakGuard,
@@ -1127,8 +1128,9 @@ export function ShellTerminal({
             }, 120);
           }
         };
-        onData = term.onData(sendInput);
-        inputHandle = { send: sendInput, focus: () => term.focus() };
+        const typed = attachTypedInput(term, sendInput);
+        onData = typed;
+        inputHandle = typed.input;
         registerTerminalInput(sessionId, inputHandle);
 
         if (isVisibleRef.current) {
