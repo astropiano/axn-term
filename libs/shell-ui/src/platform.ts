@@ -9,6 +9,8 @@ export const isMac =
 
 export const isWindows = /win/i.test(navigator.platform ?? '');
 
+export const isAndroid = /android/i.test(navigator.userAgent);
+
 /** The desktop app on Linux; browsers there are Chromium or Gecko. */
 export const isWebKitGtk = /linux/i.test(navigator.userAgent) && /applewebkit/i.test(navigator.userAgent)
   && !/chrom|android/i.test(navigator.userAgent);
