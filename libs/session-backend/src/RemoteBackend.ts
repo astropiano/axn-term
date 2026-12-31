@@ -237,7 +237,12 @@ export class RemoteBackend implements SessionBackend {
     if (this.consoleSession && this.consoleSession === this.session) return;
     void this.connect().then((session) => {
       if (session === this.session && this.consoleCbs.size) this.bindConsole(session);
-    }).catch(() => {});
+    }).catch((e) => {
+      if (!this.consoleCbs.size) return;
+      this.connErrorKind = classifyRemoteConnError(e) ?? this.connErrorKind;
+      this.scheduleReconnect();
+      this.refreshConsole();
+    });
   }
 
   /** Feed the console from `session` — rebinding drops the old feed. */

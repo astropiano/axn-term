@@ -800,6 +800,28 @@ describe('RemoteBackend stream lifecycle', () => {
     await b.disconnect();
   });
 
+  it('says that the hub refused the device, and keeps trying', async () => {
+    vi.useFakeTimers();
+    try {
+      connectMock.mockReset();
+      connectMock.mockResolvedValue(fakeSession());
+      listSessionsMock.mockReset();
+      listSessionsMock.mockRejectedValueOnce(new Error('HTTP 401'));
+      listSessionsMock.mockResolvedValue([{ id: 's1', online: true }]);
+      const b = new RemoteBackend({ url: 'ws://h/remote' });
+      const off = b.remoteConsole.subscribe(() => {});
+      await vi.advanceTimersByTimeAsync(0);
+      expect(b.remoteConsole.get()).toMatchObject({ state: 'idle', errorKind: 'auth', retrying: true });
+      await vi.advanceTimersByTimeAsync(1_600);
+      expect(b.remoteConsole.get()).toMatchObject({ state: 'ready', errorKind: undefined });
+      off();
+      await b.disconnect();
+    } finally {
+      listSessionsMock.mockReset();
+      vi.useRealTimers();
+    }
+  });
+
   it('attaching to a record discovery marks offline surfaces authority-offline, and recovers', async () => {
     // The transport handshake succeeds against the hub even when the
     // desktop authority is gone — discovery is the truth. Without this,

@@ -294,10 +294,15 @@ export interface ShellPlatform {
       error?: string;
       userCode?: string;
       verificationUri?: string;
+      /** The computer removed this device: there is no sign-in to offer,
+       *  only pairing again helps. */
+      needsPairing?: boolean;
     };
     subscribe(cb: () => void): () => void;
     signIn(): Promise<void>;
     signOut(): Promise<void>;
+    /** Abandon a pending sign-in. Absent: `signOut` does it. */
+    cancelSignIn?(): void;
     /** Fresh access token for the authority hello; undefined when signed out.
      *  With `hostId`, mints a token for that paired host instead (each
      *  pairing's refresh token lives under `host-refresh-<hostId>`). */
