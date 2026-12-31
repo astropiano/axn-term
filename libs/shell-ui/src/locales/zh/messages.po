@@ -1247,6 +1247,14 @@ msgstr "此后端不支持列出目录。"
 msgid "Discard"
 msgstr "放弃"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard and reload"
+msgstr "放弃并重新加载"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard unsaved changes?"
+msgstr "放弃未保存的更改?"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Disconnected"
 msgstr "已断开"
@@ -3162,6 +3170,10 @@ msgstr "重新加载视图"
 #: libs/shell-ui/src/app/shortcuts.ts
 msgid "Reload window"
 msgstr "重新加载窗口"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Reloading the window loses the unsaved text in:"
+msgstr "重新加载窗口会丢失以下文件中未保存的文本:"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 #: libs/shell-ui/src/app/settings/pages.ts

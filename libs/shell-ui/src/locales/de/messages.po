@@ -1247,6 +1247,14 @@ msgstr "Dieses Backend kann keine Verzeichnisse auflisten."
 msgid "Discard"
 msgstr "Verwerfen"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard and reload"
+msgstr "Verwerfen und neu laden"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard unsaved changes?"
+msgstr "Nicht gespeicherte Änderungen verwerfen?"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Disconnected"
 msgstr "Getrennt"
@@ -3162,6 +3170,10 @@ msgstr "Ansicht neu laden"
 #: libs/shell-ui/src/app/shortcuts.ts
 msgid "Reload window"
 msgstr "Fenster neu laden"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Reloading the window loses the unsaved text in:"
+msgstr "Beim Neuladen des Fensters geht der nicht gespeicherte Text verloren in:"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 #: libs/shell-ui/src/app/settings/pages.ts

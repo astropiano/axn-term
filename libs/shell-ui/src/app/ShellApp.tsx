@@ -2560,13 +2560,23 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     null,
   );
   const reloadWindow = useCallback(async () => {
+    // Unsaved text lives in memory only.
+    const unsaved = [...new Set(editorDrafts.collect(() => true).map((draft) => draft.path))];
+    if (unsaved.length > 0) {
+      const ok = await confirmForPlugin({
+        title: t`Discard unsaved changes?`,
+        message: `${t`Reloading the window loses the unsaved text in:`}\n${unsaved.join('\n')}`,
+        confirmLabel: t`Discard and reload`,
+      });
+      if (!ok) return;
+    }
     // Snapshot every live terminal's screen for the reloaded page — the PTYs
     // survive, so each reattaching view restores its scrollback (see
     // stashTerminalReplays).
     stashTerminalReplays();
     await saveNow().catch(() => {});
     window.location.reload();
-  }, [saveNow]);
+  }, [saveNow, confirmForPlugin, t]);
   useEffect(() => {
     const onContextMenu = (event: MouseEvent) => {
       if (event.defaultPrevented) return;
