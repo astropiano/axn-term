@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const connectMock = vi.fn();
 // Behaves like the real RamphastosStream: a local close() does not fire
@@ -8,7 +8,7 @@ class FakeStream {
   writes: (Uint8Array | string)[] = [];
   private closeCb?: (r?: string) => void;
   private dataCb?: (d: Uint8Array) => void;
-  constructor(public name: string) {}
+  constructor(public name: string, public streamId = 0) {}
   onData(cb: (d: Uint8Array) => void) {
     this.dataCb = cb;
     return this;
@@ -62,7 +62,8 @@ function fakeSession(overrides: Record<string, unknown> = {}) {
     sessionId: 'sess-1',
     state: 'ready',
     vmType: 'client',
-    streams: new Map(),
+    invokeCounter: 0,
+    streams: new Map<number, FakeStream>(),
     vm: () => ({ defaultShell: '/bin/zsh', ptys: [{ id: 'p1' }] }),
     invoke: vi.fn(async (..._a: unknown[]): Promise<unknown> => ({ ok: true })),
     openStream: vi.fn(async (name: string) => new FakeStream(name)),
@@ -673,14 +674,14 @@ describe('RemoteBackend stream lifecycle', () => {
       const consoleCb = vi.fn();
       b.remoteConsole.subscribe(consoleCb);
       await vi.advanceTimersByTimeAsync(0);
-      expect(s1.changeListeners()).toBe(1);
+      expect(s1.changeListeners()).toBe(2); // console + stream resume
 
       b.remoteConsole.chooseSession!('s2');
       await vi.advanceTimersByTimeAsync(0);
       expect(s1.disconnect).toHaveBeenCalled();
       expect(await b.ramphastosSession()).toBe(s2);
       expect(s1.changeListeners()).toBe(0);
-      expect(s2.changeListeners()).toBe(1);
+      expect(s2.changeListeners()).toBe(2);
       consoleCb.mockClear();
       s2.fireChange();
       expect(consoleCb).toHaveBeenCalled();
@@ -799,6 +800,28 @@ describe('RemoteBackend stream lifecycle', () => {
     await b.disconnect();
   });
 
+  it('says that the hub refused the device, and keeps trying', async () => {
+    vi.useFakeTimers();
+    try {
+      connectMock.mockReset();
+      connectMock.mockResolvedValue(fakeSession());
+      listSessionsMock.mockReset();
+      listSessionsMock.mockRejectedValueOnce(new Error('HTTP 401'));
+      listSessionsMock.mockResolvedValue([{ id: 's1', online: true }]);
+      const b = new RemoteBackend({ url: 'ws://h/remote' });
+      const off = b.remoteConsole.subscribe(() => {});
+      await vi.advanceTimersByTimeAsync(0);
+      expect(b.remoteConsole.get()).toMatchObject({ state: 'idle', errorKind: 'auth', retrying: true });
+      await vi.advanceTimersByTimeAsync(1_600);
+      expect(b.remoteConsole.get()).toMatchObject({ state: 'ready', errorKind: undefined });
+      off();
+      await b.disconnect();
+    } finally {
+      listSessionsMock.mockReset();
+      vi.useRealTimers();
+    }
+  });
+
   it('attaching to a record discovery marks offline surfaces authority-offline, and recovers', async () => {
     // The transport handshake succeeds against the hub even when the
     // desktop authority is gone — discovery is the truth. Without this,
@@ -852,5 +875,423 @@ describe('RemoteBackend stream lifecycle', () => {
     } finally {
       listSessionsMock.mockReset();
     }
+  });
+});
+
+describe('RemoteBackend connection loss', () => {
+  const tailInvoke = (tail: string, log: string[] = []) =>
+    vi.fn(async (path: string, args?: unknown[]): Promise<unknown> => {
+      log.push(path === '/vm/resizePty' ? `claim ${args![0]} ${args![1]}x${args![2]}` : path);
+      return path === '/vm/ptyTail' ? { ok: true, data: btoa(tail) } : { ok: true };
+    });
+  const recordStreams = (streams: FakeStream[], firstId = 1) =>
+    vi.fn(async (name: string) => {
+      const s = new FakeStream(name, firstId + streams.length);
+      streams.push(s);
+      return s;
+    });
+  const settle = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
+  const backend = () => new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1' });
+  const attach = async (b: InstanceType<typeof RemoteBackend>, id = 'p1') => {
+    const out: string[] = [];
+    b.onOutput(id, (d) => out.push(decode(d)));
+    await b.createSession(id, { cols: 80, rows: 24 });
+    await settle(10_000);
+    return out;
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    connectMock.mockReset();
+    listSessionsMock.mockReset();
+    listSessionsMock.mockResolvedValue([]);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('starts a new session when the transport drops — the library keeps stale streams and the old token', async () => {
+    const [old, fresh]: FakeStream[][] = [[], []];
+    const s1 = fakeSession({ invoke: tailInvoke('T'), openStream: recordStreams(old) });
+    const s2 = fakeSession({ invoke: tailInvoke('MISSED'), openStream: recordStreams(fresh) });
+    connectMock.mockResolvedValueOnce(s1).mockResolvedValue(s2);
+    let token = 'first';
+    const b = new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1', getToken: () => token });
+    const out = await attach(b);
+    token = 'second';
+    s1.fireState('reconnecting');
+    b.write('p1', 'typed');
+    await settle(1_000);
+    expect(s1.disconnect).toHaveBeenCalled();
+    expect((connectMock.mock.calls[1][1] as { auth?: string }).auth).toBe('second');
+    expect(old[0].writes).toEqual([]);
+    expect(fresh.map((s) => s.writes)).toEqual([['typed']]);
+    expect(out.at(-1)).toBe('\x1bcMISSED');
+    await b.disconnect();
+  });
+
+  it('waits between attempts when the hub drops every connection right away', async () => {
+    connectMock.mockImplementation(async () => {
+      const s = fakeSession();
+      setTimeout(() => s.fireState('reconnecting'), 1);
+      return s;
+    });
+    const b = backend();
+    await b.ramphastosSession();
+    await settle(10_000);
+    expect(connectMock.mock.calls.length).toBeLessThan(12);
+    await b.disconnect();
+  });
+
+  it('attaches again once a restarted desktop publishes its terminals', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const streams: FakeStream[] = [];
+    let ptys: { id: string }[] = [];
+    const s1 = fakeSession({ invoke: tailInvoke('T') });
+    const s2 = fakeSession({ invoke: tailInvoke('NEW'), openStream: recordStreams(streams), vm: () => ({ ptys }) });
+    connectMock.mockResolvedValueOnce(s1).mockResolvedValue(s2);
+    const b = backend();
+    await attach(b);
+    s1.fireState('reconnecting');
+    await settle(30_000); // the desktop is still starting
+    expect(streams).toHaveLength(0);
+    ptys = [{ id: 'p1' }];
+    s2.fireChange();
+    await settle(0);
+    b.write('p1', 'x');
+    expect(streams.map((s) => s.writes)).toEqual([['x']]);
+    await b.disconnect();
+    vi.mocked(console.error).mockRestore();
+  });
+
+  it('closes the streams the dropped connection left on the hub', async () => {
+    const old: FakeStream[] = [];
+    const s1 = fakeSession({ openStream: recordStreams(old, 7) });
+    // Same hub: it announces the stream we had.
+    const s2 = fakeSession({ openStream: recordStreams([], 8) });
+    connectMock.mockResolvedValueOnce(s1).mockResolvedValueOnce(s2);
+    const b = backend();
+    await attach(b);
+    s1.fireState('reconnecting');
+    const leftover = new FakeStream(old[0].name, 7);
+    s2.streams.set(7, leftover);
+    await settle(1_000);
+    expect(leftover.closed).toBe(true);
+    await b.disconnect();
+  });
+
+  it("leaves another viewer's stream alone that got the old id from a restarted hub", async () => {
+    const old: FakeStream[] = [];
+    const s1 = fakeSession({ openStream: recordStreams(old, 7) });
+    const s2 = fakeSession({ openStream: recordStreams([], 8) });
+    connectMock.mockResolvedValueOnce(s1).mockResolvedValueOnce(s2);
+    const b = backend();
+    await attach(b);
+    s1.fireState('reconnecting');
+    const stranger = new FakeStream('pty:p1@another-viewer', 7);
+    s2.streams.set(7, stranger);
+    await settle(1_000);
+    expect(stranger.closed).toBe(false);
+    await b.disconnect();
+  });
+
+  it('keeps its new stream when a restarted hub reuses the old stream id', async () => {
+    const [old, fresh]: FakeStream[][] = [[], []];
+    const s1 = fakeSession({ openStream: recordStreams(old) });
+    const s2 = fakeSession();
+    s2.openStream = vi.fn((name: string) => {
+      const s = new FakeStream(name, old[0].streamId);
+      fresh.push(s);
+      const granted = Promise.resolve(s);
+      // Like the library: resolve the pull, then tell the listeners.
+      queueMicrotask(() => s2.fireStream(s));
+      return granted;
+    });
+    connectMock.mockResolvedValueOnce(s1).mockResolvedValue(s2);
+    const b = backend();
+    await attach(b);
+    s1.fireState('reconnecting');
+    await settle(1_000);
+    expect(fresh.map((s) => s.closed)).toEqual([false]);
+    b.write('p1', 'x');
+    expect(fresh[0].writes).toEqual(['x']);
+    await b.disconnect();
+  });
+
+  it('re-pulls a terminal whose tail was still loading at the drop', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const streams: FakeStream[] = [];
+    const s1 = fakeSession({ openStream: recordStreams([]) });
+    const s2 = fakeSession({ openStream: recordStreams(streams) });
+    connectMock.mockResolvedValueOnce(s1).mockResolvedValue(s2);
+    const b = backend();
+    await attach(b);
+    b.releasePty('p1');
+    s1.invoke.mockImplementation(() => new Promise(() => {}));
+    b.resize('p1', 80, 24); // shown again
+    await settle(200);
+    s1.fireState('reconnecting');
+    await settle(2_000);
+    expect(streams).toHaveLength(1);
+    await b.disconnect();
+    vi.mocked(console.error).mockRestore();
+  });
+
+  it('pulls again when the desktop publishes after the pull was given up', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const streams: FakeStream[] = [];
+    const s1 = fakeSession();
+    // A hub that outlived the desktop still shows its old model.
+    const s2 = fakeSession({ openStream: vi.fn(async () => { throw new Error('stream denied'); }) });
+    connectMock.mockResolvedValueOnce(s1).mockResolvedValue(s2);
+    const b = backend();
+    await attach(b);
+    s1.fireState('reconnecting');
+    await settle(20_000);
+    s2.openStream = recordStreams(streams);
+    s2.fireChange();
+    await settle(0);
+    expect(streams).toHaveLength(1);
+    await b.disconnect();
+    vi.mocked(console.error).mockRestore();
+  });
+
+  it('does not re-pull a terminal that was hidden during the outage', async () => {
+    const streams: FakeStream[] = [];
+    const s1 = fakeSession();
+    connectMock.mockResolvedValueOnce(s1).mockResolvedValue(fakeSession({ openStream: recordStreams(streams) }));
+    const b = backend();
+    await attach(b);
+    s1.fireState('reconnecting');
+    b.releasePty('p1');
+    await settle(5_000);
+    expect(streams).toHaveLength(0);
+    b.resize('p1', 80, 24); // shown again
+    await settle(200);
+    expect(streams).toHaveLength(1);
+    await b.disconnect();
+  });
+
+  it('repaints from the tail when a session host announces the stream again', async () => {
+    const s1 = fakeSession({ vmType: 'AxnHostVm' });
+    const s2 = fakeSession({ vmType: 'AxnHostVm', invoke: tailInvoke('MISSED') });
+    connectMock.mockResolvedValueOnce(s1).mockResolvedValue(s2);
+    const b = backend();
+    const out: string[] = [];
+    b.onOutput('p1', (d) => out.push(decode(d)));
+    await b.ramphastosSession();
+    s1.fireStream(new FakeStream('pty:p1'));
+    s1.fireState('reconnecting');
+    s2.streams.set(1, new FakeStream('pty:p1', 1));
+    await settle(2_000);
+    expect(out).toEqual(['\x1bcMISSED']);
+    await b.disconnect();
+  });
+
+  it('reports reconnecting, then unreachable — never idle or connected', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('refused'); }));
+    const s1 = fakeSession({ vm: () => ({ hostname: 'kado', ptys: [{ id: 'p1' }] }) });
+    connectMock.mockResolvedValueOnce(s1).mockRejectedValue(new Error('connect failed'));
+    const b = backend();
+    const seen: string[] = [];
+    b.remoteConsole.subscribe(() => {
+      const c = b.remoteConsole.get();
+      const line = `${c.hostName} ${c.state} ${c.errorKind ?? ''}`.trim();
+      if (seen.at(-1) !== line) seen.push(line);
+    });
+    await b.ramphastosSession();
+    await settle(10_000);
+    s1.fireState('reconnecting');
+    await settle(5_000);
+    expect(seen).toEqual(['kado ready', 'kado reconnecting']);
+    await settle(120_000);
+    expect(seen).toEqual(['kado ready', 'kado reconnecting', 'kado closed unreachable']);
+    await b.disconnect();
+  });
+
+  it('says the desktop is away when only the hub came back', async () => {
+    listSessionsMock.mockResolvedValue([{ id: 'desk', online: true }]);
+    const s1 = fakeSession();
+    connectMock.mockResolvedValue(s1);
+    const b = new RemoteBackend({ url: 'ws://h/remote' });
+    b.remoteConsole.subscribe(() => {});
+    await b.ramphastosSession();
+    listSessionsMock.mockResolvedValue([]);
+    s1.fireState('reconnecting');
+    await settle(20_000);
+    expect(b.remoteConsole.get()).toMatchObject({ state: 'closed', errorKind: 'authority-offline' });
+    await b.disconnect();
+  });
+
+  it('reconnects to the same desktop, also when another one is listed first', async () => {
+    listSessionsMock.mockResolvedValue([{ id: 'desk', online: true }]);
+    const s1 = fakeSession();
+    connectMock.mockResolvedValueOnce(s1).mockResolvedValue(fakeSession());
+    const b = new RemoteBackend({ url: 'ws://h/remote' });
+    await b.ramphastosSession();
+    listSessionsMock.mockResolvedValue([{ id: 'other', online: true }, { id: 'desk', online: true }]);
+    s1.fireState('reconnecting');
+    await settle(2_000);
+    expect((connectMock.mock.calls[1][1] as { sessionId?: string }).sessionId).toBe('desk');
+    await b.disconnect();
+  });
+
+  it('claims the viewport again after a reconnect', async () => {
+    const log: string[] = [];
+    const s1 = fakeSession();
+    connectMock.mockResolvedValueOnce(s1).mockResolvedValue(fakeSession({ invoke: tailInvoke('T', log) }));
+    const b = backend();
+    await attach(b);
+    b.resize('p1', 40, 20);
+    await settle(200);
+    expect(s1.invoke).toHaveBeenCalledWith('/vm/resizePty', ['p1', 40, 20, expect.any(String)]);
+    s1.fireState('closed');
+    await settle(5_000);
+    expect(log.filter((l) => l.startsWith('claim'))).toEqual(['claim p1 40x20']);
+    await b.disconnect();
+  });
+
+  it('sends a claim again that did not get through', async () => {
+    const s = fakeSession();
+    connectMock.mockResolvedValue(s);
+    const b = backend();
+    await attach(b);
+    s.invoke.mockRejectedValueOnce(new Error('authority_offline'));
+    b.resize('p1', 40, 20);
+    await settle(200);
+    b.resize('p1', 40, 20);
+    await settle(200);
+    expect(s.invoke.mock.calls.filter((c) => c[0] === '/vm/resizePty')).toHaveLength(2);
+    await b.disconnect();
+  });
+
+  it('resume claims each terminal at its own size', async () => {
+    const log: string[] = [];
+    connectMock.mockResolvedValue(
+      fakeSession({ invoke: tailInvoke('T', log), vm: () => ({ ptys: [{ id: 'p1' }, { id: 'p2' }] }) }),
+    );
+    const b = backend();
+    await attach(b, 'p1');
+    await attach(b, 'p2');
+    b.resize('p1', 120, 40); // main terminal
+    b.resize('p2', 50, 15); // sub-shell in a split pane
+    await settle(200);
+    b.setViewportPaused(true);
+    await settle(200);
+    log.length = 0;
+    b.setViewportPaused(false);
+    await settle(200);
+    expect(log.filter((l) => l.startsWith('claim'))).toEqual(['claim p1 120x40', 'claim p2 50x15']);
+    await b.disconnect();
+  });
+
+  it.each(['authority offline', 'authority replaced', 'lost'])(
+    'a stream closed as "%s" does not end the terminal',
+    async (reason) => {
+      const streams: FakeStream[] = [];
+      connectMock.mockResolvedValue(fakeSession({ invoke: tailInvoke('T'), openStream: recordStreams(streams) }));
+      listSessionsMock.mockResolvedValue([{ id: 's1', online: true }]);
+      const b = backend();
+      const exits: string[] = [];
+      b.onSessionExit((id) => exits.push(id));
+      await attach(b);
+      streams[0].serverClose(reason);
+      // 'lost' is about this one stream — the desktop is there.
+      if (reason === 'lost') expect(b.remoteConsole.get().errorKind).toBeUndefined();
+      b.write('p1', 'typed meanwhile');
+      await settle(30_000);
+      expect(exits).toEqual([]);
+      expect(streams.map((s) => s.writes)).toEqual([[], ['typed meanwhile']]);
+      await b.disconnect();
+    },
+  );
+
+  it('a terminal opened while the desktop is away does not count as exited', async () => {
+    listSessionsMock.mockResolvedValue([{ id: 's1', online: false }]);
+    connectMock.mockResolvedValue(fakeSession({ vm: () => ({ ptys: [] }) }));
+    const b = backend();
+    const exits: string[] = [];
+    b.onSessionExit((id) => exits.push(id));
+    const created = b.createSession('p1', { cols: 80, rows: 24 }).catch(() => 'failed');
+    await settle(4_000);
+    expect(await created).toBe('failed');
+    expect(exits).toEqual([]);
+    await b.disconnect();
+  });
+
+  it('disconnect closes its streams — the hub keeps them otherwise', async () => {
+    const streams: FakeStream[] = [];
+    connectMock.mockResolvedValue(fakeSession({ openStream: recordStreams(streams) }));
+    const b = backend();
+    await attach(b);
+    await b.disconnect();
+    expect(streams.map((s) => s.closed)).toEqual([true]);
+  });
+
+  it("disconnect leaves a session host's streams open — closing one ends its terminal", async () => {
+    const s = fakeSession({ vmType: 'AxnHostVm' });
+    connectMock.mockResolvedValue(s);
+    const b = backend();
+    await b.ramphastosSession();
+    const stream = new FakeStream('pty:p1');
+    s.fireStream(stream);
+    await b.disconnect();
+    expect(stream.closed).toBe(false);
+  });
+
+  it('stays disconnected when a connect attempt fails after disconnect()', async () => {
+    let fail: (e: Error) => void = () => {};
+    connectMock.mockImplementationOnce(() => new Promise((_r, rej) => { fail = rej; }));
+    connectMock.mockResolvedValue(fakeSession());
+    const b = backend();
+    b.remoteConsole.retryNow!();
+    await settle(10);
+    await b.disconnect(); // "Local" picked while the host is unreachable
+    fail(new Error('timeout'));
+    await settle(60_000);
+    expect(connectMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not attach when disconnected during the session lookup', async () => {
+    let answer: (s: { id: string; online: boolean }[]) => void = () => {};
+    listSessionsMock.mockImplementationOnce(() => new Promise((r) => { answer = r; }));
+    connectMock.mockResolvedValue(fakeSession());
+    const b = backend();
+    const attached = b.ramphastosSession().catch(() => 'superseded');
+    await settle(0);
+    await b.disconnect();
+    answer([]);
+    expect(await attached).toBe('superseded');
+    expect(connectMock).not.toHaveBeenCalled();
+  });
+
+  it('stays disconnected when a tail was still loading at disconnect()', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let failTail: (e: Error) => void = () => {};
+    const s = fakeSession({
+      invoke: vi.fn((path: string) =>
+        path === '/vm/ptyTail' ? new Promise((_r, rej) => { failTail = rej; }) : Promise.resolve({ ok: true })),
+    });
+    connectMock.mockResolvedValueOnce(s).mockImplementation(async () => fakeSession());
+    const b = backend();
+    b.onOutput('p1', () => {})();
+    await settle(10);
+    await b.disconnect();
+    failTail(new Error('connection_closed')); // what the library does to pending invokes
+    await settle(60_000);
+    expect(connectMock).toHaveBeenCalledTimes(1);
+    vi.mocked(console.error).mockRestore();
+  });
+
+  it('numbers its invokes from a random start — the hub mixes up equal ids of two viewers', async () => {
+    const [s1, s2] = [fakeSession(), fakeSession()];
+    connectMock.mockResolvedValueOnce(s1).mockResolvedValueOnce(s2);
+    const [a, b] = [backend(), backend()];
+    await a.ramphastosSession();
+    await b.ramphastosSession();
+    expect(Math.abs(s1.invokeCounter - s2.invokeCounter)).toBeGreaterThan(1_000);
+    await a.disconnect();
+    await b.disconnect();
   });
 });

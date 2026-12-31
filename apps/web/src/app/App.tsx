@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ShellApp, pairedDevices, type AppSettings } from '@axn-term/shell-ui';
+import { ShellApp, pairedDevices, type AppSettings, type ShellPlatform } from '@axn-term/shell-ui';
 import type { FileReader, SessionBackend } from '@axn-term/session-backend';
 import { browserServices, RoutingBackend, WsBackend, wsTarget } from '@axn-term/session-backend';
 import { RemoteBackend, createMirrorStateStore } from '@axn-term/session-backend/remote';
@@ -10,6 +10,8 @@ import { browserPlatform } from './platform';
 import { serverConfig } from './serverConfig';
 import { hasLocalShell, localBackend } from '../mobile/localPty';
 import { ensurePinRegistered, isNative, pinnedFetch, PinnedSocket } from '../mobile/native';
+
+type AuthSnapshot = ReturnType<NonNullable<ShellPlatform['remoteAuth']>['get']>;
 
 /** The paired-host roster as persisted in the settings blob. */
 type RosterSettings = Pick<AppSettings, 'remoteDevice' | 'remoteDevices'>;
@@ -322,12 +324,55 @@ function AppContent() {
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [authorityBackend]);
 
+  // A refused token can still look valid here: the computer may have removed
+  // this device. Only a refresh tells. (In a browser a failed one would show
+  // the login screen.)
+  const askedAt = useRef(-Infinity);
+  useEffect(() => {
+    const remote = authorityBackend?.remoteConsole;
+    if (!isNative || !remote) return;
+    return remote.subscribe(() => {
+      if (remote.get().errorKind !== 'auth' || Date.now() - askedAt.current < 30_000) return;
+      askedAt.current = Date.now();
+      void updateToken(Infinity);
+    });
+  }, [authorityBackend, updateToken]);
+
+  // The sign-in as the Remote view shows it. A store, not a prop of the
+  // platform: a new platform reloads the sessions. The snapshot is memoized —
+  // a fresh object per get() loops useSyncExternalStore (React #185).
+  const authSnap = useMemo<AuthSnapshot>(() => {
+    if (authenticated) return { state: 'signedIn', user: username ?? undefined };
+    if (pending)
+      return { state: 'pending', userCode: pending.userCode, verificationUri: pending.verificationUri };
+    if (authError) return { state: 'error', error: authError, needsPairing: config.embedded };
+    return { state: 'signedOut' };
+  }, [authenticated, username, pending, authError]);
+  const authSnapRef = useRef(authSnap);
+  authSnapRef.current = authSnap;
+  const authCbsRef = useRef(new Set<() => void>());
+  useEffect(() => {
+    for (const cb of authCbsRef.current) cb();
+  }, [authSnap]);
+  const authStore = useMemo(
+    () => ({
+      get: () => authSnapRef.current,
+      subscribe: (cb: () => void) => {
+        const cbs = authCbsRef.current;
+        cbs.add(cb);
+        return () => cbs.delete(cb);
+      },
+    }),
+    [],
+  );
+
   const platform = useMemo(() => {
     const p = browserPlatform(
       username,
       logout,
-      authenticated === null ? undefined : authenticated ? 'signedIn' : 'signedOut',
+      authenticated === null ? undefined : authStore,
       login,
+      cancelLogin,
     );
     p.localShell = hasLocalShell;
     p.remoteChannels = remoteChannels;
@@ -371,7 +416,7 @@ function AppContent() {
       p.stateStore = local.reclaimOnLoad(p.stateStore);
     }
     return p;
-  }, [username, logout, login, authorityBackend, backend, authenticated, remoteChannels, mirrorMode, remoteContext, local, mirrorHostRef]);
+  }, [username, logout, login, cancelLogin, authStore, authorityBackend, backend, authenticated, remoteChannels, mirrorMode, remoteContext, local, mirrorHostRef]);
 
   // Web fileReader routes through the owning session's WS connection.
   const fileReader = useCallback(

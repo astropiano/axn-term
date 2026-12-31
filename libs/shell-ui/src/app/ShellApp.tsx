@@ -868,6 +868,11 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         ? remoteChannels?.get(selectedSession.remote.hostId)
         : undefined,
   );
+  const remoteAuth = platform.remoteAuth;
+  const authSnap = useSyncExternalStore(
+    remoteAuth?.subscribe ?? (() => () => {}),
+    remoteAuth?.get ?? (() => undefined),
+  );
   const remoteStatus = useMemo(():
     | { state: RemoteViewState; hostLabel?: string; detail?: string; onRetry?: () => void; onAction?: () => void; actionLabel?: string }
     | null => {
@@ -894,18 +899,28 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         };
       const st = consoleSnap?.state ?? 'idle';
       if (st === 'ready') return null;
-      const hostLabel = consoleSnap?.hostName ?? consoleSnap?.hostDevice;
+      const hostLabel =
+        consoleSnap?.hostName ?? consoleSnap?.hostDevice ?? selectedSession?.remote?.name;
+      // Before 'idle': a refused connection never gets a session.
+      if (consoleSnap?.errorKind === 'auth')
+        return authSnap?.needsPairing
+          ? {
+              state: 'unpaired',
+              hostLabel,
+              detail: t`That computer removed this device. Pair it again to keep working there.`,
+              onAction: openRemote,
+              actionLabel: t`Pair again`,
+            }
+          : {
+              state: 'auth',
+              hostLabel,
+              detail: authSnap?.error ?? consoleSnap?.error,
+              onAction: openRemote,
+              actionLabel: openRemoteLabel,
+            };
       if (st === 'idle') return { state: 'waiting', hostLabel };
       if (st === 'connecting' || st === 'reconnecting')
         return { state: 'connecting', hostLabel };
-      if (consoleSnap?.errorKind === 'auth')
-        return {
-          state: 'auth',
-          hostLabel,
-          detail: consoleSnap?.error,
-          onAction: openRemote,
-          actionLabel: openRemoteLabel,
-        };
       return {
         state: 'unreachable',
         hostLabel,
@@ -934,7 +949,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
           ?.retryNow,
       };
     return null;
-  }, [platform.remoteMirroring, platform.remoteMirrorHostId, consoleSnap, channelSnap, selectedSession, remoteBackendFor, remoteConsole, t]);
+  }, [platform.remoteMirroring, platform.remoteMirrorHostId, consoleSnap, authSnap, channelSnap, selectedSession, remoteBackendFor, remoteConsole, t]);
   const remoteStatusHost = remoteStatus?.hostLabel ?? t`the remote`;
 
   const activePluginViewRef = useRef(activePluginView);
