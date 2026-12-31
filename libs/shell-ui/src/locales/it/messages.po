@@ -1247,6 +1247,14 @@ msgstr "Questo backend non consente di elencare le cartelle."
 msgid "Discard"
 msgstr "Scarta"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard and reload"
+msgstr "Elimina e ricarica"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard unsaved changes?"
+msgstr "Eliminare le modifiche non salvate?"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Disconnected"
 msgstr "Disconnesso"
@@ -1319,6 +1327,10 @@ msgstr "Duplica sessione"
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx
 msgid "Each view gets its own rail item. Give a URL, or a command that prints one when the view opens (for addresses carrying a token — it is never saved)."
 msgstr "Ogni vista ha il proprio elemento nella barra. Indica un URL, o un comando che ne stampa uno all’apertura (per indirizzi con token: non viene mai salvato)."
+
+#: libs/shell-ui/src/app/acp/AcpChatView.tsx
+msgid "Earlier messages are no longer kept."
+msgstr "I messaggi precedenti non vengono più conservati."
 
 #: libs/shell-ui/src/PathActionMenu.tsx
 msgid "Edit"
@@ -3163,6 +3175,10 @@ msgstr "Ricarica vista"
 msgid "Reload window"
 msgstr "Ricarica finestra"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Reloading the window loses the unsaved text in:"
+msgstr "Ricaricando la finestra si perde il testo non salvato in:"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 #: libs/shell-ui/src/app/settings/pages.ts
 msgid "Remote"
@@ -3315,6 +3331,11 @@ msgstr "Ripristina il nome del processo"
 #: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx
 msgid "Response"
 msgstr "Risposta"
+
+#: libs/shell-ui/src/app/acp/AcpChatView.tsx
+#: libs/shell-ui/src/app/acp/AcpSessionTab.tsx
+msgid "Restart agent"
+msgstr "Riavvia agente"
 
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx
 msgid "Restart the whole stack"

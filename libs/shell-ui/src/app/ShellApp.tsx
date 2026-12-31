@@ -41,6 +41,7 @@ import { RemoteStatusView, type RemoteViewState } from './RemoteStatusView';
 import { EmptyState } from './EmptyState';
 import { perfMark } from '../perf';
 import { AcpSessionTab } from './acp/AcpSessionTab';
+import { closeAcpChats, mainAcpTabId } from './acp/acpChat';
 import { editorDrafts, tabsEditFile, type HostFile } from './editorDrafts';
 import { backendFileService, resolvePath } from './fileService';
 import { buildWorkspaceSet, keepPluginSecrets } from './workspaceSet';
@@ -2294,6 +2295,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   // parent link moved elsewhere. Only call after any state save — the
   // resulting session-exited events are ignored while closing.
   const killWindowSessions = useCallback(() => {
+    closeAcpChats();
     for (const session of sessionsRef.current) {
       backend.close(ptyIdOf(session));
       for (const tab of session.editors ?? []) {
@@ -2307,6 +2309,8 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     closingRef.current = true;
     axnLog('info', 'shell', `closeNow (sessions=${sessionsRef.current.length}, shutdown=${shutdownRequestedRef.current})`);
     outputBatch.flush();
+    // Before the save, so that no chat is stored as still working.
+    closeAcpChats();
     const win = platform.window;
 
     try {
@@ -2479,6 +2483,14 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     return () => unlisten?.();
   }, [closeSession, backend, outputBatch]);
 
+  // An agent chat runs on while its view is hidden and ends with its tab:
+  // closed, or gone with its session (closed, moved to another window).
+  useEffect(() => {
+    closeAcpChats(
+      new Set(sessions.flatMap((s) => [mainAcpTabId(s.id), ...(s.editors ?? []).map((e) => e.id)])),
+    );
+  }, [sessions]);
+
   // Route sub-shell exits to the owning session's plugins — the payload is
   // the tab's PTY id, which equals the editors[] tab id (SubShellView spawns
   // the PTY under it). dev-workflow uses this to record check results for
@@ -2560,13 +2572,25 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     null,
   );
   const reloadWindow = useCallback(async () => {
+    // Unsaved text lives in memory only.
+    const unsaved = [...new Set(editorDrafts.collect(() => true).map((draft) => draft.path))];
+    if (unsaved.length > 0) {
+      const ok = await confirmForPlugin({
+        title: t`Discard unsaved changes?`,
+        message: `${t`Reloading the window loses the unsaved text in:`}\n${unsaved.join('\n')}`,
+        confirmLabel: t`Discard and reload`,
+      });
+      if (!ok) return;
+    }
     // Snapshot every live terminal's screen for the reloaded page — the PTYs
     // survive, so each reattaching view restores its scrollback (see
     // stashTerminalReplays).
     stashTerminalReplays();
+    // Unlike a PTY, an agent chat cannot be picked up again by the new page.
+    closeAcpChats();
     await saveNow().catch(() => {});
     window.location.reload();
-  }, [saveNow]);
+  }, [saveNow, confirmForPlugin, t]);
   useEffect(() => {
     const onContextMenu = (event: MouseEvent) => {
       if (event.defaultPrevented) return;
@@ -3235,13 +3259,14 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     },
   });
 
-  // The PTY the touch key bar targets: the session's live main PTY on the
-  // shell tab, the tab's own PTY on sub-shell tabs — nothing on non-terminal
-  // tabs (editors/browsers have their own input) or plugin views.
-  const keybarPtyId = (() => {
+  // The terminal input (`registerTerminalInput` id) the touch key bar
+  // targets: the session's on the shell tab, the tab's own on sub-shell tabs
+  // — nothing on non-terminal tabs (editors/browsers have their own input)
+  // or plugin views.
+  const keybarInputId = (() => {
     if (!selectedSession || viewPlugin) return null;
     const activeTab = selectedSession.activeTab ?? 'shell';
-    if (activeTab === 'shell') return ptyIdOf(selectedSession);
+    if (activeTab === 'shell') return selectedSession.id;
     const tab = (selectedSession.editors ?? []).find((e) => e.id === activeTab);
     return tab?.kind === 'shell' ? tab.id : null;
   })();
@@ -3908,7 +3933,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                     <AcpSessionTab
                       session={session}
                       tab={{
-                        id: `acp-main-${session.id}`,
+                        id: mainAcpTabId(session.id),
                         path: '',
                         kind: 'acp',
                         acpCommand: session.acpCommand,
@@ -4268,8 +4293,8 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         </div>
         {/* Touch key bar — coarse-pointer devices only, and only while a
             terminal tab (main shell or sub-shell) is active. */}
-        {coarsePointer && keybarPtyId && (
-          <MobileKeyBar target={() => terminalInput(keybarPtyId)} />
+        {coarsePointer && keybarInputId && (
+          <MobileKeyBar key={keybarInputId} target={() => terminalInput(keybarInputId)} />
         )}
       </div>
       </div>

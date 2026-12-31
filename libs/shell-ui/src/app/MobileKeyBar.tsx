@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   ArrowDown,
@@ -22,7 +22,7 @@ interface KeyDef {
   seq?: string;
   /** Printable char — Ctrl maps through control codes, Alt prefixes ESC. */
   char?: string;
-  /** CSI final byte (arrows, Home/End) — modifiers encode as `\x1b[1;<m><f>`. */
+  /** Final byte of a cursor key (arrows, Home/End) — modifiers encode as `\x1b[1;<m><f>`. */
   csi?: string;
   modifier?: Modifier;
   action?: 'paste' | 'focus';
@@ -35,6 +35,12 @@ function ctrlCode(char: string): string | null {
   if (code >= 0x40 && code <= 0x5f) return String.fromCharCode(code - 0x40);
   if (char === ' ') return '\x00';
   return null;
+}
+
+/** What a key sends with the latched modifiers held. */
+function chord(mods: ReadonlySet<Modifier>, char: string): string {
+  const key = mods.has('ctrl') ? (ctrlCode(char) ?? char) : char;
+  return mods.has('alt') ? `\x1b${key}` : key;
 }
 
 const KEYS: KeyDef[] = [
@@ -81,8 +87,8 @@ const KEYS: KeyDef[] = [
 
 /**
  * Touch accessory bar rendered under the active terminal on coarse-pointer
- * devices: Esc/Tab, sticky Ctrl/Alt modifiers (apply to the next key — also
- * combinable with arrows and the symbol keys), common control chords, shell
+ * devices: Esc/Tab, sticky Ctrl/Alt modifiers (apply to the next key, on the
+ * bar or the on-screen keyboard), common control chords, shell
  * punctuation, clipboard paste, and a keyboard-summon button. Keys inject
  * bytes through the terminal's registered input pipeline, so `axn-*`
  * interception and sub-shell re-run behave exactly like typed input.
@@ -90,20 +96,31 @@ const KEYS: KeyDef[] = [
 export function MobileKeyBar({ target }: { target: () => TerminalInput | undefined }) {
   const { services } = useShellServices();
   const [mods, setMods] = useState<ReadonlySet<Modifier>>(new Set());
+  // The terminal that holds the latched modifiers for its next typed key.
+  const latchedIn = useRef<TerminalInput | undefined>(undefined);
+  const latch = (next: ReadonlySet<Modifier>) => {
+    setMods(next);
+    latchedIn.current?.modifyNext(null);
+    latchedIn.current = next.size > 0 ? target() : undefined;
+    latchedIn.current?.modifyNext((char) => {
+      latchedIn.current = undefined;
+      setMods(new Set());
+      return chord(next, char);
+    });
+  };
+  useEffect(() => () => latchedIn.current?.modifyNext(null), []);
 
   const press = (key: KeyDef) => {
     const modifier = key.modifier;
     if (modifier) {
-      setMods((prev) => {
-        const next = new Set(prev);
-        if (next.has(modifier)) next.delete(modifier);
-        else next.add(modifier);
-        return next;
-      });
+      const next = new Set(mods);
+      if (next.has(modifier)) next.delete(modifier);
+      else next.add(modifier);
+      latch(next);
       return;
     }
     const input = target();
-    setMods(new Set());
+    latch(new Set());
     if (!input) return;
     if (key.action === 'focus') {
       input.focus();
@@ -111,7 +128,7 @@ export function MobileKeyBar({ target }: { target: () => TerminalInput | undefin
     }
     if (key.action === 'paste') {
       void services.pasteText?.().then((text) => {
-        if (text) input.send(text);
+        if (text) input.paste(text);
       });
       return;
     }
@@ -119,12 +136,11 @@ export function MobileKeyBar({ target }: { target: () => TerminalInput | undefin
     const modBits = (mods.has('alt') ? 2 : 0) + (mods.has('ctrl') ? 4 : 0);
     let data: string;
     if (key.csi) {
-      data = modBits ? `\x1b[1;${modBits + 1}${key.csi}` : `\x1b[${key.csi}`;
+      data = modBits
+        ? `\x1b[1;${modBits + 1}${key.csi}`
+        : `\x1b${input.applicationCursorKeys() ? 'O' : '['}${key.csi}`;
     } else if (key.char) {
-      let ch = key.char;
-      if (mods.has('ctrl')) ch = ctrlCode(ch) ?? ch;
-      if (mods.has('alt')) ch = `\x1b${ch}`;
-      data = ch;
+      data = chord(mods, key.char);
     } else {
       data = key.seq ?? '';
       if (mods.has('alt')) data = `\x1b${data}`;

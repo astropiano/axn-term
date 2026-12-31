@@ -103,8 +103,10 @@ export function reanchor(
   lines: string[] | null,
   diffId: string,
 ): { status: DiffComment['status']; range: [number, number] } {
-  if (lines === null) return { status: c.status === 'stale' ? 'stale' : 'active', range: c.range };
-  if (c.anchor.diffId === diffId) return { status: 'active', range: c.range };
+  // Not shown, or the very content the comment was last checked against.
+  if (lines === null || c.anchor.diffId === diffId) {
+    return { status: c.status === 'stale' ? 'stale' : 'active', range: c.range };
+  }
 
   const span = c.range[1] - c.range[0];
   // 1. exact hit — position and content both unchanged.

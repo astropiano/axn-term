@@ -206,6 +206,7 @@ pub(crate) fn create_window_with<M: Manager<Wry>>(
             // idle_add lands behind that channel's priority.
             let window3 = window2.clone();
             gtk::glib::idle_add_local_once(move || {
+                keep_menu_shortcuts(&window3);
                 let _ = window3.hide_menu();
             });
         });
@@ -220,6 +221,17 @@ pub(crate) fn create_window_with<M: Manager<Wry>>(
     #[cfg(target_os = "macos")]
     window.show().map_err(|e| e.to_string())?;
     Ok(())
+}
+
+/// GTK ignores the accelerators of a menu bar that is not on screen. Ours is
+/// hidden most of the time, so it answers for itself.
+#[cfg(target_os = "linux")]
+fn keep_menu_shortcuts(window: &tauri::WebviewWindow) {
+    use gtk::prelude::*;
+    let Ok(vbox) = window.default_vbox() else { return };
+    for bar in vbox.children().iter().filter_map(|w| w.downcast_ref::<gtk::MenuBar>()) {
+        bar.connect_can_activate_accel(|_, _| true);
+    }
 }
 
 /// Whether the display server draws window frames itself, making GTK's
