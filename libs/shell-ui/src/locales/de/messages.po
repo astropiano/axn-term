@@ -948,6 +948,10 @@ msgstr "Config und Logs"
 msgid "Config file"
 msgstr "Konfigurationsdatei"
 
+#: libs/shell-ui/src/SettingsProvider.tsx
+msgid "config.yaml cannot be read — using the settings in memory, changes are not saved until it can be read again ({error})"
+msgstr "config.yaml kann nicht gelesen werden – die Einstellungen im Speicher gelten weiter, Änderungen werden erst gespeichert, wenn die Datei wieder lesbar ist ({error})"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Confirm this code in the browser to finish signing in:"
 msgstr "Bestätige diesen Code im Browser, um die Anmeldung abzuschließen:"
@@ -2964,6 +2968,10 @@ msgstr "Plugin '{0}' rendert diesen Tab nicht"
 #: libs/shell-ui/src/app/SettingsModal.tsx
 msgid "Plugins"
 msgstr "Plugins"
+
+#: libs/shell-ui/src/app/PluginSettingsProvider.tsx
+msgid "plugins.yaml cannot be read — using the plugin settings in memory, changes are not saved until it can be read again ({error})"
+msgstr "plugins.yaml kann nicht gelesen werden – die Plugin-Einstellungen im Speicher gelten weiter, Änderungen werden erst gespeichert, wenn die Datei wieder lesbar ist ({error})"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Point the phone camera at this code — click anywhere to close"

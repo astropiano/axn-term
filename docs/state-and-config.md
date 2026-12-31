@@ -30,6 +30,11 @@ the Unix default makes `*`/`**` never match dot components, so `.env`,
 
 ## `~/.axn-term/`
 
+On Linux and macOS the folder is open to its owner only (0700; an older, open
+one is closed at the next start or write) and new files are 0600. An existing
+`config.yaml` or `plugins.yaml` keeps its mode, and one that is a symbolic
+link is written through the link, so it can live in a dotfiles folder.
+
 - `state.json` — persisted windows, workspaces, sessions, selections —
   everything but the sessions' retained output (see `scrollback/`).
   Structural changes (session/workspace add, close, rename, move, reorder,
@@ -96,7 +101,8 @@ the Unix default makes `*`/`**` never match dot components, so `.env`,
   external edits; the provider skips its own write echo and never writes
   back so user formatting survives. Invalid YAML keeps the last valid
   settings + raises `Invalid plugin settings`; while the file is invalid,
-  UI changes stay in memory (same for config.yaml). External `.mjs` plugin
+  or could not be read at startup, UI changes stay in memory (same for
+  config.yaml). External `.mjs` plugin
   *files* are still startup-only. Web has no `watch`.
 - `config.yaml` — app settings via `platform.configStore` →
   `SettingsProvider` (`read_config`/`write_config`; a legacy

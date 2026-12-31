@@ -1,12 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { agentEventFile } from './agentHookBridge';
 import { antigravityPlugin, parseAgyConversationId } from './antigravity';
+import { lastAgentSession } from './agentResume';
 import { agentLaunchLine } from './devWorkflow';
 import { AGY_HOOK_EVENTS, mapAgyHookEvent } from './antigravityHooks';
 import {
   dispatchClose,
   dispatchOutput,
   dispatchProcessEnd,
+  dispatchSessionOpen,
   makeHarness,
   TEST_HOME,
   TEST_TTY,
@@ -143,6 +145,60 @@ describe('antigravity hook bridge', () => {
       sessionId: mid.session.id,
       patch: { status: 'idle' },
     });
+  });
+});
+
+describe('antigravity resume', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const ID1 = '11111111-1111-4111-8111-111111111111';
+
+  /** agy ran in /a and gave ID1 on exit; then `launch` runs it in /b. */
+  function secondRun(launch: string) {
+    const h = makeHarness('antigravity', { process: 'agy', cwd: '/a' }, {}, { restoreSession: true });
+    const written: string[] = [];
+    Object.assign(h.ctx, { writeToSession: async (s: string) => void written.push(s) });
+    dispatchOutput(antigravityPlugin, h.ctx, `Resume: agy --conversation ${ID1}\r\n`);
+    end(h);
+    h.session.cwd = '/b';
+    antigravityPlugin.onCommand?.(h.ctx, launch);
+    h.session.process = 'agy';
+    dispatchOutput(antigravityPlugin, h.ctx, 'hello\r\n');
+    return { h, written };
+  }
+
+  function end(h: ReturnType<typeof makeHarness>) {
+    h.session.process = undefined;
+    dispatchProcessEnd(antigravityPlugin, h.ctx);
+  }
+
+  /** The app is started again. */
+  async function reopen(h: ReturnType<typeof makeHarness>) {
+    h.session.process = undefined;
+    dispatchSessionOpen(antigravityPlugin, h.ctx);
+    await vi.advanceTimersByTimeAsync(1000);
+  }
+
+  it('records the folder of the run that ended', () => {
+    const { h } = secondRun('agy');
+    end(h);
+    expect(lastAgentSession(h.ctx)).toMatchObject({ cwd: '/b', command: "cd '/b' && agy -c" });
+  });
+
+  it('restores the open conversation, not the one before it', async () => {
+    const { h, written } = secondRun('agy');
+    await reopen(h);
+    expect(written).toEqual(['agy -c\r']);
+  });
+
+  it('keeps the id of a conversation that is resumed by hand or by a restore', async () => {
+    const { h, written } = secondRun(`agy --conversation ${ID1}`);
+    await reopen(h);
+    h.session.process = 'agy';
+    dispatchOutput(antigravityPlugin, h.ctx, 'hello again\r\n');
+    await reopen(h);
+    expect(written).toEqual([`agy --conversation ${ID1}\r`, `agy --conversation ${ID1}\r`]);
   });
 });
 
