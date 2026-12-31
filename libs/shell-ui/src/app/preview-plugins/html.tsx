@@ -86,8 +86,17 @@ async function enhanceDom(
     if (!live()) return;
     // Already a diagram: its source stays inside the holder for "Show code",
     // and the effect can run twice on one mount (StrictMode, an interrupted
-    // first pass) — a second pass must not wrap it again.
-    if (code.closest('.axn-mermaid')) continue;
+    // first pass) — a second pass must not wrap it again, only redraw it
+    // for another theme.
+    const drawn = code.closest<HTMLElement>('.axn-mermaid');
+    if (drawn) {
+      const diagram = drawn.querySelector<HTMLElement>(':scope > .axn-mermaid-diagram');
+      if (diagram && drawn.dataset.theme !== theme) {
+        await renderMermaidInto(diagram, code.textContent ?? '', theme);
+        drawn.dataset.theme = theme;
+      }
+      continue;
+    }
     const host = code.closest('pre') ?? code;
     const holder = document.createElement('div');
     holder.className = 'axn-mermaid';
@@ -104,6 +113,7 @@ async function enhanceDom(
     // Intentionally not awaited one-by-one is fine, but sequential keeps
     // mermaid's internal id allocation deterministic.
     await renderMermaidInto(diagram, code.textContent ?? '', theme);
+    holder.dataset.theme = theme;
   }
 
   const images = [...root.querySelectorAll<HTMLImageElement>('img[src]')];

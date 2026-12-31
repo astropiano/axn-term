@@ -846,6 +846,7 @@ pub(crate) fn create_session(
 /// Spawn a sub-shell PTY belonging to `parent_session_id`: `sh -c <command>`
 /// for a one-shot command, or the default shell for an interactive sub-shell.
 /// Runs in `cwd` when given, else the parent's live working directory.
+/// `false`: a live PTY already had this id, as in `create_session`.
 // The parameters are the JS-facing command arguments.
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
@@ -860,7 +861,7 @@ pub(crate) fn create_subshell(
     cols: Option<u16>,
     rows: Option<u16>,
     sandbox_container: Option<String>,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let (parent_pid, parent_container) = {
         let sessions = state.sessions.lock().map_err(|e| e.to_string())?;
         // A live PTY under this id is attached to, not respawned (e.g. a
@@ -869,7 +870,7 @@ pub(crate) fn create_subshell(
         if let Some(existing) = sessions.get(&subshell_id) {
             if matches!(existing.child.lock().unwrap().try_wait(), Ok(None)) {
                 *existing.parent_id.lock().unwrap() = Some(parent_session_id);
-                return Ok(());
+                return Ok(false);
             }
         }
         // Re-spawning an existing id (re-run) replaces the dead child. It
@@ -985,7 +986,8 @@ pub(crate) fn create_subshell(
         initial_pty_size(cols, rows),
         Some(parent_session_id),
         sandbox_container,
-    )
+    )?;
+    Ok(true)
 }
 
 /// Env var that carries a sub-shell's command line to `cmd /C`.

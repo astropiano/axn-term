@@ -11,7 +11,7 @@
  * of a URL that starts on a line above.
  */
 
-import type { ILinkHandler } from '@xterm/xterm';
+import type { IBufferLine, ILinkHandler } from '@xterm/xterm';
 
 /** A buffer line as seen by the link provider. */
 export interface LinkLine {
@@ -44,6 +44,20 @@ export interface WrappedUrl {
 }
 
 export type GetLinkLine = (index: number) => LinkLine | undefined;
+
+/**
+ * The cell column of an offset in a buffer line's text: a wide character is
+ * one or two code units in two cells, a combined one several in one.
+ */
+export function textOffsetToCell(line: IBufferLine, offset: number): number {
+  let cell = 0;
+  for (let at = 0; at < offset && cell < line.length; ) {
+    const { length } = line.getCell(cell)!.getChars();
+    at += length || 1;
+    cell += line.getCell(cell)!.getWidth() || 1;
+  }
+  return cell;
+}
 
 const TOKEN_RE = /[^\s'"]+/g;
 // Border chars are stripped like other punctuation so `│https://x│` linkifies.

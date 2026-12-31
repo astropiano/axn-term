@@ -1247,6 +1247,14 @@ msgstr "Directory listing is not available on this backend."
 msgid "Discard"
 msgstr "Discard"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard and reload"
+msgstr "Discard and reload"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard unsaved changes?"
+msgstr "Discard unsaved changes?"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Disconnected"
 msgstr "Disconnected"
@@ -1319,6 +1327,10 @@ msgstr "Duplicate session"
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx
 msgid "Each view gets its own rail item. Give a URL, or a command that prints one when the view opens (for addresses carrying a token — it is never saved)."
 msgstr "Each view gets its own rail item. Give a URL, or a command that prints one when the view opens (for addresses carrying a token — it is never saved)."
+
+#: libs/shell-ui/src/app/acp/AcpChatView.tsx
+msgid "Earlier messages are no longer kept."
+msgstr "Earlier messages are no longer kept."
 
 #: libs/shell-ui/src/PathActionMenu.tsx
 msgid "Edit"
@@ -3169,6 +3181,10 @@ msgstr "Reload view"
 msgid "Reload window"
 msgstr "Reload window"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Reloading the window loses the unsaved text in:"
+msgstr "Reloading the window loses the unsaved text in:"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 #: libs/shell-ui/src/app/settings/pages.ts
 msgid "Remote"
@@ -3321,6 +3337,11 @@ msgstr "Reset to process name"
 #: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx
 msgid "Response"
 msgstr "Response"
+
+#: libs/shell-ui/src/app/acp/AcpChatView.tsx
+#: libs/shell-ui/src/app/acp/AcpSessionTab.tsx
+msgid "Restart agent"
+msgstr "Restart agent"
 
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx
 msgid "Restart the whole stack"
