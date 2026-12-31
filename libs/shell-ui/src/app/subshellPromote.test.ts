@@ -123,6 +123,14 @@ describe('planTurnIntoWorkspace', () => {
     expect(plan.sessions[0]).toEqual({ id: 'sh-1', name: 'sh · proj', cwd: '/home/x/proj' });
   });
 
+  it('keeps the adopted sessions in the sandbox container they run in', () => {
+    const session = makeSession({
+      sandboxContainer: 'jail',
+      editors: [{ id: 'sh-1', path: '', kind: 'shell' as const }],
+    });
+    expect(planTurnIntoWorkspace(session)!.sessions[0].sandboxContainer).toBe('jail');
+  });
+
   it('returns null without sub-shell tabs', () => {
     expect(planTurnIntoWorkspace(makeSession())).toBeNull();
     expect(
