@@ -47,6 +47,9 @@ export function useEditorClose() {
       if (saved && editors.current.get(pending.tab.id) === handle && !handle.isDirty()) {
         pending.close();
         setPending(null);
+      } else if (editors.current.get(pending.tab.id) === handle && !handle.isDirty()) {
+        // The user took the version on disk instead: let them look at it.
+        setPending(null);
       } else {
         setError(t`The file has unsaved changes. Check the editor for a save error and try again.`);
       }
