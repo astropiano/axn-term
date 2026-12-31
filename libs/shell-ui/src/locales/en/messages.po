@@ -1247,6 +1247,14 @@ msgstr "Directory listing is not available on this backend."
 msgid "Discard"
 msgstr "Discard"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard and reload"
+msgstr "Discard and reload"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard unsaved changes?"
+msgstr "Discard unsaved changes?"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Disconnected"
 msgstr "Disconnected"
@@ -3168,6 +3176,10 @@ msgstr "Reload view"
 #: libs/shell-ui/src/app/shortcuts.ts
 msgid "Reload window"
 msgstr "Reload window"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Reloading the window loses the unsaved text in:"
+msgstr "Reloading the window loses the unsaved text in:"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 #: libs/shell-ui/src/app/settings/pages.ts

@@ -416,6 +416,12 @@ export function terminalAt(target: EventTarget | null): Terminal | undefined {
  */
 export interface TerminalInput {
   send: (data: string) => void;
+  /** Insert text like a clipboard paste — bracketed when the program asked for it. */
+  paste: (text: string) => void;
+  /** The program switched the cursor keys to `ESC O x` (DECCKM). */
+  applicationCursorKeys: () => boolean;
+  /** Rewrite the next character typed on the keyboard; null withdraws it. */
+  modifyNext: (modify: ((char: string) => string) | null) => void;
   /** Focus the terminal — also summons the soft keyboard on touch devices. */
   focus: () => void;
 }

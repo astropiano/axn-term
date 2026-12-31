@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Editing a file in the diff, against a real repository.
+// Editing a file in the diff and staging, against a real repository.
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { spawnSync } from 'node:child_process';
@@ -326,4 +326,28 @@ it('keeps the byte order mark of an edited file', async () => {
   await click(button('Save'));
   expect(dialog()).toBeNull();
   expect(read('a.txt')).toBe('\uFEFFthree\n');
+});
+
+it('unstages a file in a repository without commits', async () => {
+  write('a.txt', 'one\n');
+  run('add', '-A');
+  await mount();
+  await click(button('Unstage', row('a.txt')));
+  expect(run('status', '--porcelain')).toBe('?? a.txt\n');
+});
+
+it('unstages both sides of a rename, but only the copy of a copied file', async () => {
+  write('old.txt', 'one\ntwo\nthree\n');
+  write('source.txt', 'four\nfive\nsix\n');
+  commitAll();
+  run('mv', 'old.txt', 'new.txt');
+  run('config', 'status.renames', 'copies');
+  write('source.txt', 'four\nfive\nsix\nseven\n');
+  write('copy.txt', 'four\nfive\nsix\n');
+  run('add', '-A');
+  await mount();
+  await click(button('Unstage', row('source.txt → copy.txt')));
+  expect(run('diff', '--cached', '--name-status', '-M')).toBe('R100\told.txt\tnew.txt\nM\tsource.txt\n');
+  await click(button('Unstage', row('old.txt → new.txt')));
+  expect(run('diff', '--cached', '--name-status')).toBe('M\tsource.txt\n');
 });

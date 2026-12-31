@@ -1247,6 +1247,14 @@ msgstr "Questo backend non consente di elencare le cartelle."
 msgid "Discard"
 msgstr "Scarta"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard and reload"
+msgstr "Elimina e ricarica"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard unsaved changes?"
+msgstr "Eliminare le modifiche non salvate?"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Disconnected"
 msgstr "Disconnesso"
@@ -3166,6 +3174,10 @@ msgstr "Ricarica vista"
 #: libs/shell-ui/src/app/shortcuts.ts
 msgid "Reload window"
 msgstr "Ricarica finestra"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Reloading the window loses the unsaved text in:"
+msgstr "Ricaricando la finestra si perde il testo non salvato in:"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 #: libs/shell-ui/src/app/settings/pages.ts

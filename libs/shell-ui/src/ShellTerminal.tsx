@@ -9,8 +9,9 @@ import type { ShellSession } from './types';
 import { useSettings } from './SettingsProvider';
 import { getXtermColors, resolveShellFont } from './themes';
 import { registerTerminal, resizeSessionBuffer, serializeTerminal, setPendingReplay, takePendingReplay, takeReloadReplay, takePtyKeepAlive, unregisterTerminal, registerTerminalElement, terminalSelection, handleClipboardWrites, terminalHasFocus, registerTerminalInput, unregisterTerminalInput, registerSelectionResolver, unregisterSelectionResolver, claimSessionBuffer, releaseSessionBuffer, hasSessionBuffer, type SelectionResolver, type TerminalInput } from './terminalRegistry';
-import { applyTerminalRenderer, createTerminalInput, isUserInput, OSC_REPORT_RAW_WAIT_MS, oscReportTarget, registerDeviceStatus, repaintTerminal, safely } from './terminalRenderer';
+import { applyTerminalRenderer, createTerminalInput, isUserInput, OSC_REPORT_RAW_WAIT_MS, oscReportTarget, refitOnFontLoad, registerDeviceStatus, repaintTerminal, safely } from './terminalRenderer';
 import { acquirePty, nudgePtyRedraw } from './ptyLifetime';
+import { attachTypedInput } from './typedInput';
 import {
   createLookupCache,
   createOsc8LeakGuard,
@@ -19,6 +20,7 @@ import {
   extractLinkTokens,
   extendWrappedUrl,
   findWrappedUrlThrough,
+  textOffsetToCell,
   wrappedPathCandidates,
   lookupLinkPath,
   URL_START_RE,
@@ -478,6 +480,7 @@ export function ShellTerminal({
       if (isVisibleRef.current) safeFit();
     };
     window.addEventListener('resize', fitWindow);
+    const stopFontRefit = refitOnFontLoad(term, fitWindow);
 
     let resizeObserver: ResizeObserver | undefined;
     if ('ResizeObserver' in window) {
@@ -511,9 +514,11 @@ export function ShellTerminal({
     const onPaste = (e: ClipboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
+      const text = e.clipboardData?.getData('text/plain') ?? '';
       // Image clipboard content (screenshots): save it like a dropped file
       // and paste the path — the same convention agents already expect.
-      const imageItem = [...(e.clipboardData?.items ?? [])].find((i) =>
+      // Text wins: a spreadsheet offers a picture of the copied cells too.
+      const imageItem = text ? undefined : [...(e.clipboardData?.items ?? [])].find((i) =>
         i.type.startsWith('image/'),
       );
       const imageFile = imageItem?.getAsFile();
@@ -533,7 +538,6 @@ export function ShellTerminal({
           .catch(() => {});
         return;
       }
-      const text = e.clipboardData?.getData('text/plain') ?? '';
       if (text) {
         term.paste(text);
       } else {
@@ -753,6 +757,11 @@ export function ShellTerminal({
             ? { text: l.translateToString(true), isWrapped: l.isWrapped }
             : undefined;
         };
+        // Link ranges are cells, the tokens are found in the line's text.
+        const cellAt = (index: number, offset: number) => {
+          const line = term.buffer.active.getLine(index);
+          return line ? textOffsetToCell(line, offset) : offset;
+        };
         // Keyed by cwd + token; hits are kept (bounded), misses re-checked
         // after a few seconds so newly created files become links.
         const statCached = createLookupCache<PathStat>(async (key) => {
@@ -891,14 +900,14 @@ export function ShellTerminal({
                     wrapped && last
                       ? {
                           start: {
-                            x: wrapped.segments[0].start + 1,
+                            x: cellAt(wrapped.segments[0].line, wrapped.segments[0].start) + 1,
                             y: wrapped.segments[0].line + 1,
                           },
-                          end: { x: last.end, y: last.line + 1 },
+                          end: { x: cellAt(last.line, last.end), y: last.line + 1 },
                         }
                       : {
-                          start: { x: c.start + 1, y: bufferLineNumber },
-                          end: { x: end, y: bufferLineNumber },
+                          start: { x: cellAt(lineIndex, c.start) + 1, y: bufferLineNumber },
+                          end: { x: cellAt(lineIndex, end), y: bufferLineNumber },
                         },
                   text: wrapped?.url ?? c.token,
                   // xterm activates a link on mouse-up of any button — a
@@ -935,8 +944,8 @@ export function ShellTerminal({
                 const identity = `target:${targetId(m.target)}`;
                 links.push({
                   range: {
-                    start: { x: m.start + 1, y: bufferLineNumber },
-                    end: { x: m.end, y: bufferLineNumber },
+                    start: { x: cellAt(lineIndex, m.start) + 1, y: bufferLineNumber },
+                    end: { x: cellAt(lineIndex, m.end), y: bufferLineNumber },
                   },
                   text: text.slice(m.start, m.end),
                   // A click opens the card at once (also the touch path).
@@ -1093,7 +1102,9 @@ export function ShellTerminal({
           if (isShiftEnter) {
             if (event.type === 'keydown') {
               onUserInputRef.current?.(sessionId);
-              ptyInput.write('\x1b[200~\n\x1b[201~');
+              // Through the line tracker: the line has two rows from here on.
+              const lineBreak = '\x1b[200~\n\x1b[201~';
+              if (!hiddenInput(lineBreak)) ptyInput.write(lineBreak);
             }
             return false;
           }
@@ -1117,8 +1128,9 @@ export function ShellTerminal({
             }, 120);
           }
         };
-        onData = term.onData(sendInput);
-        inputHandle = { send: sendInput, focus: () => term.focus() };
+        const typed = attachTypedInput(term, sendInput);
+        onData = typed;
+        inputHandle = typed.input;
         registerTerminalInput(sessionId, inputHandle);
 
         if (isVisibleRef.current) {
@@ -1163,6 +1175,7 @@ export function ShellTerminal({
       if (selectionResolve) unregisterSelectionResolver(term, selectionResolve);
       if (hideOnContextMenu) termEl?.removeEventListener('contextmenu', hideOnContextMenu);
       window.removeEventListener('resize', fitWindow);
+      stopFontRefit();
       resizeObserver?.disconnect();
       safely('resize listener', () => onResize?.dispose());
       safely('input listener', () => onData?.dispose());

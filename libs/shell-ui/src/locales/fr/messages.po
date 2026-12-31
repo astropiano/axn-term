@@ -1247,6 +1247,14 @@ msgstr "Ce backend ne permet pas de lister les dossiers."
 msgid "Discard"
 msgstr "Ignorer"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard and reload"
+msgstr "Abandonner et recharger"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard unsaved changes?"
+msgstr "Abandonner les modifications non enregistrées ?"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Disconnected"
 msgstr "Déconnecté"
@@ -3166,6 +3174,10 @@ msgstr "Recharger la vue"
 #: libs/shell-ui/src/app/shortcuts.ts
 msgid "Reload window"
 msgstr "Recharger la fenêtre"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Reloading the window loses the unsaved text in:"
+msgstr "Recharger la fenêtre fait perdre le texte non enregistré dans :"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 #: libs/shell-ui/src/app/settings/pages.ts

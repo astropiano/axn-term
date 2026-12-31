@@ -56,7 +56,7 @@ export interface TurnIntoWorkspacePlan {
   /** Workspace name — the session's current name. */
   workspaceName: string;
   /** Sessions adopted from sub-shell tabs, in tab order (id = live PTY id). */
-  sessions: { id: string; name: string; cwd?: string; sandboxContainer?: string }[];
+  sessions: Pick<ShellSession, 'id' | 'name' | 'cwd' | 'remote' | 'sandboxContainer'>[];
   /** Session patch removing the adopted sub-shell tabs. */
   patch: Pick<ShellSession, 'editors' | 'activeTab'>;
 }
@@ -76,7 +76,8 @@ export function planTurnIntoWorkspace(session: ShellSession): TurnIntoWorkspaceP
       id: tab.id,
       name: tab.label ?? defaultTabLabel(tab),
       cwd: tab.cwd,
-      // It still runs there; the new workspace names no container.
+      // It still runs there: on that host, in that container.
+      remote: session.remote,
       sandboxContainer: session.sandboxContainer,
     })),
     patch: {

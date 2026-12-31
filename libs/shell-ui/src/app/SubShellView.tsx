@@ -27,8 +27,9 @@ import { tabTaskPatch } from './subShellTasks';
 import { agentInputPluginFor } from './session-plugins/agentHookBridge';
 import { createHiddenCommandInput } from './hiddenCommands';
 import { createOsc8LeakGuard, createOsc8LinkHandler, OSC8_CLOSE } from '../terminalLinks';
-import { applyTerminalRenderer, createTerminalInput, isUserInput, OSC_REPORT_RAW_WAIT_MS, oscReportTarget, repaintTerminal, safely } from '../terminalRenderer';
+import { applyTerminalRenderer, createTerminalInput, isUserInput, OSC_REPORT_RAW_WAIT_MS, oscReportTarget, refitOnFontLoad, repaintTerminal, safely } from '../terminalRenderer';
 import { acquirePty, nudgePtyRedraw } from '../ptyLifetime';
+import { attachTypedInput } from '../typedInput';
 import {
   agentOfProcess,
   captureAgentResume,
@@ -214,6 +215,7 @@ export function SubShellView({
       if (isVisibleRef.current) fit.fit();
     };
     window.addEventListener('resize', fitWindow);
+    const stopFontRefit = refitOnFontLoad(t, fitWindow);
 
     let resizeObserver: ResizeObserver | undefined;
     const termEl = terminalRef.current;
@@ -339,8 +341,8 @@ export function SubShellView({
         onCloseRef.current?.();
       }
     };
-    const onData = t.onData(sendInput);
-    const inputHandle = { send: sendInput, focus: () => t.focus() };
+    const typed = attachTypedInput(t, sendInput);
+    const inputHandle = typed.input;
     registerTerminalInput(tab.id, inputHandle);
 
     const onResize = t.onResize(({ cols, rows }) => {
@@ -491,9 +493,10 @@ export function SubShellView({
       unregisterTerminal(tab.id, t);
       safely('sub-shell exit listener', () => unlistenExit?.());
       stopFgPoll?.();
-      safely('sub-shell input listener', () => onData.dispose());
+      safely('sub-shell input listener', () => typed.dispose());
       safely('sub-shell resize listener', () => onResize.dispose());
       window.removeEventListener('resize', fitWindow);
+      stopFontRefit();
       resizeObserver?.disconnect();
       // Keep-alive PTYs survive the unmount: a promoted sub-shell becomes the
       // session's main view, a demoted main re-shows here, and "turn into

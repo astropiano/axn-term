@@ -1247,6 +1247,14 @@ msgstr "Deze backend kan geen mappen weergeven."
 msgid "Discard"
 msgstr "Negeren"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard and reload"
+msgstr "Verwerpen en herladen"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard unsaved changes?"
+msgstr "Niet-opgeslagen wijzigingen verwerpen?"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Disconnected"
 msgstr "Verbinding verbroken"
@@ -3166,6 +3174,10 @@ msgstr "Weergave herladen"
 #: libs/shell-ui/src/app/shortcuts.ts
 msgid "Reload window"
 msgstr "Venster herladen"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Reloading the window loses the unsaved text in:"
+msgstr "Bij het herladen van het venster gaat de niet-opgeslagen tekst verloren in:"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 #: libs/shell-ui/src/app/settings/pages.ts

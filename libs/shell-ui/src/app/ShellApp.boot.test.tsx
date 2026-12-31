@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ShellApp } from './ShellApp';
+import { editorDrafts } from './editorDrafts';
 import { storyBackend, storyPlatform, storySessions } from './storyMocks';
 import { dispatchSessionCommand } from './session-plugins/plugin';
 import { registerSessionViewPlugin } from './session-plugins';
@@ -266,4 +267,43 @@ it('keeps the last folder a Windows shell reported when an earlier check answers
   expect(cwd()).toBe('C:\\fast');
   await act(async () => answer.get('C:\\slow')!());
   expect(cwd()).toBe('C:\\fast');
+});
+
+it('asks before a reload drops unsaved text, and only then', async () => {
+  const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {});
+  await mountApp(storyPlatform);
+  await act(async () => new Promise((r) => setTimeout(r, 0)));
+  const press = () =>
+    act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'R', code: 'KeyR', ctrlKey: true, shiftKey: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  const dialog = () => document.querySelector('[data-testid="plugin-confirm"]');
+  const click = (label: string) =>
+    act(async () => {
+      [...dialog()!.querySelectorAll('button')].find((b) => b.textContent === label)!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  const draft = { host: '', path: '/notes.txt', text: 'typed', base: '' };
+
+  editorDrafts.set(draft);
+  try {
+    await press();
+    expect(dialog()?.textContent).toContain('/notes.txt');
+    expect(reload).not.toHaveBeenCalled();
+    await click('Cancel');
+    expect(dialog()).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
+    expect(editorDrafts.get(draft)?.text).toBe('typed');
+
+    await press();
+    await click('Discard and reload');
+    expect(reload).toHaveBeenCalledOnce();
+  } finally {
+    editorDrafts.drop(draft);
+  }
+
+  await press();
+  expect(dialog()).toBeNull();
+  expect(reload).toHaveBeenCalledTimes(2);
 });

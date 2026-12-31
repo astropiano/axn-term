@@ -1247,6 +1247,14 @@ msgstr "이 백엔드에서는 디렉터리 목록을 볼 수 없습니다."
 msgid "Discard"
 msgstr "버리기"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard and reload"
+msgstr "버리고 다시 로드"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard unsaved changes?"
+msgstr "저장하지 않은 변경 사항을 버릴까요?"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Disconnected"
 msgstr "연결 끊김"
@@ -3168,6 +3176,10 @@ msgstr "보기 다시 불러오기"
 #: libs/shell-ui/src/app/shortcuts.ts
 msgid "Reload window"
 msgstr "창 다시 불러오기"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Reloading the window loses the unsaved text in:"
+msgstr "창을 다시 로드하면 다음 파일의 저장하지 않은 텍스트가 사라집니다:"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 #: libs/shell-ui/src/app/settings/pages.ts
