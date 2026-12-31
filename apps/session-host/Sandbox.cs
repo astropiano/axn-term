@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 
 namespace AxnTerm.SessionHost;
 
@@ -26,7 +27,7 @@ public enum SandboxMode
 /// allowlist (<see cref="AllowsPath"/>) because the host-side broker reads
 /// files without spawning anything.
 /// </summary>
-public sealed class Sandbox
+public sealed partial class Sandbox
 {
     public SandboxMode Mode { get; private init; } = SandboxMode.Off;
     /// <summary>Account name for <see cref="SandboxMode.User"/> (`AXN_SANDBOX_USER`).</summary>
@@ -53,12 +54,7 @@ public sealed class Sandbox
 
     public static Sandbox FromConfiguration(IConfiguration configuration, params string[] defaultRoots)
     {
-        var mode = (configuration["AXN_SANDBOX_MODE"] ?? "off").Trim().ToLowerInvariant() switch
-        {
-            "user" => SandboxMode.User,
-            "container" => SandboxMode.Container,
-            _ => SandboxMode.Off,
-        };
+        var mode = ParseMode(configuration["AXN_SANDBOX_MODE"]);
         var roots = defaultRoots
             .Concat((configuration["AXN_SANDBOX_ROOTS"] ?? "")
                 .Split(':', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -73,6 +69,25 @@ public sealed class Sandbox
             Roots = roots,
         };
     }
+
+    /// <summary>
+    /// The mode an `AXN_SANDBOX_MODE` value names; same spellings as the
+    /// desktop (`parse_mode` in sandbox.rs). Anything else throws, and the
+    /// host does not start: a typo must not run sessions unconfined.
+    /// </summary>
+    private static SandboxMode ParseMode(string? value) => (value ?? "").Trim().ToLowerInvariant() switch
+    {
+        "" or "off" or "none" or "false" or "no" => SandboxMode.Off,
+        "user" => SandboxMode.User,
+        "container" => SandboxMode.Container,
+        var other => throw new InvalidOperationException(
+            $"unknown sandbox mode '{other}' (AXN_SANDBOX_MODE) — expected 'off', 'user' or 'container'; " +
+            "refusing to run unconfined sessions"),
+    };
+
+    /// <summary>What docker accepts as a container name or id.</summary>
+    [GeneratedRegex(@"\A[a-zA-Z0-9][a-zA-Z0-9_.-]*\z")]
+    private static partial Regex ContainerName();
 
     /// <summary>Login home for <see cref="User"/> — shell env and default
     /// spawn cwd in user mode.</summary>
@@ -120,6 +135,11 @@ public sealed class Sandbox
         if (string.IsNullOrEmpty(container))
         {
             throw new InvalidOperationException("AXN_SANDBOX_CONTAINER is not set");
+        }
+        // The override comes from the client; docker must not read it as a flag.
+        if (!ContainerName().IsMatch(container))
+        {
+            throw new InvalidOperationException($"'{container}' is not a container name");
         }
 
         var argv = new List<string> { "exec" };

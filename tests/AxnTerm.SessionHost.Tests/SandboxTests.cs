@@ -24,6 +24,35 @@ public sealed class SandboxTests
         Assert.True(sandbox.AllowsPath("/anywhere"));
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("OFF")]
+    [InlineData("none")]
+    [InlineData("false")]
+    [InlineData("no")]
+    public void Every_spelling_of_off_is_off(string mode) =>
+        Assert.False(SandboxOf(("AXN_SANDBOX_MODE", mode)).Enabled);
+
+    [Fact]
+    public void An_unknown_mode_is_refused_instead_of_running_unconfined()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => SandboxOf(("AXN_SANDBOX_MODE", "contaner")));
+        Assert.Contains("contaner", error.Message);
+        Assert.Contains("AXN_SANDBOX_MODE", error.Message);
+    }
+
+    [Theory]
+    [InlineData("--privileged")]
+    [InlineData("a b")]
+    public void A_container_that_is_no_container_name_is_refused(string container)
+    {
+        // The name comes from the client (`?container=`) and is a docker argument.
+        var sandbox = SandboxOf(("AXN_SANDBOX_MODE", "container"), ("AXN_SANDBOX_CONTAINER", "sbx"));
+        Assert.Throws<InvalidOperationException>(() =>
+            sandbox.Wrap("/bin/sh", [], new Sandbox.WrapOptions(Container: container)));
+    }
+
     [Fact]
     public void User_mode_wraps_in_setpriv_when_the_service_is_root()
     {
