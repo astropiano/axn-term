@@ -1109,6 +1109,10 @@ msgstr "Impossibile aprire {0}"
 msgid "Could not open a session on the remote: {reason}"
 msgstr "Impossibile aprire una sessione sull’host remoto: {reason}"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Could not open a sub-shell on the remote: {reason}"
+msgstr "Impossibile aprire una sub-shell sull’host remoto: {reason}"
+
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx
 msgid "Could not parse the file as YAML."
 msgstr "Impossibile leggere il file come YAML."
@@ -4079,6 +4083,10 @@ msgstr "Quel computer ha rimosso questo dispositivo. Associalo di nuovo per cont
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx
 msgid "The command line tool was not found on this machine. Install it from <0>{installUrl}</0>, then check again."
 msgstr "Lo strumento da riga di comando non è stato trovato su questo computer. Installalo da <0>{installUrl}</0>, poi controlla di nuovo."
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "The computer can't open sub-shells for other devices yet. Update axn-term there."
+msgstr "Il computer non può ancora aprire sub-shell per altri dispositivi. Aggiorna axn-term su quel computer."
 
 #. placeholder {0}: workspace.name
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx

@@ -201,8 +201,12 @@ export function mergeMirrorSessions(
       patch.repo = old.repo;
     }
     // The remote model lists only sub-shells; files, views and other tabs
-    // opened on this device exist here alone.
-    const localTabs = old.editors?.filter((tab) => tab.kind !== 'shell') ?? [];
+    // opened on this device exist here alone — as does a sub-shell the remote
+    // is still opening for us.
+    const localTabs =
+      old.editors?.filter((tab) =>
+        tab.kind === 'shell' ? tab.pending && !s.editors?.some((e) => e.id === tab.id) : true,
+      ) ?? [];
     if (localTabs.length > 0) patch.editors = [...(s.editors ?? []), ...localTabs];
     if (old.pluginState) {
       const pluginState: Record<string, unknown> = { ...old.pluginState };

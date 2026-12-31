@@ -107,6 +107,17 @@ session meanwhile, and shows the reason if the host refuses. Arguments:
 name, cwd, workspace id and, only when chosen, a JSON string with `shell`,
 `mainView` and `acpCommand` — older hosts ignore it and open their default.
 
+Sub-shells work the same way with `/vm/openSubShell` (id, session id,
+command, cwd, label, agent, cols, rows). The viewer picks the id
+(`sh-<uuid>`) and shows the tab at once as `pending`, which survives the
+replica merge; the host adds it to its model without activating it, starts
+it hidden in the size of the viewer and answers once it runs. Only then
+does the viewer open the stream, so typed input is not lost. The id of an
+exited sub-shell runs it again. `/vm/closeSubShell` closes the tab in the
+host's model — `/vm/closePty` still only takes a terminal out of the mirror.
+A host that can do this publishes `opensSubShells`; without it the viewer
+opens no tab and says so.
+
 **Opening a remote writes nothing to its shared settings.** Icons
 (`app:icons`), plugin switches (`app:axn-plugins`) and rail order
 (`app:axn-rail`) are published by the host; a mirror sends one only when

@@ -832,6 +832,126 @@ describe('RemoteBackend stream lifecycle', () => {
     await b.disconnect();
   });
 
+  describe('a sub-shell opened from a viewer', () => {
+    /** A desktop that takes the request; `ptys` is what it publishes. */
+    const viewer = (answer: () => Promise<unknown>, vm: Record<string, unknown> = { opensSubShells: true }) => {
+      const ptys: Record<string, unknown>[] = [{ id: 'p1', sessionId: 's' }];
+      const streams: FakeStream[] = [];
+      const session = fakeSession({
+        vm: () => ({ ...vm, ptys }),
+        invoke: vi.fn(async (path: string): Promise<unknown> =>
+          path === '/vm/openSubShell' ? answer()
+            : path === '/vm/ptyTail' ? { ok: true, data: btoa('$ ') } : { ok: true }),
+        openStream: vi.fn(async (name: string) => {
+          streams.push(new FakeStream(name));
+          return streams.at(-1)!;
+        }),
+      });
+      connectMock.mockReset();
+      connectMock.mockResolvedValue(session);
+      const b = new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1' });
+      const publish = (pty: Record<string, unknown>) => {
+        const i = ptys.findIndex((p) => p.id === pty.id);
+        ptys.splice(i < 0 ? ptys.length : i, 1, pty);
+        session.fireChange();
+      };
+      return { b, session, streams, publish };
+    };
+    const request = { id: 'sh-1', sessionId: 's', command: 'make', cols: 44, rows: 60 };
+    const spawn = { parentId: 'p1', cols: 44, rows: 60 };
+
+    it('is attached once it runs there; input typed until then is kept', async () => {
+      let ok: (answer: unknown) => void = () => {};
+      const { b, session, streams, publish } = viewer(() => new Promise((r) => { ok = r; }));
+      await b.ramphastosSession();
+      const opened = b.remoteConsole.openSubShell!(request);
+      const seen: string[] = [];
+      b.onOutput('sh-1', (d) => seen.push(decode(d)));
+      const attached = b.createSubshell('sh-1', spawn);
+      b.write('sh-1', 'ls\r');
+      // The tab is in the model before its shell runs.
+      publish({ id: 'sh-1', sessionId: 's', status: 'running' });
+      await new Promise((r) => setTimeout(r, 20));
+      expect(streams).toEqual([]);
+      ok({ ok: true });
+      await opened;
+      expect(await attached).toBe(false);
+      expect(session.invoke).toHaveBeenCalledWith(
+        '/vm/openSubShell', ['sh-1', 's', 'make', null, null, null, 44, 60],
+      );
+      expect(streams.map((s) => s.name.split('@')[0])).toEqual(['pty:sh-1']);
+      expect(streams[0].writes).toEqual(['ls\r']);
+      await vi.waitFor(() => expect(seen).toEqual(['$ ']));
+      const tail = session.invoke.mock.calls.findIndex((c) => c[0] === '/vm/ptyTail');
+      expect(session.invoke.mock.invocationCallOrder[tail])
+        .toBeLessThan(session.openStream.mock.invocationCallOrder[0]);
+      await b.disconnect();
+    });
+
+    it('fails with the reason of the computer', async () => {
+      const { b } = viewer(async () => ({ ok: false, error: 'session not found' }));
+      const opened = b.remoteConsole.openSubShell!(request);
+      const attached = b.createSubshell('sh-1', spawn);
+      await expect(opened).rejects.toThrow('session not found');
+      await expect(attached).rejects.toThrow('session not found');
+      await b.disconnect();
+    });
+
+    it('reports the exit of a command that was done before its stream was open', async () => {
+      const { b, publish } = viewer(async () => {
+        publish({ id: 'sh-1', sessionId: 's', status: 'exited', exitCode: 3 });
+        return { ok: true };
+      });
+      const exits: unknown[] = [];
+      b.onSubshellExit((id, code) => exits.push([id, code]));
+      await b.remoteConsole.openSubShell!(request);
+      await b.createSubshell('sh-1', spawn);
+      expect(exits).toEqual([['sh-1', 3]]);
+      await b.disconnect();
+    });
+
+    it('runs again there after it has exited', async () => {
+      const { b, session, streams, publish } = viewer(async () => {
+        publish({ id: 'sh-1', sessionId: 's', status: 'running' });
+        return { ok: true };
+      });
+      await b.remoteConsole.openSubShell!(request);
+      await b.createSubshell('sh-1', spawn);
+      publish({ id: 'sh-1', sessionId: 's', status: 'exited', exitCode: 0 });
+      streams[0].serverClose('exited:0');
+      await b.createSubshell('sh-1', spawn);
+      expect(session.invoke.mock.calls.filter((c) => c[0] === '/vm/openSubShell').map((c) => c[1])).toEqual([
+        ['sh-1', 's', 'make', null, null, null, 44, 60],
+        ['sh-1', 's', null, null, null, null, 44, 60],
+      ]);
+      expect(streams).toHaveLength(2);
+      expect(session.invoke.mock.calls.filter((c) => c[0] === '/vm/ptyTail')).toHaveLength(2);
+      await b.disconnect();
+    });
+
+    it('knows whether the computer can open one', async () => {
+      const ask = async (vm: Record<string, unknown>, vmType = 'client') => {
+        const { b, session } = viewer(async () => ({}), vm);
+        session.vmType = vmType;
+        await b.ramphastosSession();
+        const answer = b.remoteConsole.opensSubShells!();
+        await b.disconnect();
+        return answer;
+      };
+      expect(await ask({ opensSubShells: true })).toBe(true);
+      expect(await ask({})).toBe(false);
+      expect(await ask({}, 'server')).toBeUndefined();
+    });
+
+    it('is closed in the model of the computer', async () => {
+      const { b, session } = viewer(async () => ({ ok: true }));
+      await b.ramphastosSession();
+      b.remoteConsole.closeSubShell!('sh-1');
+      expect(session.invoke).toHaveBeenCalledWith('/vm/closeSubShell', ['sh-1']);
+      await b.disconnect();
+    });
+  });
+
   it('remoteConsole.openSession invokes /vm/openSession on the authority', async () => {
     // "Open remote session" on a mirrored host: the viewer asks the
     // authority to open a session in the shared model instead of stamping

@@ -226,6 +226,9 @@ export interface EditorTab {
    */
   tasks?: Task[];
   progress?: number;
+  /** For kind 'shell' on a mirror: asked for here, the computer has not
+   *  published it yet. */
+  pending?: boolean;
   /** For kinds 'shell'/'acp': working directory override; defaults to the session's live cwd. */
   cwd?: string;
   /** For kinds 'shell'/'acp'/'plugin': custom tab label; absent falls back to the command/dir default. */

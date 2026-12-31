@@ -11,7 +11,7 @@ import {
   ShellServicesProvider,
   bindShellServices,
 } from '../services';
-import type { FileReader, RemoteConsole, SessionBackend, ShellServices } from '@axn-term/session-backend';
+import type { FileReader, PtySize, RemoteConsole, SessionBackend, ShellServices } from '@axn-term/session-backend';
 import { RoutingBackend, defunctBackend } from '@axn-term/session-backend';
 import type { ShellPlatform } from '../platform';
 import { isMac, registerShellPlatform, revealLabel as osRevealLabel } from '../platform';
@@ -58,7 +58,7 @@ import { timeOutput } from './outputStats';
 import { createOutputBatch } from './outputBatch';
 import { attachSessionFeed } from './sessionFeed';
 import { createRestoreQueue, createSettleSignal, defaultRestoreConcurrency } from './restoreQueue';
-import { dropSessionBuffer, keepPtyAlive, setBufferPriority, serializeTerminal, sessionBufferIds, setPendingReplay, stashTerminalReplays, takePtyKeepAlive, terminalAt, terminalIdOf } from '../terminalRegistry';
+import { dropSessionBuffer, keepPtyAlive, setBufferPriority, serializeTerminal, sessionBufferIds, setPendingReplay, stashTerminalReplays, takePtyKeepAlive, terminalAt, terminalIdOf, terminalSize } from '../terminalRegistry';
 import { acquirePty, syncRetainedPtys } from '../ptyLifetime';
 import { processCwdTracksLocation } from './shellTitle';
 import { stampSpawnedShell } from './spawnedShell';
@@ -132,7 +132,8 @@ import {
   railViewIds,
   storedRailOrder,
 } from './railOrder';
-import { applySharedState, openSessionSink, RAIL_ORDER_SHARED_KEY, sharedAfterLocalEdit } from './sharedStateApply';
+import { isReviewAgent } from './gitReview';
+import { applySharedState, closeSubShellSink, openSessionSink, openSubShellSink, RAIL_ORDER_SHARED_KEY, sharedAfterLocalEdit } from './sharedStateApply';
 import { ptyIdOf, sandboxContainerOf, shownTab } from '../types';
 import { CloseConfirmModal } from './CloseConfirmModal';
 import { useAppCommands } from './useAppCommands';
@@ -1118,26 +1119,71 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     [updateSessionWith],
   );
 
+  const [openError, setOpenError] = useState<string | null>(null);
+  /** Is this a session of the connected computer, not of this device? */
+  const isMirrored = useCallback(
+    (session: ShellSession) =>
+      platform.remoteMirroring === true &&
+      (!platform.remoteMirrorHostId || session.remote?.hostId === platform.remoteMirrorHostId),
+    [platform],
+  );
+
   // Open a sub-shell tab for a session: `sh -c <command>` for a one-shot
   // command, or an interactive shell when `command` is unset. `cwd` pins the
   // working directory; otherwise the session's live cwd is used. `agent`
   // marks the tab as hosting an agent conversation (git "talk" tabs) — its
   // re-spawns resume the agent session instead of re-running `command`.
+  // In a mirrored session the computer opens it, in its own model.
   const openSubShell = useCallback(
     (sessionId: string, command?: string, cwd?: string, label?: string, agent?: AgentCli) => {
-      if (!sessionsRef.current.some((s) => s.id === sessionId)) return undefined;
+      const target = sessionsRef.current.find((s) => s.id === sessionId);
+      if (!target) return undefined;
+      const remote = isMirrored(target) ? platform.remoteConsole : undefined;
+      const asks = remote?.opensSubShells?.();
+      if (asks === false) {
+        setOpenError(t`The computer can't open sub-shells for other devices yet. Update axn-term there.`);
+        return undefined;
+      }
       const id = `sh-${crypto.randomUUID()}`;
       updateSessionWith(sessionId, (session) => ({
         editors: [
           ...(session.editors ?? []),
-          { id, path: '', kind: 'shell', command, cwd, label, agent },
+          { id, path: '', kind: 'shell', command, cwd, label, agent, ...(asks && { pending: true }) },
         ],
         activeTab: id,
       }));
+      if (asks) {
+        const size = terminalSize(sessionId) ?? { cols: 80, rows: 24 };
+        remote?.openSubShell?.({ id, sessionId, command, cwd, label, agent, ...size }).then(
+          () =>
+            updateSessionWith(sessionId, (session) => ({
+              editors: session.editors?.map((e) => (e.id === id ? { ...e, pending: undefined } : e)),
+            })),
+          (e: unknown) => {
+            updateSessionWith(sessionId, (session) => ({
+              editors: session.editors?.filter((tab) => tab.id !== id),
+              activeTab: session.activeTab === id ? 'shell' : session.activeTab,
+            }));
+            const reason = e instanceof Error ? e.message : String(e);
+            setOpenError(t`Could not open a sub-shell on the remote: ${reason}`);
+          },
+        );
+      }
       return id;
     },
-    [updateSessionWith]
+    [updateSessionWith, isMirrored, platform, t]
   );
+
+  // Sub-shells other devices asked for start at once, in the size given here,
+  // though the tab is not shown. Their view stays mounted (null) until the
+  // session is, or the output until then would be missing.
+  const [startedForOthers, setStartedForOthers] = useState<Record<string, PtySize | null>>({});
+  const subShellStarts = useRef(new Map<string, (error?: unknown) => void>());
+  const settleSubShellStart = useCallback((id: string, error?: unknown) => {
+    subShellStarts.current.get(id)?.(error);
+    subShellStarts.current.delete(id);
+    setStartedForOthers((prev) => (prev[id] ? { ...prev, [id]: null } : prev));
+  }, []);
 
   // Open an agent-chat (ACP) tab: `acpCommand` is the agent executable +
   // argv the backend spawns and pipes NDJSON to (`axn-acp <cmd> [args]`).
@@ -1162,7 +1208,6 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   // brings it: remember the wish and select the row when it is there, unless
   // the user has picked something else in the meantime.
   const openedOnRemoteRef = useRef<{ from: string; id?: string } | null>(null);
-  const [openError, setOpenError] = useState<string | null>(null);
   const selectOpenedOnRemote = useCallback(() => {
     const opened = openedOnRemoteRef.current;
     if (!opened?.id || !sessionsRef.current.some((s) => s.id === opened.id)) return;
@@ -3022,14 +3067,18 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       if (!tab) return;
       requestEditorClose(tab, () => {
         if (!sessionsRef.current.some((s) => s.id === session.id)) return;
-        if (tab.kind === 'shell') backend.close(tabId);
+        if (tab.kind === 'shell') {
+          if (isMirrored(session)) platform.remoteConsole?.closeSubShell?.(tabId);
+          backend.close(tabId);
+          settleSubShellStart(tabId, new Error('closed'));
+        }
         updateSessionWith(session.id, (latest) => ({
           editors: (latest.editors ?? []).filter((e) => e.id !== tabId),
           activeTab: (latest.activeTab ?? 'shell') === tabId ? 'shell' : latest.activeTab,
         }));
       });
     },
-    [updateSessionWith, requestEditorClose]
+    [backend, updateSessionWith, requestEditorClose, isMirrored, platform, settleSubShellStart]
   );
 
   // Patch fields on an editor tab — SubShellView uses it to persist an
@@ -3421,6 +3470,53 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     };
   }, [openSession]);
 
+  // The same for its sub-shells: the tab is added here, the active one stays.
+  useEffect(() => {
+    const ownerOf = (id: string) =>
+      sessionsRef.current.find((s) => s.editors?.some((e) => e.id === id && e.kind === 'shell'));
+    openSubShellSink.current = async ({ id, sessionId, command, cwd, label, agent, cols, rows }) => {
+      const session = sessionsRef.current.find((s) => s.id === sessionId && !s.remote);
+      if (!session) throw new Error(`no session '${sessionId}'`);
+      const owner = ownerOf(id);
+      if (owner ? owner !== session : sessionsRef.current.some((s) => ptyIdOf(s) === id))
+        throw new Error(`'${id}' is already in use`);
+      const started = new Promise<void>((resolve, reject) => {
+        subShellStarts.current.set(id, (error) => (error === undefined ? resolve() : reject(error)));
+      });
+      setStartedForOthers((prev) => ({ ...prev, [id]: { cols, rows } }));
+      if (!owner) {
+        const tab: EditorTab = {
+          id, path: '', kind: 'shell', command, cwd, label,
+          agent: isReviewAgent(agent) ? agent : undefined,
+        };
+        updateSessionWith(sessionId, (s) => ({ editors: [...(s.editors ?? []), tab] }));
+      }
+      await started.catch((e: unknown) => {
+        const failed = ownerOf(id);
+        if (!owner && failed) closeTab(failed, id);
+        throw e;
+      });
+    };
+    closeSubShellSink.current = (id) => {
+      const session = ownerOf(id);
+      if (session) closeTab(session, id);
+    };
+    return () => {
+      openSubShellSink.current = undefined;
+      closeSubShellSink.current = undefined;
+    };
+  }, [updateSessionWith, closeTab]);
+  /** Only the selected session has a view per tab, a broadcast tile just one. */
+  const inBroadcast = (id: string) => broadcastIds.length > 1 && broadcastSet.has(id);
+  const allTabsMountedIn = inBroadcast(selectedSessionId) ? '' : selectedSessionId;
+  useEffect(() => {
+    const mounted = sessions.find((s) => s.id === allTabsMountedIn)?.editors ?? [];
+    setStartedForOthers((prev) => {
+      const kept = Object.entries(prev).filter(([id, size]) => size || !mounted.some((e) => e.id === id));
+      return kept.length === Object.keys(prev).length ? prev : Object.fromEntries(kept);
+    });
+  }, [sessions, allTabsMountedIn, startedForOthers]);
+
   // uiZoom scales the chrome; insets that must match the unscaled window
   // (the macOS traffic lights) are computed against it.
   const uiScale = settings.uiZoom && settings.uiZoom > 0 ? settings.uiZoom / 100 : 1;
@@ -3530,6 +3626,8 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                         sandboxContainer={sandboxContainerOf(session, workspaces)}
                         tab={ed}
                         isVisible={visible}
+                        startSize={startedForOthers[ed.id] ?? undefined}
+                        onSpawned={(error) => settleSubShellStart(ed.id, error)}
                         onClose={() => closeTab(session, ed.id)}
                         onRename={(label) => renameTab(session.id, ed.id, label)}
                         onUpdateTab={(patch) => updateEditorTab(session.id, ed.id, patch)}
@@ -3923,6 +4021,20 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
           </div>
         )}
         <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        <div className="hidden">
+          {sessions
+            .filter((s) => s.id !== allTabsMountedIn)
+            .flatMap((session) =>
+              (session.editors ?? [])
+                .filter((ed) => ed.id in startedForOthers)
+                .filter((ed) => !inBroadcast(session.id) || shownTab(session) !== ed.id)
+                .map((ed) => (
+                  <ErrorBoundary key={ed.id} scope={`background sub-shell — ${ed.label || ed.id}`}>
+                    {renderEditorView(session, ed, false)}
+                  </ErrorBoundary>
+                )),
+            )}
+        </div>
         {sessions.filter((s) => s.id === selectedSessionId).map((session) => {
           // Plugin-style mounting: only the selected session has a view.
           // Other sessions keep running — their PTYs are session-owned and

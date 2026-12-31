@@ -1,5 +1,5 @@
 import { RamphastosAuthority, RamphastosStream } from 'ramphastos-client';
-import type { PathStat, PtySize, RemoteConsole, RemoteConsoleSnapshot, SessionBackend, SessionOpenRequest, Unsubscribe } from './types';
+import type { PathStat, PtySize, RemoteConsole, RemoteConsoleSnapshot, SessionBackend, SessionOpenRequest, SubShellOpenRequest, Unsubscribe } from './types';
 import { scopeSessionId } from './remoteScope.ts';
 
 /** One published terminal in the authority's replicated model. */
@@ -69,6 +69,14 @@ export interface RemoteAuthorityOptions {
    * `{ok:false}` and callers fall back to whatever they can do locally.
    */
   onOpenSession?: (opts: SessionOpenRequest) => string | undefined | Promise<string | undefined>;
+  /**
+   * A viewer asks for a sub-shell tab in one of the published sessions. The
+   * app adds it to its model and starts it; resolves once it runs, rejects
+   * with the reason. Published as `opensSubShells`, so viewers know up front.
+   */
+  onOpenSubShell?: (opts: SubShellOpenRequest) => Promise<void>;
+  /** A viewer closed a sub-shell tab. */
+  onCloseSubShell?: (id: string) => void;
   /**
    * Allow remote clients to spawn PTYs (`createPty`). Off by default: a
    * mirroring authority's model comes from the host's window state, and a
@@ -472,6 +480,7 @@ export class RemoteAuthority {
       hostname: hostname(),
       defaultCwd: '/',
       defaultShell: this.defaultShell,
+      opensSubShells: !!this.opts.onOpenSubShell,
       ptys: [...this.ptys.values()].filter((e) => !e.remote).map(publicEntry),
       workspaces: this.workspaceEntries(),
       viewportClaims,
@@ -1001,6 +1010,12 @@ export class RemoteAuthority {
         });
         return id ? { ok: true, id } : { ok: false, error: 'session not opened' };
       }
+      case 'openSubShell':
+        return this.openSubShell(a);
+      case 'closeSubShell':
+        if (!this.opts.onCloseSubShell) return { ok: false, error: 'closeSubShell unsupported' };
+        this.opts.onCloseSubShell(String(a[0]));
+        return { ok: true };
       case 'upsertWorkspace': {
         // Shared workspace names — rename on one device lands everywhere.
         const id = String(a[0]);
@@ -1181,6 +1196,40 @@ export class RemoteAuthority {
     return { ok: true, spawned: true, id };
   }
 
+  /** `/vm/openSubShell`: id, session, command, cwd, label, agent, cols, rows. */
+  private async openSubShell(a: unknown[]): Promise<Record<string, unknown>> {
+    const refuse = (error: string) => ({ ok: false, error });
+    if (!this.opts.onOpenSubShell) return refuse('openSubShell unsupported');
+    const [id, sessionId, ...texts] = a.slice(0, 6);
+    if (typeof id !== 'string' || !SUB_SHELL_ID.test(id)) return refuse('invalid sub-shell id');
+    if (texts.some((v) => v !== undefined && !isSpawnText(v))) return refuse('invalid arguments');
+    const [command, cwd, label, agent] = texts as (string | undefined)[];
+    const known = this.ptys.get(id);
+    const rerun =
+      known?.kind === 'subshell' && known.sessionId === sessionId && known.status === 'exited';
+    if (known && !rerun) return refuse(`'${id}' is already in use`);
+    const session = [...this.ptys.values()].find(
+      (e) => e.kind === 'session' && !e.remote && e.sessionId === sessionId,
+    );
+    if (!session?.sessionId) return refuse(`no session '${String(sessionId)}'`);
+    if (rerun) {
+      known.status = 'running';
+      this.outputBuffers.delete(id);
+      this.subscribeOutput(id);
+    }
+    try {
+      await this.opts.onOpenSubShell({
+        id, sessionId: session.sessionId, command, cwd, label, agent,
+        cols: spawnSize(a[6], 80), rows: spawnSize(a[7], 24),
+      });
+    } catch (e) {
+      if (rerun) known.status = 'exited';
+      return refuse(e instanceof Error ? e.message : String(e));
+    }
+    if (rerun) this.patchPtys();
+    return { ok: true };
+  }
+
   /** Resolve a possibly-relative path against the PTY's live cwd. */
   private async resolvePath(id: string, path: string): Promise<string | undefined> {
     const entry = this.ptys.get(id);
@@ -1223,6 +1272,15 @@ const streamPtyRef = (name: string): { id?: string; viewer: string } => {
 
 const num = (v: unknown): number | undefined =>
   typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+
+const SUB_SHELL_ID = /^sh-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+/** Something a process can be started with (Linux caps one argument at 128 KiB). */
+const isSpawnText = (v: unknown): v is string =>
+  typeof v === 'string' && v.length < 128 * 1024 && !v.includes('\0');
+
+const spawnSize = (v: unknown, fallback: number): number =>
+  Math.min(1000, Math.max(2, Math.floor(num(v) ?? fallback)));
 
 const noSuchPty = (id: string) => ({ ok: false, error: `no live pty '${id}'` });
 

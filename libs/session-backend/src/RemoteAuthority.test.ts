@@ -765,6 +765,76 @@ describe('RemoteAuthority', () => {
     expect(res.error).toBe('openSession unsupported');
   });
 
+  describe('/vm/openSubShell', () => {
+    const id = 'sh-01234567-89ab-cdef-0123-456789abcdef';
+    const open = async (onOpenSubShell = vi.fn<(opts: unknown) => Promise<void>>(async () => {})) => {
+      const onCloseSubShell = vi.fn();
+      const backend = { ...fakeBackend(), onSubshellExit: vi.fn((_cb: (id: string, code: number | null) => void) => () => {}) };
+      const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend, onOpenSubShell, onCloseSubShell });
+      await a.start();
+      const main = { id: 'p1', sessionId: 'sess-1', kind: 'session' as const };
+      a.reflectPtys([main]);
+      return {
+        a, backend, main, onOpenSubShell, onCloseSubShell,
+        ask: (...args: unknown[]) => inner(a).invokeCb!({ path: '/vm/openSubShell', args }),
+      };
+    };
+
+    it('asks the app for the tab, in the size of the viewer', async () => {
+      const { ask, onOpenSubShell } = await open();
+      expect(await ask(id, 'sess-1', 'make', '/repo', 'build', 'claude', 44, 60)).toEqual({ ok: true });
+      expect(onOpenSubShell).toHaveBeenCalledWith({
+        id, sessionId: 'sess-1', command: 'make', cwd: '/repo', label: 'build', agent: 'claude', cols: 44, rows: 60,
+      });
+      await ask(id, 'sess-1', null, null, null, null, 'x', 1e9);
+      expect(onOpenSubShell).toHaveBeenLastCalledWith({ id, sessionId: 'sess-1', cols: 80, rows: 1000 });
+    });
+
+    it.each([
+      ['a foreign id', ['p2', 'sess-1'], /invalid sub-shell id/],
+      ['an id that is no string', [7, 'sess-1'], /invalid sub-shell id/],
+      ['an unknown session', [id, 'sess-9'], /no session 'sess-9'/],
+      ['no session', [id], /no session/],
+      ['a command that is no string', [id, 'sess-1', { rm: 1 }], /invalid arguments/],
+      ['a cwd with a NUL', [id, 'sess-1', null, '/a\0b'], /invalid arguments/],
+      ['an endless command', [id, 'sess-1', 'x'.repeat(200_000)], /invalid arguments/],
+    ])('refuses %s', async (_what, args, error) => {
+      const { ask, onOpenSubShell } = await open();
+      expect(await ask(...args)).toEqual({ ok: false, error: expect.stringMatching(error) });
+      expect(onOpenSubShell).not.toHaveBeenCalled();
+    });
+
+    it('refuses an id in use, but runs an exited sub-shell of the session again', async () => {
+      const { a, ask, backend, main, onOpenSubShell } = await open();
+      a.reflectPtys([main, { id, sessionId: 'sess-1', kind: 'subshell' }]);
+      expect(await ask(id, 'sess-1')).toMatchObject({ ok: false, error: `'${id}' is already in use` });
+      backend.onSubshellExit.mock.calls[0][0](id, 0);
+      expect(await ask(id, 'sess-1', null, null, null, null, 44, 60)).toEqual({ ok: true });
+      expect(onOpenSubShell).toHaveBeenCalledTimes(1);
+      const ptys = patchesFor(inner(a), '/ptys').at(-1)!.value as { id: string; status: string }[];
+      expect(ptys.find((p) => p.id === id)?.status).toBe('running');
+    });
+
+    it('hands the reason of the app back, and says up front whether it can', async () => {
+      const { a, ask } = await open(vi.fn(async () => { throw new Error('session not found'); }));
+      expect(await ask(id, 'sess-1')).toEqual({ ok: false, error: 'session not found' });
+      const published = (x: RA) =>
+        (x as unknown as { snapshot(): Record<string, unknown> }).snapshot().opensSubShells;
+      expect(published(a)).toBe(true);
+      const plain = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend: fakeBackend() });
+      await plain.start();
+      expect(published(plain)).toBe(false);
+      expect(await inner(plain).invokeCb!({ path: '/vm/openSubShell', args: [id, 'sess-1'] }))
+        .toEqual({ ok: false, error: 'openSubShell unsupported' });
+    });
+
+    it('/vm/closeSubShell closes the tab in the app', async () => {
+      const { a, onCloseSubShell } = await open();
+      expect(await inner(a).invokeCb!({ path: '/vm/closeSubShell', args: [id] })).toEqual({ ok: true });
+      expect(onCloseSubShell).toHaveBeenCalledWith(id);
+    });
+  });
+
   it('rejects an interactive createPty on a mirrored host — no ghost spawns', async () => {
     // A viewer clicking a stale session row must never materialize a
     // detached PTY: interactive createPty (cmd absent — wire-encoded as

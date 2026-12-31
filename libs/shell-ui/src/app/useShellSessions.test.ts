@@ -60,6 +60,17 @@ describe('mergeMirrorSessions', () => {
     expect(merged.activeTab).toBe('sh-1');
   });
 
+  it('keeps a sub-shell the computer is still opening, until it lists it', () => {
+    const tab = { id: 'sh-9', path: '', kind: 'shell' as const, command: 'make' };
+    const prev = [session('s1', { editors: [{ ...tab, pending: true }], activeTab: 'sh-9' })];
+    const waiting = mergeMirrorSessions(prev, [session('s1')]);
+    expect(waiting[0].editors).toEqual([{ ...tab, pending: true }]);
+    expect(shownTab(waiting[0])).toBe('sh-9');
+    const listed = mergeMirrorSessions(waiting, [session('s1', { editors: [tab] })]);
+    expect(listed[0].editors).toEqual([tab]);
+    expect(mergeMirrorSessions(listed, [session('s1')])[0].editors).toBeUndefined();
+  });
+
   it('keeps tabs opened on this device; sub-shells follow the mirror', () => {
     const file = { id: 'ed-1', path: '/repo/a.ts', kind: 'editor' as const };
     const view = { id: 'br-1', path: '/repo', kind: 'browser' as const };
