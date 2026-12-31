@@ -2861,6 +2861,10 @@ msgstr "其他应用"
 msgid "Pair a device"
 msgstr "配对设备"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Pair again"
+msgstr "重新配对"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Paired devices"
 msgstr "已配对设备"
@@ -4004,6 +4008,11 @@ msgstr "文字"
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx
 msgid "Text size"
 msgstr "文字大小"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "That computer removed this device. Pair it again to keep working there."
+msgstr "那台电脑已移除此设备。请重新配对以继续在其上工作。"
 
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx
 msgid "The command line tool was not found on this machine. Install it from <0>{installUrl}</0>, then check again."

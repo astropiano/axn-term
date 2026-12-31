@@ -58,11 +58,12 @@ export function EmbeddedAuthProvider({
       refreshing.current ??= (spki ? ensurePinRegistered(origin, spki) : Promise.resolve())
         .then(() => refreshEmbeddedToken(origin, refreshToken, { fetchImpl: pinnedFetch }))
         .then((next) => {
+          if (tokensRef.current !== t) return undefined; // signed out meanwhile
           store(next);
           return next.accessToken;
         })
         .catch((e: unknown) => {
-          if ((e as { sessionEnded?: boolean }).sessionEnded) {
+          if ((e as { sessionEnded?: boolean }).sessionEnded && tokensRef.current === t) {
             store(null, 'The host revoked this device — pair again.');
           }
           // Unreachable right now: keep the session; callers retry later.
