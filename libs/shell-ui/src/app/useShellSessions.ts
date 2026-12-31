@@ -136,6 +136,11 @@ function isWindowState(value: unknown): value is WindowState {
   );
 }
 
+/**
+ * The saved state, or null when there is none. A store that could not be read
+ * rejects: "unknown" must not pass for "nothing saved", or the next save
+ * replaces the user's sessions. A mirror owns no saved state — it waits.
+ */
 async function loadWindowState(store: ShellStateStore, windowId: string): Promise<WindowState | null> {
   try {
     const value = await store.load(windowId);
@@ -144,6 +149,7 @@ async function loadWindowState(store: ShellStateStore, windowId: string): Promis
     }
   } catch (e) {
     console.error('Failed to load window state:', e);
+    if (!store.attachOnly) throw e;
   }
   return null;
 }
@@ -241,6 +247,13 @@ export function useShellSessions(
   const [pluginData, setPluginData] = useState<Record<string, unknown>>({});
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  /** Why the saved state could not be read; nothing is written until it is. */
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  /** The user gave up on the unreadable state: boot as if nothing was saved. */
+  const startFreshRef = useRef(false);
+  /** The model below is the store's (or a new one) — only then may it be saved. */
+  const modelLoadedRef = useRef(false);
   /** True when this window booted empty for a tear-off (no saved state). */
   const [startedEmpty, setStartedEmpty] = useState(false);
   const startEmptyRef = useRef(options.startEmpty);
@@ -332,6 +345,8 @@ export function useShellSessions(
    * scrollback. Stores without `splitOutput` get all output inline, always.
    */
   const writeState = useCallback(async (withOutput: boolean) => {
+    // Closing or reloading the window saves too, loaded or not.
+    if (!modelLoadedRef.current) return;
     const store = stateStoreRef.current;
     const split = store.splitOutput === true;
     const gen = dirtyGenRef.current;
@@ -582,11 +597,13 @@ export function useShellSessions(
   // reloads from the new context's own saved selection).
   useEffect(() => {
     let cancelled = false;
+    setLoadError(null);
 
-    loadWindowState(stateStore, windowId)
+    (startFreshRef.current ? Promise.resolve(null) : loadWindowState(stateStore, windowId))
       .then((saved) => {
         perfMark('state_loaded');
         if (cancelled) return;
+        startFreshRef.current = false;
         // A tear-off window with no saved state boots without a shell: the
         // session it was opened for arrives by adoption.
         const bootEmpty = !saved && startEmptyRef.current !== undefined;
@@ -659,6 +676,7 @@ export function useShellSessions(
             'Waiting for remote sessions — the desktop is not publishing (check Settings → Remote).',
           );
         }
+        modelLoadedRef.current = true;
         setLoaded(true);
         onLoadedRef.current?.(stateStore);
 
@@ -666,7 +684,7 @@ export function useShellSessions(
           saveNow().catch(() => {});
         }
       })
-      .catch(() => {
+      .catch((e) => {
         if (cancelled) return;
         if (stateStore.attachOnly) {
           // Remote mirror unreachable/empty — surface a waiting state
@@ -680,24 +698,21 @@ export function useShellSessions(
             true,
             'No remote sessions — the desktop is not publishing yet (check Settings → Remote).',
           );
+          modelLoadedRef.current = true;
           setLoaded(true);
           onLoadedRef.current?.(stateStore);
           return;
         }
-        const workspace = createDefaultWorkspace();
-        const session = createDefaultSession(workspace.id);
-        setWorkspacesWithRef(() => [workspace]);
-        setSessionsWithRef(() => [session]);
-        setSelectedWorkspaceIdWithRef(workspace.id);
-        setSelectedSessionIdWithRef(session.id);
-        setLoaded(true);
-        onLoadedRef.current?.(stateStore);
+        axnLog('error', 'shell', `loading the window state failed: ${String(e)}`);
+        modelLoadedRef.current = false;
+        setLoaded(false);
+        setLoadError(String(e instanceof Error ? e.message : e));
       });
 
     return () => {
       cancelled = true;
     };
-  }, [windowId, stateStore, saveNow, takeOutputs, setSessionsWithRef, setWorkspacesWithRef, setPluginTabsWithRef, setPluginDataWithRef, setSelectedSessionIdWithRef, setSelectedWorkspaceIdWithRef]);
+  }, [windowId, stateStore, loadAttempt, saveNow, takeOutputs, setSessionsWithRef, setWorkspacesWithRef, setPluginTabsWithRef, setPluginDataWithRef, setSelectedSessionIdWithRef, setSelectedWorkspaceIdWithRef]);
 
   // Stores that mirror a remote model push changes through watch — reload
   // and merge upstream sessions/workspaces, keeping local selection when
@@ -705,7 +720,7 @@ export function useShellSessions(
   useEffect(() => {
     if (!loaded || !stateStore.watch) return;
     return stateStore.watch(windowId, () => {
-      void loadWindowState(stateStoreRef.current, windowIdRef.current).then((fresh) => {
+      void loadWindowState(stateStoreRef.current, windowIdRef.current).catch(() => null).then((fresh) => {
         if (!fresh) return;
         const merged = mergeMirrorSessions(sessionsRef.current, fresh.sessions);
         // The mirrored context renders the remote's workspace set exactly —
@@ -1234,8 +1249,10 @@ export function useShellSessions(
       urgentOutputRef.current.clear();
       const owned = takeOutputs(sanitized);
       setSessionsWithRef(() => owned);
-      setPluginTabsWithRef(() => state.pluginTabs ?? {});
-      setPluginDataWithRef(() => state.pluginData ?? {});
+      // A set may lack these (older files) or name only some plugins: what it
+      // does not name stays as it is.
+      setPluginTabsWithRef((prev) => ({ ...prev, ...state.pluginTabs }));
+      setPluginDataWithRef((prev) => ({ ...prev, ...state.pluginData }));
       setSelectedWorkspaceIdWithRef(selectedWorkspaceId);
       setSelectedSessionIdWithRef(selectedSessionId);
       saveNow().catch(() => {});
@@ -1282,6 +1299,13 @@ export function useShellSessions(
     sessionOutput,
     closeSession,
     loaded,
+    loadError,
+    retryLoad: () => setLoadAttempt((n) => n + 1),
+    /** Give up on the unreadable state: a new window that replaces it. */
+    startFresh: () => {
+      startFreshRef.current = true;
+      setLoadAttempt((n) => n + 1);
+    },
     startedEmpty,
     // Callers outside save before a close, a reload or a hand-over to
     // another window: output goes along.

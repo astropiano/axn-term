@@ -25,7 +25,7 @@ it('never writes the empty buffer back after a failed read', async () => {
 it('stays read-only until the read finishes', async () => {
   let finish!: (text: string) => void;
   const fileService = {
-    readFile: vi.fn(() => new Promise<string>((r) => { finish = r; })),
+    readFile: vi.fn(async () => 'disk').mockImplementationOnce(() => new Promise((r) => { finish = r; })),
     writeFile: vi.fn(async () => {}),
   };
   await renderEditor({ path: '/slow.txt', fileService });

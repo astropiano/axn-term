@@ -97,6 +97,10 @@ msgstr "{agent} draait in de hoofd-checkout — isoleren in een worktree?"
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount} wachtend"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "{clash} has other unsaved changes in that window — save or discard them first"
+msgstr "{clash} heeft in dat venster andere niet-opgeslagen wijzigingen — sla die eerst op of verwerp ze"
+
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx
 msgid "{cli} is installed"
 msgstr "{cli} is geïnstalleerd"
@@ -633,6 +637,7 @@ msgstr "door {0}"
 #: libs/shell-ui/src/app/FilePickerModal.tsx
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx
 #: libs/shell-ui/src/app/PluginConfirmModal.tsx
+#: libs/shell-ui/src/app/saveConflict.tsx
 #: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
@@ -685,6 +690,10 @@ msgstr "Status wijzigen…"
 #: libs/shell-ui/src/app/settings/ThemeControl.tsx
 msgid "Change: {name}"
 msgstr "Wijzigen: {name}"
+
+#: libs/shell-ui/src/app/saveFile.ts
+msgid "Changed on disk, your text is not saved. Save to choose a version."
+msgstr "Gewijzigd op schijf, je tekst is niet opgeslagen. Sla op om een versie te kiezen."
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx
 msgid "Changes"
@@ -1905,6 +1914,10 @@ msgstr "Issuedetails"
 msgid "It connects to other machines, and nothing connects to it."
 msgstr "Het maakt verbinding met andere machines, maar niets maakt verbinding hiermee."
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "It may have been deleted or moved since you opened it. Save your version there anyway?"
+msgstr "Het is misschien verwijderd of verplaatst sinds je het opende. Je versie daar toch opslaan?"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 #~ msgid "items"
 #~ msgstr "items"
@@ -2030,6 +2043,10 @@ msgstr "Zet de projecten of groepen waarvan je de issueborden wilt zien onder bo
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx
 msgid "List view"
 msgstr "Lijstweergave"
+
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "Load from disk"
+msgstr "Van schijf laden"
 
 #: libs/shell-ui/src/app/commands.ts
 msgid "Load workspace set"
@@ -2861,6 +2878,10 @@ msgstr "Andere apps"
 #~ msgid "Overall UI scale in percent — panel, tabs, banners, menus. The terminal uses its own font size."
 #~ msgstr "Totale UI-schaling in procent — paneel, tabbladen, banners, menu's. De terminal gebruikt zijn eigen lettergrootte."
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "Overwrite"
+msgstr "Overschrijven"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Pair a device"
 msgstr "Apparaat koppelen"
@@ -3443,6 +3464,10 @@ msgstr "gesandboxt — geen machtigingen (geen shell-, bestands- of terminaltoeg
 msgid "Save"
 msgstr "Opslaan"
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "Save anyway"
+msgstr "Toch opslaan"
+
 #: libs/shell-ui/src/app/useEditorClose.tsx
 msgid "Save changes before closing?"
 msgstr "Wijzigingen opslaan voor het sluiten?"
@@ -3804,6 +3829,10 @@ msgstr "Ingelogd"
 msgid "Signed in as {0}"
 msgstr "Ingelogd als {0}"
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "Something else changed it since you opened it. Overwrite it with your version, or load the version on disk into the editor (Undo brings yours back)?"
+msgstr "Iets anders heeft het gewijzigd sinds je het opende. Overschrijven met jouw versie, of de versie op schijf in de editor laden (Ongedaan maken brengt de jouwe terug)?"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 msgid "Sort"
 msgstr "Sorteren"
@@ -3847,6 +3876,10 @@ msgstr "Hele stack starten"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Start when axn-term opens"
 msgstr "Starten wanneer axn-term opent"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Start with a new window"
+msgstr "Met een nieuw venster beginnen"
 
 #: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx
 msgid "Start workflow…"
@@ -4018,6 +4051,14 @@ msgstr "Het opdrachtregelprogramma is niet gevonden op deze computer. Installeer
 msgid "The default folder of “{0}” does not exist:"
 msgstr "De standaardmap van „{0}“ bestaat niet:"
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "The file can no longer be read"
+msgstr "Het bestand kan niet meer worden gelezen"
+
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "The file changed on disk"
+msgstr "Het bestand is gewijzigd op schijf"
+
 #: libs/shell-ui/src/app/useEditorClose.tsx
 msgid "The file has unsaved changes. Check the editor for a save error and try again."
 msgstr "Het bestand bevat niet-opgeslagen wijzigingen. Controleer de editor op een opslagfout en probeer het opnieuw."
@@ -4067,6 +4108,10 @@ msgstr "Thema"
 #~ msgid "These tools were found where your sessions run."
 #~ msgstr ""
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "They were not changed. Try again; if that keeps failing, you can start with a new window, which replaces them."
+msgstr "Ze zijn niet gewijzigd. Probeer het opnieuw; blijft het mislukken, dan kun je met een nieuw venster beginnen, dat ze vervangt."
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 msgid "This board has no backlog apart from its columns."
 msgstr "Dit bord heeft geen backlog buiten zijn kolommen."
@@ -4105,6 +4150,10 @@ msgstr "Deze editor is niet beschikbaar. Annuleer om terug te gaan naar het best
 #: libs/shell-ui/src/app/ShellApp.tsx
 msgid "This ends the terminal on that device, not only the view here. Anything still running there is stopped."
 msgstr "Hiermee wordt de terminal op dat apparaat beëindigd, niet alleen de weergave hier. Alles wat daar nog draait, wordt gestopt."
+
+#: libs/shell-ui/src/app/GitInspectView.tsx
+msgid "This file cannot be shown: it is not UTF-8 text, or it cannot be read."
+msgstr "Dit bestand kan niet worden weergegeven: het is geen UTF-8-tekst of het kan niet worden gelezen."
 
 #: libs/shell-ui/src/app/session-plugins/mrMap.tsx
 msgid "This list is empty — nothing matches the current filters."
@@ -4183,6 +4232,10 @@ msgstr "uitvoeren"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 #~ msgid "Tracker"
 #~ msgstr "Tracker"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Try again"
+msgstr "Opnieuw proberen"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx
 msgid "Turn into workspace"
@@ -4410,6 +4463,10 @@ msgstr "Je werkt vanaf dit apparaat op die computer."
 #: libs/shell-ui/src/app/PluginDetectModal.tsx
 #~ msgid "You can enable plugins any time in Settings → Plugins."
 #~ msgstr ""
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Your saved sessions could not be read"
+msgstr "Je opgeslagen sessies konden niet worden gelezen"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Your sessions"

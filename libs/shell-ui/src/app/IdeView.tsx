@@ -2,7 +2,8 @@ import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Poi
 import { PanelLeft } from 'lucide-react';
 import { BrowserView, type BrowserHandle } from './BrowserView';
 import { EditorView, type EditorHandle } from './EditorView';
-import type { FileService } from './fileService';
+import { editorDrafts, inFolder } from './editorDrafts';
+import { resolvePath, type FileService } from './fileService';
 import { isFindShortcut, isTreeSearchShortcut } from './shortcuts';
 import { registerViewFocus } from './viewFocus';
 import { isMac } from '../platform';
@@ -22,6 +23,10 @@ interface IdeViewProps {
   cwd?: string;
   isVisible?: boolean;
   sessionId?: string;
+  /** Paired host `fileService` reads from; absent for this machine. */
+  host?: string;
+  /** The tab is marked unsaved: open the files again that hold the text. */
+  dirty?: boolean;
   fileService: FileService;
   onDirtyChange?: (dirty: boolean) => void;
   /** Register the view as the tab's focus target for session/tab switching. */
@@ -46,6 +51,8 @@ export function IdeView({
   cwd,
   isVisible,
   sessionId,
+  host = '',
+  dirty = false,
   fileService,
   onDirtyChange,
   focusId,
@@ -55,11 +62,18 @@ export function IdeView({
   const [treeOpen, setTreeOpen] = useState(false);
   const [treeWidth, setTreeWidth] = useState(storedTreeWidth);
   const viewRef = useRef<HTMLDivElement>(null);
-  const [openFiles, setOpenFiles] = useState<string[]>([]);
-  const [activeFile, setActiveFile] = useState<string | null>(null);
+  const [unsavedFiles] = useState(() => {
+    if (!dirty) return [];
+    const folder = resolvePath(cwd, path);
+    return editorDrafts
+      .collect((file) => file.host === host && !file.diff && inFolder(folder, file.path))
+      .map((file) => file.path);
+  });
+  const [openFiles, setOpenFiles] = useState<string[]>(unsavedFiles);
+  const [activeFile, setActiveFile] = useState<string | null>(unsavedFiles[0] ?? null);
   const handlesRef = useRef(new Map<string, EditorHandle>());
-  const dirtyRef = useRef(new Map<string, boolean>());
-  const anyDirtyRef = useRef(false);
+  const dirtyRef = useRef(new Map(unsavedFiles.map((file) => [file, true])));
+  const anyDirtyRef = useRef(unsavedFiles.length > 0);
   const treeRef = useRef<BrowserHandle | null>(null);
   const activeFileRef = useRef(activeFile);
   activeFileRef.current = activeFile;
@@ -117,6 +131,12 @@ export function IdeView({
       anyDirtyRef.current = any;
       onDirtyChangeRef.current?.(any);
     }
+  }, []);
+
+  // A mark left from before a restart, whose text is gone.
+  useEffect(() => {
+    if (dirty && !anyDirtyRef.current) onDirtyChangeRef.current?.(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleRef = useRef<EditorHandle>({
@@ -240,6 +260,7 @@ export function IdeView({
                   else handlesRef.current.delete(f);
                 }}
                 path={f}
+                host={host}
                 isVisible={isVisible && f === activeFile}
                 fileService={fileService}
                 onDirtyChange={(dirty) => fileDirty(f, dirty)}
