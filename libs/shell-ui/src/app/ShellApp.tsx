@@ -3541,7 +3541,10 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   const panelToggle = (
     <button
       type="button"
-      onClick={() => setSidebarOpen((v) => !v)}
+      onClick={() => {
+        setSidebarOpen((v) => !v);
+        setTimeout(focusShownView, 0);
+      }}
       data-tip={`${panelToggleLabel}\n${panelToggleShortcutLabel(isMac)}`}
       aria-label={panelToggleLabel}
       aria-expanded={sidebarOpen}
