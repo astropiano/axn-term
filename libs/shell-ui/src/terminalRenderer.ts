@@ -189,15 +189,20 @@ function refreshGlyphsOnFontLoad(
  * launch) keeps the fallback font's cell size until its next resize, which
  * then changes the cells after the columns were counted: the right edge is
  * cut off. Measure again once the font is there, then `refit`.
+ *
+ * `document.fonts.check()` is no help: WebKit answers true for a bundled font
+ * it has not loaded yet.
  */
+const loadedFonts = new Set<string>();
 export function refitOnFontLoad(term: Pick<Terminal, 'options'>, refit: () => void): () => void {
   const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
   const { fontFamily, fontSize } = term.options;
   const font = `${fontSize ?? 14}px ${fontFamily}`;
-  if (!fonts?.load || !fontFamily || fonts.check(font)) return () => {};
+  if (!fonts?.load || !fontFamily || loadedFonts.has(font)) return () => {};
   let disposed = false;
   void fonts.load(font).then(
     () => {
+      loadedFonts.add(font);
       if (disposed) return;
       safely('measure the loaded font', () => {
         // Setting an option to another value is xterm's public way to measure.
