@@ -354,7 +354,7 @@ describe('RemoteBackend stream lifecycle', () => {
     await vi.waitFor(() =>
       expect(invoke).toHaveBeenCalledWith('/vm/createPty', expect.anything()),
     );
-    session.fireStream(new FakeStream('pty:p1@v'));
+    session.fireStream(new FakeStream('pty:p1'));
     await expect(p).resolves.toBe(true);
     await b.disconnect();
   });
@@ -388,6 +388,43 @@ describe('RemoteBackend stream lifecycle', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("leaves other viewers' streams alone — their close does not end the session", async () => {
+    // The server announces every client's stream to all the others, and to
+    // late joiners.
+    connectMock.mockReset();
+    const streams: FakeStream[] = [];
+    const session = fakeSession({ openStream: recordStreams(streams) });
+    connectMock.mockResolvedValue(session);
+    const b = new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1' });
+    const exited: string[] = [];
+    const out: string[] = [];
+    b.onSessionExit((id) => exited.push(id));
+    b.onOutput('p1', (d) => out.push(decode(d)));
+    await b.createSession('p1', { cols: 80, rows: 24 });
+    await vi.waitFor(() => expect(streams).toHaveLength(1));
+
+    const other = new FakeStream('pty:p1@another-viewer');
+    session.fireStream(other);
+    // A second tab of this browser shares our viewer id.
+    const sibling = new FakeStream(streams[0].name);
+    session.fireStream(sibling);
+    streams[0].emit('mine');
+    expect(out).toContain('mine');
+
+    for (const s of [other, sibling]) {
+      s.serverClose('closed'); // the other viewer hid the tab
+      session.fireStream(s); // the client library reports closes here too
+    }
+    expect(exited).toEqual([]);
+    b.write('p1', 'still here');
+    expect(streams[0].writes).toContain('still here');
+
+    // The host ending our own stream still ends the session.
+    streams[0].serverClose('exited:0');
+    expect(exited).toEqual(['p1']);
+    await b.disconnect();
   });
 
   it('re-acquires the stream and replays the tail when a hidden tab is shown again', async () => {
