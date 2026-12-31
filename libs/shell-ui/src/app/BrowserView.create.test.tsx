@@ -139,3 +139,25 @@ it('refuses a name the folder already has, and a path', async () => {
   await enter();
   expect(document.body.textContent).toContain('enter a plain name');
 });
+
+it('shows the current folder when an earlier listing answers last', async () => {
+  let answerSlow!: () => void;
+  const slow = new Promise<void>((r) => (answerSlow = r));
+  tree['/w/docs/sub'] = [{ name: 'new.md', isDirectory: false }];
+  const listDir = vi.spyOn(backend, 'listDir').mockImplementation(async (_s, path) => {
+    if (path === '/w/docs') await slow;
+    return tree[path].map((e) => ({ ...e, isFile: !e.isDirectory, isSymlink: false }));
+  });
+  const goTo = async (path: string) => {
+    await act(async () => document.querySelector<HTMLElement>('span[data-tip$="(click to edit)"]')!.click());
+    await type(path);
+    await enter();
+  };
+  await goTo('/w/docs');
+  await goTo('/w/docs/sub');
+  expect(rowButton('new.md')).toBeTruthy();
+  await act(async () => answerSlow());
+  expect(rowButton('old.md')).toBeUndefined();
+  expect(rowButton('new.md')).toBeTruthy();
+  listDir.mockRestore();
+});

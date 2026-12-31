@@ -70,7 +70,7 @@ is absent — never stub a no-op).
 - Reuse instead of ad-hoc classes: `app/StatusChip.tsx` (the coloured 16 px
   title-row chip — `color` a theme colour name or hex, optional
   `href`/`icon`/`tip`; the branch chip and the MR/PR chip use it, the MR/PR
-  colour is `mrStatusTone` in `glabMr.tsx`, shared by glab-mr and gh-pr),
+  colour is `mrStatusTone` in `mrModel.ts`, shared by glab-mr and gh-pr),
   `app/chromeStyles.ts` (strip, ghost / primary / secondary buttons,
   field), `app/RailItem.tsx` (rail slots — plugins render it from
   `renderRail`), `app/PanelHeader.tsx`, `app/EmptyState.tsx`,

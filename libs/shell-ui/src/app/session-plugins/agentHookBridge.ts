@@ -13,6 +13,7 @@ import {
   type HookLogCursor,
   type SessionAttention,
 } from '@axn-term/plugin-sdk';
+import type { PathStat } from '@axn-term/session-backend';
 import type { PluginApi, SessionViewContext, SessionViewPlugin } from './plugin';
 import { axnLog } from '../log';
 import { sessionLastSelectedAt } from '../attention';
@@ -119,9 +120,14 @@ export const EVENT_POLL_MS = 1500;
 export interface HookEventSource {
   logPath?: string;
   cursor?: HookLogCursor;
+  /** Change time and size of the log at the last read. */
+  stamp?: string;
   /** Last content of a legacy latest-event `.json` (an old agent-hook.sh). */
   lastRaw?: string;
 }
+
+/** A file's change time and size; null when it is missing or unknown. */
+export type HookFileStat = (path: string) => Promise<Pick<PathStat, 'modifiedAt' | 'size'> | null>;
 
 /**
  * Events that arrived since the last poll, oldest first. Reads the first
@@ -129,18 +135,30 @@ export interface HookEventSource {
  * sticks with it; the very first read yields only the newest event — a
  * restarted app must not replay a whole history of notifications. Without
  * any log, falls back to the latest-event `.json` an older script wrote.
+ *
+ * With `stat`, a log that did not change is not read again: it can be 64 KB,
+ * and most polls of an agent that waits or thinks find nothing new.
  */
 export async function pollHookEvents(
   read: (path: string) => Promise<string>,
   files: readonly (string | undefined)[],
   src: HookEventSource,
+  stat?: HookFileStat,
 ): Promise<Record<string, unknown>[]> {
   for (const file of files) {
     if (!file) continue;
     const log = agentEventLog(file);
     if (src.logPath && src.logPath !== log) continue;
+    // Taken before the read: an event in between is seen by the next poll.
+    const info = await stat?.(log).catch(() => null);
+    const stamp =
+      info?.modifiedAt !== undefined && info.size !== undefined
+        ? `${info.modifiedAt}:${info.size}`
+        : undefined;
+    if (src.logPath && stamp !== undefined && stamp === src.stamp) return [];
     const res = await readHookLog(read, log, src.cursor);
     if (!res) continue;
+    src.stamp = stamp;
     const first = !src.cursor;
     src.logPath = log;
     src.cursor = res.cursor;
@@ -216,7 +234,7 @@ async function pollEventFile(ctx: Ctx, spec: AgentHookSpec, stateKey: string, fi
   rt.polling = true;
   let events: Record<string, unknown>[];
   try {
-    events = await pollHookEvents((p) => ctx.readFile(p), [rt.ptyEventFile, rt.eventFile], rt);
+    events = await pollHookEvents((p) => ctx.readFile(p), [rt.ptyEventFile, rt.eventFile], rt, (p) => ctx.statPath(p));
   } finally {
     rt.polling = false;
   }

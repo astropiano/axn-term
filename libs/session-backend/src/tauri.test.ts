@@ -44,3 +44,35 @@ describe('TauriBackend.saveDroppedFile', () => {
     });
   });
 });
+
+describe('TauriBackend folder and program questions', () => {
+  it('sends the questions of one task as one call and hands each its own answer', async () => {
+    invoke.mockReset();
+    invoke.mockResolvedValueOnce([{ Ok: '/a' }, { Ok: null }, { Err: 'session not found' }, { Ok: 'vim' }]);
+    const b = new TauriBackend();
+    const answers = await Promise.allSettled([
+      b.getCwd('s1'),
+      b.getForegroundProcess('s1'),
+      b.getForegroundProcess('gone'),
+      b.getForegroundProcess('s2'),
+    ]);
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(invoke).toHaveBeenCalledWith('query_sessions', {
+      queries: [['cwd', 's1'], ['process', 's1'], ['process', 'gone'], ['process', 's2']],
+    });
+    expect(answers).toEqual([
+      { status: 'fulfilled', value: '/a' },
+      { status: 'fulfilled', value: null },
+      { status: 'rejected', reason: 'session not found' },
+      { status: 'fulfilled', value: 'vim' },
+    ]);
+  });
+
+  it('asks again after a failed call', async () => {
+    invoke.mockReset();
+    invoke.mockRejectedValueOnce('no').mockResolvedValueOnce([{ Ok: '/b' }]);
+    const b = new TauriBackend();
+    await expect(b.getCwd('s1')).rejects.toBe('no');
+    await expect(b.getCwd('s1')).resolves.toBe('/b');
+  });
+});

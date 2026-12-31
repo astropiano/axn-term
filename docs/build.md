@@ -29,12 +29,25 @@ where artifacts land.
 
 Prerequisites: Node.js 22+, pnpm 10.5.2 (the `packageManager` pin), Rust
 via rustup, and the Tauri system dependencies
-(<https://tauri.app/start/prerequisites/>).
+(<https://tauri.app/start/prerequisites/>). On Windows that's Visual
+Studio 2022 Build Tools with the `VCTools` workload plus the WebView2
+runtime (preinstalled on Windows 10/11); `winget install
+Microsoft.VisualStudio.2022.BuildTools` and `Rustlang.Rustup` cover both
+toolchains.
 
 ```bash
 pnpm install --frozen-lockfile
 pnpm build:desktop
 ```
+
+`build-desktop.mjs` also publishes the "Share this device" host sidecar
+(`apps/host` → `src-tauri/binaries/axn-term-host-<triple>`), which needs
+the .NET 10 SDK. Without dotnet it warns
+(`publish-host-sidecar: ... skipping`) and ships the bundle without the
+sidecar by clearing `externalBin` — written to a generated
+`apps/desktop/tauri.no-sidecar.conf.json` and passed via `-c` because an
+inline JSON override loses its quotes when `pnpm` is spawned through
+`cmd` on Windows.
 
 Artifacts land in `target/release/bundle/`:
 

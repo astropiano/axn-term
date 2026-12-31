@@ -12,7 +12,7 @@ import {
   rememberLastAgentSession,
 } from './agentResume';
 import { agentResumePanel } from './agentResumePanel';
-import { agentCommand } from './devWorkflow';
+import { agentCommand } from './devWorkflow/template';
 import { promptArg, shellWord } from '../../shellQuote';
 import { shellQuote } from '../../shellQuote';
 

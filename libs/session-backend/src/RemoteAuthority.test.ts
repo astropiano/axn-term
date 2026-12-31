@@ -152,6 +152,26 @@ describe('RemoteAuthority', () => {
     expect(backend.write).toHaveBeenCalledWith('p1', 'hello\n');
   });
 
+  it('keeps the last 64 KB for a late viewer, also of one larger chunk', async () => {
+    const outputs: ((d: Uint8Array) => void)[] = [];
+    const backend = { ...fakeBackend(), onOutput: vi.fn((_id: string, cb: (d: Uint8Array) => void) => { outputs.push(cb); return () => {}; }) };
+    const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend });
+    await a.start();
+    a.reflectPtys([{ id: 'p1', kind: 'session' as const }]);
+    const tail = async () => {
+      const r = (await inner(a).invokeCb!({ path: '/vm/ptyTail', args: ['p1'] })) as { data?: string };
+      return atob(r.data ?? '');
+    };
+    const emit = (text: string) => outputs.forEach((cb) => cb(enc(text)));
+    // The desktop batches output into chunks of up to 256 KB.
+    emit('a'.repeat(200_000) + 'END');
+    expect(await tail()).toHaveLength(64 * 1024);
+    expect((await tail()).endsWith('aaaEND')).toBe(true);
+    emit('more');
+    expect(await tail()).toHaveLength(64 * 1024);
+    expect((await tail()).endsWith('ENDmore')).toBe(true);
+  });
+
   it('answers setPtyMeta/upsertWorkspace/setPluginState', async () => {
     const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend: fakeBackend() });
     await a.start();

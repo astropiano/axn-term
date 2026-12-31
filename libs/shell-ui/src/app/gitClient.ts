@@ -53,7 +53,10 @@ export async function repoInfo(sessionId: string, cwd: string): Promise<RepoInfo
     .then((s) => s.trim())
     .catch(() => undefined);
   const group = remote ? parseGitRemote(remote)?.[0] : undefined;
+  // This status runs in the background: refreshing the index would take
+  // index.lock and fail a `git add` running in the terminal.
   const statusOutput = await git(sessionId, cwd, [
+    '--no-optional-locks',
     'status',
     '--porcelain',
     '--branch',

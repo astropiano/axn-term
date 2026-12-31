@@ -725,9 +725,18 @@ export class RemoteAuthority {
         // unmounted-session attach can paint; without it they open black.
         let buf = this.outputBuffers.get(id);
         if (!buf) this.outputBuffers.set(id, (buf = { chunks: [], bytes: 0 }));
-        buf.chunks.push(data);
-        buf.bytes += data.length;
-        while (buf.bytes > RemoteAuthority.OUTPUT_TAIL_MAX) buf.bytes -= buf.chunks.shift()!.length;
+        // One batch of output can be larger than the whole tail: keep its end.
+        const max = RemoteAuthority.OUTPUT_TAIL_MAX;
+        const kept = data.length > max ? data.slice(-max) : data;
+        buf.chunks.push(kept);
+        buf.bytes += kept.length;
+        while (buf.bytes > max) {
+          const oldest = buf.chunks[0];
+          const cut = Math.min(buf.bytes - max, oldest.length);
+          if (cut === oldest.length) buf.chunks.shift();
+          else buf.chunks[0] = oldest.subarray(cut);
+          buf.bytes -= cut;
+        }
         const set = this.streams.get(id);
         if (set?.size)
           for (const s of set) {
@@ -998,7 +1007,10 @@ export class RemoteAuthority {
           return { ok: false, error: `stat failed: ${String(e)}` };
         }
         return stat
-          ? { ok: true, resolved: stat.path, isFile: stat.isFile, isDir: stat.isDir }
+          ? {
+              ok: true, resolved: stat.path, isFile: stat.isFile, isDir: stat.isDir,
+              modifiedAt: stat.modifiedAt, size: stat.size,
+            }
           : { ok: false, error: 'not found' };
       }
       case 'fsList': {

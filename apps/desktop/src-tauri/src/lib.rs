@@ -319,6 +319,10 @@ pub fn run() {
     builder
         .setup(move |app| -> Result<(), Box<dyn std::error::Error>> {
             perf_trace::mark("setup_begin", None);
+            // Ready before the first caller: command sub-shells and agents
+            // are spawned on the main thread, which would wait for it.
+            #[cfg(unix)]
+            std::thread::spawn(exec::login_shell_path);
             app.listen("log", |event| {
                 if let Ok(p) = serde_json::from_str::<LogPayload>(event.payload()) {
                     log::log!(p.level.to_level(), "[{}] {}", p.target, p.message);
@@ -434,9 +438,8 @@ pub fn run() {
             pty::pause_session,
             pty::resume_session,
             pty::resize_session,
-            procinfo::get_foreground_process,
+            procinfo::query_sessions,
             procinfo::current_exe_path,
-            procinfo::get_session_cwd,
             procinfo::get_session_tty,
             procinfo::get_memory_stats,
             procinfo::get_session_processes,
