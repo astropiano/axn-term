@@ -224,7 +224,14 @@ interface RailSlot {
   entry?: RailEntry;
 }
 
-export function ShellApp({ backend, remoteBackendFor, services, platform, fileReader, tasksWsUrl }: ShellAppProps) {
+export function ShellApp({ services, platform, fileReader, tasksWsUrl, ...next }: ShellAppProps) {
+  // Selecting a remote (or Local again) changes the backend at once, but the
+  // sessions only when the new store has loaded. Until then the old ones keep
+  // their backend — on the new one they would be started a second time.
+  const [loadedStore, setLoadedStore] = useState(platform.stateStore);
+  const current = useRef(next);
+  if (loadedStore === platform.stateStore) current.current = next;
+  const { backend, remoteBackendFor } = current.current;
   useEffect(() => perfMark('app_mounted'), []);
   useEffect(() => {
     // Load Monaco in the background once startup has settled, so it never
@@ -268,6 +275,7 @@ export function ShellApp({ backend, remoteBackendFor, services, platform, fileRe
             platform={platform}
             fileReader={fileReader}
             tasksWsUrl={tasksWsUrl}
+            onLoaded={setLoadedStore}
           />
         </ErrorBoundary>
       </PluginSettingsProvider>
@@ -282,7 +290,15 @@ function resolveAnySessionId(): string | null {
   return liveSessionResolver?.() ?? null;
 }
 
-function ShellAppInner({ backend, remoteBackendFor, services, platform, fileReader, tasksWsUrl }: ShellAppProps) {
+function ShellAppInner({
+  backend,
+  remoteBackendFor,
+  services,
+  platform,
+  fileReader,
+  tasksWsUrl,
+  onLoaded,
+}: ShellAppProps & { onLoaded: (store: ShellPlatform['stateStore']) => void }) {
   const windowId = platform.window?.id ?? 'main';
   // Set when another window opened this one to tear a session off into it.
   const bootIntent = platform.window?.bootIntent ?? null;
@@ -331,6 +347,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   } = useShellSessions(windowId, platform.stateStore, {
     startEmpty:
       bootIntent?.kind === 'tear-off' ? { workspaceName: bootIntent.workspaceName } : undefined,
+    onLoaded,
   });
   const { settings, updateSettings } = useSettings();
   const settingsRef = useRef(settings);
@@ -1484,7 +1501,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     for (const id of sessionBufferIds()) {
       if (!live.has(id)) dropSessionBuffer(id);
     }
-    syncRetainedPtys(retained);
+    syncRetainedPtys(backend, retained);
     perfMark('buffers_effect_end');
     return () => {
       for (const off of offs) off();

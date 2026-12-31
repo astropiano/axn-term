@@ -224,6 +224,8 @@ export interface UseShellSessionsOptions {
    * `workspaceName` names its single workspace.
    */
   startEmpty?: { workspaceName?: string };
+  /** The sessions are now those of `store` — called in the same update. */
+  onLoaded?: (store: ShellStateStore) => void;
 }
 
 export function useShellSessions(
@@ -242,6 +244,8 @@ export function useShellSessions(
   /** True when this window booted empty for a tear-off (no saved state). */
   const [startedEmpty, setStartedEmpty] = useState(false);
   const startEmptyRef = useRef(options.startEmpty);
+  const onLoadedRef = useRef(options.onLoaded);
+  onLoadedRef.current = options.onLoaded;
   /** Set when the backend loaded state.json.bak because state.json failed. */
   const [stateNotice, setStateNotice] = useState<string | null>(null);
   /** True when `stateNotice` is our own "waiting for remote" banner — so a
@@ -656,6 +660,7 @@ export function useShellSessions(
           );
         }
         setLoaded(true);
+        onLoadedRef.current?.(stateStore);
 
         if (!saved) {
           saveNow().catch(() => {});
@@ -676,6 +681,7 @@ export function useShellSessions(
             'No remote sessions — the desktop is not publishing yet (check Settings → Remote).',
           );
           setLoaded(true);
+          onLoadedRef.current?.(stateStore);
           return;
         }
         const workspace = createDefaultWorkspace();
@@ -685,6 +691,7 @@ export function useShellSessions(
         setSelectedWorkspaceIdWithRef(workspace.id);
         setSelectedSessionIdWithRef(session.id);
         setLoaded(true);
+        onLoadedRef.current?.(stateStore);
       });
 
     return () => {

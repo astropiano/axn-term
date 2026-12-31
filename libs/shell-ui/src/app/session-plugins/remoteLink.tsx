@@ -31,7 +31,12 @@ import {
   textField,
   type Tone,
 } from '../pageParts';
-import type { AnnouncedDesktop, RemoteConsoleSnapshot } from '@axn-term/session-backend';
+import {
+  buildConnectLink,
+  targetAddresses,
+  type AnnouncedDesktop,
+  type RemoteConsoleSnapshot,
+} from '@axn-term/session-backend';
 import type { SessionViewPlugin } from './plugin';
 import { pairedDevices, type AppSettings, type RemoteDeviceRef } from '../../themes';
 import { ptyIdOf, type ShellSession } from '../../types';
@@ -1524,6 +1529,16 @@ function MobilePairingInner({
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setBusy(null));
   };
+  const pairFound = (d: AnnouncedDesktop) => {
+    // A computer that shares directly announces plain http, which the phone
+    // does not use: its key — and the right to connect — come with the code.
+    if (targetAddresses(d).every((url) => url.startsWith('http:'))) {
+      const name = d.name ?? 'Desktop';
+      setError(t`${name} needs a pairing code. On that computer, open Remote → Pair a device, then scan the code here.`);
+      return;
+    }
+    pair(buildConnectLink(d), d.desktopId ?? d.server);
+  };
   const scanCode = () => {
     if (!pairing.scanCode) return;
     setError(null);
@@ -1565,7 +1580,7 @@ function MobilePairingInner({
                     <button
                       type="button"
                       disabled={busy !== null}
-                      onClick={() => pair(d.server, d.desktopId ?? d.server)}
+                      onClick={() => pairFound(d)}
                       className="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors duration-[var(--dur-1)] hover:bg-[var(--fill-1)] disabled:opacity-60"
                     >
                       <Monitor aria-hidden className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />

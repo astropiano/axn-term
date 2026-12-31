@@ -182,6 +182,10 @@ msgstr "{n} pull request"
 msgid "{name} · diagram {n}"
 msgstr "{name} · diagramma {n}"
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
+msgid "{name} needs a pairing code. On that computer, open Remote → Pair a device, then scan the code here."
+msgstr "{name} richiede un codice di associazione. Su quel computer apri Remoto → Associa un dispositivo, poi scansiona qui il codice."
+
 #: libs/shell-ui/src/app/settings/PluginSettings.tsx
 msgid "{on} of {total} on"
 msgstr "{on} di {total} attivi"

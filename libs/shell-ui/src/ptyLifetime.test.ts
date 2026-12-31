@@ -169,7 +169,7 @@ describe('PTY view lifetime', () => {
   it('a retained PTY survives a last-owner release — the session closes it explicitly', async () => {
     const { backend, live, acquire } = harness();
     try {
-      syncRetainedPtys(['sub']);
+      syncRetainedPtys(backend, ['sub']);
       const view = acquire('sub');
       await view.start();
       view.release();
@@ -178,7 +178,7 @@ describe('PTY view lifetime', () => {
       expect(backend.close).not.toHaveBeenCalled();
       // Once the session drops the retention, the same release closes it —
       // the re-acquired resource reattaches to the still-live PTY first.
-      syncRetainedPtys([]);
+      syncRetainedPtys(backend, []);
       const gone = acquire('sub');
       expect(await gone.start()).toBe(false);
       gone.release();
@@ -186,7 +186,7 @@ describe('PTY view lifetime', () => {
       expect(backend.close).toHaveBeenCalledExactlyOnceWith('sub');
       expect(live.has('sub')).toBe(false);
     } finally {
-      syncRetainedPtys([]);
+      syncRetainedPtys(backend, []);
     }
   });
 

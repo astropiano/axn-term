@@ -101,6 +101,36 @@ describe('RoutingBackend', () => {
     expect(released).toEqual(['remote-pty']);
   });
 
+  it('offers what a joined remote can do, and says so for sessions that cannot', async () => {
+    const local = stubBackend('local'); // the phone's own shells: no files
+    const remote = stubBackend('remote');
+    remote.readFile = async (_id, path) => ({ ok: true, contents: path });
+    remote.listDir = async () => [];
+    remote.pause = (id) => void remote.calls.push(`pause:${id}`);
+    const mux = new RoutingBackend(local);
+    mux.resolve = (id) => (id === 'remote-pty' ? remote : undefined);
+    expect(mux.readFile).toBeUndefined();
+    mux.addRemote(remote);
+    expect(await mux.readFile!('remote-pty', '/etc/hosts')).toEqual({ ok: true, contents: '/etc/hosts' });
+    expect(await mux.readFile!('local-pty', '/etc/hosts')).toMatchObject({ ok: false });
+    await expect(mux.listDir!('local-pty', '/')).rejects.toThrow('not available');
+    mux.pause!('remote-pty');
+    mux.pause!('local-pty');
+    expect(remote.calls).toEqual(['pause:remote-pty']);
+    expect(mux.getCwd).toBeUndefined(); // neither has it
+  });
+
+  it('keeps a method the session layer wrapped when a remote joins', () => {
+    const local = stubBackend('local');
+    local.getCwd = async () => '/local';
+    const mux = new RoutingBackend(local);
+    const wrapped = (mux.getCwd = async () => '/wrapped');
+    const remote = stubBackend('remote');
+    remote.getCwd = async () => '/remote';
+    mux.addRemote(remote);
+    expect(mux.getCwd).toBe(wrapped);
+  });
+
   it('close clears the explicit route and hits the bound backend', async () => {
     const local = stubBackend('local');
     const remote = stubBackend('remote');
