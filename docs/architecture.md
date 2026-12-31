@@ -125,7 +125,9 @@ The Rust side owns everything a browser can't do:
   owns the PTYs, `WsControlRouter` routes the JSON control messages
   (`resize`, `fs-*`, `cwd`, `exec`, `fg-process`, `session`) alongside the
   raw PTY stream, `ControlListener`/`ControlBroker` implement the
-  `axn-term session …` socket inside the container.
+  `axn-term session …` socket inside the container. `CloudHub` serves the
+  same PTYs over `/ramphastos`; there `exec` runs beside the session's
+  message queue, so a slow command never holds up keystrokes.
 - `RemoteBackend` (`libs/session-backend/remote`) is an alternative web
   backend that speaks to a Ramphastos hub (`/ramphastos` on a session
   host): one multiplexed connection, `createPty` commands, PTY IO on

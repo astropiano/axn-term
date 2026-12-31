@@ -3,17 +3,34 @@ using Ramphastos.Core;
 namespace AxnTerm.SessionHost;
 
 /// <summary>
-/// Per-connection terminal geometry with smallest-wins semantics
-/// (tmux-style): a shared PTY is resized to the smallest viewport across
-/// live connections. When the smallest device disconnects its viewport
-/// leaves the set and the PTY grows back to the next-smallest.
+/// Terminal geometry with smallest-wins semantics (tmux-style): a shared PTY
+/// is resized to the smallest viewport the live connections show it in. Each
+/// connection claims a size per PTY — its panes differ in size. When the
+/// smallest device disconnects or hides the terminal its claim goes and the
+/// PTY grows back to the next-smallest.
 /// </summary>
 public sealed class ViewportSizer
 {
-    private readonly Dictionary<string, (int cols, int rows)> _viewports = new();
+    /// <summary>PTY id → connection id → size.</summary>
+    private readonly Dictionary<string, Dictionary<string, (int cols, int rows)>> _viewports = new();
 
-    /// <summary>The connection gave up its claim; callers re-fit PTYs after.</summary>
-    public bool Remove(string connectionId) => _viewports.Remove(connectionId);
+    /// <summary>The connection gave up all its claims; callers re-fit PTYs after.</summary>
+    public bool Remove(string connectionId)
+    {
+        var removed = false;
+        foreach (var claims in _viewports.Values)
+        {
+            removed |= claims.Remove(connectionId);
+        }
+        return removed;
+    }
+
+    /// <summary>The connection no longer shows this PTY; callers re-fit it after.</summary>
+    public bool Remove(string connectionId, string ptyId) =>
+        _viewports.TryGetValue(ptyId, out var claims) && claims.Remove(connectionId);
+
+    /// <summary>The PTY is gone — a later one may reuse its id.</summary>
+    public void Forget(string ptyId) => _viewports.Remove(ptyId);
 
     /// <summary>The smallest columns and rows of all viewports; the current
     /// size where none claims any.</summary>
@@ -22,19 +39,23 @@ public sealed class ViewportSizer
         viewports.Where(v => v.cols > 0).Select(v => v.cols).DefaultIfEmpty(current.cols).Min(),
         viewports.Where(v => v.rows > 0).Select(v => v.rows).DefaultIfEmpty(current.rows).Min());
 
-    /// <summary>Record the invoking connection's viewport (when cols/rows
-    /// are given), compute the smallest-wins geometry and apply it to the
-    /// PTY and its projection. Returns the effective size.</summary>
+    /// <summary>Record the invoking connection's viewport of this PTY (when
+    /// cols/rows are given), compute the smallest-wins geometry and apply it
+    /// to the PTY and its projection. Returns the effective size.</summary>
     public (int cols, int rows) Apply(
         PtySession pty, IDictionary<string, RemotePtyInfo> infos,
         int? cols = null, int? rows = null)
     {
+        if (!_viewports.TryGetValue(pty.Id, out var claims))
+        {
+            _viewports[pty.Id] = claims = new();
+        }
         if (cols.HasValue && rows.HasValue && ConnectionContext.Current is { } conn)
         {
-            _viewports[conn.Id] = (cols.Value, rows.Value);
+            claims[conn.Id] = (cols.Value, rows.Value);
         }
 
-        var (ec, er) = Fit((pty.Cols, pty.Rows), _viewports.Values);
+        var (ec, er) = Fit((pty.Cols, pty.Rows), claims.Values);
         if (ec != pty.Cols || er != pty.Rows)
         {
             pty.Pty.Resize(ec, er);
