@@ -677,7 +677,7 @@ pub(crate) fn save_window_state_blocking(
         log::error!("save_window_state state_dir error: {}", e);
         e
     })?;
-    if let Err(e) = std::fs::create_dir_all(&dir) {
+    if let Err(e) = create_private_dir(&dir) {
         log::error!("save_window_state create_dir_all error: {}", e);
         return Err(e.to_string());
     }
@@ -719,7 +719,7 @@ pub(crate) fn delete_window_state_sync(state: &AppState, window_id: &str) -> Res
         log::error!("delete_window_state state_dir error: {}", e);
         e
     })?;
-    if let Err(e) = std::fs::create_dir_all(&dir) {
+    if let Err(e) = create_private_dir(&dir) {
         log::error!("delete_window_state create_dir_all error: {}", e);
         return Err(e.to_string());
     }
@@ -891,12 +891,12 @@ pub(crate) fn write_plugins(content: String) -> Result<(), String> {
         log::error!("write_plugins state_dir error: {}", e);
         e
     })?;
-    if let Err(e) = std::fs::create_dir_all(&dir) {
+    if let Err(e) = create_private_dir(&dir) {
         log::error!("write_plugins create_dir_all error: {}", e);
         return Err(e.to_string());
     }
     let path = plugins_file()?;
-    if let Err(e) = atomic_write(&path, content.as_bytes()) {
+    if let Err(e) = atomic_write_user_file(&path, content.as_bytes()) {
         log::error!("write_plugins write error: {}", e);
         return Err(e);
     }
@@ -926,12 +926,12 @@ pub(crate) fn write_config(content: String) -> Result<(), String> {
         log::error!("write_config state_dir error: {}", e);
         e
     })?;
-    if let Err(e) = std::fs::create_dir_all(&dir) {
+    if let Err(e) = create_private_dir(&dir) {
         log::error!("write_config create_dir_all error: {}", e);
         return Err(e.to_string());
     }
     let path = config_file()?;
-    if let Err(e) = atomic_write(&path, content.as_bytes()) {
+    if let Err(e) = atomic_write_user_file(&path, content.as_bytes()) {
         log::error!("write_config write error: {}", e);
         return Err(e);
     }

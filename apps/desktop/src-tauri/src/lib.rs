@@ -329,7 +329,7 @@ pub fn run() {
                 }
             });
             if let Ok(dir) = persist::state_dir() {
-                if let Err(e) = std::fs::create_dir_all(&dir) {
+                if let Err(e) = persist::create_private_dir(&dir) {
                     log::error!("failed to create state dir {:?}: {}", dir, e);
                 }
                 // Recursive $HOME globs intentionally exclude hidden paths.
