@@ -61,11 +61,12 @@ export function DeviceAuthProvider({
       }
       refreshing.current ??= refreshTokens(issuer, clientId, t.refreshToken)
         .then((next) => {
+          if (tokensRef.current !== t) return undefined; // signed out meanwhile
           store(next);
           return next.accessToken;
         })
         .catch((e: unknown) => {
-          if (e instanceof DeviceAuthError && e.sessionEnded) {
+          if (e instanceof DeviceAuthError && e.sessionEnded && tokensRef.current === t) {
             store(null, 'Your sign-in ended on the server — sign in again.');
           }
           // Unreachable right now: keep the session; callers retry later.

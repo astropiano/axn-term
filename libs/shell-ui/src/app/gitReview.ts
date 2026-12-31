@@ -36,6 +36,10 @@ export function normalizeReviewAgent(value: unknown): ReviewAgent | null {
     : null;
 }
 
+export function isReviewAgent(value: string | undefined): value is ReviewAgent {
+  return value !== undefined && Object.keys(AGENT_CMDS).includes(value);
+}
+
 /**
  * Per-CLI command shapes — each agent's own launch vocabulary: `print` is
  * one-shot stdout mode for headless `exec`, `seed` starts an interactive

@@ -114,6 +114,12 @@ uses it so `axn-rename` renames the tab not the session. ShellApp handlers
 take an optional `ptyId` so paths/cwd resolve against the PTY the command
 was typed into.
 
+A line runs only when the tracker knows it: text inside bracketed-paste
+markers is never run by its own line breaks (a pasted command waits for the
+Enter after it, several pasted lines go to the shell), and keys whose effect
+differs by shell (arrows, history, Tab, Ctrl-W, Ctrl-R, …) make the line
+unknown until the next Enter, so it reaches the shell unchanged.
+
 ## Sub-shell tabs
 
 `editors[].kind === 'shell'` in state.json — sibling PTYs spawned via
@@ -162,6 +168,11 @@ buffer per session (`trackSessionBuffer` in `terminalRegistry.ts`) keeping
 `getScreenLines`/`serializeTerminal` live for unmounted sessions — also the
 freshest repaint on remount.
 
+What the main PTY runs — shell, folder, sandbox container
+(`sandboxContainerOf`: the one the session was spawned into, else its
+workspace's) — is decided in one place, ShellApp's `spawnSession`; the
+mounted view calls it too and adds only its size.
+
 `create_session`/`create_subshell` reattach to a live PTY under the
 requested id instead of respawning (`spawned=false`, so `onSessionOpen`
 does not fire); `terminalRegistry.keepPtyAlive` flags PTYs whose views
@@ -197,7 +208,9 @@ Every hand-over carries terminal history: PTYs only stream new output, so
 the source serializes each xterm (`serializeTerminal`,
 `@xterm/addon-serialize` — colors, modes, alt screen) into the adopt
 request's `replay`, and the target's views write it (`takePendingReplay`)
-before live output. The receiving window takes focus
+before live output. Unsaved editor text goes along too (`drafts`, from
+`editorDrafts`); a window that holds other unsaved text of the same file
+refuses the session. The receiving window takes focus
 (`platform.window.focus`). A secondary window emptied this way while others
 remain deletes its saved state instead of restoring empty next launch —
 unless it holds `pluginData`/`pluginTabs`; `main` and the last window always
@@ -235,10 +248,21 @@ persona launches) resolve their repository from it.
 The session tab strip keeps `shell` pinned leftmost; sub-view tabs
 **Unsaved editor text** survives the view being unmounted (session or view
 switch): `EditorView` parks it in the in-memory `editorDrafts` store, keyed by
-resolved path, and restores it — still marked unsaved — on the next mount.
+paired host and resolved path, and restores it — still marked unsaved — on the
+next mount; an IDE tab opens its unsaved files again.
 Save drops the draft; the close dialog's Discard calls `EditorHandle.discard()`.
 The `editorAutoSave` setting (`off` | `afterDelay` | `onFocusChange`) saves
 automatically, and also when a dirty editor is hidden or closed.
+
+**Files that change under an editor**: buffers and drafts remember the disk
+text they started from (`base`). `saveFile` reads the file once before it
+writes; if it holds something else by now, the user chooses (`SaveConflictHost`:
+overwrite, load from disk, cancel), and an automatic save writes nothing and
+leaves the text unsaved. A clean buffer re-reads the file when its tab, the
+editor or the window gets the focus — there is no polling. The git view's diff
+editor works the same way: it re-reads with each status refresh, writes its
+edits when another file is picked or the view is left, and keeps what it could
+not write as a draft of its own (`diff: true`), shown again when the view opens.
 
 (editor/browser/shell/preview/git) are drag-reorderable. The session and
 sub-shell context menus offer "Copy path" — the shell's live cwd via
@@ -330,6 +354,15 @@ good; "Close all & save" broadcasts `close-now` over `peers` so every
 window runs collect+save+destroy (remote-control `POST /close` uses the
 same event; 10 s countdown + Enter default to it). `closeNow` kills PTYs
 after the save; exit handlers ignore exits while `closingRef` is set.
+
+**Agent chats** (`kind: 'acp'` tabs and agent-first sessions) are owned by
+their tab, not by the view: `AcpChat` (`app/acp/acpChat.ts`) holds the agent
+process and the conversation, starts on first show and works on while another
+session is on screen, keeping a bounded part of the conversation.
+`closeAcpChats` ends the agent and the terminals it opened: ShellApp calls it
+with the tabs that still exist whenever the sessions change (tab or session
+closed, session moved — the other window resumes with `session/load`), and for
+all of them when the window closes or reloads.
 
 No child outlives the process: `RunEvent::Exit`, the watchdogs and remote
 `/close` all call `shutdown_children` (`lib.rs`) — `std::process::exit`

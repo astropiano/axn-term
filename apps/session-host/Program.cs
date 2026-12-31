@@ -35,15 +35,7 @@ builder.Services.AddHostedService<ControlListener>();
 builder.Services.AddSingleton<SessionHostService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<SessionHostService>());
 
-// Ramphastos endpoint (/ramphastos): the host's synced projection — clients
-// see the live PTY list and drive terminals over pty:<id> duplex streams
-// instead of per-terminal /ws sockets.
-builder.Services.AddRamphastos(
-    sp => new AxnHostVm(
-        sp.GetRequiredService<PtyHost>(),
-        sp.GetRequiredService<ControlBroker>(),
-        sp.GetRequiredService<ILogger<AxnHostVm>>()),
-    opts => opts.ConfigureSession = session => ((AxnHostVm)session.Root).Attach(session));
+builder.Services.AddCloudHub();
 
 var app = builder.Build();
 

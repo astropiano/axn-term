@@ -7,6 +7,7 @@ using AxnTerm.Host;
 using AxnTerm.SessionHost;
 using Makaretu.Dns;
 using Microsoft.AspNetCore.Http.Json;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.FileProviders;
 using Ramphastos.Core;
 using Ramphastos.Server;
@@ -34,7 +35,8 @@ Directory.CreateDirectory(hostDir);
 
 var auth = EmbeddedAuth.LoadOrCreate(hostDir);
 var adminToken = EmbeddedAuth.LoadOrCreateAdminToken(hostDir);
-var devices = new DeviceStore(Path.Combine(hostDir, "devices.json"));
+var devices = new DeviceStore(Path.Combine(hostDir, "devices.json"), auth.DeriveSecret("refresh-token-rotation"));
+var access = new DeviceAccess(auth, devices);
 var pairings = new PairingStore();
 var insecure = string.Equals(builder.Configuration["AXN_HOST_INSECURE"], "1", StringComparison.OrdinalIgnoreCase);
 
@@ -100,11 +102,13 @@ builder.Services.AddRamphastos(
             {
                 return true;
             }
-            var check = CheckRemoteToken(hello.Auth);
-            if (check.Sub is null)
+            if (!RemoteConnections.Admit(access, hello.Auth))
             {
-                remoteLog?.LogWarning("[remote] hello denied role={Role}: {Reason}", role, check.Reason);
-                diagnostics.Record(EmbeddedAuth.OwnerSub, role, hello.Session, false, check.Reason);
+                var reason = string.IsNullOrEmpty(hello.Auth)
+                    ? "not paired (no token)"
+                    : "expired token or unknown device — re-pair or refresh";
+                remoteLog?.LogWarning("[remote] hello denied role={Role}: {Reason}", role, reason);
+                diagnostics.Record(EmbeddedAuth.OwnerSub, role, hello.Session, false, reason);
                 return false;
             }
             var owned = !string.IsNullOrEmpty(hello.Session)
@@ -118,6 +122,7 @@ builder.Services.AddRamphastos(
             return owned;
         };
     });
+builder.Services.AddSignalR().AddHubOptions<RamphastosHub>(o => o.AddFilter(new RemoteConnections()));
 
 var app = builder.Build();
 remoteLog = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("AxnTerm.Host.Remote");
@@ -173,7 +178,15 @@ app.Use(WebSocketAuth.NegotiateSubprotocol);
 string? BearerToken(HttpContext ctx) => WebSocketAuth.ResolveAndWarn(ctx, remoteLog);
 
 /// A paired device presented a valid access JWT.
-bool RequireDevice(HttpContext ctx) => insecure || auth.ValidateAccessToken(BearerToken(ctx)).Ok;
+bool RequireDevice(HttpContext ctx) => insecure || access.Check(BearerToken(ctx));
+
+/// The same for a WebSocket: revoking the device aborts it. Dispose
+/// `connection` when the socket is done (null on an insecure host).
+bool AdmitDevice(HttpContext ctx, out DeviceConnection? connection)
+{
+    connection = insecure ? null : access.Admit(BearerToken(ctx), ctx.Abort);
+    return insecure || connection is not null;
+}
 
 /// The local admin credential — header or bearer; constant-time compare.
 bool IsAdmin(HttpContext ctx)
@@ -192,16 +205,6 @@ bool IsAdmin(HttpContext ctx)
         && provided.Length == adminToken.Length
         && CryptographicOperations.FixedTimeEquals(
             Encoding.UTF8.GetBytes(adminToken), Encoding.UTF8.GetBytes(provided));
-}
-
-GatewayAuth.TokenCheck CheckRemoteToken(string? token)
-{
-    if (string.IsNullOrEmpty(token))
-    {
-        return new(null, "not paired (no token)");
-    }
-    var (ok, dev) = auth.ValidateAccessToken(token);
-    return ok ? new(EmbeddedAuth.OwnerSub, null) : new(null, "expired or unknown device token — re-pair or refresh");
 }
 
 // ---- public surface ---------------------------------------------------
@@ -268,14 +271,15 @@ app.MapPost("/pair", async (HttpRequest request) =>
     {
         deviceId = device.Id,
         refreshToken = refresh,
-        accessToken = auth.MintAccessToken(device.Id),
+        accessToken = auth.MintAccessToken(device.Id, device.Generation),
         expiresIn = (int)EmbeddedAuth.AccessTokenTtl.TotalSeconds,
         host = new { id = auth.HostId, publicKey = auth.PublicKeyBase64Url, fingerprint = auth.Fingerprint },
     });
 });
 
 // OAuth2 refresh grant: rotate the refresh token, mint a new access token.
-// Presenting a superseded refresh token revokes the device (reuse detect).
+// Presenting a refresh token whose successor is in use revokes the device
+// (reuse detect).
 app.MapPost("/token", async (HttpRequest request) =>
 {
     // JSON (apps) or form-urlencoded (OAuth2-canonical clients).
@@ -302,7 +306,7 @@ app.MapPost("/token", async (HttpRequest request) =>
         return Results.Json(new
         {
             refresh_token = refreshToken,
-            access_token = auth.MintAccessToken("dev_insecure"),
+            access_token = auth.MintAccessToken("dev_insecure", 0),
             expires_in = (int)EmbeddedAuth.AccessTokenTtl.TotalSeconds,
         });
     }
@@ -313,7 +317,7 @@ app.MapPost("/token", async (HttpRequest request) =>
         {
             // OAuth2 response shape — snake_case, so stock clients parse it.
             refresh_token = next,
-            access_token = auth.MintAccessToken(device!.Id),
+            access_token = auth.MintAccessToken(device!.Id, device.Generation),
             expires_in = (int)EmbeddedAuth.AccessTokenTtl.TotalSeconds,
         }),
         DeviceStore.RotateResult.TokenReuse => Results.Json(
@@ -398,11 +402,12 @@ app.Map("/ws", async (HttpContext ctx, SessionHostService sessions, ILogger<Host
         ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
         return;
     }
-    if (!RequireDevice(ctx))
+    if (!AdmitDevice(ctx, out var connection))
     {
         ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
         return;
     }
+    using var live = connection;
     using var socket = await ctx.WebSockets.AcceptWebSocketAsync();
     try
     {
@@ -424,11 +429,12 @@ app.Map("/tasks", async (HttpContext ctx, SessionHostService sessions, ILogger<H
         ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
         return;
     }
-    if (!RequireDevice(ctx))
+    if (!AdmitDevice(ctx, out var connection))
     {
         ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
         return;
     }
+    using var live = connection;
     using var socket = await ctx.WebSockets.AcceptWebSocketAsync();
     try
     {

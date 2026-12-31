@@ -1,7 +1,7 @@
 import type { SessionBackend } from '@axn-term/session-backend';
 import { splitAnsiTail, stripAnsi } from '../ShellTerminal';
 import { foregroundStatusPatch } from '../foregroundStatus';
-import { trackSessionBuffer, writeSessionBuffer } from '../terminalRegistry';
+import { shareSessionBuffer, trackSessionBuffer, writeSessionBuffer } from '../terminalRegistry';
 import { createTerminalInput, OSC_REPORT_RAW_WAIT_MS, oscReportTarget, safely } from '../terminalRenderer';
 import { ptyIdOf, type ShellSession } from '../types';
 import { timeOutput } from './outputStats';
@@ -64,6 +64,8 @@ export function attachSessionFeed({
     resume: () => setPtyPaused(backend, ptyId, 'buffer', false),
     write: (d) => bufferInput.send(d),
   });
+  const offSize = backend.onPtySize?.(ptyId, (size) => shareSessionBuffer(sessionId, size));
+  if (offSize) offs.push(offSize);
   // Windows shells whose prompt we inject with a cwd report (cmd's
   // PROMPT, the PowerShell prompt function): the OSC 0 title is then
   // exactly the working directory — the only live cwd source for

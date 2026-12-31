@@ -9,6 +9,10 @@ export const isMac =
 
 export const isWindows = /win/i.test(navigator.platform ?? '');
 
+/** The desktop app on Linux; browsers there are Chromium or Gecko. */
+export const isWebKitGtk = /linux/i.test(navigator.userAgent) && /applewebkit/i.test(navigator.userAgent)
+  && !/chrom|android/i.test(navigator.userAgent);
+
 /** Label for the action that reveals a file/dir in the OS file manager. */
 export const revealLabel = isMac
   ? 'Reveal in Finder'
@@ -25,6 +29,11 @@ export type LogLevel = 'error' | 'warn' | 'info' | 'debug' | 'trace';
  * Persisted app/window state. `load` returns the raw saved value (a
  * WindowState or a migration-friendly subset); `undefined`/`null` means
  * "no state yet".
+ *
+ * The object stands for the context it belongs to: handing over another one
+ * means that another computer (or Local) was selected. The sessions leave the
+ * screen until it is loaded, and shells nobody keeps are closed. Keep the same
+ * object through sign-ins and reconnects.
  */
 export interface ShellStateStore {
   load(windowId: string): Promise<unknown>;
@@ -294,10 +303,15 @@ export interface ShellPlatform {
       error?: string;
       userCode?: string;
       verificationUri?: string;
+      /** The computer removed this device: there is no sign-in to offer,
+       *  only pairing again helps. */
+      needsPairing?: boolean;
     };
     subscribe(cb: () => void): () => void;
     signIn(): Promise<void>;
     signOut(): Promise<void>;
+    /** Abandon a pending sign-in. Absent: `signOut` does it. */
+    cancelSignIn?(): void;
     /** Fresh access token for the authority hello; undefined when signed out.
      *  With `hostId`, mints a token for that paired host instead (each
      *  pairing's refresh token lives under `host-refresh-<hostId>`). */

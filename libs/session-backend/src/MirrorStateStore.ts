@@ -58,6 +58,9 @@ export function createMirrorStateStore(
   const layoutKey = (id: string | undefined) => `axn-mirror:${id ?? 'session'}`;
   // Last meta we pushed per pty — avoids re-invoking on our own echo.
   const pushed = new Map<string, string>();
+  // Plugin state as the last load handed it out — a save that brings it back
+  // unchanged is no edit, and pushing it could undo a newer one.
+  let received = new Map<string, string>();
 
   const readLayout = (key: string): LocalLayout | null => {
     try {
@@ -82,7 +85,12 @@ export function createMirrorStateStore(
         new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 750)),
       ]).catch(() => undefined);
       if (!session) {
-        return { id: windowId, workspaces: [], sessions: [], pluginData: {} };
+        return { id: windowId, workspaces: [], sessions: [], pluginData: {}, connecting: true };
+      }
+      const before = received;
+      received = replicaPluginStates(session);
+      for (const [key, data] of received) {
+        if (before.get(key) !== data) pushed.delete(`ps:${key}`);
       }
       return mirrorWindowState(session, windowId, readLayout(layoutKey(session.sessionId)), opts?.remoteRef);
     },
@@ -90,12 +98,16 @@ export function createMirrorStateStore(
     async save(_windowId, state) {
       // Only the device-local layout is persisted — workspaces/selection.
       // Session rows in `state` are the mirror's, not ours to keep.
+      const base = received;
       try {
         const s = await connect();
         const ws = state as { workspaces?: unknown[]; selectedWorkspaceId?: string; selectedSessionId?: string };
         const layout: LocalLayout = {
           selectedWorkspaceId: ws.selectedWorkspaceId,
-          selectedSessionId: ws.selectedSessionId,
+          // Nothing is selected while the desktop publishes no session —
+          // the last choice still counts once it does.
+          selectedSessionId:
+            ws.selectedSessionId || readLayout(layoutKey(s.sessionId))?.selectedSessionId,
           workspaces: (ws.workspaces ?? []).map((w) => {
             const x = w as { id?: string; name?: string; collapsed?: boolean };
             return { id: x.id ?? '', name: x.name, collapsed: x.collapsed };
@@ -157,6 +169,7 @@ export function createMirrorStateStore(
         const pushPluginState = (key: string, value: unknown) => {
           const data = JSON.stringify(value ?? null);
           const pk = `ps:${key}`;
+          if (base.get(key) === data) return;
           if (pushed.get(pk) === data) return;
           pushed.set(pk, data);
           void s.invoke('/vm/setPluginState', [key, data])
@@ -244,6 +257,21 @@ export function createMirrorStateStore(
       };
     },
   };
+}
+
+/** The replica's shared plugin state, each value as a save would write it. */
+function replicaPluginStates(session: RamphastosSession): Map<string, string> {
+  const states = new Map<string, string>();
+  for (const ps of (session.vm().pluginStates as { key?: string; data?: string }[] | undefined) ?? []) {
+    if (!ps?.key || typeof ps.data !== 'string') continue;
+    try {
+      states.set(ps.key, JSON.stringify(JSON.parse(ps.data)));
+    } catch {
+      // opaque — mirrorWindowState hands it out as null
+      states.set(ps.key, 'null');
+    }
+  }
+  return states;
 }
 
 function mirrorWindowState(

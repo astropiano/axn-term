@@ -137,6 +137,12 @@ export async function answerControl(
   return { ok: false, error: 'this window does not show that terminal' };
 }
 
+/** Columns and rows of a terminal. */
+export interface PtySize {
+  cols: number;
+  rows: number;
+}
+
 export interface SessionBackend {
   /**
    * Spawn or attach to the PTY bound to `sessionId`. Resolves `true` when a
@@ -151,8 +157,17 @@ export interface SessionBackend {
    * Viewer stopped looking at this PTY — remote backends close the pull
    * stream so the authority can relax shared geometry back to the owner's
    * size. Absent on local backends (nothing shared to relax).
+   * `keepOutput` gives up the size only: output and the exit still arrive.
    */
-  releasePty?(sessionId: string): void;
+  releasePty?(sessionId: string, opts?: { keepOutput?: boolean }): void;
+  /**
+   * The size a PTY shared with other devices really has: the smallest of all
+   * that show it, so it can be smaller than what this view asked for with
+   * `resize`. Called at once when known, then on every change; undefined =
+   * not shared (any more). Output is laid out for this size, a view that
+   * draws it wider damages wrapped lines.
+   */
+  onPtySize?(sessionId: string, cb: (size: PtySize | undefined) => void): Unsubscribe;
   /**
    * Make the foreground program repaint: shrink the PTY by one row and
    * restore (resize-to-same-size sends no SIGWINCH). Returns true when the
@@ -440,9 +455,45 @@ export interface RemoteConsole {
    * Ask the authority to open a session in the shared model — the mirrored
    * way to "open a remote session": the session spawns on the host and
    * arrives here through the next replica patch. Resolves the new session
-   * id, undefined when the authority can't open sessions.
+   * id, rejects when the authority can't or won't open one.
    */
-  openSession?(opts: { name?: string; cwd?: string; workspaceId?: string }): Promise<string | undefined>;
+  openSession?(opts: SessionOpenRequest): Promise<string>;
+  /**
+   * Who starts a new sub-shell: true = the authority, asked with
+   * `openSubShell`; false = nobody, it is too old for that; undefined = the
+   * host has no model of its own and `createSubshell` spawns as usual.
+   */
+  opensSubShells?(): boolean | undefined;
+  /**
+   * Ask the authority to open a sub-shell tab in the shared model. Resolves
+   * once it runs and is published here, rejects with the reason otherwise.
+   */
+  openSubShell?(opts: SubShellOpenRequest): Promise<void>;
+  /** Close a sub-shell tab in the authority's model, so on every device. */
+  closeSubShell?(id: string): void;
+}
+
+/** What a viewer may ask for when the authority opens a session. */
+export interface SessionOpenRequest {
+  name?: string;
+  cwd?: string;
+  workspaceId?: string;
+  /** Older desktops ignore the three below and open their default. */
+  shell?: string;
+  mainView?: 'shell' | 'agent';
+  acpCommand?: string[];
+}
+
+/** A sub-shell tab a viewer wants the authority to open, in the viewer's size. */
+export interface SubShellOpenRequest extends PtySize {
+  /** Chosen by the viewer: `sh-<uuid>`. That of a sub-shell that has exited
+   *  runs it again. */
+  id: string;
+  sessionId: string;
+  command?: string;
+  cwd?: string;
+  label?: string;
+  agent?: string;
 }
 
 /**

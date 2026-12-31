@@ -97,6 +97,10 @@ msgstr "{agent} s'exécute dans le checkout principal — l'isoler dans un workt
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount} en attente"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "{clash} has other unsaved changes in that window — save or discard them first"
+msgstr "{clash} a d’autres modifications non enregistrées dans cette fenêtre — enregistrez-les ou abandonnez-les d’abord"
+
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx
 msgid "{cli} is installed"
 msgstr "{cli} est installé"
@@ -181,6 +185,10 @@ msgstr "{n} pull requests"
 #: libs/shell-ui/src/app/ShellApp.tsx
 msgid "{name} · diagram {n}"
 msgstr "{name} · diagramme {n}"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
+msgid "{name} needs a pairing code. On that computer, open Remote → Pair a device, then scan the code here."
+msgstr "{name} demande un code d’appairage. Sur cet ordinateur, ouvrez Distant → Appairer un appareil, puis scannez le code ici."
 
 #: libs/shell-ui/src/app/settings/PluginSettings.tsx
 msgid "{on} of {total} on"
@@ -629,6 +637,7 @@ msgstr "par {0}"
 #: libs/shell-ui/src/app/FilePickerModal.tsx
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx
 #: libs/shell-ui/src/app/PluginConfirmModal.tsx
+#: libs/shell-ui/src/app/saveConflict.tsx
 #: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
@@ -681,6 +690,10 @@ msgstr "Changer l’état…"
 #: libs/shell-ui/src/app/settings/ThemeControl.tsx
 msgid "Change: {name}"
 msgstr "Changer : {name}"
+
+#: libs/shell-ui/src/app/saveFile.ts
+msgid "Changed on disk, your text is not saved. Save to choose a version."
+msgstr "Modifié sur le disque, votre texte n’est pas enregistré. Enregistrez pour choisir une version."
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx
 msgid "Changes"
@@ -939,6 +952,10 @@ msgstr "Configuration et journaux"
 msgid "Config file"
 msgstr "Fichier de configuration"
 
+#: libs/shell-ui/src/SettingsProvider.tsx
+msgid "config.yaml cannot be read — using the settings in memory, changes are not saved until it can be read again ({error})"
+msgstr "Impossible de lire config.yaml — les réglages en mémoire sont utilisés, les modifications ne seront enregistrées que lorsque le fichier sera de nouveau lisible ({error})"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Confirm this code in the browser to finish signing in:"
 msgstr "Confirmez ce code dans le navigateur pour terminer la connexion :"
@@ -1088,6 +1105,14 @@ msgstr "Copier l'URL"
 msgid "Could not open {0}"
 msgstr "Impossible d’ouvrir {0}"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Could not open a session on the remote: {reason}"
+msgstr "Impossible d’ouvrir une session sur l’hôte distant : {reason}"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Could not open a sub-shell on the remote: {reason}"
+msgstr "Impossible d’ouvrir un sous-shell sur l’hôte distant : {reason}"
+
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx
 msgid "Could not parse the file as YAML."
 msgstr "Impossible de lire le fichier en YAML."
@@ -1234,6 +1259,14 @@ msgstr "Ce backend ne permet pas de lister les dossiers."
 msgid "Discard"
 msgstr "Ignorer"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard and reload"
+msgstr "Abandonner et recharger"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Discard unsaved changes?"
+msgstr "Abandonner les modifications non enregistrées ?"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Disconnected"
 msgstr "Déconnecté"
@@ -1306,6 +1339,10 @@ msgstr "Dupliquer la session"
 #: libs/shell-ui/src/app/session-plugins/externalViews.tsx
 msgid "Each view gets its own rail item. Give a URL, or a command that prints one when the view opens (for addresses carrying a token — it is never saved)."
 msgstr "Chaque vue a son propre élément dans la barre. Indiquez une URL, ou une commande qui en affiche une à l’ouverture (pour les adresses avec jeton — elle n’est jamais enregistrée)."
+
+#: libs/shell-ui/src/app/acp/AcpChatView.tsx
+msgid "Earlier messages are no longer kept."
+msgstr "Les messages plus anciens ne sont plus conservés."
 
 #: libs/shell-ui/src/PathActionMenu.tsx
 msgid "Edit"
@@ -1897,6 +1934,10 @@ msgstr "Détails du ticket"
 msgid "It connects to other machines, and nothing connects to it."
 msgstr "Il se connecte à d'autres machines, mais aucune ne s'y connecte."
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "It may have been deleted or moved since you opened it. Save your version there anyway?"
+msgstr "Il a peut-être été supprimé ou déplacé depuis que vous l’avez ouvert. Y enregistrer quand même votre version ?"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 #~ msgid "items"
 #~ msgstr "éléments"
@@ -2022,6 +2063,10 @@ msgstr "Indiquez les projets ou groupes dont vous voulez les tableaux d'issues s
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx
 msgid "List view"
 msgstr "Vue liste"
+
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "Load from disk"
+msgstr "Charger depuis le disque"
 
 #: libs/shell-ui/src/app/commands.ts
 msgid "Load workspace set"
@@ -2853,9 +2898,17 @@ msgstr "Autres applications"
 #~ msgid "Overall UI scale in percent — panel, tabs, banners, menus. The terminal uses its own font size."
 #~ msgstr "Échelle globale de l'interface en pourcent — panneau, onglets, bannières, menus. Le terminal utilise sa propre taille de police."
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "Overwrite"
+msgstr "Écraser"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Pair a device"
 msgstr "Appairer un appareil"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Pair again"
+msgstr "Appairer à nouveau"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Paired devices"
@@ -2943,6 +2996,10 @@ msgstr "Le plugin '{0}' ne rend pas cet onglet"
 #: libs/shell-ui/src/app/SettingsModal.tsx
 msgid "Plugins"
 msgstr "Plugins"
+
+#: libs/shell-ui/src/app/PluginSettingsProvider.tsx
+msgid "plugins.yaml cannot be read — using the plugin settings in memory, changes are not saved until it can be read again ({error})"
+msgstr "Impossible de lire plugins.yaml — les réglages de plugins en mémoire sont utilisés, les modifications ne seront enregistrées que lorsque le fichier sera de nouveau lisible ({error})"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Point the phone camera at this code — click anywhere to close"
@@ -3134,6 +3191,10 @@ msgstr "Recharger la vue"
 msgid "Reload window"
 msgstr "Recharger la fenêtre"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Reloading the window loses the unsaved text in:"
+msgstr "Recharger la fenêtre fait perdre le texte non enregistré dans :"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 #: libs/shell-ui/src/app/settings/pages.ts
 msgid "Remote"
@@ -3287,6 +3348,11 @@ msgstr "Rétablir le nom du processus"
 msgid "Response"
 msgstr "Réponse"
 
+#: libs/shell-ui/src/app/acp/AcpChatView.tsx
+#: libs/shell-ui/src/app/acp/AcpSessionTab.tsx
+msgid "Restart agent"
+msgstr "Redémarrer l’agent"
+
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx
 msgid "Restart the whole stack"
 msgstr "Redémarrer toute la pile"
@@ -3430,6 +3496,10 @@ msgstr "sandboxé — aucune permission (pas d'accès shell, fichiers ou termina
 #: libs/shell-ui/src/app/WorkspaceSandboxModal.tsx
 msgid "Save"
 msgstr "Enregistrer"
+
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "Save anyway"
+msgstr "Enregistrer quand même"
 
 #: libs/shell-ui/src/app/useEditorClose.tsx
 msgid "Save changes before closing?"
@@ -3792,6 +3862,10 @@ msgstr "Connecté"
 msgid "Signed in as {0}"
 msgstr "Connecté en tant que {0}"
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "Something else changed it since you opened it. Overwrite it with your version, or load the version on disk into the editor (Undo brings yours back)?"
+msgstr "Quelque chose d’autre l’a modifié depuis que vous l’avez ouvert. L’écraser avec votre version, ou charger la version du disque dans l’éditeur (Annuler rétablit la vôtre) ?"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 msgid "Sort"
 msgstr "Tri"
@@ -3835,6 +3909,10 @@ msgstr "Démarrer toute la pile"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Start when axn-term opens"
 msgstr "Démarrer à l'ouverture d'axn-term"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Start with a new window"
+msgstr "Commencer avec une nouvelle fenêtre"
 
 #: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx
 msgid "Start workflow…"
@@ -3997,14 +4075,31 @@ msgstr "Texte"
 msgid "Text size"
 msgstr "Taille du texte"
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "That computer removed this device. Pair it again to keep working there."
+msgstr "Cet ordinateur a supprimé cet appareil. Appairez-le à nouveau pour continuer à y travailler."
+
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx
 msgid "The command line tool was not found on this machine. Install it from <0>{installUrl}</0>, then check again."
 msgstr "L'outil en ligne de commande est introuvable sur cette machine. Installez-le depuis <0>{installUrl}</0>, puis vérifiez à nouveau."
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "The computer can't open sub-shells for other devices yet. Update axn-term there."
+msgstr "L’ordinateur ne peut pas encore ouvrir de sous-shells pour d’autres appareils. Mettez-y axn-term à jour."
 
 #. placeholder {0}: workspace.name
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx
 msgid "The default folder of “{0}” does not exist:"
 msgstr "Le dossier par défaut de « {0} » n'existe pas :"
+
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "The file can no longer be read"
+msgstr "Le fichier ne peut plus être lu"
+
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "The file changed on disk"
+msgstr "Le fichier a été modifié sur le disque"
 
 #: libs/shell-ui/src/app/useEditorClose.tsx
 msgid "The file has unsaved changes. Check the editor for a save error and try again."
@@ -4055,6 +4150,10 @@ msgstr "Thème"
 #~ msgid "These tools were found where your sessions run."
 #~ msgstr ""
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "They were not changed. Try again; if that keeps failing, you can start with a new window, which replaces them."
+msgstr "Elles n’ont pas été modifiées. Réessayez ; si l’échec persiste, vous pouvez commencer avec une nouvelle fenêtre, qui les remplace."
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 msgid "This board has no backlog apart from its columns."
 msgstr "Ce tableau n’a pas de backlog en dehors de ses colonnes."
@@ -4093,6 +4192,10 @@ msgstr "Cet éditeur n’est pas disponible. Annulez pour revenir au fichier, ou
 #: libs/shell-ui/src/app/ShellApp.tsx
 msgid "This ends the terminal on that device, not only the view here. Anything still running there is stopped."
 msgstr "Cela ferme le terminal sur cet appareil, pas seulement la vue ici. Tout ce qui y tourne encore est arrêté."
+
+#: libs/shell-ui/src/app/GitInspectView.tsx
+msgid "This file cannot be shown: it is not UTF-8 text, or it cannot be read."
+msgstr "Ce fichier ne peut pas être affiché : ce n’est pas du texte UTF-8, ou il est illisible."
 
 #: libs/shell-ui/src/app/session-plugins/mrMap.tsx
 msgid "This list is empty — nothing matches the current filters."
@@ -4171,6 +4274,10 @@ msgstr "exécuter"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 #~ msgid "Tracker"
 #~ msgstr "Tracker"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Try again"
+msgstr "Réessayer"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx
 msgid "Turn into workspace"
@@ -4398,6 +4505,10 @@ msgstr "Vous travaillez sur cet ordinateur depuis cet appareil."
 #: libs/shell-ui/src/app/PluginDetectModal.tsx
 #~ msgid "You can enable plugins any time in Settings → Plugins."
 #~ msgstr ""
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Your saved sessions could not be read"
+msgstr "Vos sessions enregistrées n’ont pas pu être lues"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Your sessions"

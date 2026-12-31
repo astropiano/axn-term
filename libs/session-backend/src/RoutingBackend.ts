@@ -28,10 +28,10 @@ import type {
  * `setViewportPaused`) always go to `local` — a remote host's answer has
  * no per-session channel anyway.
  *
- * Optional methods exist on the multiplexer only when the local backend
- * supports them — `backend.x?.()` capability probes keep their meaning;
- * a routed remote lacking the method answers the fallback (null/false/
- * reject) per call.
+ * Optional methods exist on the multiplexer only when the local backend or
+ * a joined remote supports them — `backend.x?.()` capability probes keep
+ * their meaning; a session whose backend lacks the method answers the
+ * fallback (null/false/reject) per call.
  *
  * The broadcast-style subscriptions (`onSessionExit`, `onSubshellExit`,
  * `onAnyOutput`, `onControlCommand`) fan in across local + every
@@ -57,78 +57,87 @@ export class RoutingBackend implements SessionBackend {
     // the local backend can't (mirrored ptys must unclaim on unmount or
     // they pin the host's geometry forever). Local ptys resolve to a
     // backend without the method — a harmless no-op.
-    this.releasePty = (id) => this.for(id).releasePty?.(id);
+    this.releasePty = (id, opts) => this.for(id).releasePty?.(id, opts);
     // Always defined — the boolean IS the capability signal: remotes can
     // poke even when local can't (the false return restores the caller's
     // raw-resize fallback, so presence alone changes nothing).
     this.nudgePty = (id) => this.for(id).nudgePty?.(id) ?? false;
-    if (local.writeWhenRaw)
-      this.writeWhenRaw = (id, data, timeoutMs) =>
-        this.for(id).writeWhenRaw?.(id, data, timeoutMs) ?? Promise.resolve(false);
-    if (local.pause) this.pause = (id) => this.for(id).pause?.(id);
-    if (local.resume) this.resume = (id) => this.for(id).resume?.(id);
-    if (local.getForegroundProcess)
-      this.getForegroundProcess = (id) =>
-        this.for(id).getForegroundProcess?.(id) ?? Promise.resolve(null);
-    if (local.getTty)
-      this.getTty = (id) => this.for(id).getTty?.(id) ?? Promise.resolve(null);
-    if (local.getCwd)
-      this.getCwd = (id) => this.for(id).getCwd?.(id) ?? Promise.resolve(null);
-    if (local.statPath)
-      this.statPath = (id, cwd, path) =>
-        this.for(id).statPath?.(id, cwd, path) ?? Promise.resolve(null);
-    if (local.readFile)
-      this.readFile = (id, path) =>
-        this.for(id).readFile?.(id, path) ??
-        Promise.resolve({ ok: false, error: 'readFile unsupported' });
-    if (local.writeFile)
-      this.writeFile = (id, path, contents) =>
-        this.for(id).writeFile?.(id, path, contents) ??
-        Promise.resolve({ ok: false, error: 'writeFile unsupported' });
-    if (local.exec)
-      this.exec = (id, command, cwd) =>
-        this.for(id).exec?.(id, command, cwd) ??
-        Promise.reject(new Error('exec unsupported'));
-    if (local.execGit)
-      this.execGit = (id, cwd, args) =>
-        this.for(id).execGit?.(id, cwd, args) ??
-        Promise.reject(new Error('execGit unsupported'));
-    if (local.resolveProcess)
-      this.resolveProcess = (id, names) =>
-        this.for(id).resolveProcess?.(id, names) ?? Promise.resolve({});
-    if (local.listDir)
-      this.listDir = (id, path) => this.for(id).listDir?.(id, path) ?? Promise.resolve([]);
-    if (local.mkdir)
-      this.mkdir = (id, path) => this.for(id).mkdir?.(id, path) ?? Promise.resolve();
-    if (local.readBytes)
-      this.readBytes = (id, path) =>
-        this.for(id).readBytes?.(id, path) ??
-        Promise.reject(new Error('readBytes unsupported'));
-    if (local.fsExists)
-      this.fsExists = (id, path) => this.for(id).fsExists?.(id, path) ?? Promise.resolve(false);
-    if (local.saveDroppedFile)
-      this.saveDroppedFile = (id, name, bytes) =>
-        this.for(id).saveDroppedFile?.(id, name, bytes) ??
-        Promise.reject(new Error('saveDroppedFile unsupported'));
-    if (local.watchDir)
-      this.watchDir = (id, path, cb) =>
-        this.for(id).watchDir?.(id, path, cb) ?? (() => {});
-    if (local.createSubshell)
-      this.createSubshell = (ptyId, opts) => {
-        const backend = this.for(opts.parentId);
-        // Bind eagerly — PTY traffic must route correctly even before the
-        // session's editor-tab state reflects the new tab.
-        this.routes.set(ptyId, backend);
-        return backend.createSubshell?.(ptyId, opts) ?? Promise.resolve(false);
-      };
-    if (local.setSubshellParent)
-      this.setSubshellParent = (subshellId, parentId) =>
-        this.for(subshellId).setSubshellParent?.(subshellId, parentId);
+    this.onPtySize = (id, cb) => this.for(id).onPtySize?.(id, cb) ?? (() => {});
+    this.offer(local);
     if (local.getDefaultShell) this.getDefaultShell = () => local.getDefaultShell!();
     if (local.getShells) this.getShells = () => local.getShells!();
     if (local.getMemoryStats) this.getMemoryStats = () => local.getMemoryStats!();
     if (local.setViewportPaused) this.setViewportPaused = (p) => local.setViewportPaused?.(p);
     if (local.spawnProcess) this.spawnProcess = (c, a, w) => local.spawnProcess!(c, a, w);
+  }
+
+  /** Define the per-session optional methods `backend` brings to the pool. */
+  private offer(backend: SessionBackend): void {
+    if (backend.writeWhenRaw)
+      this.writeWhenRaw ??= (id, data, timeoutMs) =>
+        this.for(id).writeWhenRaw?.(id, data, timeoutMs) ?? Promise.resolve(false);
+    if (backend.pause) this.pause ??= (id) => this.for(id).pause?.(id);
+    if (backend.resume) this.resume ??= (id) => this.for(id).resume?.(id);
+    if (backend.getForegroundProcess)
+      this.getForegroundProcess ??= (id) =>
+        this.for(id).getForegroundProcess?.(id) ?? Promise.resolve(null);
+    if (backend.getTty)
+      this.getTty ??= (id) => this.for(id).getTty?.(id) ?? Promise.resolve(null);
+    if (backend.getCwd)
+      this.getCwd ??= (id) => this.for(id).getCwd?.(id) ?? Promise.resolve(null);
+    if (backend.statPath)
+      this.statPath ??= (id, cwd, path) =>
+        this.for(id).statPath?.(id, cwd, path) ?? Promise.resolve(null);
+    if (backend.readFile)
+      this.readFile ??= (id, path) =>
+        this.for(id).readFile?.(id, path) ??
+        Promise.resolve({ ok: false, error: 'readFile unsupported' });
+    if (backend.writeFile)
+      this.writeFile ??= (id, path, contents) =>
+        this.for(id).writeFile?.(id, path, contents) ??
+        Promise.resolve({ ok: false, error: 'writeFile unsupported' });
+    if (backend.exec)
+      this.exec ??= (id, command, cwd) =>
+        this.for(id).exec?.(id, command, cwd) ??
+        Promise.reject(new Error('exec unsupported'));
+    if (backend.execGit)
+      this.execGit ??= (id, cwd, args) =>
+        this.for(id).execGit?.(id, cwd, args) ??
+        Promise.reject(new Error('execGit unsupported'));
+    if (backend.resolveProcess)
+      this.resolveProcess ??= (id, names) =>
+        this.for(id).resolveProcess?.(id, names) ?? Promise.resolve({});
+    if (backend.listDir)
+      this.listDir ??= (id, path) =>
+        this.for(id).listDir?.(id, path) ??
+        Promise.reject(new Error('Directory listing is not available on this backend.'));
+    if (backend.mkdir)
+      this.mkdir ??= (id, path) =>
+        this.for(id).mkdir?.(id, path) ?? Promise.reject(new Error('mkdir unsupported'));
+    if (backend.readBytes)
+      this.readBytes ??= (id, path) =>
+        this.for(id).readBytes?.(id, path) ??
+        Promise.reject(new Error('readBytes unsupported'));
+    if (backend.fsExists)
+      this.fsExists ??= (id, path) => this.for(id).fsExists?.(id, path) ?? Promise.resolve(false);
+    if (backend.saveDroppedFile)
+      this.saveDroppedFile ??= (id, name, bytes) =>
+        this.for(id).saveDroppedFile?.(id, name, bytes) ??
+        Promise.reject(new Error('saveDroppedFile unsupported'));
+    if (backend.watchDir)
+      this.watchDir ??= (id, path, cb) =>
+        this.for(id).watchDir?.(id, path, cb) ?? (() => {});
+    if (backend.createSubshell)
+      this.createSubshell ??= (ptyId, opts) => {
+        const parent = this.for(opts.parentId);
+        // Bind eagerly — PTY traffic must route correctly even before the
+        // session's editor-tab state reflects the new tab.
+        this.routes.set(ptyId, parent);
+        return parent.createSubshell?.(ptyId, opts) ?? Promise.resolve(false);
+      };
+    if (backend.setSubshellParent)
+      this.setSubshellParent ??= (subshellId, parentId) =>
+        this.for(subshellId).setSubshellParent?.(subshellId, parentId);
   }
 
   /** Fan-in subscriptions per joined backend — released by removeRemote. */
@@ -138,6 +147,7 @@ export class RoutingBackend implements SessionBackend {
   addRemote(backend: SessionBackend): void {
     if (this.remotes.has(backend)) return;
     this.remotes.add(backend);
+    this.offer(backend);
     this.detach.set(backend, this.attach(backend));
   }
 
@@ -202,7 +212,8 @@ export class RoutingBackend implements SessionBackend {
     return this.for(sessionId).onOutput(sessionId, cb);
   }
 
-  releasePty?: (sessionId: string) => void;
+  releasePty?: SessionBackend['releasePty'];
+  onPtySize?: SessionBackend['onPtySize'];
   nudgePty?: (sessionId: string) => boolean;
   writeWhenRaw?: (sessionId: string, data: string, timeoutMs?: number) => Promise<boolean>;
   pause?: (sessionId: string) => void;

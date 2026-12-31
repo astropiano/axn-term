@@ -108,7 +108,9 @@ impl RemoteControl {
         std::env::remove_var("AXN_TERM_REMOTE_CONTROL_TOKEN");
         let port = std::env::var("AXN_TERM_REMOTE_CONTROL_PORT").ok()?.parse().ok()?;
         let Some(token) = token else {
-            eprintln!(
+            // Before `logfile::init`, so there is no logger yet.
+            let _ = writeln!(
+                std::io::stderr(),
                 "AXN_TERM_REMOTE_CONTROL_PORT is set but AXN_TERM_REMOTE_CONTROL_TOKEN is not — remote control server disabled"
             );
             return None;
@@ -312,7 +314,7 @@ pub(crate) fn start_remote_control_server(app_handle: AppHandle, rc: RemoteContr
             }
         };
         if let Err(e) = request.respond(response) {
-            eprintln!("remote control response failed: {}", e);
+            log::warn!("remote control response failed: {}", e);
         }
     }
     Ok(())

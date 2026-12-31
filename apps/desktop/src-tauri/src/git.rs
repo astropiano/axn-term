@@ -33,14 +33,15 @@ pub(crate) fn run_git(cwd: &std::path::Path, args: &[&str]) -> Result<String, St
 pub(crate) fn parse_git_remote(url: &str) -> Option<(String, String)> {
     let url = url.trim();
     let without_git = url.strip_suffix(".git").unwrap_or(url);
-    let path = if let Some(at) = without_git.find('@') {
+    let path = if let Some(scheme) = without_git.find("://") {
+        // `user@` and `:port` belong to the host.
+        let after_scheme = &without_git[scheme + 3..];
+        after_scheme.find('/').map(|i| &after_scheme[i + 1..])?
+    } else if let Some(at) = without_git.find('@') {
         let after_host = &without_git[at + 1..];
         after_host
             .find([':', '/'])
             .map(|i| &after_host[i + 1..])?
-    } else if let Some(scheme) = without_git.find("://") {
-        let after_scheme = &without_git[scheme + 3..];
-        after_scheme.find('/').map(|i| &after_scheme[i + 1..])?
     } else {
         without_git
     };
@@ -173,6 +174,18 @@ pub(crate) fn get_git_repo_blocking(cwd: String) -> Result<Option<RepoInfo>, Str
 #[cfg(test)]
 mod git_status_tests {
     use super::*;
+
+    #[test]
+    fn a_remotes_port_is_not_part_of_the_group() {
+        for url in [
+            "ssh://git@gitlab.example.com:2222/team/sub/app.git",
+            "https://user@gitlab.example.com:8443/team/sub/app.git",
+            "https://gitlab.example.com/team/sub/app",
+            "git@gitlab.example.com:team/sub/app.git",
+        ] {
+            assert_eq!(parse_git_remote(url), Some(("team/sub".into(), "app".into())), "{url}");
+        }
+    }
 
     fn parse(output: &str) -> RepoInfo {
         parse_git_status(output, "r".into(), None, "/r".into(), None).unwrap()

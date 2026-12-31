@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createFileIfMissing, parseSessionArgs } from './shellCommandSupport';
+import { createFileIfMissing, parseSessionArgs, parseSessionSetArgs, shellTokens } from './shellCommandSupport';
 
 const b64 = (text: string) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
 
@@ -18,6 +18,24 @@ describe('parseSessionArgs --command', () => {
   it('rejects malformed base64 and a missing value', () => {
     expect(parseSessionArgs('src --command-b64 %%%').error).toBeDefined();
     expect(parseSessionArgs('src --command').error).toBeDefined();
+  });
+});
+
+describe('shellTokens', () => {
+  it('reads every argument the CLI quotes', () => {
+    // The line `axn-term command` sends for these arguments — the same
+    // table as in cli.rs (`arguments_are_quoted_for_the_apps_parser`).
+    const line = String.raw`plain it's C:\dir\ "" "npm run dev" 'say "hi"' "'quoted'" "it's "'"'"both"'"'" ways"`;
+    expect(shellTokens(line)).toEqual([
+      'plain', "it's", 'C:\\dir\\', '', 'npm run dev', 'say "hi"', "'quoted'", 'it\'s "both" ways',
+    ]);
+  });
+  it('leaves an unclosed quote as it is', () => {
+    expect(shellTokens('a "b c')).toEqual(['a', '"b', 'c']);
+  });
+  it('gives the session parsers whole values', () => {
+    expect(parseSessionArgs('/p --command "npm run dev"')).toEqual({ path: '/p', command: 'npm run dev' });
+    expect(parseSessionSetArgs('--summary "" --name "my api"')).toEqual({ summary: '', name: 'my api' });
   });
 });
 

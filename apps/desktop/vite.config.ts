@@ -75,9 +75,6 @@ export default defineConfig(async () => ({
 
   test: {
     setupFiles: ["./vitest.setup.ts"],
-    // No app-level tests yet (the UI is covered by libs/shell-ui); keep
-    // `nx run-many -t test` green instead of failing on an empty run.
-    passWithNoTests: true,
   },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`

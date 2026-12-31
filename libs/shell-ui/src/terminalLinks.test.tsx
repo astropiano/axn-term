@@ -846,6 +846,7 @@ describe('terminal link provider: file paths', () => {
             <ShellTerminal
               session={{ ...storySessions[0], cwd: CWD, ...opts.session }}
               backend={backend}
+              spawnSession={async () => false}
               isVisible
               onBrowserRequest={opts.onBrowserRequest}
             />

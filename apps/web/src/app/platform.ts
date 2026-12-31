@@ -34,6 +34,27 @@ function pickTextFile(accept: string): Promise<string | null> {
   });
 }
 
+export const browserStateStore: ShellPlatform['stateStore'] = {
+  load: (windowId) => {
+    const raw = localStorage.getItem(STATE_PREFIX + windowId);
+    return Promise.resolve(raw ? (JSON.parse(raw) as unknown) : null);
+  },
+  save: (windowId, state) => {
+    // A failed write (QuotaExceededError) must reject: the caller keeps
+    // the state dirty and retries instead of treating it as saved.
+    try {
+      localStorage.setItem(STATE_PREFIX + windowId, JSON.stringify(state));
+    } catch (e) {
+      return Promise.reject(e);
+    }
+    return Promise.resolve();
+  },
+  delete: (windowId) => {
+    localStorage.removeItem(STATE_PREFIX + windowId);
+    return Promise.resolve();
+  },
+};
+
 /**
  * Browser ShellPlatform: localStorage persistence, download/file-picker for
  * workspace sets, no window lifecycle (the browser tab owns that), no
@@ -42,8 +63,9 @@ function pickTextFile(accept: string): Promise<string | null> {
 export function browserPlatform(
   username: string | null,
   signOut?: () => void,
-  authState?: 'signedIn' | 'signedOut',
+  auth?: Pick<NonNullable<ShellPlatform['remoteAuth']>, 'get' | 'subscribe'>,
   signIn?: () => void,
+  cancelSignIn?: () => void,
 ): ShellPlatform {
   const queryLocalFonts = (window as unknown as {
     queryLocalFonts?: () => Promise<{ family: string }[]>;
@@ -64,20 +86,18 @@ export function browserPlatform(
     ...(signOut ? { signOut } : {}),
     // The web shell's sign-in lives in KeycloakContext (OIDC or embedded
     // pairing) — the remote view reads its state through this seam.
-    ...(authState
+    ...(auth
       ? {
           remoteAuth: (() => {
-            // getSnapshot must be cached — a fresh object per call loops
-            // useSyncExternalStore forever (React #185). The platform is
-            // rebuilt when authState flips, so a frozen snap stays correct.
-            const snap = { state: authState, user: username ?? undefined } as const;
+            const { get, subscribe } = auth;
             return {
-              get: () => snap,
-              subscribe: () => () => {},
+              get,
+              subscribe,
               // OIDC sign-in is the KeycloakContext login — embedded hosts
               // have no flow here (re-pairing lives behind Change server).
               signIn: () => Promise.resolve(signIn?.()),
               signOut: () => Promise.resolve(signOut?.()),
+              cancelSignIn,
               // Embedded pairing lives in axn-mobile:* localStorage — the
               // settings blob alone doesn't hold it, so forgetting must
               // drop both stores and reload onto the connect screen. The
@@ -126,26 +146,7 @@ export function browserPlatform(
       const fn = level === 'error' ? 'error' : level === 'warn' ? 'warn' : 'debug';
       console[fn](`[${target}] ${message}`);
     },
-    stateStore: {
-      load: (windowId) => {
-        const raw = localStorage.getItem(STATE_PREFIX + windowId);
-        return Promise.resolve(raw ? (JSON.parse(raw) as unknown) : null);
-      },
-      save: (windowId, state) => {
-        // A failed write (QuotaExceededError) must reject: the caller keeps
-        // the state dirty and retries instead of treating it as saved.
-        try {
-          localStorage.setItem(STATE_PREFIX + windowId, JSON.stringify(state));
-        } catch (e) {
-          return Promise.reject(e);
-        }
-        return Promise.resolve();
-      },
-      delete: (windowId) => {
-        localStorage.removeItem(STATE_PREFIX + windowId);
-        return Promise.resolve();
-      },
-    },
+    stateStore: browserStateStore,
     pluginSettingsStore: {
       read: async () => {
         const stored = localStorage.getItem(PLUGINS_KEY);

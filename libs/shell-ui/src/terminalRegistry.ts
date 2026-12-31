@@ -1,7 +1,10 @@
 import { Terminal } from '@xterm/xterm';
 import { SerializeAddon } from '@xterm/addon-serialize';
+import type { PtySize } from '@axn-term/session-backend';
 import { createOutputScheduler } from './app/outputScheduler';
+import { chordMatches } from './app/shortcuts';
 import { registerDeviceStatus } from './terminalRenderer';
+import { isMac } from './platform';
 
 /**
  * Live xterm instances keyed by session id. ShellTerminal registers itself so
@@ -105,6 +108,34 @@ export function bufferQueueStats() {
 export function resizeSessionBuffer(id: string, cols: number, rows: number): void {
   const term = screenBuffers.get(id);
   if (term && cols > 0 && rows > 0 && (term.cols !== cols || term.rows !== rows)) term.resize(cols, rows);
+}
+
+/** What a terminal's container fits. A terminal shared with a smaller device
+ *  is drawn smaller than that. */
+const fittedSizes = new WeakMap<Terminal, PtySize>();
+
+export function fittedSize(term: Terminal): PtySize {
+  return fittedSizes.get(term) ?? { cols: term.cols, rows: term.rows };
+}
+
+/** Kept for the headless buffer too: it outlives the view. */
+export function setFittedSize(id: string, term: Terminal, size: PtySize): void {
+  fittedSizes.set(term, size);
+  const buffer = screenBuffers.get(id);
+  if (buffer) fittedSizes.set(buffer, size);
+}
+
+export function smallerSize(a: PtySize, b: PtySize | undefined): PtySize {
+  return b ? { cols: Math.min(a.cols, b.cols), rows: Math.min(a.rows, b.rows) } : a;
+}
+
+/** The PTY behind a headless buffer is shared at `size` (undefined = no
+ *  longer). A buffer no view ever sized just takes what the PTY has. */
+export function shareSessionBuffer(id: string, size: PtySize | undefined): void {
+  const term = screenBuffers.get(id);
+  const own = term && fittedSizes.get(term);
+  const to = own ? smallerSize(own, size) : size;
+  if (to) resizeSessionBuffer(id, to.cols, to.rows);
 }
 
 export function dropSessionBuffer(id: string): void {
@@ -236,9 +267,10 @@ export function takeReloadReplay(id: string, storage: Storage | null = replaySto
   }
 }
 
-export function terminalSize(id: string): { cols: number; rows: number } | undefined {
+/** The size this window's view of the terminal has room for. */
+export function terminalSize(id: string): PtySize | undefined {
   const term = terminals.get(id);
-  return term ? { cols: term.cols, rows: term.rows } : undefined;
+  return term && fittedSize(term);
 }
 
 export function registerTerminal(sessionId: string, term: Terminal): void {
@@ -375,6 +407,25 @@ export function terminalSelection(term: Terminal): string {
 }
 
 /**
+ * Ctrl+Shift+C on Linux and Windows — WebKitGTK has no copy key for it, so no
+ * `copy` event comes. True: handled here.
+ */
+export function handleCopyShortcut(
+  event: KeyboardEvent,
+  term: Terminal,
+  copy: (text: string) => void | Promise<void>,
+): boolean {
+  if (isMac || !chordMatches(event, { ctrl: true, shift: true, key: 'c' })) return false;
+  if (event.type !== 'keydown') return true;
+  event.preventDefault();
+  const text = terminalSelection(term);
+  if (!text) return true;
+  void Promise.resolve(copy(text)).catch(() => {});
+  term.clearSelection();
+  return true;
+}
+
+/**
  * A raw token resolved by a terminal's path/URL detection — the same check
  * the hover link provider runs, reused by the context menu for a manual
  * selection (which the token scan may never have seen as a link).
@@ -416,6 +467,12 @@ export function terminalAt(target: EventTarget | null): Terminal | undefined {
  */
 export interface TerminalInput {
   send: (data: string) => void;
+  /** Insert text like a clipboard paste — bracketed when the program asked for it. */
+  paste: (text: string) => void;
+  /** The program switched the cursor keys to `ESC O x` (DECCKM). */
+  applicationCursorKeys: () => boolean;
+  /** Rewrite the next character typed on the keyboard; null withdraws it. */
+  modifyNext: (modify: ((char: string) => string) | null) => void;
   /** Focus the terminal — also summons the soft keyboard on touch devices. */
   focus: () => void;
 }
