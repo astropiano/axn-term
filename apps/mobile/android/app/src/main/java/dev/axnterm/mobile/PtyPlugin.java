@@ -18,7 +18,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -73,7 +72,7 @@ public class PtyPlugin extends Plugin {
         volatile boolean ended;
         /** The fds are closed. */
         boolean done;
-        /** The kill pass — or, once the pid may be reused, a finished stand-in. */
+        /** The kill pass. */
         Future<?> hangUp;
         final CountDownLatch outputEnded = new CountDownLatch(1);
 
@@ -229,12 +228,9 @@ public class PtyPlugin extends Plugin {
             } while (!pty.outputEnded.await(DRAIN_IDLE_MS, TimeUnit.MILLISECONDS)
                 && pty.outputBytes != seen && System.nanoTime() < deadline);
 
-            Future<?> hangUp;
-            synchronized (pty) {
-                hangUp = pty.hangUp;
-                if (hangUp == null) pty.hangUp = CompletableFuture.completedFuture(null);
-            }
-            if (hangUp != null) hangUp.get();
+            // Jobs the shell left in the background end with it.
+            hangUp(pty);
+            pty.hangUp.get();
             PtyNative.nativeReap(pty.pid);
 
             PtyNative.nativeWake(pty.wakeFd);

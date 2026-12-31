@@ -91,6 +91,8 @@ export class LocalPtyBackend implements SessionBackend {
   private subshells = new Set<string>();
   /** Ids with a `start` under way: until it resolves, events come from an older PTY. */
   private starting = new Set<string>();
+  /** Main shells that have ended since they were last started. */
+  private exited = new Set<string>();
   private ready: Promise<void>;
 
   constructor(private plugin: LocalPtyPlugin) {
@@ -106,6 +108,7 @@ export class LocalPtyBackend implements SessionBackend {
         if (this.subshells.delete(e.id)) {
           for (const cb of this.subshellExit) cb(e.id, e.code >= 0 ? e.code : null);
         } else {
+          this.exited.add(e.id);
           for (const cb of this.sessionExit) cb(e.id);
         }
       }),
@@ -115,6 +118,7 @@ export class LocalPtyBackend implements SessionBackend {
   private spawn(id: string, opts: PtySpawnOptions & { command?: string }): Promise<boolean> {
     return this.ready.then(() => {
       this.starting.add(id);
+      this.exited.delete(id);
       return this.plugin
         .start({ id, cols: opts.cols, rows: opts.rows, shell: opts.shell, command: opts.command, cwd: opts.cwd })
         .then(({ spawned }) => spawned)
@@ -167,7 +171,8 @@ export class LocalPtyBackend implements SessionBackend {
 
   /**
    * `store` for the local sessions. Its first load ends the shells an
-   * earlier page left running for sessions that no longer exist.
+   * earlier page left running for sessions that no longer exist. A session
+   * whose shell ended while a remote was shown is closed on the way back.
    */
   reclaimOnLoad(store: ShellStateStore): ShellStateStore {
     return {
@@ -180,7 +185,9 @@ export class LocalPtyBackend implements SessionBackend {
           const { ids } = await this.plugin.list().catch(() => ({ ids: [] }));
           for (const id of ids) if (!known.has(id)) this.close(id);
         }
-        return state;
+        const saved = state as { sessions?: ShellSession[] } | null;
+        if (!saved?.sessions?.some((s) => this.exited.has(ptyIdOf(s)))) return state;
+        return { ...saved, sessions: saved.sessions.filter((s) => !this.exited.has(ptyIdOf(s))) };
       },
     };
   }

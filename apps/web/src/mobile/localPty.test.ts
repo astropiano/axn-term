@@ -84,3 +84,19 @@ it('ends left-over shells once, and keeps main shells and sub-shell tabs', async
   await store.load('main');
   expect(plugin.kill.mock.calls).toEqual([[{ id: 'gone' }]]);
 });
+
+it('closes a session whose shell ended while a remote was shown', async () => {
+  const { backend, starts, exit } = setup();
+  const state = { sessions: [{ id: 'a' }, { id: 'b', mainPtyId: 'promoted' }, { id: 'c' }], selectedSessionId: 'a' };
+  const store = backend.reclaimOnLoad({ load: async () => state, save: async () => {} } as never);
+  await settled();
+  expect(await store.load('main')).toBe(state);
+  exit('a');
+  exit('promoted');
+  expect(await store.load('main')).toEqual({ ...state, sessions: [{ id: 'c' }] });
+  // Started again under the same id: alive, so it stays.
+  void backend.createSession('a', size);
+  await settled();
+  starts[0]({ spawned: true });
+  expect(await store.load('main')).toEqual({ ...state, sessions: [{ id: 'a' }, { id: 'c' }] });
+});
