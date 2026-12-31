@@ -161,6 +161,14 @@ fn fs_exists_blocking(cwd: Option<String>, path: String) -> bool {
         .unwrap_or(false)
 }
 
+/// Start a helper program without waiting for it. It is still waited for on
+/// a thread: on unix a finished child stays a zombie until then.
+fn spawn_reaped(cmd: &mut std::process::Command) -> std::io::Result<()> {
+    let mut child = cmd.spawn()?;
+    std::thread::spawn(move || child.wait());
+    Ok(())
+}
+
 #[tauri::command]
 pub(crate) fn open_directory(path: String) -> Result<(), String> {
     let candidates: &[&str] = if cfg!(target_os = "macos") {
@@ -176,16 +184,9 @@ pub(crate) fn open_directory(path: String) -> Result<(), String> {
     let mut last_err: Option<String> = None;
     for &program in candidates {
         let result = if program == "gio" {
-            std::process::Command::new(program)
-                .arg("open")
-                .arg(&path)
-                .spawn()
-                .map(|_| ())
+            spawn_reaped(std::process::Command::new(program).arg("open").arg(&path))
         } else {
-            std::process::Command::new(program)
-                .arg(&path)
-                .spawn()
-                .map(|_| ())
+            spawn_reaped(std::process::Command::new(program).arg(&path))
         };
 
         match result {
@@ -342,11 +343,7 @@ pub(crate) fn explorer_select_arg(path: &str) -> String {
 pub(crate) fn reveal_path(path: String) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
-        std::process::Command::new("open")
-            .arg("-R")
-            .arg(&path)
-            .spawn()
-            .map(|_| ())
+        spawn_reaped(std::process::Command::new("open").arg("-R").arg(&path))
             .map_err(|e| format!("open -R {}: {}", path, e))
     }
     #[cfg(target_os = "windows")]
@@ -710,6 +707,32 @@ pub(crate) async fn save_dropped_file(request: tauri::ipc::Request<'_>) -> Resul
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod spawn_tests {
+    use super::*;
+
+    #[test]
+    fn a_finished_helper_program_leaves_no_zombie() {
+        use std::os::unix::fs::PermissionsExt;
+        let name = format!("axn-{}", std::process::id());
+        let script = std::env::temp_dir().join(&name);
+        std::fs::write(&script, "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        spawn_reaped(&mut std::process::Command::new(&script)).unwrap();
+        let left = || {
+            std::fs::read_dir("/proc").unwrap().flatten().any(|e| {
+                std::fs::read_to_string(e.path().join("stat")).is_ok_and(|s| s.contains(&format!("({name})")))
+            })
+        };
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while left() && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let _ = std::fs::remove_file(&script);
+        assert!(!left());
+    }
 }
 
 #[cfg(test)]
