@@ -141,6 +141,47 @@ describe('WsBackend close handling', () => {
     expect(subExits).toEqual(['t2']);
     expect(exits).toEqual([]);
   });
+
+  it('a session closed while its token is being fetched never opens a shell', async () => {
+    let giveToken!: (t: string) => void;
+    const backend = new WsBackend({
+      url: 'ws://host/ws',
+      getToken: () => new Promise<string>((r) => { giveToken = r; }),
+    });
+    const created = backend.createSession('s1', { cols: 80, rows: 24 }).catch(() => {});
+    backend.close('s1'); // the user closes the tab again
+    giveToken('tok');
+    await new Promise((r) => setTimeout(r, 20));
+    FakeWebSocket.instances.filter((w) => w.readyState === FakeWebSocket.CONNECTING).forEach((w) => w.open());
+    await Promise.race([created, new Promise((r) => setTimeout(r, 20))]);
+    expect(FakeWebSocket.instances).toHaveLength(0);
+    expect(backend.connStates()).toEqual({ open: [], connecting: [], lost: [] });
+  });
+
+  it('closing a session whose connection was lost clears its "lost" state', async () => {
+    const { backend } = setup();
+    const ws = await connect(backend);
+    ws.serverClose(1006);
+    expect(backend.connStates().lost).toEqual(['s1']);
+    backend.close('s1');
+    expect(backend.connStates().lost).toEqual([]);
+  });
+
+  it('a session opened again while the closed one still waits for its token gets its own shell', async () => {
+    const tokens: ((t: string) => void)[] = [];
+    const backend = new WsBackend({
+      url: 'ws://host/ws',
+      getToken: () => new Promise<string>((r) => tokens.push(r)),
+    });
+    const first = backend.createSession('s1', { cols: 80, rows: 24 });
+    backend.close('s1');
+    const second = backend.createSession('s1', { cols: 80, rows: 24 });
+    tokens.forEach((give) => give('tok'));
+    (await nextSocket(1)).open();
+    expect([await first, await second]).toEqual([false, true]);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(backend.connStates().open).toEqual(['s1']);
+  });
 });
 
 describe('WsBackend control commands', () => {
