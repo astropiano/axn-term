@@ -129,7 +129,7 @@ const DOT: Record<Tone, string> = {
 /** A state in words; the dot only repeats it. */
 export function StateText({ tone, children }: { tone: Tone; children: ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-[var(--text-secondary)]">
+    <span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-[var(--text-secondary)]">
       <span aria-hidden className={`h-[7px] w-[7px] shrink-0 rounded-full ${DOT[tone]}`} />
       {children}
     </span>
