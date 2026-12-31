@@ -196,6 +196,21 @@ describe('commit scoping & payload safety', () => {
     ]);
   });
 
+  it('keeps a comment stale when the unchanged diff is opened again', () => {
+    const lines = ['a', 'b', 'the bug', 'c', 'd'];
+    const comment: DiffComment = {
+      id: 'c1', path: 'x.ts', side: 'new', range: [3, 3], anchor: captureAnchor(lines, 3, 3),
+      body: 'fix this', status: 'active', resolution: 'open', createdAt: 0,
+    };
+    const rewritten = { modified: ['a', 'b', 'rewritten', 'c', 'd'].join('\n') };
+    const first = reanchorComments([comment], 'x.ts', rewritten)!;
+    expect(first[0].status).toBe('stale');
+    const second = reanchorComments(first, 'x.ts', rewritten) ?? first;
+    expect(second[0].status).toBe('stale');
+    // The text is back: so is the comment.
+    expect(reanchorComments(second, 'x.ts', { modified: lines.join('\n') })![0].status).toBe('active');
+  });
+
   it('formats compare/worktree vs commit prompt subjects', () => {
     expect(diffPromptSubject({ base: 'origin/main' })).toBe('worktree diff vs origin/main');
     expect(diffPromptSubject({})).toBe('worktree diff');
