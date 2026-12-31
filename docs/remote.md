@@ -208,7 +208,13 @@ never fight a remote claim — the "sometimes the smallest wins" flicker).
 
 - `/vm/resizePty` from a client is a **claim tagged with its viewerId**,
   not a size command (`RemoteBackend.resize`). It only fires while the
-  terminal is visible — xterm's `onResize` is guarded by `isVisible`.
+  terminal is visible (`pushSize` in the terminal views).
+- The authority publishes the real size of every watched PTY
+  (`/ptySizes`), and each device, the host's own window included, draws
+  the terminal in it (`SessionBackend.onPtySize`, `ptyFit.ts`): output
+  wrapped for a phone damages lines on a wider screen. What a device
+  claims stays the size its container fits, never the smaller size it
+  draws in. Older apps ignore the field and draw at their own width.
 - Hiding or unmounting the view **drops the claim**
   (`releasePty` → `/vm/unclaimViewport`) and the host PTY relaxes back
   to the remaining claimants' size. A device watching *nothing* leaves
@@ -219,7 +225,7 @@ never fight a remote claim — the "sometimes the smallest wins" flicker).
   viewer id). When publishing stops, every terminal gets the owner's size
   back.
 - **Pause viewport** drops *every* claim this device holds in one call
-  (`/vm/pauseViewport`), so the mirrored UI renders at full local width
+  (`/vm/pauseViewport`), so this device no longer narrows the others
   — the explicit relax, no ghost session needed. Resume re-asserts the
   still-mounted claims, each at its own size; so does a reconnect.
 - Remote-spawned PTYs (created via `/vm/openSession`) take the caller's

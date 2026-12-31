@@ -137,6 +137,12 @@ export async function answerControl(
   return { ok: false, error: 'this window does not show that terminal' };
 }
 
+/** Columns and rows of a terminal. */
+export interface PtySize {
+  cols: number;
+  rows: number;
+}
+
 export interface SessionBackend {
   /**
    * Spawn or attach to the PTY bound to `sessionId`. Resolves `true` when a
@@ -151,8 +157,17 @@ export interface SessionBackend {
    * Viewer stopped looking at this PTY — remote backends close the pull
    * stream so the authority can relax shared geometry back to the owner's
    * size. Absent on local backends (nothing shared to relax).
+   * `keepOutput` gives up the size only: output and the exit still arrive.
    */
-  releasePty?(sessionId: string): void;
+  releasePty?(sessionId: string, opts?: { keepOutput?: boolean }): void;
+  /**
+   * The size a PTY shared with other devices really has: the smallest of all
+   * that show it, so it can be smaller than what this view asked for with
+   * `resize`. Called at once when known, then on every change; undefined =
+   * not shared (any more). Output is laid out for this size, a view that
+   * draws it wider damages wrapped lines.
+   */
+  onPtySize?(sessionId: string, cb: (size: PtySize | undefined) => void): Unsubscribe;
   /**
    * Make the foreground program repaint: shrink the PTY by one row and
    * restore (resize-to-same-size sends no SIGWINCH). Returns true when the

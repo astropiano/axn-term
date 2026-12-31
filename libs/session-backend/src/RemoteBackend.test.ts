@@ -304,6 +304,7 @@ describe('RemoteBackend', () => {
     const b = new RemoteBackend({ url: 'ws://h/remote' });
     await expect(b.ramphastosSession()).rejects.toThrow(/no mirrored sessions/);
     expect(connectMock).not.toHaveBeenCalled();
+    await b.disconnect(); // else it retries into the tests below
   });
 });
 
@@ -572,6 +573,60 @@ describe('RemoteBackend stream lifecycle', () => {
     const drop = invokes.find((i) => i.path === '/vm/unclaimViewport')!;
     expect(drop.args[0]).toBe('p1');
     expect(drop.args[1]).toBe(claim.args[3]); // same viewer
+    await b.disconnect();
+  });
+
+  it('tells a view the size the PTY really has', async () => {
+    connectMock.mockReset();
+    let vm: Record<string, unknown> = { ptys: [{ id: 'p1' }], ptySizes: { p1: { cols: 37, rows: 20 } } };
+    const session = fakeSession({ vm: () => vm });
+    connectMock.mockResolvedValue(session);
+    const b = new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1' });
+    const told: unknown[] = [];
+    b.onPtySize('p1', (size) => told.push(size));
+    await b.createSession('p1', { cols: 80, rows: 24 });
+    session.fireChange();
+    expect(told).toEqual([{ cols: 37, rows: 20 }]);
+    // Shown later: it is told what is known.
+    const late = vi.fn();
+    b.onPtySize('p1', late);
+    expect(late).toHaveBeenCalledWith({ cols: 37, rows: 20 });
+    // An older desktop publishes no sizes, the view keeps its own.
+    vm = { ptys: [{ id: 'p1' }] };
+    session.fireChange();
+    expect(told).toEqual([{ cols: 37, rows: 20 }, undefined]);
+    await b.disconnect();
+  });
+
+  it('a hidden tab gives up its size and keeps its output', async () => {
+    connectMock.mockReset();
+    const invokes: { path: string; args: unknown[] }[] = [];
+    const stream = new FakeStream('pty:p1');
+    const session = fakeSession({
+      invoke: vi.fn(async (path: string, args: unknown[]) => {
+        invokes.push({ path, args });
+        return { ok: true };
+      }),
+      openStream: vi.fn(async () => stream),
+    });
+    connectMock.mockResolvedValue(session);
+    const b = new RemoteBackend({ url: 'ws://h/remote', sessionId: 's1' });
+    b.onOutput('p1', () => {});
+    await b.createSession('p1', { cols: 80, rows: 24 });
+    b.resize('p1', 80, 24);
+    const claims = () => invokes.filter((i) => i.path === '/vm/resizePty').length;
+    await vi.waitFor(() => expect(claims()).toBe(1));
+
+    b.releasePty('p1', { keepOutput: true });
+    expect(invokes.at(-1)?.path).toBe('/vm/unclaimViewport');
+    expect(stream.closed).toBe(false);
+    // Neither does the end of a pause claim for a tab nobody sees.
+    b.setViewportPaused(true);
+    b.setViewportPaused(false);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(claims()).toBe(1);
+    b.resize('p1', 80, 24);
+    await vi.waitFor(() => expect(claims()).toBe(2));
     await b.disconnect();
   });
 

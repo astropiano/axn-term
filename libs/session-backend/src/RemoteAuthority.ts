@@ -1,5 +1,5 @@
 import { RamphastosAuthority, RamphastosStream } from 'ramphastos-client';
-import type { PathStat, RemoteConsole, RemoteConsoleSnapshot, SessionBackend, SessionOpenRequest, Unsubscribe } from './types';
+import type { PathStat, PtySize, RemoteConsole, RemoteConsoleSnapshot, SessionBackend, SessionOpenRequest, Unsubscribe } from './types';
 import { scopeSessionId } from './remoteScope.ts';
 
 /** One published terminal in the authority's replicated model. */
@@ -50,8 +50,11 @@ export interface RemoteAuthorityOptions {
    * replay it on attach instead of opening a black screen.
    */
   getScrollback?: (ptyId: string) => string | Uint8Array | undefined;
-  /** Live local terminal geometry — the owner's own size claim. */
+  /** What the live local terminal's container fits — the owner's own size
+   *  claim, not the smaller size it is drawn in while a viewer is attached. */
   getPtySize?: (ptyId: string) => { cols: number; rows: number } | undefined;
+  /** The real size of a PTY that others watch; undefined = nobody does. */
+  onPtySize?: (ptyId: string, size: PtySize | undefined) => void;
   /**
    * Fired when a client writes shared state via `setPluginState` — lets the
    * host apply shared settings (e.g. `app:icons`) into its own config.
@@ -453,6 +456,7 @@ export class RemoteAuthority {
       this.claims.delete(id);
       this.applyEffectiveSize(id);
     }
+    this.publishSizes();
     this.appliedSizes.clear();
     await this.authority?.disconnect();
     this.authority = undefined;
@@ -471,6 +475,7 @@ export class RemoteAuthority {
       ptys: [...this.ptys.values()].filter((e) => !e.remote).map(publicEntry),
       workspaces: this.workspaceEntries(),
       viewportClaims,
+      ptySizes: this.sharedSizes(),
       pluginStates: [...this.pluginStates].map(([key, data]) => ({ key, data })),
       viewers: Object.fromEntries(
         [...this.viewers].map(([id, v]) => [id, { name: v.name, platform: v.platform }]),
@@ -571,6 +576,36 @@ export class RemoteAuthority {
     if (cur?.cols === size.cols && cur?.rows === size.rows) return;
     this.appliedSizes.set(id, size);
     this.opts.backend.resize(id, size.cols, size.rows);
+    this.publishSizes();
+  }
+
+  /** Real size of every PTY of the model somebody watches. Viewers of a
+   *  claim-less stream (viewport paused) draw it in that size too. */
+  private sharedSizes(): Record<string, PtySize> {
+    const sizes: Record<string, PtySize> = {};
+    for (const [id, e] of this.ptys) {
+      if (e.remote || (!this.claims.has(id) && !this.streams.has(id))) continue;
+      const size = this.effectiveSize(id);
+      if (size) sizes[id] = size;
+    }
+    return sizes;
+  }
+
+  private toldSizes: Record<string, PtySize> = {};
+  /** Tell every device, the owner's own views included, what to draw in. */
+  private publishSizes(): void {
+    const before = this.toldSizes;
+    const sizes = (this.toldSizes = this.sharedSizes());
+    for (const [id, size] of Object.entries(sizes))
+      if (before[id]?.cols !== size.cols || before[id].rows !== size.rows) this.opts.onPtySize?.(id, size);
+    for (const id of Object.keys(before)) {
+      if (sizes[id]) continue;
+      // A buffer without a view has no size of its own to return to.
+      const own = this.effectiveSize(id);
+      if (own) this.opts.onPtySize?.(id, own);
+      this.opts.onPtySize?.(id, undefined);
+    }
+    this.patchReplace('/ptySizes', sizes);
   }
 
   /** Owner-side geometry: the local terminal's size is ONE claimant like
@@ -620,6 +655,7 @@ export class RemoteAuthority {
     const value: Record<string, Record<string, { cols: number; rows: number }>> = {};
     for (const [id, m] of this.claims) value[id] = Object.fromEntries(m);
     this.patchReplace('/viewportClaims', value);
+    this.publishSizes();
     this.refreshConsole();
   }
 
@@ -731,6 +767,7 @@ export class RemoteAuthority {
     s.onData((data) => this.opts.backend.write(id, decodeUtf8(data)));
     s.onClose((reason) => this.onStreamClosed(s, reason));
     this.subscribeOutput(id);
+    this.publishSizes();
   }
 
   private subscribeOutput(id: string): void {
@@ -783,6 +820,7 @@ export class RemoteAuthority {
       this.streamViewers.delete(s);
       s.close(reason);
     }
+    this.publishSizes();
   }
 
   private onStreamClosed(s: RamphastosStream, _reason?: string): void {
@@ -812,6 +850,7 @@ export class RemoteAuthority {
       this.dropClaim(id, viewer);
       this.pruneViewer(viewer);
     }
+    this.publishSizes();
   }
 
   private subscribeBackendExit(): void {
@@ -834,8 +873,8 @@ export class RemoteAuthority {
     // Keep the entry — viewers see the dead terminal until it is removed
     // (state save for sessions; closePty or the sweep for remote-spawned,
     // whose output may still be fetched).
-    this.closeStreams(id, code !== null ? `exited:${code}` : 'exited');
     this.claims.delete(id);
+    this.closeStreams(id, code !== null ? `exited:${code}` : 'exited');
     this.outputUnsubs.get(id)?.();
     this.outputUnsubs.delete(id);
   }

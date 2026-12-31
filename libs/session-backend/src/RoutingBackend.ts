@@ -57,11 +57,12 @@ export class RoutingBackend implements SessionBackend {
     // the local backend can't (mirrored ptys must unclaim on unmount or
     // they pin the host's geometry forever). Local ptys resolve to a
     // backend without the method — a harmless no-op.
-    this.releasePty = (id) => this.for(id).releasePty?.(id);
+    this.releasePty = (id, opts) => this.for(id).releasePty?.(id, opts);
     // Always defined — the boolean IS the capability signal: remotes can
     // poke even when local can't (the false return restores the caller's
     // raw-resize fallback, so presence alone changes nothing).
     this.nudgePty = (id) => this.for(id).nudgePty?.(id) ?? false;
+    this.onPtySize = (id, cb) => this.for(id).onPtySize?.(id, cb) ?? (() => {});
     this.offer(local);
     if (local.getDefaultShell) this.getDefaultShell = () => local.getDefaultShell!();
     if (local.getShells) this.getShells = () => local.getShells!();
@@ -211,7 +212,8 @@ export class RoutingBackend implements SessionBackend {
     return this.for(sessionId).onOutput(sessionId, cb);
   }
 
-  releasePty?: (sessionId: string) => void;
+  releasePty?: SessionBackend['releasePty'];
+  onPtySize?: SessionBackend['onPtySize'];
   nudgePty?: (sessionId: string) => boolean;
   writeWhenRaw?: (sessionId: string, data: string, timeoutMs?: number) => Promise<boolean>;
   pause?: (sessionId: string) => void;
