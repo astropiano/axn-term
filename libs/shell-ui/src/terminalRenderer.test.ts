@@ -133,20 +133,28 @@ describe('showLastFrame', () => {
   const setup = (focused = false) => {
     vi.useFakeTimers();
     let render: (range: { start: number; end: number }) => void = () => {};
+    let write = (): void => {};
     const element = document.createElement('div');
     if (focused) element.className = 'focus';
     const refresh = vi.fn();
     const dispose = vi.fn();
+    const active = { baseY: 100, cursorY: 4, viewportY: 100 };
     const stop = showLastFrame({
       element,
+      rows: 24,
+      buffer: { active } as unknown as Terminal['buffer'],
       options: { cursorBlink: true },
       refresh,
+      onWriteParsed: (cb) => {
+        write = cb;
+        return { dispose };
+      },
       onRender: (cb) => {
         render = cb;
         return { dispose };
       },
     });
-    return { render: (start: number, end: number) => render({ start, end }), refresh, dispose, stop };
+    return { render: (start: number, end: number) => render({ start, end }), write: () => write(), active, refresh, dispose, stop };
   };
 
   it('draws once more when the output pauses, not after every frame and not for its own frame', () => {
@@ -158,9 +166,21 @@ describe('showLastFrame', () => {
     expect(t.refresh).not.toHaveBeenCalled();
     vi.advanceTimersByTime(60);
     expect(t.refresh).toHaveBeenCalledTimes(1);
-    t.render(0, 0);
+    t.render(4, 4);
     vi.advanceTimersByTime(1000);
     expect(t.refresh).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it("draws the cursor's row, or xterm would drop the cursor", () => {
+    const t = setup();
+    t.render(3, 3);
+    vi.advanceTimersByTime(60);
+    expect(t.refresh).toHaveBeenLastCalledWith(4, 4);
+    t.active.viewportY = 50; // scrolled back, the cursor is out of view
+    t.render(0, 23);
+    vi.advanceTimersByTime(60);
+    expect(t.refresh).toHaveBeenLastCalledWith(0, 0);
     vi.useRealTimers();
   });
 
@@ -171,6 +191,10 @@ describe('showLastFrame', () => {
     t.render(0, 8);
     vi.advanceTimersByTime(60);
     expect(t.refresh).toHaveBeenCalledTimes(2);
+    t.write(); // the last step of a progress bar: the cursor's row alone
+    t.render(4, 4);
+    vi.advanceTimersByTime(60);
+    expect(t.refresh).toHaveBeenCalledTimes(3);
     vi.useRealTimers();
   });
 

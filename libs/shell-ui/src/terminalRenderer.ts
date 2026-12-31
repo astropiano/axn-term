@@ -59,7 +59,7 @@ export function loadCanvasRenderer(): Promise<void> {
 }
 
 export function applyTerminalRenderer(
-  term: Pick<Terminal, 'loadAddon'> & Partial<Pick<Terminal, 'clearTextureAtlas' | 'options' | 'onRender' | 'refresh' | 'element'>>,
+  term: Pick<Terminal, 'loadAddon'> & Partial<Pick<Terminal, 'clearTextureAtlas' | 'options' | 'onRender' | 'onWriteParsed' | 'refresh' | 'element' | 'buffer' | 'rows'>>,
   mode?: string,
   factories: RendererFactories = {},
 ): { applied: TerminalRendererApplied; dispose: () => void } {
@@ -190,26 +190,34 @@ function refreshGlyphsOnFontLoad(
  * WebKitGTK without its DMABUF renderer (WEBKIT_DISABLE_DMABUF_RENDERER=1, a
  * common workaround on Wayland) shows a WebGL drawing only when the next one
  * follows. A blinking cursor provides that; without focus the last output
- * would stay invisible. So draw one row once more when the output pauses.
+ * would stay invisible. So draw one row once more when the output pauses: the
+ * cursor's, because xterm drops the cursor from a drawing without its row.
  */
 export function showLastFrame(
-  term: Partial<Pick<Terminal, 'options' | 'onRender' | 'refresh' | 'element'>>,
+  term: Partial<Pick<Terminal, 'options' | 'onRender' | 'onWriteParsed' | 'refresh' | 'element' | 'buffer' | 'rows'>>,
 ): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let ours = false;
+  let ours: number | undefined;
+  const cursorRow = () => {
+    const buffer = term.buffer?.active;
+    const row = buffer ? buffer.baseY + buffer.cursorY - buffer.viewportY : 0;
+    return row < (term.rows ?? 0) ? row : 0; // scrolled out of view: any row
+  };
+  // Output drawn together with our row still needs its own second frame.
+  const wrote = term.onWriteParsed?.(() => (ours = undefined));
   const sub = term.onRender?.(({ start, end }) => {
-    // Output drawn together with our row still needs its own second frame.
-    const again = ours && start === 0 && end === 0;
-    ours = false;
+    const again = start === ours && end === ours;
+    ours = undefined;
     clearTimeout(timer);
     if (again || (term.options?.cursorBlink && term.element?.classList.contains('focus'))) return;
     timer = setTimeout(() => {
-      ours = true;
-      safely('show the last frame', () => term.refresh?.(0, 0));
+      const row = (ours = cursorRow());
+      safely('show the last frame', () => term.refresh?.(row, row));
     }, 50);
   });
   return () => {
     clearTimeout(timer);
+    wrote?.dispose();
     sub?.dispose();
   };
 }
