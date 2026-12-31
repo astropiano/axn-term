@@ -133,22 +133,28 @@ it('ends the shell as usual when the other window refused the session', async ()
   expect(close).toHaveBeenCalledWith('sess-3');
 });
 
+const note = { host: '', path: '/note.txt' };
+const mine = { ...note, text: 'an hour of unsaved work', base: 'on disk' };
+
 it('takes unsaved editor text along to the other window', async () => {
-  editorDrafts.set('/note.txt', 'an hour of unsaved work');
-  editorDrafts.set('/other.txt', 'open elsewhere');
+  editorDrafts.set(mine);
+  editorDrafts.set({ ...mine, path: '/other.txt' });
+  editorDrafts.set({ ...mine, host: 'h1' });
   await moveAway('sess-3');
-  expect(handedOver?.drafts).toEqual({ '/note.txt': 'an hour of unsaved work' });
-  expect(editorDrafts.has('/note.txt')).toBe(false);
-  expect(editorDrafts.has('/other.txt')).toBe(true);
-  editorDrafts.drop('/other.txt');
+  expect(handedOver?.drafts).toEqual([mine]);
+  expect(editorDrafts.has(note)).toBe(false);
+  for (const file of [{ host: '', path: '/other.txt' }, { host: 'h1', path: '/note.txt' }]) {
+    expect(editorDrafts.has(file)).toBe(true);
+    editorDrafts.drop(file);
+  }
 });
 
 it('keeps unsaved editor text when the other window refused the session', async () => {
   answer = { ok: false, error: 'no' };
-  editorDrafts.set('/note.txt', 'an hour of unsaved work');
+  editorDrafts.set(mine);
   await moveAway('sess-3');
-  expect(editorDrafts.get('/note.txt')).toBe('an hour of unsaved work');
-  editorDrafts.drop('/note.txt');
+  expect(editorDrafts.get(note)?.text).toBe('an hour of unsaved work');
+  editorDrafts.drop(note);
 });
 
 it('receives unsaved editor text, but never over other unsaved text of the same file', async () => {
@@ -159,20 +165,20 @@ it('receives unsaved editor text, but never over other unsaved text of the same 
     await act(async () =>
       peers.publish(TOPIC_ADOPT, {
         to: 'main', from: 'win-2', requestId: 'r1', workspaceId: 'w2', session: handedOver!.session,
-        drafts: { '/note.txt': 'typed there' },
+        drafts: [{ ...mine, text: 'typed there' }],
       }),
     );
     await settle();
   };
-  editorDrafts.set('/note.txt', 'typed here');
+  editorDrafts.set({ ...mine, text: 'typed here' });
   await bringBack();
   expect(acks.at(-1)).toMatchObject({ ok: false, error: expect.stringContaining('/note.txt') });
-  expect(editorDrafts.get('/note.txt')).toBe('typed here');
+  expect(editorDrafts.get(note)?.text).toBe('typed here');
   expect(rows()).not.toContain('docs · claude');
 
-  editorDrafts.drop('/note.txt');
+  editorDrafts.drop(note);
   await bringBack();
   expect(acks.at(-1)).toMatchObject({ ok: true });
-  expect(editorDrafts.get('/note.txt')).toBe('typed there');
-  editorDrafts.drop('/note.txt');
+  expect(editorDrafts.get(note)?.text).toBe('typed there');
+  editorDrafts.drop(note);
 });
