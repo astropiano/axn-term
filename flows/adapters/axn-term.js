@@ -914,6 +914,11 @@ dev-workflow:
             command: "sh -c 'echo token-env=$AXN_WORKFLOW_TOKEN'"
 `;
   }
+  if (env.AXN_TERM_ENABLE_RAM === "true") {
+    plugins += `ram:
+  enabled: true
+`;
+  }
   writeFileSync(join(stateDir, "plugins.yaml"), plugins);
 
   // The worktrees/mr-review variants need a real repository as the session
