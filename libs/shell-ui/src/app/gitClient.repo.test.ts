@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, unlinkSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { SessionBackend } from '@axn-term/session-backend';
-import { bindGitBackend, git, parsePorcelainZ, unstagedBaseSpecs } from './gitClient';
+import { bindGitBackend, git, parsePorcelainZ, repoInfo, unstagedBaseSpecs } from './gitClient';
 
 // Real git in a temp repo, through the same `git()` entry point the git
 // inspect view uses.
@@ -88,6 +88,36 @@ describe('git() treats file names literally', () => {
     const diff = await run('diff', '--', 'a[b].txt');
     expect(diff).toContain('a[b].txt');
     expect(diff).not.toContain('ab.txt');
+  });
+});
+
+describe('repoInfo', () => {
+  it('names the branch of a repository without commits', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'axn-git-'));
+    await run('init', '-q', '-b', 'main');
+    expect((await repoInfo('s1', dir))?.branch).toBe('main');
+  });
+
+  it('tells a branch called HEAD-something from a detached HEAD', async () => {
+    await initRepo({ a: '1\n' });
+    await run('switch', '-q', '-c', 'HEADER-redesign');
+    expect((await repoInfo('s1', dir))?.branch).toBe('HEADER-redesign');
+    await run('switch', '-q', '--detach');
+    expect((await repoInfo('s1', dir))?.branch).toBeNull();
+  });
+
+  it('takes the group from the path of the remote, not from its port', async () => {
+    await initRepo({ a: '1\n' });
+    await run('remote', 'add', 'origin', 'x');
+    for (const url of [
+      'ssh://git@gitlab.example.com:2222/team/sub/app.git',
+      'ssh://git@gitlab.example.com/team/sub/app.git',
+      'https://user@gitlab.example.com:8443/team/sub/app.git',
+      'git@gitlab.example.com:team/sub/app.git',
+    ]) {
+      await run('remote', 'set-url', 'origin', url);
+      expect((await repoInfo('s1', dir))?.group, url).toBe('team/sub');
+    }
   });
 });
 

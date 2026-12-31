@@ -8,8 +8,10 @@ namespace AxnTerm.Host;
 /// <summary>
 /// The paired-device roster, persisted to <c>devices.json</c>. A refresh
 /// token is <c>axnrt_&lt;deviceId&gt;_&lt;secret&gt;</c>; the store keeps only its
-/// SHA-256 hash. Rotation is strict OAuth2-style: presenting any token but
-/// the current one revokes the device (refresh-token reuse detection).
+/// SHA-256 hash. Rotation is OAuth2-style: presenting a token whose successor
+/// is in use revokes the device (refresh-token reuse detection). While the
+/// successor was never used, its answer may have been lost on the way — the
+/// old token then gets the same successor again.
 /// </summary>
 public sealed class DeviceStore
 {
@@ -21,7 +23,13 @@ public sealed class DeviceStore
         string? Key = null,
         /// <summary>Refresh-token expiry — sliding, extended on rotate.
         /// Past it the credential is dead; the entry moves to history.</summary>
-        DateTimeOffset ExpiresAt = default);
+        DateTimeOffset ExpiresAt = default,
+        /// <summary>Counts the refresh tokens of this device; access tokens
+        /// carry it, which tells which refresh token arrived.</summary>
+        int Generation = 0,
+        /// <summary>An access token of this generation was presented — the
+        /// client has the current refresh token, the one before is spent.</summary>
+        bool Used = false);
 
     /// <summary>A removed/expired authorization kept for the connections
     /// history — "what connected, and when" — for a bounded time.</summary>
@@ -52,9 +60,17 @@ public sealed class DeviceStore
     private readonly Dictionary<string, DeviceEntry> _devices = new();
     private readonly List<HistoryEntry> _history = new();
     private readonly object _gate = new();
+    private readonly byte[] _rotationSecret;
 
-    public DeviceStore(string path)
+    /// <summary>A device left the roster, for whatever reason. Raised while
+    /// the store is locked, before anything is written: a full disk must not
+    /// keep a revoked device connected.</summary>
+    public event Action<string>? Removed;
+
+    /// <param name="rotationSecret">Keyed input of the token rotation, stable across restarts.</param>
+    public DeviceStore(string path, byte[] rotationSecret)
     {
+        _rotationSecret = rotationSecret;
         _path = path;
         _historyPath = path + ".history";
         try
@@ -112,7 +128,8 @@ public sealed class DeviceStore
                 now, PrevRefreshHash: old?.RefreshHash,
                 PrevUntil: old is null ? default : now + RotationGrace,
                 Key: string.IsNullOrWhiteSpace(key) ? null : key.Trim(),
-                ExpiresAt: now + RefreshTtl);
+                ExpiresAt: now + RefreshTtl,
+                Generation: (old?.Generation ?? 0) + 1);
             _devices[id] = entry;
             Save();
             return (entry, refresh);
@@ -120,9 +137,9 @@ public sealed class DeviceStore
     }
 
     /// <summary>
-    /// Exchange the presented refresh token for a new one. A token whose
-    /// device exists but whose hash is stale is reuse — the device is
-    /// revoked and the caller told why.
+    /// Exchange the presented refresh token for its successor. A token that
+    /// is neither the current one nor the one before an unused one is reuse —
+    /// the device is revoked and the caller told why.
     /// </summary>
     public (RotateResult Result, DeviceEntry? Device, string? NewRefreshToken) Rotate(string presented)
     {
@@ -133,41 +150,68 @@ public sealed class DeviceStore
             {
                 return (RotateResult.UnknownDevice, null, null);
             }
-            if (Hash(presented) != entry.RefreshHash)
+            var now = DateTimeOffset.UtcNow;
+            // Derived, not random: a repeated exchange must return the token
+            // the first one did, or two windows would each get their own and
+            // the loser's would read as reuse.
+            var next = NextRefreshToken(deviceId, presented);
+            var current = Hash(presented) == entry.RefreshHash;
+            if (!current && (entry.Used || Hash(next) != entry.RefreshHash))
             {
                 // Rotation grace: the token just moved on — another client
                 // legitimately holds the new one (a second window sharing
                 // the keychain). Tell the caller to converge, don't revoke.
-                if (entry.PrevRefreshHash == Hash(presented) && entry.PrevUntil > DateTimeOffset.UtcNow)
+                if (entry.PrevRefreshHash == Hash(presented) && entry.PrevUntil > now)
                 {
                     return (RotateResult.Superseded, entry, null);
                 }
-                _devices.Remove(deviceId);
-                Save();
+                Remove(entry, "revoked");
                 return (RotateResult.TokenReuse, entry, null);
             }
-            var now = DateTimeOffset.UtcNow;
             if (entry.ExpiresAt != default && entry.ExpiresAt < now)
             {
                 // Refresh token dead — the credential is gone for good;
                 // the entry belongs in history, not the roster.
-                _devices.Remove(deviceId);
-                AddHistory(entry, "expired");
-                Save();
+                Remove(entry, "expired");
                 return (RotateResult.UnknownDevice, null, null);
             }
-            var next = NewRefreshToken(deviceId);
-            var updated = entry with
+            var updated = entry with { LastSeenAt = now, ExpiresAt = now + RefreshTtl };
+            if (current)
             {
-                RefreshHash = Hash(next),
-                PrevRefreshHash = entry.RefreshHash,
-                PrevUntil = now + RotationGrace,
-                LastSeenAt = now,
-                ExpiresAt = now + RefreshTtl,
-            };
+                updated = updated with
+                {
+                    RefreshHash = Hash(next),
+                    PrevRefreshHash = entry.RefreshHash,
+                    PrevUntil = now + RotationGrace,
+                    Generation = entry.Generation + 1,
+                    Used = false,
+                };
+            }
             _devices[deviceId] = updated;
             Save();
             return (RotateResult.Ok, updated, next);
+        }
+    }
+
+    /// <summary>
+    /// A valid access token is being used: false when its device is no longer
+    /// paired. The first use per generation is written down, so a restart
+    /// does not make the previous refresh token exchangeable again.
+    /// </summary>
+    public bool Use(AccessClaims claims)
+    {
+        lock (_gate)
+        {
+            if (!_devices.TryGetValue(claims.DeviceId, out var entry))
+            {
+                return false;
+            }
+            if (!entry.Used && claims.Generation == entry.Generation)
+            {
+                _devices[entry.Id] = entry with { Used = true };
+                Save();
+            }
+            return true;
         }
     }
 
@@ -193,12 +237,11 @@ public sealed class DeviceStore
     {
         lock (_gate)
         {
-            if (!_devices.Remove(id, out var entry))
+            if (!_devices.TryGetValue(id, out var entry))
             {
                 return false;
             }
-            AddHistory(entry, "revoked");
-            Save();
+            Remove(entry, "revoked");
             return true;
         }
     }
@@ -208,19 +251,22 @@ public sealed class DeviceStore
     private void Prune()
     {
         var now = DateTimeOffset.UtcNow;
-        foreach (var (id, e) in _devices.ToList())
+        foreach (var e in _devices.Values.ToList())
         {
             if (e.ExpiresAt != default && e.ExpiresAt < now)
             {
-                _devices.Remove(id);
-                AddHistory(e, "expired");
+                Remove(e, "expired");
             }
         }
         _history.RemoveAll(h => now - h.RemovedAt > HistoryRetention);
     }
 
-    private void AddHistory(DeviceEntry e, string reason)
+    private void Remove(DeviceEntry e, string reason)
     {
+        _devices.Remove(e.Id);
+        Removed?.Invoke(e.Id);
+        // Roster first: failing in between loses a history row, not a revoke.
+        Save();
         _history.Add(new HistoryEntry(e.Id, e.Name, e.CreatedAt, e.LastSeenAt,
             DateTimeOffset.UtcNow, reason));
         SaveHistory();
@@ -242,6 +288,9 @@ public sealed class DeviceStore
 
     private static string NewRefreshToken(string deviceId) =>
         $"axnrt_{deviceId}_{Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(32))}";
+
+    private string NextRefreshToken(string deviceId, string token) =>
+        $"axnrt_{deviceId}_{Base64UrlEncoder.Encode(HMACSHA256.HashData(_rotationSecret, Encoding.UTF8.GetBytes(token)))}";
 
     /// <summary>Device id embedded in a refresh token, or null for a malformed token.</summary>
     private static string? DeviceIdOf(string token)

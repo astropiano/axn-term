@@ -4,7 +4,8 @@
 use std::path::Path;
 #[cfg(unix)]
 use crate::pty::resolve_shell;
-use std::time::Duration;
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
 
 /// Large enough for `glab api graphql` MR overviews (~90 KB with busy review
 /// threads); still bounds what a runaway command can push over IPC.
@@ -55,13 +56,26 @@ pub(crate) struct ExecOutput {
     pub(crate) stderr_truncated: bool,
 }
 
+/// One output stream of a command, filled by a reader thread.
+#[derive(Default)]
+struct Capture {
+    kept: Vec<u8>,
+    over: bool,
+    /// The pipe ended: nobody holds it open any more.
+    ended: bool,
+    /// The result was taken; what still arrives is dropped.
+    taken: bool,
+}
+
+type SharedCapture = Arc<(Mutex<Capture>, Condvar)>;
+
 /// Read `pipe` to EOF, keeping at most `cap` bytes. Past the cap `over` is
 /// called once (it kills the command) and the rest is read and dropped, so
 /// the writer never blocks on a full pipe.
-pub(crate) fn read_capped(mut pipe: impl std::io::Read, cap: usize, over: impl FnOnce()) -> (Vec<u8>, bool) {
-    let mut kept = Vec::new();
+fn read_capped(mut pipe: impl std::io::Read, cap: usize, capture: &SharedCapture, over: impl FnOnce()) {
     let mut buf = vec![0u8; 64 * 1024];
     let mut over = Some(over);
+    let (state, ended) = &**capture;
     loop {
         let n = match pipe.read(&mut buf) {
             Ok(0) => break,
@@ -69,15 +83,31 @@ pub(crate) fn read_capped(mut pipe: impl std::io::Read, cap: usize, over: impl F
             Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
             Err(_) => break,
         };
-        let room = cap.saturating_sub(kept.len());
-        kept.extend_from_slice(&buf[..n.min(room)]);
+        let mut state = state.lock().unwrap();
+        if state.taken {
+            continue;
+        }
+        let room = cap.saturating_sub(state.kept.len());
+        state.kept.extend_from_slice(&buf[..n.min(room)]);
         if n > room {
+            state.over = true;
+            drop(state);
             if let Some(over) = over.take() {
                 over();
             }
         }
     }
-    (kept, over.is_none())
+    state.lock().unwrap().ended = true;
+    ended.notify_all();
+}
+
+/// What was read, once the pipe ended or `deadline` passed.
+fn take_output(capture: &SharedCapture, deadline: Instant) -> (Vec<u8>, bool) {
+    let (state, ended) = &**capture;
+    let left = deadline.saturating_duration_since(Instant::now());
+    let (mut state, _) = ended.wait_timeout_while(state.lock().unwrap(), left, |s| !s.ended).unwrap();
+    state.taken = true;
+    (std::mem::take(&mut state.kept), state.over)
 }
 
 /// Kill the command with everything it started: they would otherwise keep
@@ -108,8 +138,14 @@ fn kill_tree(pid: u32) {
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
+/// How long the pipes may stay open after the command itself has exited. A
+/// job it left in the background (a git hook starting a server) can hold them
+/// for hours; what the command wrote is in the pipe already and read at once.
+const LEFTOVER_GRACE: Duration = Duration::from_secs(1);
+
 /// `cmd.output()` with a deadline and an optional cap per stream. A timeout
-/// or an output past `max_output` kills the command and its descendants.
+/// or an output past `max_output` kills the command and its descendants. A
+/// background job that outlives the command is neither awaited nor killed.
 pub(crate) fn output_with_timeout(
     mut cmd: std::process::Command,
     timeout: Duration,
@@ -118,7 +154,6 @@ pub(crate) fn output_with_timeout(
     use std::process::Stdio;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::mpsc::{channel, RecvTimeoutError};
-    use std::sync::Arc;
 
     cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(unix)]
@@ -145,18 +180,13 @@ pub(crate) fn output_with_timeout(
     });
 
     let cap = max_output.unwrap_or(usize::MAX);
-    let stderr_pipe = child.stderr.take();
-    let stderr_reader = std::thread::spawn(move || match stderr_pipe {
-        Some(pipe) => read_capped(pipe, cap, || kill_tree(pid)),
-        None => (Vec::new(), false),
-    });
-    let (stdout, stdout_truncated) = match child.stdout.take() {
-        Some(pipe) => read_capped(pipe, cap, || kill_tree(pid)),
-        None => (Vec::new(), false),
-    };
+    let stdout = capture(child.stdout.take(), cap, pid);
+    let stderr = capture(child.stderr.take(), cap, pid);
     let status = child.wait();
     drop(done_tx);
-    let (stderr, stderr_truncated) = stderr_reader.join().unwrap_or_default();
+    let deadline = Instant::now() + LEFTOVER_GRACE;
+    let (stdout, stdout_truncated) = take_output(&stdout, deadline);
+    let (stderr, stderr_truncated) = take_output(&stderr, deadline);
     if timed_out.load(Ordering::SeqCst) {
         return Err(format!("command timed out after {} s", timeout.as_secs()));
     }
@@ -167,6 +197,18 @@ pub(crate) fn output_with_timeout(
         stdout_truncated,
         stderr_truncated,
     })
+}
+
+/// Read `pipe` on a thread of its own. It reads on after the result was
+/// taken: closing the pipe would kill a leftover job that prints (SIGPIPE).
+fn capture(pipe: Option<impl std::io::Read + Send + 'static>, cap: usize, pid: u32) -> SharedCapture {
+    let shared = SharedCapture::default();
+    let reader = Arc::clone(&shared);
+    std::thread::spawn(move || match pipe {
+        Some(pipe) => read_capped(pipe, cap, &reader, || kill_tree(pid)),
+        None => read_capped(std::io::empty(), cap, &reader, || ()),
+    });
+    shared
 }
 
 /// Output cut at the cap while the command was still writing.
@@ -227,7 +269,7 @@ fn path_from_env_output(mut cmd: std::process::Command, timeout: Duration) -> Op
     crate::devhmr::own_process_group(&mut cmd);
     let mut child = cmd.spawn().ok()?;
     let mut stdout = child.stdout.take()?;
-    let deadline = std::time::Instant::now() + timeout;
+    let deadline = Instant::now() + timeout;
     let mut output = Vec::new();
     let status = loop {
         // Before the read: once the shell has exited, all it wrote is in the
@@ -236,7 +278,7 @@ fn path_from_env_output(mut cmd: std::process::Command, timeout: Duration) -> Op
         read_available(&mut stdout, &mut output);
         match status {
             Ok(Some(status)) => break status,
-            Ok(None) if std::time::Instant::now() < deadline => {
+            Ok(None) if Instant::now() < deadline => {
                 std::thread::sleep(Duration::from_millis(5));
             }
             _ => {
@@ -600,7 +642,7 @@ mod exec_tests {
     #[cfg(unix)]
     #[test]
     fn a_runaway_command_is_stopped_at_the_cap() {
-        let start = std::time::Instant::now();
+        let start = Instant::now();
         let mut cmd = std::process::Command::new("sh");
         // The background `sleep` holds the pipes too: the whole group must go.
         cmd.args(["-c", "sleep 60 & yes"]);
@@ -627,10 +669,15 @@ mod exec_tests {
 
     #[test]
     fn capped_reads_drain_the_rest_and_report_once() {
+        let read = |pipe: &[u8], cap, over: &mut dyn FnMut()| {
+            let capture = SharedCapture::default();
+            read_capped(pipe, cap, &capture, over);
+            take_output(&capture, Instant::now())
+        };
         let mut calls = 0;
-        let (kept, over) = read_capped(&[7u8; 200_000][..], 1000, || calls += 1);
+        let (kept, over) = read(&[7u8; 200_000], 1000, &mut || calls += 1);
         assert_eq!((kept.len(), over, calls), (1000, true, 1));
-        let (kept, over) = read_capped(&b"abc"[..], 3, || panic!("not over"));
+        let (kept, over) = read(b"abc", 3, &mut || panic!("not over"));
         assert_eq!((kept, over), (b"abc".to_vec(), false));
     }
 
@@ -670,17 +717,54 @@ mod exec_tests {
         // The background `sleep` inherits stdout: without a group kill the
         // pipe would stay open for 30 s after `sh` itself died.
         cmd.args(["-c", "sleep 30 & sleep 30"]);
-        let start = std::time::Instant::now();
+        let start = Instant::now();
         let err = output_with_timeout(cmd, Duration::from_millis(300), None).unwrap_err();
         assert!(err.contains("timed out"), "{err}");
         assert!(start.elapsed() < Duration::from_secs(10));
+    }
+
+    /// `script` with a job in the background that holds both pipes open.
+    #[cfg(unix)]
+    fn output_beside_a_job(job: &str, script: &str) -> (ExecOutput, Duration) {
+        let mut cmd = std::process::Command::new("sh");
+        cmd.args(["-c", &format!("({job}) & {script}")]);
+        let start = Instant::now();
+        let output = output_with_timeout(cmd, Duration::from_secs(20), None).unwrap();
+        (output, start.elapsed())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_leftover_job_is_not_awaited_and_costs_no_output() {
+        let script = "head -c 3000000 /dev/zero | tr '\\0' x; echo err >&2; exit 3";
+        let (output, took) = output_beside_a_job("sleep 15", script);
+        assert!(took < Duration::from_secs(10), "{took:?}");
+        assert_eq!((output.stdout.len(), &output.stderr[..]), (3_000_000, &b"err\n"[..]));
+        assert_eq!(output.status.code(), Some(3));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_leftover_job_survives_and_can_still_print() {
+        let done = std::env::temp_dir().join(format!("axn-exec-job-{}", std::process::id()));
+        let _ = std::fs::remove_file(&done);
+        let job = format!("sleep 3; echo late; echo late >&2; touch '{}'", done.display());
+        let (output, took) = output_beside_a_job(&job, "echo now");
+        assert_eq!(output.stdout, b"now\n");
+        assert!(took < Duration::from_secs(3), "{took:?}");
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !done.exists() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(done.exists());
+        let _ = std::fs::remove_file(&done);
     }
 
     #[cfg(unix)]
     fn path_from_script(script: &str, timeout: Duration) -> (Option<String>, Duration) {
         let mut cmd = std::process::Command::new("sh");
         cmd.args(["-c", script]);
-        let start = std::time::Instant::now();
+        let start = Instant::now();
         let path = path_from_env_output(cmd, timeout);
         (path, start.elapsed())
     }
@@ -724,8 +808,8 @@ mod exec_tests {
         let (path, took) = path_from_script(&script, Duration::from_secs(10));
         assert_eq!(path.as_deref(), Some("/a/bin"));
         assert!(took < Duration::from_millis(1500), "{took:?}");
-        let deadline = std::time::Instant::now() + Duration::from_secs(10);
-        while !done.exists() && std::time::Instant::now() < deadline {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !done.exists() && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(50));
         }
         assert!(done.exists());

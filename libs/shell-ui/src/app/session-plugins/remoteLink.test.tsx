@@ -540,6 +540,16 @@ it('sharing: the Direct switch starts and stops hosting, and the headline follow
   expect(el.textContent).toContain('This device is private');
 });
 
+it('sharing: a host that stopped on its own says why', async () => {
+  const { platform } = sharingPlatform('stopped', {
+    status: async () => ({ state: 'error', error: 'the host stopped unexpectedly (exit status: 3)', logTail: [] }),
+  });
+  const el = renderView(platform);
+  await act(async () => {});
+  expect(el.querySelector('[data-host]')?.getAttribute('data-host')).toBe('off');
+  expect(el.textContent).toContain('the host stopped unexpectedly (exit status: 3)');
+});
+
 it('sharing: Pair a device shows a one-time link that can be hidden again', async () => {
   const { host: sidecar, platform } = sharingPlatform('running');
   const el = renderView(platform, 'remoteEnabled: true');

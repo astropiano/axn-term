@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.IdentityModel.Tokens;
@@ -23,6 +24,7 @@ public sealed class EmbeddedAuth
     /// <summary>Session-id namespace every paired device shares (`axn/&lt;id&gt;`).</summary>
     public const string OwnerSub = "axn";
     public const string DeviceClaim = "dev";
+    public const string GenerationClaim = "gen";
     public static readonly TimeSpan AccessTokenTtl = TimeSpan.FromMinutes(15);
 
     private readonly ECDsa _key;
@@ -170,8 +172,14 @@ public sealed class EmbeddedAuth
         }
     }
 
-    /// <summary>Short-lived access JWT for a paired device: iss=aud=host, sub=owner, dev=device.</summary>
-    public string MintAccessToken(string deviceId)
+    /// <summary>A secret for another purpose, derived from the identity key — nothing extra to store.</summary>
+    public byte[] DeriveSecret(string purpose) => HKDF.DeriveKey(
+        HashAlgorithmName.SHA256, _key.ExportParameters(includePrivateParameters: true).D!, 32,
+        info: Encoding.UTF8.GetBytes(purpose));
+
+    /// <summary>Short-lived access JWT for a paired device: iss=aud=host, sub=owner, dev=device,
+    /// gen=the refresh token it was issued with (<see cref="DeviceStore.DeviceEntry.Generation"/>).</summary>
+    public string MintAccessToken(string deviceId, int generation)
     {
         var creds = new SigningCredentials(
             new ECDsaSecurityKey(_key) { KeyId = _kid }, SecurityAlgorithms.EcdsaSha256);
@@ -185,26 +193,30 @@ public sealed class EmbeddedAuth
             {
                 ["sub"] = OwnerSub,
                 [DeviceClaim] = deviceId,
+                [GenerationClaim] = generation,
             },
         });
     }
 
-    /// <summary>Device id of a valid access token; null when the token fails any check.</summary>
-    public (bool Ok, string? DeviceId) ValidateAccessToken(string? token)
+    /// <summary>What a valid access token says; null when the token fails any check.
+    /// Says nothing about the roster — see <see cref="DeviceAccess"/>.</summary>
+    public AccessClaims? ValidateAccessToken(string? token)
     {
         if (string.IsNullOrEmpty(token))
         {
-            return (false, null);
+            return null;
         }
         try
         {
             var principal = _handler.ValidateToken(token, _validation, out _);
             var dev = principal.FindFirst(DeviceClaim)?.Value;
-            return (!string.IsNullOrEmpty(dev)) ? (true, dev) : (false, null);
+            // Tokens minted before the claim existed carry no generation.
+            var generation = int.TryParse(principal.FindFirst(GenerationClaim)?.Value, out var g) ? g : (int?)null;
+            return string.IsNullOrEmpty(dev) ? null : new AccessClaims(dev, generation);
         }
         catch
         {
-            return (false, null);
+            return null;
         }
     }
 
@@ -230,3 +242,6 @@ public sealed class EmbeddedAuth
         };
     }
 }
+
+/// <summary>The device an access token was issued to, and with which refresh token.</summary>
+public readonly record struct AccessClaims(string DeviceId, int? Generation);
