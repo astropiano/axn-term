@@ -33,6 +33,7 @@ pub(crate) struct PathStat {
     is_file: bool,
     is_dir: bool,
     modified_at: Option<u64>,
+    size: u64,
 }
 
 #[tauri::command]
@@ -57,6 +58,7 @@ fn stat_path_blocking(cwd: Option<String>, path: String) -> Option<PathStat> {
             .ok()
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|d| d.as_millis() as u64),
+        size: meta.len(),
     })
 }
 

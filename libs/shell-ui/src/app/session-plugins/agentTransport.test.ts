@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { agentHookScript, readHookLog } from '@axn-term/plugin-sdk';
+import { pollHookEvents, type HookEventSource } from './agentHookBridge';
 
 const roots: string[] = [];
 afterEach(() => roots.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true })));
@@ -149,5 +150,57 @@ describe('readHookLog', () => {
     files['/l.1'] = 'a\nb\nc\n';
     files['/l'] = 'd\n';
     expect((await readHookLog(fs(files), '/l', r1!.cursor))!.lines).toEqual(['c', 'd']);
+  });
+});
+
+describe('pollHookEvents with file stats', () => {
+  const setup = () => {
+    const disk = new Map<string, { text: string; modifiedAt: number }>();
+    const reads: string[] = [];
+    const src: HookEventSource = {};
+    let clock = 0;
+    const poll = async (stat = true) => {
+      const events = await pollHookEvents(
+        async (p) => {
+          reads.push(p);
+          const f = disk.get(p);
+          if (!f) throw new Error('ENOENT');
+          return f.text;
+        },
+        ['/e/pty.json'],
+        src,
+        stat ? async (p) => { const f = disk.get(p); return f ? { modifiedAt: f.modifiedAt, size: f.text.length } : null; } : undefined,
+      );
+      return events.map((e) => e.n);
+    };
+    const put = (p: string, text: string) => void disk.set(p, { text, modifiedAt: ++clock });
+    return { disk, reads, poll, put };
+  };
+  const ev = (n: number) => `{"hook_event_name":"E","n":${n}}\n`;
+
+  it('reads an unchanged log only once and still sees every later event', async () => {
+    const t = setup();
+    t.put('/e/pty.jsonl', ev(1));
+    expect(await t.poll()).toEqual([1]);
+    expect(await t.poll()).toEqual([]);
+    expect(await t.poll()).toEqual([]);
+    expect(t.reads).toHaveLength(1);
+    t.put('/e/pty.jsonl', ev(1) + ev(2));
+    expect(await t.poll()).toEqual([2]);
+    // rotated
+    t.put('/e/pty.jsonl.1', ev(1) + ev(2) + ev(3));
+    t.put('/e/pty.jsonl', ev(4));
+    expect(await t.poll()).toEqual([3, 4]);
+  });
+
+  it('finds a log that appears later, and reads every time without stats', async () => {
+    const t = setup();
+    expect(await t.poll()).toEqual([]);
+    t.put('/e/pty.jsonl', ev(1));
+    expect(await t.poll()).toEqual([1]);
+    t.reads.length = 0;
+    await t.poll(false);
+    await t.poll(false);
+    expect(t.reads).toHaveLength(2);
   });
 });

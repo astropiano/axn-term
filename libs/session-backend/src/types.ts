@@ -28,6 +28,8 @@ export interface PathStat {
   isDir: boolean;
   /** Last modification time in Unix milliseconds, when the backend exposes it. */
   modifiedAt?: number;
+  /** Size in bytes, when the backend exposes it. */
+  size?: number;
 }
 
 /** A directory listing entry, as returned by `listDir`. */
@@ -450,7 +452,13 @@ export interface RemoteConsole {
  */
 export function pathStatFromReply(reply: Record<string, unknown>): PathStat | null {
   if (reply.ok === true) {
-    return { path: reply.resolved as string, isFile: reply.isFile === true, isDir: reply.isDir === true };
+    return {
+      path: reply.resolved as string,
+      isFile: reply.isFile === true,
+      isDir: reply.isDir === true,
+      ...(typeof reply.modifiedAt === 'number' ? { modifiedAt: reply.modifiedAt } : {}),
+      ...(typeof reply.size === 'number' ? { size: reply.size } : {}),
+    };
   }
   const error = typeof reply.error === 'string' ? reply.error : '';
   // session-host answers "no such file or directory", a publishing desktop

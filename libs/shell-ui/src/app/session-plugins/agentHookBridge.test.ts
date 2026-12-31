@@ -18,6 +18,7 @@ function makeCtx() {
     getSession: () => ({ id: 's1', pluginState: {} }),
     exec: vi.fn(() => new Promise<string>((r) => pending.push(r))),
     getTty: async () => '/dev/pts/9',
+    statPath: async () => null,
     readFile,
     setAttention: vi.fn(),
     updatePluginState: vi.fn(),

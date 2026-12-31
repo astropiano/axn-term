@@ -5,6 +5,7 @@ import { trackSessionBuffer, writeSessionBuffer } from '../terminalRegistry';
 import { createTerminalInput, OSC_REPORT_RAW_WAIT_MS, oscReportTarget, safely } from '../terminalRenderer';
 import { ptyIdOf, type ShellSession } from '../types';
 import { timeOutput } from './outputStats';
+import { everySecond } from './pollClock';
 import { setPtyPaused } from './ptyPause';
 import { agentInputPluginFor } from './session-plugins/agentHookBridge';
 import { processCwdTracksLocation, windowsCwdFromTitle } from './shellTitle';
@@ -108,7 +109,6 @@ export function attachSessionFeed({
   // cwd + foreground-process polling used to ride each session's
   // hidden view — sessions own it now (background sessions must still
   // track agent exits and where devin actually ran for restore).
-  const timers: ReturnType<typeof setInterval>[] = [];
   if (backend.getCwd) {
     // In-flight guard: a host slow to answer must not get a new
     // request stacked on every tick.
@@ -132,7 +132,7 @@ export function attachSessionFeed({
       }
     };
     void pollCwd();
-    timers.push(setInterval(pollCwd, 1000));
+    offs.push(everySecond(() => void pollCwd()));
   }
   if (backend.getForegroundProcess) {
     let processBusy = false;
@@ -166,9 +166,8 @@ export function attachSessionFeed({
       }
     };
     void pollProcess();
-    timers.push(setInterval(pollProcess, 1000));
+    offs.push(everySecond(() => void pollProcess()));
   }
-  offs.push(() => timers.forEach((t) => clearInterval(t)));
   return () => {
     for (const off of offs) safely('session output listener', off);
   };
