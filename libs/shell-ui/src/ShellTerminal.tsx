@@ -9,7 +9,7 @@ import type { ShellSession } from './types';
 import { useSettings } from './SettingsProvider';
 import { getXtermColors, resolveShellFont } from './themes';
 import { registerTerminal, resizeSessionBuffer, serializeTerminal, setPendingReplay, takePendingReplay, takeReloadReplay, takePtyKeepAlive, unregisterTerminal, registerTerminalElement, terminalSelection, handleClipboardWrites, terminalHasFocus, registerTerminalInput, unregisterTerminalInput, registerSelectionResolver, unregisterSelectionResolver, claimSessionBuffer, releaseSessionBuffer, hasSessionBuffer, type SelectionResolver, type TerminalInput } from './terminalRegistry';
-import { applyTerminalRenderer, createTerminalInput, isUserInput, OSC_REPORT_RAW_WAIT_MS, oscReportTarget, registerDeviceStatus, repaintTerminal, safely } from './terminalRenderer';
+import { applyTerminalRenderer, createTerminalInput, isUserInput, OSC_REPORT_RAW_WAIT_MS, oscReportTarget, refitOnFontLoad, registerDeviceStatus, repaintTerminal, safely } from './terminalRenderer';
 import { acquirePty, nudgePtyRedraw } from './ptyLifetime';
 import {
   createLookupCache,
@@ -478,6 +478,7 @@ export function ShellTerminal({
       if (isVisibleRef.current) safeFit();
     };
     window.addEventListener('resize', fitWindow);
+    const stopFontRefit = refitOnFontLoad(term, fitWindow);
 
     let resizeObserver: ResizeObserver | undefined;
     if ('ResizeObserver' in window) {
@@ -1163,6 +1164,7 @@ export function ShellTerminal({
       if (selectionResolve) unregisterSelectionResolver(term, selectionResolve);
       if (hideOnContextMenu) termEl?.removeEventListener('contextmenu', hideOnContextMenu);
       window.removeEventListener('resize', fitWindow);
+      stopFontRefit();
       resizeObserver?.disconnect();
       safely('resize listener', () => onResize?.dispose());
       safely('input listener', () => onData?.dispose());

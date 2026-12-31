@@ -184,6 +184,37 @@ function refreshGlyphsOnFontLoad(
 }
 
 /**
+ * xterm measures its cells when it opens and on size changes only. A terminal
+ * opened while the shell font was still loading (the first one after a
+ * launch) keeps the fallback font's cell size until its next resize, which
+ * then changes the cells after the columns were counted: the right edge is
+ * cut off. Measure again once the font is there, then `refit`.
+ */
+export function refitOnFontLoad(term: Pick<Terminal, 'options'>, refit: () => void): () => void {
+  const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
+  const { fontFamily, fontSize } = term.options;
+  const font = `${fontSize ?? 14}px ${fontFamily}`;
+  if (!fonts?.load || !fontFamily || fonts.check(font)) return () => {};
+  let disposed = false;
+  void fonts.load(font).then(
+    () => {
+      if (disposed) return;
+      safely('measure the loaded font', () => {
+        // Setting an option to another value is xterm's public way to measure.
+        const family = term.options.fontFamily;
+        term.options.fontFamily = 'monospace';
+        term.options.fontFamily = family;
+      });
+      refit();
+    },
+    () => {},
+  );
+  return () => {
+    disposed = true;
+  };
+}
+
+/**
  * Repaint a terminal that just became visible again. While display:none,
  * the webview may drop the accelerated canvas' backing — and with WebGL
  * also corrupt the glyph texture atlas, so a plain refresh() repaints
