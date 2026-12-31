@@ -64,6 +64,23 @@ it('gets from "Loading sessions…" to the loaded app without a hook-order crash
   expect(errors.map(String).join('\n')).not.toMatch(/Rendered more hooks|#310/);
 });
 
+it('says that the saved sessions could not be read and offers another try', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const load = vi.fn<() => Promise<unknown>>(() => Promise.reject('failed to read state.json'));
+  await mountApp({ ...storyPlatform, stateStore: { ...storyPlatform.stateStore, load } });
+  expect(container.textContent).toContain('Your saved sessions could not be read');
+  expect(container.textContent).toContain('failed to read state.json');
+
+  load.mockResolvedValue({
+    id: 'main',
+    workspaces: [{ id: 'w1', name: 'back again' }],
+    sessions: storySessions,
+  });
+  const retry = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Try again')!;
+  await act(async () => retry.click());
+  expect(container.textContent).toContain('back again');
+});
+
 it('toggles the settings dialog on the app menu event (Preferences…, ⌘,)', async () => {
   await mountApp(storyPlatform);
   await act(async () => new Promise((r) => setTimeout(r, 0)));

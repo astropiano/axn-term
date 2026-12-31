@@ -97,6 +97,10 @@ msgstr "{agent} がメインチェックアウトで実行中 — worktree に�
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount} 件待機中"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "{clash} has other unsaved changes in that window — save or discard them first"
+msgstr "{clash} には、そのウィンドウに別の未保存の変更があります。先に保存するか破棄してください"
+
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx
 msgid "{cli} is installed"
 msgstr "{cli} はインストール済みです"
@@ -629,6 +633,7 @@ msgstr "作成者: {0}"
 #: libs/shell-ui/src/app/FilePickerModal.tsx
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx
 #: libs/shell-ui/src/app/PluginConfirmModal.tsx
+#: libs/shell-ui/src/app/saveConflict.tsx
 #: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
@@ -681,6 +686,10 @@ msgstr "状態を変更…"
 #: libs/shell-ui/src/app/settings/ThemeControl.tsx
 msgid "Change: {name}"
 msgstr "変更: {name}"
+
+#: libs/shell-ui/src/app/saveFile.ts
+msgid "Changed on disk, your text is not saved. Save to choose a version."
+msgstr "ディスク上で変更されました。テキストは保存されていません。保存するとバージョンを選べます。"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx
 msgid "Changes"
@@ -1901,6 +1910,10 @@ msgstr "Issueの詳細"
 msgid "It connects to other machines, and nothing connects to it."
 msgstr "ほかのマシンへ接続しますが、ここへ接続するものはありません。"
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "It may have been deleted or moved since you opened it. Save your version there anyway?"
+msgstr "開いた後に削除または移動された可能性があります。それでも自分のバージョンをそこに保存しますか？"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 #~ msgid "items"
 #~ msgstr "件"
@@ -2026,6 +2039,10 @@ msgstr "Issue ボードを表示したいプロジェクトまたはグループ
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx
 msgid "List view"
 msgstr "リストビュー"
+
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "Load from disk"
+msgstr "ディスクから読み込む"
 
 #: libs/shell-ui/src/app/commands.ts
 msgid "Load workspace set"
@@ -2857,6 +2874,10 @@ msgstr "その他のアプリ"
 #~ msgid "Overall UI scale in percent — panel, tabs, banners, menus. The terminal uses its own font size."
 #~ msgstr "UI 全体の拡大率（%）— パネル、タブ、バナー、メニュー。ターミナルは独自のフォントサイズを使います。"
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "Overwrite"
+msgstr "上書き"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Pair a device"
 msgstr "デバイスをペアリング"
@@ -3443,6 +3464,10 @@ msgstr "サンドボックス — 権限なし（シェル、ファイル、タ�
 msgid "Save"
 msgstr "保存"
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "Save anyway"
+msgstr "それでも保存"
+
 #: libs/shell-ui/src/app/useEditorClose.tsx
 msgid "Save changes before closing?"
 msgstr "閉じる前に変更を保存しますか？"
@@ -3804,6 +3829,10 @@ msgstr "サインイン済み"
 msgid "Signed in as {0}"
 msgstr "{0} としてサインイン中"
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "Something else changed it since you opened it. Overwrite it with your version, or load the version on disk into the editor (Undo brings yours back)?"
+msgstr "開いた後に、ほかの何かがこのファイルを変更しました。自分のバージョンで上書きしますか、それともディスク上のバージョンをエディターに読み込みますか（「元に戻す」で自分のバージョンに戻せます）？"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 msgid "Sort"
 msgstr "並び替え"
@@ -3847,6 +3876,10 @@ msgstr "スタック全体を開始"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Start when axn-term opens"
 msgstr "axn-term の起動時に開始"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Start with a new window"
+msgstr "新しいウィンドウで開始"
 
 #: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx
 msgid "Start workflow…"
@@ -4023,6 +4056,14 @@ msgstr "このマシンにコマンドラインツールが見つかりません
 msgid "The default folder of “{0}” does not exist:"
 msgstr "「{0}」のデフォルトフォルダが存在しません:"
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "The file can no longer be read"
+msgstr "ファイルを読み取れなくなりました"
+
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "The file changed on disk"
+msgstr "ファイルがディスク上で変更されました"
+
 #: libs/shell-ui/src/app/useEditorClose.tsx
 msgid "The file has unsaved changes. Check the editor for a save error and try again."
 msgstr "ファイルに未保存の変更があります。エディタで保存エラーを確認して、もう一度お試しください。"
@@ -4072,6 +4113,10 @@ msgstr "テーマ"
 #~ msgid "These tools were found where your sessions run."
 #~ msgstr ""
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "They were not changed. Try again; if that keeps failing, you can start with a new window, which replaces them."
+msgstr "セッションは変更されていません。もう一度お試しください。失敗が続く場合は新しいウィンドウで開始できますが、保存済みのセッションは置き換えられます。"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 msgid "This board has no backlog apart from its columns."
 msgstr "このボードには列以外のバックログがありません。"
@@ -4110,6 +4155,10 @@ msgstr "このエディタは利用できません。キャンセルしてファ
 #: libs/shell-ui/src/app/ShellApp.tsx
 msgid "This ends the terminal on that device, not only the view here. Anything still running there is stopped."
 msgstr "これはここの表示だけでなく、あちらの端末のターミナルを終了します。そこで実行中のものはすべて停止されます。"
+
+#: libs/shell-ui/src/app/GitInspectView.tsx
+msgid "This file cannot be shown: it is not UTF-8 text, or it cannot be read."
+msgstr "このファイルは表示できません。UTF-8 テキストではないか、読み取れません。"
 
 #: libs/shell-ui/src/app/session-plugins/mrMap.tsx
 msgid "This list is empty — nothing matches the current filters."
@@ -4188,6 +4237,10 @@ msgstr "実行"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 #~ msgid "Tracker"
 #~ msgstr "トラッカー"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Try again"
+msgstr "再試行"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx
 msgid "Turn into workspace"
@@ -4415,6 +4468,10 @@ msgstr "このデバイスからそのコンピューターを操作していま
 #: libs/shell-ui/src/app/PluginDetectModal.tsx
 #~ msgid "You can enable plugins any time in Settings → Plugins."
 #~ msgstr ""
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Your saved sessions could not be read"
+msgstr "保存済みのセッションを読み込めませんでした"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Your sessions"

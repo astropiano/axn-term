@@ -97,6 +97,10 @@ msgstr "{agent} 正在主检出中运行 — 要隔离到 worktree 吗？"
 msgid "{attentionCount} waiting"
 msgstr "{attentionCount} 个等待中"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "{clash} has other unsaved changes in that window — save or discard them first"
+msgstr "{clash} 在该窗口中有其他未保存的更改，请先保存或放弃它们"
+
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx
 msgid "{cli} is installed"
 msgstr "已安装 {cli}"
@@ -629,6 +633,7 @@ msgstr "作者：{0}"
 #: libs/shell-ui/src/app/FilePickerModal.tsx
 #: libs/shell-ui/src/app/InvalidDefaultFolderModal.tsx
 #: libs/shell-ui/src/app/PluginConfirmModal.tsx
+#: libs/shell-ui/src/app/saveConflict.tsx
 #: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
@@ -681,6 +686,10 @@ msgstr "更改状态…"
 #: libs/shell-ui/src/app/settings/ThemeControl.tsx
 msgid "Change: {name}"
 msgstr "更改：{name}"
+
+#: libs/shell-ui/src/app/saveFile.ts
+msgid "Changed on disk, your text is not saved. Save to choose a version."
+msgstr "磁盘上的文件已更改，你的文本尚未保存。保存时可选择版本。"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/DetailDrawer.tsx
 msgid "Changes"
@@ -1901,6 +1910,10 @@ msgstr "Issue 详情"
 msgid "It connects to other machines, and nothing connects to it."
 msgstr "它会连接其他机器，但没有机器连接它。"
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "It may have been deleted or moved since you opened it. Save your version there anyway?"
+msgstr "打开之后，它可能已被删除或移动。仍要将你的版本保存到该位置吗？"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 #~ msgid "items"
 #~ msgstr "项"
@@ -2026,6 +2039,10 @@ msgstr "在 glab-issues 设置的 boards 中列出要显示其议题看板的项
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx
 msgid "List view"
 msgstr "列表视图"
+
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "Load from disk"
+msgstr "从磁盘加载"
 
 #: libs/shell-ui/src/app/commands.ts
 msgid "Load workspace set"
@@ -2857,6 +2874,10 @@ msgstr "其他应用"
 #~ msgid "Overall UI scale in percent — panel, tabs, banners, menus. The terminal uses its own font size."
 #~ msgstr "整体界面缩放百分比 — 面板、标签页、横幅、菜单。终端使用自己的字号。"
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "Overwrite"
+msgstr "覆盖"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Pair a device"
 msgstr "配对设备"
@@ -3443,6 +3464,10 @@ msgstr "已沙箱化 — 无权限（无 shell、文件或终端访问）"
 msgid "Save"
 msgstr "保存"
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "Save anyway"
+msgstr "仍然保存"
+
 #: libs/shell-ui/src/app/useEditorClose.tsx
 msgid "Save changes before closing?"
 msgstr "关闭前保存更改？"
@@ -3804,6 +3829,10 @@ msgstr "已登录"
 msgid "Signed in as {0}"
 msgstr "已登录为 {0}"
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "Something else changed it since you opened it. Overwrite it with your version, or load the version on disk into the editor (Undo brings yours back)?"
+msgstr "打开之后，其他程序更改了它。用你的版本覆盖，还是将磁盘上的版本加载到编辑器中（撤销可恢复你的版本）？"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 msgid "Sort"
 msgstr "排序"
@@ -3847,6 +3876,10 @@ msgstr "启动整个堆栈"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Start when axn-term opens"
 msgstr "打开 axn-term 时启动"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Start with a new window"
+msgstr "以新窗口开始"
 
 #: libs/shell-ui/src/app/session-plugins/devWorkflow.tsx
 msgid "Start workflow…"
@@ -4023,6 +4056,14 @@ msgstr "在这台电脑上找不到该命令行工具。请从 <0>{installUrl}</
 msgid "The default folder of “{0}” does not exist:"
 msgstr "“{0}”的默认文件夹不存在："
 
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "The file can no longer be read"
+msgstr "无法再读取该文件"
+
+#: libs/shell-ui/src/app/saveConflict.tsx
+msgid "The file changed on disk"
+msgstr "文件在磁盘上已更改"
+
 #: libs/shell-ui/src/app/useEditorClose.tsx
 msgid "The file has unsaved changes. Check the editor for a save error and try again."
 msgstr "文件有未保存的更改。请检查编辑器中的保存错误，然后重试。"
@@ -4072,6 +4113,10 @@ msgstr "主题"
 #~ msgid "These tools were found where your sessions run."
 #~ msgstr ""
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "They were not changed. Try again; if that keeps failing, you can start with a new window, which replaces them."
+msgstr "它们未被更改。请重试；如果仍然失败，可以以新窗口开始，但这会替换已保存的会话。"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 msgid "This board has no backlog apart from its columns."
 msgstr "此看板在其列之外没有待办事项列表。"
@@ -4110,6 +4155,10 @@ msgstr "此编辑器不可用。取消以返回文件，或放弃其更改。"
 #: libs/shell-ui/src/app/ShellApp.tsx
 msgid "This ends the terminal on that device, not only the view here. Anything still running there is stopped."
 msgstr "这会结束该设备上的终端，不仅仅是这里的视图。那里仍在运行的所有内容都会停止。"
+
+#: libs/shell-ui/src/app/GitInspectView.tsx
+msgid "This file cannot be shown: it is not UTF-8 text, or it cannot be read."
+msgstr "无法显示此文件：它不是 UTF-8 文本，或无法读取。"
 
 #: libs/shell-ui/src/app/session-plugins/mrMap.tsx
 msgid "This list is empty — nothing matches the current filters."
@@ -4188,6 +4237,10 @@ msgstr "运行"
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 #~ msgid "Tracker"
 #~ msgstr "Tracker"
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Try again"
+msgstr "重试"
 
 #: libs/shell-ui/src/app/SessionPanel.tsx
 msgid "Turn into workspace"
@@ -4415,6 +4468,10 @@ msgstr "你正从本设备操作那台电脑。"
 #: libs/shell-ui/src/app/PluginDetectModal.tsx
 #~ msgid "You can enable plugins any time in Settings → Plugins."
 #~ msgstr ""
+
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Your saved sessions could not be read"
+msgstr "无法读取已保存的会话"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Your sessions"
