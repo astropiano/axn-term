@@ -8,7 +8,8 @@ function loadMermaid(theme: 'dark' | 'default'): Promise<MermaidApi> {
   mermaidPromise ??= import('mermaid').then((m) => m.default);
   return mermaidPromise.then((mermaid) => {
     if (initializedTheme !== theme) {
-      mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme });
+      // Else a syntax error leaves mermaid's own error drawing in the page.
+      mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme, suppressErrorRendering: true });
       initializedTheme = theme;
     }
     return mermaid;
