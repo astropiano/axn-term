@@ -22,6 +22,7 @@ import {
   unregisterTerminal,
   registerTerminalInput,
   unregisterTerminalInput,
+  handleCopyShortcut,
 } from '../terminalRegistry';
 import { tabTaskPatch } from './subShellTasks';
 import { agentInputPluginFor } from './session-plugins/agentHookBridge';
@@ -196,6 +197,7 @@ export function SubShellView({
     // instead of becoming escape sequences.
     t.attachCustomKeyEventHandler(
       (event) =>
+        !handleCopyShortcut(event, t, services.copyText) &&
         !isAppNavigationShortcut(event) &&
         !isReloadShortcut(event) &&
         !isAppChromeShortcut(event, isMac),

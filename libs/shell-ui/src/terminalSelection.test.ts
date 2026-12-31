@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi } from 'vitest';
 import type { Terminal } from '@xterm/xterm';
-import { handleClipboardWrites, OSC52_MAX_PAYLOAD, parseOsc52, registerTerminalElement, terminalHasFocus, terminalSelection } from './terminalRegistry';
+import { handleClipboardWrites, handleCopyShortcut, OSC52_MAX_PAYLOAD, parseOsc52, registerTerminalElement, terminalHasFocus, terminalSelection } from './terminalRegistry';
 
 /** Just enough xterm: a selection the test sets and a change listener. */
 function fakeTerm() {
@@ -141,5 +141,43 @@ describe('OSC 52 clipboard writes', () => {
       el.remove();
       outside.remove();
     }
+  });
+});
+
+describe('handleCopyShortcut', () => {
+  const press = (init: KeyboardEventInit, type = 'keydown') =>
+    new KeyboardEvent(type, { ctrlKey: true, shiftKey: true, key: 'C', code: 'KeyC', cancelable: true, ...init });
+  const setup = (text: string) => {
+    const { term, select } = fakeTerm();
+    const clearSelection = vi.fn();
+    Object.assign(term, { clearSelection });
+    select(text);
+    return { term, clearSelection, copy: vi.fn() };
+  };
+
+  it('copies the selection once and removes it', () => {
+    const { term, clearSelection, copy } = setup('some text');
+    const down = press({});
+    expect(handleCopyShortcut(down, term, copy)).toBe(true);
+    expect(handleCopyShortcut(press({}, 'keyup'), term, copy)).toBe(true);
+    expect(copy.mock.calls).toEqual([['some text']]);
+    expect(clearSelection).toHaveBeenCalledOnce();
+    expect(down.defaultPrevented).toBe(true);
+  });
+
+  it('keeps the clipboard when nothing is selected', () => {
+    const { term, copy } = setup('');
+    expect(handleCopyShortcut(press({}), term, copy)).toBe(true);
+    expect(copy).not.toHaveBeenCalled();
+  });
+
+  it('works on a Cyrillic layout and leaves other keys to the terminal', () => {
+    const { term, copy } = setup('x');
+    expect(handleCopyShortcut(press({ key: 'С' }), term, copy)).toBe(true);
+    // Dvorak: the key at KeyC types j.
+    for (const other of [{ shiftKey: false, key: 'c' }, { key: 'J' }, { altKey: true }, { key: 'V', code: 'KeyV' }]) {
+      expect(handleCopyShortcut(press(other), term, copy)).toBe(false);
+    }
+    expect(copy).toHaveBeenCalledOnce();
   });
 });
