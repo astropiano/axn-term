@@ -55,7 +55,7 @@ pub(crate) fn quarantine_file(path: &Path) -> Result<String, String> {
         match std::fs::hard_link(path, &target) {
             Ok(()) => {
                 if let Err(e) = std::fs::remove_file(path) {
-                    eprintln!("could not remove quarantined {}: {}", path.display(), e);
+                    log::warn!("could not remove quarantined {}: {}", path.display(), e);
                 }
                 break target;
             }
@@ -128,7 +128,7 @@ pub(crate) fn read_shell_state() -> Result<LoadedShellState, String> {
                 current_valid: true,
                 ..Default::default()
             }),
-            Err(e) => eprintln!("state.json is corrupt ({}), trying backup", e),
+            Err(e) => log::warn!("state.json is corrupt ({}), trying backup", e),
         }
 
         // Read the backup of the last successfully written state first: an
@@ -137,7 +137,7 @@ pub(crate) fn read_shell_state() -> Result<LoadedShellState, String> {
             Some(raw) => match serde_json::from_str::<ShellState>(&raw) {
                 Ok(state) => Some(state),
                 Err(e) => {
-                    eprintln!("state.json.bak is corrupt: {}", e);
+                    log::warn!("state.json.bak is corrupt: {}", e);
                     None
                 }
             },
@@ -147,9 +147,9 @@ pub(crate) fn read_shell_state() -> Result<LoadedShellState, String> {
         // be loaded; if it cannot be moved aside, fail rather than let the
         // next save overwrite it.
         let failed = quarantine_file(&path)?;
-        eprintln!("quarantined corrupt state.json as {}", failed);
+        log::warn!("quarantined corrupt state.json as {}", failed);
         if let Some(state) = backup {
-            eprintln!("restored state from backup state.json.bak");
+            log::info!("restored state from backup state.json.bak");
             return Ok(LoadedShellState {
                 state,
                 restored_from_backup: true,
@@ -180,7 +180,7 @@ pub(crate) fn read_shell_state() -> Result<LoadedShellState, String> {
                     ..Default::default()
                 });
             }
-            Err(e) => eprintln!("legacy sessions.json is corrupt: {}", e),
+            Err(e) => log::warn!("legacy sessions.json is corrupt: {}", e),
         }
     }
 
@@ -269,7 +269,7 @@ pub(crate) fn write_shell_state(shell_state: &ShellState, current_valid: bool) -
     if still_valid && path.exists() {
         let backup = backup_file()?;
         if let Err(e) = rotate_backup(&path, &backup) {
-            eprintln!("could not rotate state backup {:?}: {}", backup, e);
+            log::warn!("could not rotate state backup {:?}: {}", backup, e);
         }
     }
     std::fs::rename(&tmp, &path).map_err(|e| {
@@ -319,7 +319,7 @@ fn read_session_output(dir: &Path, session_id: &str) -> Option<String> {
         Ok(bytes) => Some(String::from_utf8_lossy(&bytes).into_owned()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
         Err(e) => {
-            eprintln!("could not read session output {}: {}", path.display(), e);
+            log::warn!("could not read session output {}: {}", path.display(), e);
             None
         }
     }
@@ -402,7 +402,7 @@ fn prune_session_outputs(dir: &Path, windows: &[JsonValue]) {
         let stale = name.ends_with(".txt.tmp") || (name.ends_with(".txt") && !live.contains(&name));
         if stale {
             if let Err(e) = std::fs::remove_file(entry.path()) {
-                eprintln!("could not remove session output {}: {}", name, e);
+                log::warn!("could not remove session output {}: {}", name, e);
             }
         }
     }
@@ -520,7 +520,7 @@ pub(crate) fn load_window_state_blocking(
             .cloned());
     }
     let loaded = read_shell_state().map_err(|e| {
-        eprintln!("load_window_state read error: {}", e);
+        log::error!("load_window_state read error: {}", e);
         e
     })?;
     let target = JsonValue::String(window_id);
@@ -613,18 +613,18 @@ pub(crate) fn save_window_state_blocking(
     }
 
     let dir = state_dir().map_err(|e| {
-        eprintln!("save_window_state state_dir error: {}", e);
+        log::error!("save_window_state state_dir error: {}", e);
         e
     })?;
     if let Err(e) = std::fs::create_dir_all(&dir) {
-        eprintln!("save_window_state create_dir_all error: {}", e);
+        log::error!("save_window_state create_dir_all error: {}", e);
         return Err(e.to_string());
     }
 
     // A failed read must abort the save: merging into an empty or older
     // state would drop or roll back the other windows.
     let loaded = read_shell_state().map_err(|e| {
-        eprintln!("save_window_state read error: {}", e);
+        log::error!("save_window_state read error: {}", e);
         e
     })?;
     // Other windows' records are carried over as they are on disk; only
@@ -640,7 +640,7 @@ pub(crate) fn save_window_state_blocking(
     windows.push(window_state);
 
     if let Err(e) = commit_shell_state(loaded, windows, Some(&window_id), &outputs) {
-        eprintln!("save_window_state write error: {}", e);
+        log::error!("save_window_state write error: {}", e);
         return Err(e);
     }
     Ok(())
@@ -655,18 +655,18 @@ pub(crate) fn delete_window_state_sync(state: &AppState, window_id: &str) -> Res
         return Ok(());
     }
     let dir = state_dir().map_err(|e| {
-        eprintln!("delete_window_state state_dir error: {}", e);
+        log::error!("delete_window_state state_dir error: {}", e);
         e
     })?;
     if let Err(e) = std::fs::create_dir_all(&dir) {
-        eprintln!("delete_window_state create_dir_all error: {}", e);
+        log::error!("delete_window_state create_dir_all error: {}", e);
         return Err(e.to_string());
     }
 
     // A failed read must abort the save: merging into an empty or older
     // state would drop or roll back the other windows.
     let loaded = read_shell_state().map_err(|e| {
-        eprintln!("delete_window_state read error: {}", e);
+        log::error!("delete_window_state read error: {}", e);
         e
     })?;
     let target = JsonValue::String(window_id.to_string());
@@ -679,7 +679,7 @@ pub(crate) fn delete_window_state_sync(state: &AppState, window_id: &str) -> Res
         .collect();
 
     if let Err(e) = commit_shell_state(loaded, windows, None, &std::collections::HashMap::new()) {
-        eprintln!("delete_window_state write error: {}", e);
+        log::error!("delete_window_state write error: {}", e);
         return Err(e);
     }
     Ok(())
@@ -705,7 +705,8 @@ pub(crate) fn read_plugins() -> Result<Option<String>, String> {
     match std::fs::read_to_string(&path) {
         Ok(raw) => Ok(Some(raw)),
         Err(e) => {
-            eprintln!("read_plugins error for {:?}: {}", path, e);
+            // Not louder: the file is read again every 1.5 s.
+            log::debug!("read_plugins error for {:?}: {}", path, e);
             Err(e.to_string())
         }
     }
@@ -826,16 +827,16 @@ pub(crate) fn list_user_themes() -> Result<Vec<ThemeFile>, String> {
 #[tauri::command]
 pub(crate) fn write_plugins(content: String) -> Result<(), String> {
     let dir = state_dir().map_err(|e| {
-        eprintln!("write_plugins state_dir error: {}", e);
+        log::error!("write_plugins state_dir error: {}", e);
         e
     })?;
     if let Err(e) = std::fs::create_dir_all(&dir) {
-        eprintln!("write_plugins create_dir_all error: {}", e);
+        log::error!("write_plugins create_dir_all error: {}", e);
         return Err(e.to_string());
     }
     let path = plugins_file()?;
     if let Err(e) = atomic_write(&path, content.as_bytes()) {
-        eprintln!("write_plugins write error: {}", e);
+        log::error!("write_plugins write error: {}", e);
         return Err(e);
     }
     Ok(())
@@ -850,7 +851,8 @@ pub(crate) fn read_config() -> Result<Option<String>, String> {
     match std::fs::read_to_string(&path) {
         Ok(raw) => Ok(Some(raw)),
         Err(e) => {
-            eprintln!("read_config error for {:?}: {}", path, e);
+            // Not louder: the file is read again every 1.5 s.
+            log::debug!("read_config error for {:?}: {}", path, e);
             Err(e.to_string())
         }
     }
@@ -860,16 +862,16 @@ pub(crate) fn read_config() -> Result<Option<String>, String> {
 #[tauri::command]
 pub(crate) fn write_config(content: String) -> Result<(), String> {
     let dir = state_dir().map_err(|e| {
-        eprintln!("write_config state_dir error: {}", e);
+        log::error!("write_config state_dir error: {}", e);
         e
     })?;
     if let Err(e) = std::fs::create_dir_all(&dir) {
-        eprintln!("write_config create_dir_all error: {}", e);
+        log::error!("write_config create_dir_all error: {}", e);
         return Err(e.to_string());
     }
     let path = config_file()?;
     if let Err(e) = atomic_write(&path, content.as_bytes()) {
-        eprintln!("write_config write error: {}", e);
+        log::error!("write_config write error: {}", e);
         return Err(e);
     }
     Ok(())
@@ -896,7 +898,7 @@ pub(crate) fn read_kv_store() -> Result<serde_json::Map<String, JsonValue>, Stri
                 Ok(_) => "not a JSON object".to_string(),
             };
             let failed = quarantine_file(&path)?;
-            eprintln!("kv.json is corrupt ({}), quarantined as {}", reason, failed);
+            log::warn!("kv.json is corrupt ({}), quarantined as {}", reason, failed);
             Ok(serde_json::Map::new())
         }
     }

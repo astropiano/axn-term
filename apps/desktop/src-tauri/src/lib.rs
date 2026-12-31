@@ -330,7 +330,7 @@ pub fn run() {
             });
             if let Ok(dir) = persist::state_dir() {
                 if let Err(e) = std::fs::create_dir_all(&dir) {
-                    eprintln!("failed to create state dir {:?}: {}", dir, e);
+                    log::error!("failed to create state dir {:?}: {}", dir, e);
                 }
                 // Recursive $HOME globs intentionally exclude hidden paths.
                 // Grant only the bridge's own data and agent config paths.
@@ -366,7 +366,7 @@ pub fn run() {
                 let shell_state = persist::read_shell_state()
                     .map(|l| l.state)
                     .unwrap_or_else(|e| {
-                        eprintln!("setup persist::read_shell_state error: {}", e);
+                        log::error!("setup persist::read_shell_state error: {}", e);
                         persist::ShellState::default()
                     });
                 if shell_state.windows.is_empty() {
@@ -417,7 +417,7 @@ pub fn run() {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
                     if let Err(e) = remote::start_remote_control_server(handle, rc) {
-                        eprintln!("remote control server failed: {}", e);
+                        log::error!("remote control server failed: {}", e);
                     }
                 });
             }
