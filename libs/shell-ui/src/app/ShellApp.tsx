@@ -162,6 +162,7 @@ import {
   releaseHookSpec,
 } from './session-plugins/agentHookBridge';
 import { terminalInput } from '../terminalRegistry';
+import { useShownViewFocus } from './useShownViewFocus';
 import { focusView } from './viewFocus';
 import { RailItem, RailShortcutContext } from './RailItem';
 import { nextKeptViews } from './keptViews';
@@ -2720,6 +2721,12 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     attempt();
   }, [focusActiveSessionView]);
   useEffect(applyFocusAfterNav);
+  const focusShownView = useShownViewFocus(
+    selectedSession && !activePluginView && broadcastIds.length < 2
+      ? `${selectedSession.id} ${shownTab(selectedSession)}`
+      : null,
+    () => !!selectedSessionRef.current && focusActiveSessionView(selectedSessionRef.current),
+  );
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -2808,6 +2815,8 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         // Nothing renders when the session is already showing, so the effect
         // above would not run — apply it once the pick has settled.
         setTimeout(applyFocusAfterNav, 0);
+      } else {
+        setTimeout(focusShownView, 0);
       }
       setActivePluginView(null);
       noteSessionSelected(id);
@@ -2817,7 +2826,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         setSidebarOpen(false);
       }
     },
-    [setSelectedSessionId, clearSessionAttention, applyFocusAfterNav]
+    [setSelectedSessionId, clearSessionAttention, applyFocusAfterNav, focusShownView]
   );
   selectSessionRef.current = handleSelectSession;
 
@@ -3560,6 +3569,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                         tab={ed}
                         backend={backend}
                         isVisible={visible}
+                        focusId={ed.id}
                         onUpdateTab={(patch) => updateEditorTab(session.id, ed.id, patch)}
                         notify={services.notify}
                         onAxnCommand={(line) => Promise.resolve(handleSessionCommand(session.id, line))}
@@ -3993,7 +4003,10 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                   activeTab={activeTab}
                   mainView={session.mainView}
                   mainLabel={session.acpCommand?.[0]}
-                  onSelect={(tabId) => updateSession(session.id, { activeTab: tabId })}
+                  onSelect={(tabId) => {
+                    updateSession(session.id, { activeTab: tabId });
+                    setTimeout(focusShownView, 0);
+                  }}
                   onTabMenu={(tab, x, y) => setTabMenu({ session, tab, x, y })}
                   onReorder={(dragId, targetId) => reorderTab(session, dragId, targetId)}
                   onCloseTab={(tabId) => closeTab(session, tabId)}
@@ -4021,6 +4034,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                       }}
                       backend={backend}
                       isVisible={isVisible && activeTab === 'shell'}
+                      focusId={session.id}
                       onUpdateTab={(patch) => {
                         const sp: Partial<ShellSession> = {};
                         if ('hookStatus' in patch) sp.status = patch.hookStatus ?? 'idle';

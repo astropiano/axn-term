@@ -37,6 +37,7 @@ export function AcpSessionTab({
   tab,
   backend,
   isVisible,
+  focusId,
   onUpdateTab,
   notify,
   onAxnCommand,
@@ -45,6 +46,7 @@ export function AcpSessionTab({
   tab: EditorTab;
   backend: SessionBackend;
   isVisible: boolean;
+  focusId?: string;
   onUpdateTab?: (patch: Partial<EditorTab>) => void;
   notify?: (title: string, message?: string) => void;
   /** `/axn-*` composer lines → axn-term command dispatch. */
@@ -124,7 +126,7 @@ export function AcpSessionTab({
   };
 
   return chat && spawnError === undefined ? (
-    <AcpChatView key={tab.id} chat={chat} onAxnCommand={onAxnCommand} />
+    <AcpChatView key={tab.id} chat={chat} focusId={focusId} onAxnCommand={onAxnCommand} />
   ) : (
     <div className="flex h-full items-center justify-center p-4 text-sm text-[var(--text-secondary)]">
       {spawnError !== undefined ? (
