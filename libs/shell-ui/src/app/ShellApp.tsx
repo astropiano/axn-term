@@ -1598,6 +1598,9 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       for (const plugin of enabledPluginsRef.current) {
         if (plugin.hookSpec) dropHookSpec(plugin, buildPluginApi(session, plugin));
       }
+      // The session layer owns the PTY too, and is its only owner while no
+      // view shows it: `keepPtyAlive` is read by views alone.
+      spawnHandlesRef.current.get(sessionId)?.release(true);
       closeSession(sessionId, 'moved to other window');
     },
     [platform.peers, windowId, closeSession, buildPluginApi, liveSessionWithPending],
@@ -1624,6 +1627,14 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       if (sessionsRef.current.some((s) => s.id === req.session.id)) {
         ack(false, 'the session is already in that window');
         return;
+      }
+      // A session that comes back: no view may have read the marks of its
+      // way out, and they would keep its PTYs running once it is closed here.
+      for (const id of [
+        ptyIdOf(req.session),
+        ...(req.session.editors ?? []).filter((e) => e.kind === 'shell').map((e) => e.id),
+      ]) {
+        takePtyKeepAlive(id);
       }
       for (const [id, data] of Object.entries(req.replay ?? {})) {
         if (typeof data === 'string') setPendingReplay(id, data);
