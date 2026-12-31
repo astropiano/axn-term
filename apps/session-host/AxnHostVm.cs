@@ -169,14 +169,21 @@ public sealed class AxnHostVm : ApplicationModel, IDisposable
         return false;
     }
 
+    /// <summary>Connections that may run commands; read outside the actor.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _controllers = new();
+
+    public bool IsController(string connectionId) => _controllers.ContainsKey(connectionId);
+
     public override void OnClientConnected(SessionConnection connection)
     {
+        if (connection.Role == SessionRole.Controller) _controllers[connection.Id] = true;
         _controlConnections++;
         TryRegisterControl();
     }
 
     public override void OnClientDisconnected(SessionConnection connection)
     {
+        _controllers.TryRemove(connection.Id, out _);
         // A session nobody is connected to cannot answer — stop routing
         // `axn-term session …` lines to it.
         if (--_controlConnections <= 0)
@@ -473,18 +480,18 @@ public sealed class AxnHostVm : ApplicationModel, IDisposable
         return new JsonObject { ["ok"] = true };
     }
 
-    /// <summary>Re-claim this connection's viewport with its current size —
-    /// the PTY geometry clamps back to smallest-wins across live devices.</summary>
+    /// <summary>The counterpart of <see cref="PauseViewport"/>: the client claims
+    /// each terminal it shows again through <see cref="ResizePty"/>.</summary>
     [Command]
-    public JsonObject ResumeViewport(int cols, int rows)
+    public JsonObject ResumeViewport() => new() { ["ok"] = true };
+
+    /// <summary>This connection hid one terminal — release its claim on it.</summary>
+    [Command]
+    public JsonObject UnclaimViewport(string id)
     {
-        if (cols <= 0 || rows <= 0)
+        if (ConnectionContext.Current is { } conn && _viewports.Remove(conn.Id, id) && TryLive(id, out var pty))
         {
-            return new JsonObject { ["ok"] = false, ["error"] = "bad size" };
-        }
-        foreach (var pty in _host.Sessions.Values)
-        {
-            _viewports.Apply(pty, _infos, cols, rows);
+            _viewports.Apply(pty, _infos);
         }
         return new JsonObject { ["ok"] = true };
     }
@@ -582,6 +589,11 @@ public sealed class AxnHostVm : ApplicationModel, IDisposable
         TryLive(id, out var pty)
             ? _host.Exec(pty.Pty, argv, command, cwd, CancellationToken.None)
             : Task.FromResult(NoSuchPty(id));
+
+    /// <summary>Start an <see cref="Exec"/> in turn, after the commands sent
+    /// before it, without holding up the ones that follow until it is done.</summary>
+    public void PostExec(ExecCall call, Func<Task<JsonObject>, Task> reply) =>
+        Session!.Post(() => _ = reply(Exec(call.Id, call.Argv, call.Command, call.Cwd)));
 
     // ---- internals ----
 
@@ -740,6 +752,7 @@ public sealed class AxnHostVm : ApplicationModel, IDisposable
     private void TearDown(PtySession pty, string? reason)
     {
         _streams.TryRemove(pty.Id, out _);
+        _viewports.Forget(pty.Id);
         if (_attachments.TryRemove(pty.Id, out var attachment))
         {
             attachment.Close();
