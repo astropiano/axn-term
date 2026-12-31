@@ -1,12 +1,14 @@
 import { RamphastosError, RamphastosSession, RamphastosStream } from 'ramphastos-client';
 import { answerControl, pathStatFromReply } from './types.ts';
 import { watchdogSocketFactory, withWebSocketProtocols, wsTarget } from './wsAuth.ts';
+import { SharedPtySizes } from './sharedPtySizes.ts';
 import { listRemoteSessions, scopeSessionId, type RemoteSessionInfo } from './remoteScope.ts';
 import type {
   ControlCommandHandler,
   DirEntry,
   FsResult,
   PathStat,
+  PtySize,
   PtySpawnOptions,
   RemoteConsole,
   RemoteConsoleSnapshot,
@@ -614,8 +616,16 @@ export class RemoteBackend implements SessionBackend {
     // this a dead conn ghosts the roster forever.
     this.heartbeatTimer ??= setInterval(report, 10_000);
     // A restarted desktop publishes its terminals a beat after it attached.
+    const readSizes = () => {
+      const vm = session.vm() as { ptys?: unknown; ptySizes?: Record<string, PtySize> };
+      // No model yet: what we knew stays true until it is here.
+      if (vm.ptys) this.ptySizes.replace(vm.ptySizes ?? {});
+    };
+    readSizes();
     const unModel = session.onChange(() => {
-      if (this.session === session) this.resumeStreams(session);
+      if (this.session !== session) return;
+      readSizes();
+      this.resumeStreams(session);
     });
     // A dropped transport must not be reused — clear the cached promise
     // so the next call reconnects (and re-fetches the token). Only the
@@ -1023,6 +1033,11 @@ export class RemoteBackend implements SessionBackend {
     }
   }
 
+  private readonly ptySizes = new SharedPtySizes();
+  onPtySize(clientId: string, cb: (size: PtySize | undefined) => void): Unsubscribe {
+    return this.ptySizes.on(clientId, cb);
+  }
+
   /** Size of each terminal shown here — claimed again on resume/reconnect. */
   private viewSizes = new Map<string, { cols: number; rows: number }>();
   private lastCols = 0;
@@ -1034,12 +1049,12 @@ export class RemoteBackend implements SessionBackend {
    * authority relax the geometry back to the desktop's size. Remote-spawned
    * PTYs are skipped: closing their stream would kill them outright.
    */
-  releasePty(clientId: string): void {
+  releasePty(clientId: string, opts?: { keepOutput?: boolean }): void {
     // Drop this device's width claim even when no stream was attached —
     // the authority recomputes the session's effective (smallest) size.
     this.clearClaim(clientId);
     void this.session?.invoke('/vm/unclaimViewport', [clientId, this.viewerId]);
-    if (this.remoteSpawned.has(clientId)) return;
+    if (opts?.keepOutput || this.remoteSpawned.has(clientId)) return;
     // Only pull-based (client-authoritative) streams can be re-acquired.
     if (this.session && this.session.vmType !== 'client') return;
     const entry = this.ptys.get(clientId);
@@ -1153,16 +1168,14 @@ export class RemoteBackend implements SessionBackend {
       paused ? [this.viewerId] : [this.viewerId, this.lastCols || 80, this.lastRows || 24],
     );
     // resumeViewport is a no-op upstream — re-assert claims for the ptys
-    // still mounted so the effective size doesn't wait for a fit/resize
-    // event to land. Only ptys with a live stream are claimed: discovery
-    // creates entries for every published pty, and claiming them all would
-    // pin every remote session at this device's geometry.
+    // still shown so the effective size doesn't wait for a fit/resize
+    // event to land. Only those: discovery creates entries for every
+    // published pty and a hidden tab keeps its stream — claiming them all
+    // would pin every remote session at this device's geometry.
     if (!paused) {
       for (const [clientId, entry] of this.ptys) {
-        if (!entry.released && entry.stream) {
-          const size = this.viewSizes.get(clientId);
-          this.queueClaim(clientId, size?.cols ?? (this.lastCols || 80), size?.rows ?? (this.lastRows || 24));
-        }
+        const size = this.viewSizes.get(clientId);
+        if (size && !entry.released && entry.stream) this.queueClaim(clientId, size.cols, size.rows);
       }
     }
   }
@@ -1480,6 +1493,7 @@ export class RemoteBackend implements SessionBackend {
     this.claimTimer = undefined;
     this.claimPending.clear();
     this.viewSizes.clear();
+    this.ptySizes.replace({});
     // Leave gracefully: drop this device's viewport claims BEFORE the conn
     // dies — the transport keeps streams alive for reconnect, so without an
     // explicit unclaim the remote PTYs stay pinned at our geometry until

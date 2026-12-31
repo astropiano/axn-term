@@ -425,6 +425,50 @@ describe('RemoteAuthority', () => {
     expect(res.error).toBeTruthy();
   });
 
+  it('tells every device the real size of a watched PTY, a poke not included', async () => {
+    vi.useFakeTimers();
+    try {
+      const told: unknown[] = [];
+      const a = new RemoteAuthority({
+        url: 'ws://h', sessionId: 's1', backend: fakeBackend(),
+        getPtySize: () => ({ cols: 200, rows: 50 }),
+        onPtySize: (id, size) => told.push([id, size && `${size.cols}x${size.rows}`]),
+      });
+      await a.start();
+      const auth = inner(a);
+      a.reflectPtys([{ id: 'p1', kind: 'session' as const }, { id: 'p2', kind: 'session' as const }]);
+      const invoke = auth.invokeCb!;
+      const published = () => patchesFor(auth, '/ptySizes').map((p) => p.value);
+      a.claimOwnerSize('p1', 200, 50);
+      a.claimOwnerSize('p2', 200, 50);
+      expect(told).toEqual([]);
+      expect(published().filter((v) => Object.keys(v as object).length)).toEqual([]);
+
+      await invoke({ path: '/vm/resizePty', args: ['p1', 40, 10, 'v-phone'] });
+      await invoke({ path: '/vm/resizePty', args: ['p1', 120, 40, 'v-tablet'] });
+      a.pokePty('p1');
+      await vi.advanceTimersByTimeAsync(100);
+      a.claimOwnerSize('p1', 250, 60);
+      expect(told).toEqual([['p1', '40x10']]);
+      expect(published().at(-1)).toEqual({ p1: { cols: 40, rows: 10 } });
+
+      // The phone dies without a word, the tablet goes on.
+      for (let i = 0; i < 5; i++) {
+        await vi.advanceTimersByTimeAsync(10_000);
+        await invoke({ path: '/vm/reportViewer', args: ['v-tablet'] });
+      }
+      expect(told.at(-1)).toEqual(['p1', '120x40']);
+      expect(published().at(-1)).toEqual({ p1: { cols: 120, rows: 40 } });
+
+      await invoke({ path: '/vm/unclaimViewport', args: ['p1', 'v-tablet'] });
+      expect(told.slice(-2)).toEqual([['p1', '250x60'], ['p1', undefined]]);
+      expect(published().at(-1)).toEqual({});
+      await a.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('ptyTail serves the rolling output tail to EVERY attacher — second viewer is not black', async () => {
     // Regression (multi-viewer black pty): the capture buffer only filled
     // while ZERO streams were attached and the output pipe was released

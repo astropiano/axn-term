@@ -1,5 +1,6 @@
 import { Terminal } from '@xterm/xterm';
 import { SerializeAddon } from '@xterm/addon-serialize';
+import type { PtySize } from '@axn-term/session-backend';
 import { createOutputScheduler } from './app/outputScheduler';
 import { chordMatches } from './app/shortcuts';
 import { registerDeviceStatus } from './terminalRenderer';
@@ -107,6 +108,34 @@ export function bufferQueueStats() {
 export function resizeSessionBuffer(id: string, cols: number, rows: number): void {
   const term = screenBuffers.get(id);
   if (term && cols > 0 && rows > 0 && (term.cols !== cols || term.rows !== rows)) term.resize(cols, rows);
+}
+
+/** What a terminal's container fits. A terminal shared with a smaller device
+ *  is drawn smaller than that. */
+const fittedSizes = new WeakMap<Terminal, PtySize>();
+
+export function fittedSize(term: Terminal): PtySize {
+  return fittedSizes.get(term) ?? { cols: term.cols, rows: term.rows };
+}
+
+/** Kept for the headless buffer too: it outlives the view. */
+export function setFittedSize(id: string, term: Terminal, size: PtySize): void {
+  fittedSizes.set(term, size);
+  const buffer = screenBuffers.get(id);
+  if (buffer) fittedSizes.set(buffer, size);
+}
+
+export function smallerSize(a: PtySize, b: PtySize | undefined): PtySize {
+  return b ? { cols: Math.min(a.cols, b.cols), rows: Math.min(a.rows, b.rows) } : a;
+}
+
+/** The PTY behind a headless buffer is shared at `size` (undefined = no
+ *  longer). A buffer no view ever sized just takes what the PTY has. */
+export function shareSessionBuffer(id: string, size: PtySize | undefined): void {
+  const term = screenBuffers.get(id);
+  const own = term && fittedSizes.get(term);
+  const to = own ? smallerSize(own, size) : size;
+  if (to) resizeSessionBuffer(id, to.cols, to.rows);
 }
 
 export function dropSessionBuffer(id: string): void {
@@ -238,9 +267,10 @@ export function takeReloadReplay(id: string, storage: Storage | null = replaySto
   }
 }
 
-export function terminalSize(id: string): { cols: number; rows: number } | undefined {
+/** The size this window's view of the terminal has room for. */
+export function terminalSize(id: string): PtySize | undefined {
   const term = terminals.get(id);
-  return term ? { cols: term.cols, rows: term.rows } : undefined;
+  return term && fittedSize(term);
 }
 
 export function registerTerminal(sessionId: string, term: Terminal): void {

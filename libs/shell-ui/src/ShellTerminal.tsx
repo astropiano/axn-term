@@ -2,15 +2,16 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isMac } from './platform';
 import { Terminal, type ILink, type ILinkProvider } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
-import type { PathStat, SessionBackend, Unsubscribe } from '@axn-term/session-backend';
+import type { PathStat, PtySize, SessionBackend, Unsubscribe } from '@axn-term/session-backend';
 import { PathActionMenu } from './PathActionMenu';
 import { placeHoverCard } from './hoverCardPlacement';
 import type { ShellSession } from './types';
 import { useSettings } from './SettingsProvider';
 import { getXtermColors, resolveShellFont } from './themes';
-import { registerTerminal, resizeSessionBuffer, serializeTerminal, setPendingReplay, takePendingReplay, takeReloadReplay, takePtyKeepAlive, unregisterTerminal, registerTerminalElement, terminalSelection, handleCopyShortcut, handleClipboardWrites, terminalHasFocus, registerTerminalInput, unregisterTerminalInput, registerSelectionResolver, unregisterSelectionResolver, claimSessionBuffer, releaseSessionBuffer, hasSessionBuffer, type SelectionResolver, type TerminalInput } from './terminalRegistry';
+import { registerTerminal, serializeTerminal, setPendingReplay, takePendingReplay, takeReloadReplay, takePtyKeepAlive, unregisterTerminal, registerTerminalElement, terminalSelection, handleCopyShortcut, handleClipboardWrites, terminalHasFocus, registerTerminalInput, unregisterTerminalInput, registerSelectionResolver, unregisterSelectionResolver, claimSessionBuffer, releaseSessionBuffer, hasSessionBuffer, type SelectionResolver, type TerminalInput } from './terminalRegistry';
 import { applyTerminalRenderer, createTerminalInput, isUserInput, OSC_REPORT_RAW_WAIT_MS, oscReportTarget, refitOnFontLoad, registerDeviceStatus, repaintTerminal, safely } from './terminalRenderer';
 import { acquirePty, nudgePtyRedraw } from './ptyLifetime';
+import { createPtyFit, type PtyFit } from './ptyFit';
 import { attachTypedInput } from './typedInput';
 import {
   createLookupCache,
@@ -175,7 +176,7 @@ export function ShellTerminal({
 }: ShellTerminalProps) {
   const terminalRef = useRef<HTMLDivElement | null>(null);
   const terminal = useRef<Terminal | null>(null);
-  const fitAddon = useRef<FitAddon | null>(null);
+  const ptyFit = useRef<PtyFit | null>(null);
   const agentInputRef = useRef(session.agentInput);
   const cwdRef = useRef(session.cwd ?? '');
   const sessionRef = useRef(session);
@@ -467,15 +468,19 @@ export function ShellTerminal({
       });
     }
 
+    // Backend PTY this view is bound to — normally the session itself, but a
+    // promoted sub-shell takes over the pinned shell view while keeping its
+    // own PTY id.
+    const ptyId = session.mainPtyId ?? session.id;
+    let started = false;
+    const pushSize = ({ cols, rows }: PtySize) => {
+      if (started && isVisibleRef.current) backend.resize(ptyId, cols, rows);
+    };
+    const view = createPtyFit({ id: sessionId, ptyId, term, addon: fit, backend, onFit: pushSize });
     // fit() reads _renderService.dimensions — undefined once the terminal
     // is disposed or before open() (remote mirrors remount fast); a throw
     // here escapes as an uncaught pageerror, so keep it inside safely.
-    const safeFit = () => safely('fit', () => fit.fit());
-    const proposeDims = () => {
-      let d: ReturnType<FitAddon['proposeDimensions']>;
-      safely('proposeDimensions', () => { d = fit.proposeDimensions(); });
-      return d;
-    };
+    const safeFit = () => safely('fit', () => view.fit());
     const fitWindow = () => {
       if (isVisibleRef.current) safeFit();
     };
@@ -577,7 +582,7 @@ export function ShellTerminal({
       const dy = touchScrollY - t.clientY;
       touchScrollY = t.clientY;
       touchScrollAcc += dy;
-      const linePx = (termEl?.clientHeight ?? 0) / Math.max(1, term.rows);
+      const linePx = (termEl?.clientHeight ?? 0) / Math.max(1, view.size().rows);
       const lines = Math.trunc(touchScrollAcc / linePx);
       if (lines !== 0) {
         touchScrollAcc -= lines * linePx;
@@ -604,7 +609,6 @@ export function ShellTerminal({
     termEl?.addEventListener('click', onTermClickCapture, true);
 
     let onData: { dispose: () => void } | null = null;
-    let onResize: { dispose: () => void } | null = null;
     let onTitleChange: { dispose: () => void } | null = null;
     let inputHandle: TerminalInput | null = null;
     let linkProviderDisposable: { dispose: () => void } | null = null;
@@ -617,22 +621,13 @@ export function ShellTerminal({
     const decoder = new TextDecoder();
     let firstOutput = true;
 
-    // Backend PTY this view is bound to — normally the session itself, but a
-    // promoted sub-shell takes over the pinned shell view while keeping its
-    // own PTY id.
-    const ptyId = session.mainPtyId ?? session.id;
     const flow = createFlowControl(
       () => setPtyPaused(backend, ptyId, 'view', true),
       () => setPtyPaused(backend, ptyId, 'view', false),
     );
     const pty = acquirePty(backend, ptyId, () => {
-      const dims = isVisibleRef.current
-        ? (safeFit(), proposeDims())
-        : undefined;
-      return spawnSessionRef.current(sessionId, ptyId, {
-        cols: dims?.cols ?? term.cols,
-        rows: dims?.rows ?? term.rows,
-      });
+      if (isVisibleRef.current) safeFit();
+      return spawnSessionRef.current(sessionId, ptyId, view.size());
     });
 
     (async () => {
@@ -728,22 +723,17 @@ export function ShellTerminal({
           }
         };
 
-        onResize = term.onResize(({ cols, rows }) => {
-          if (!isVisibleRef.current) return;
-          backend.resize(ptyId, cols, rows);
-          resizeSessionBuffer(sessionId, cols, rows);
-        });
+        started = true;
 
         // The spawn-time fit can run on a hidden (display:none) or not yet
         // laid-out container — restored background sessions mount that way —
         // and proposeDimensions then clamps to 2 cols, so the PTY was spawned
         // nearly column-less ("text staffed to the left"). Re-fit now and push
         // the live size once, so the PTY converges on the real dimensions even
-        // if an early onResize event was missed before the handler bound.
+        // if an earlier fit came before the PTY could take a size.
         if (isVisibleRef.current) {
           safeFit();
-          backend.resize(ptyId, term.cols, term.rows);
-          resizeSessionBuffer(sessionId, term.cols, term.rows);
+          pushSize(view.size());
         }
 
         // Turn path-like tokens in the buffer into hoverable links. When the
@@ -1136,9 +1126,9 @@ export function ShellTerminal({
 
         if (isVisibleRef.current) {
           safeFit();
-          // onResize only fires on a size *change*; push the current size
+          // A fit only reports a size *change*; push the current size
           // unconditionally so the PTY is never left at the spawn dimensions.
-          backend.resize(ptyId, term.cols, term.rows);
+          pushSize(view.size());
         }
 
         // cwd and foreground-process polling live at session level now —
@@ -1154,7 +1144,7 @@ export function ShellTerminal({
     })();
 
     terminal.current = term;
-    fitAddon.current = fit;
+    ptyFit.current = view;
 
     return () => {
       active = false;
@@ -1178,7 +1168,7 @@ export function ShellTerminal({
       window.removeEventListener('resize', fitWindow);
       stopFontRefit();
       resizeObserver?.disconnect();
-      safely('resize listener', () => onResize?.dispose());
+      safely('size listener', () => view.dispose());
       safely('input listener', () => onData?.dispose());
       safely('title listener', () => onTitleChange?.dispose());
       safely('output listener', () => unlisten?.());
@@ -1225,7 +1215,7 @@ export function ShellTerminal({
         safely('terminal', () => term.dispose());
       }
       terminal.current = null;
-      fitAddon.current = null;
+      ptyFit.current = null;
     };
   }, [
     session.id,
@@ -1244,7 +1234,7 @@ export function ShellTerminal({
     terminal.current.options.fontFamily = shellFont.family;
     terminal.current.options.fontSize = shellFont.size;
     terminal.current.options.lineHeight = shellFont.lineHeight;
-    if (isVisibleRef.current) fitAddon.current?.fit();
+    if (isVisibleRef.current) ptyFit.current?.fit();
   }, [activeTheme, settings.shellFontFamily, settings.shellFontSize, settings.shellLineHeight, settings.uiZoom]);
 
   // Renderer changes hot-swap the addon on the live terminal — the PTY effect
@@ -1265,14 +1255,15 @@ export function ShellTerminal({
   }, [settings.terminalRenderer]);
 
   useEffect(() => {
-    if (!isVisible || !terminal.current || !fitAddon.current) return;
-    fitAddon.current.fit();
+    const view = ptyFit.current;
+    if (!isVisible || !terminal.current || !view) return;
+    view.fit();
     const ptyId = session.mainPtyId ?? session.id;
-    resizeSessionBuffer(session.id, terminal.current.cols, terminal.current.rows);
     // A backend that released the stream on hide gets it back here: at an
-    // unchanged size fit() fires no onResize, so nothing else would.
+    // unchanged size fit() reports nothing, so nothing else would.
     if (backend.releasePty) {
-      backend.resize(ptyId, terminal.current.cols, terminal.current.rows);
+      const { cols, rows } = view.size();
+      backend.resize(ptyId, cols, rows);
     }
     // A display:none terminal pauses xterm's renderer (IntersectionObserver),
     // and the webview can drop the accelerated canvas' backing (and WebGL's
@@ -1281,7 +1272,7 @@ export function ShellTerminal({
     // An agent or full-screen program may have drawn for another size or
     // left a stale screen (a remount replays a snapshot) — have it repaint.
     if (session.agentInput || terminal.current.buffer.active.type === 'alternate') {
-      nudgePtyRedraw(backend, ptyId, () => terminal.current);
+      nudgePtyRedraw(backend, ptyId, () => ptyFit.current?.size());
     }
   }, [isVisible]);
 

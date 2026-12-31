@@ -1,5 +1,5 @@
 import { RemoteAuthority, type PublishedPty } from '@axn-term/session-backend/remote';
-import type { SessionOpenRequest } from '@axn-term/session-backend';
+import { SharedPtySizes, type SessionOpenRequest } from '@axn-term/session-backend';
 import { tauriBackend } from '@axn-term/session-backend/tauri';
 import { ptyIdOf, serializeTerminal, terminalSize, type ShellSession } from '@axn-term/shell-ui';
 import { desktopPlatform } from './platform';
@@ -37,6 +37,9 @@ export const authorityStatus = (() => {
     },
   };
 })();
+/** Real sizes of the terminals other devices watch; outlives each authority. */
+export const sharedPtySizes = new SharedPtySizes();
+
 const authorityWsOnly = import.meta.env.VITE_REMOTE_WS_ONLY === 'true';
 
 /**
@@ -70,7 +73,8 @@ export function createRemoteAuthority(opts?: {
     // Viewers replay scrollback on attach — pull it from the live xterm
     // buffer (the PTY itself has no retained history).
     getScrollback: (ptyId) => serializeTerminal(ptyId),
-      getPtySize: (ptyId) => terminalSize(ptyId),
+    getPtySize: (ptyId) => terminalSize(ptyId),
+    onPtySize: (ptyId, size) => sharedPtySizes.set(ptyId, size),
     meta: { kind: 'desktop', window: desktopPlatform.window?.id ?? 'main' },
     onSharedState: opts?.onSharedState,
     onOpenSession: opts?.onOpenSession,

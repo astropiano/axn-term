@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { isMac } from '../platform';
 import { Terminal } from '@xterm/xterm';
+import type { PtySize } from '@axn-term/session-backend';
 import { FitAddon } from '@xterm/addon-fit';
 import { useSessionBackend, useShellServices } from '../services';
 import { backendFileService } from './fileService';
@@ -30,6 +31,7 @@ import { createHiddenCommandInput } from './hiddenCommands';
 import { createOsc8LeakGuard, createOsc8LinkHandler, OSC8_CLOSE } from '../terminalLinks';
 import { applyTerminalRenderer, createTerminalInput, isUserInput, OSC_REPORT_RAW_WAIT_MS, oscReportTarget, refitOnFontLoad, repaintTerminal, safely } from '../terminalRenderer';
 import { acquirePty, nudgePtyRedraw } from '../ptyLifetime';
+import { createPtyFit, type PtyFit } from '../ptyFit';
 import { attachTypedInput } from '../typedInput';
 import {
   agentOfProcess,
@@ -96,7 +98,9 @@ export function SubShellView({
   const backend = useSessionBackend();
   const terminalRef = useRef<HTMLDivElement | null>(null);
   const term = useRef<Terminal | null>(null);
-  const fitAddon = useRef<FitAddon | null>(null);
+  const ptyFit = useRef<PtyFit | null>(null);
+  /** The size was given up while hidden. */
+  const releasedRef = useRef(false);
   const spawnedRef = useRef(false);
   const exitedRef = useRef(false);
   const spawnRef = useRef<() => void>(() => {});
@@ -203,7 +207,12 @@ export function SubShellView({
         !isAppChromeShortcut(event, isMac),
     );
     term.current = t;
-    fitAddon.current = fit;
+    // Only a tab on screen has a size to ask for.
+    const pushSize = ({ cols, rows }: PtySize) => {
+      if (isVisibleRef.current) backend.resize(tab.id, cols, rows);
+    };
+    const view = createPtyFit({ id: tab.id, ptyId: tab.id, term: t, addon: fit, backend, onFit: pushSize });
+    ptyFit.current = view;
     // GPU renderers are demand-driven (see ShellTerminal) — a hidden tab
     // keeps the DOM renderer instead of holding a WebGL context.
     if (isVisibleRef.current) {
@@ -214,7 +223,7 @@ export function SubShellView({
     }
 
     const fitWindow = () => {
-      if (isVisibleRef.current) fit.fit();
+      if (isVisibleRef.current) view.fit();
     };
     window.addEventListener('resize', fitWindow);
     const stopFontRefit = refitOnFontLoad(t, fitWindow);
@@ -243,8 +252,7 @@ export function SubShellView({
         // Stateless transports need it explicitly (desktop inherits the
         // parent's anyway).
         sandboxContainer: sandboxContainerRef.current,
-        cols: t.cols,
-        rows: t.rows,
+        ...view.size(),
       }) ?? Promise.resolve(false);
     });
     const spawn = (initial = false) => {
@@ -262,8 +270,8 @@ export function SubShellView({
         // laid out; push the live size once more so the PTY never stays at
         // the clamped 2 cols.
         if (exitedRef.current) return;
-        if (isVisibleRef.current) fit.fit();
-        backend.resize(tab.id, t.cols, t.rows);
+        if (isVisibleRef.current) view.fit();
+        pushSize(view.size());
       }).catch((e) => {
         if (!active) return;
         exitedRef.current = true;
@@ -346,10 +354,6 @@ export function SubShellView({
     const typed = attachTypedInput(t, sendInput);
     const inputHandle = typed.input;
     registerTerminalInput(tab.id, inputHandle);
-
-    const onResize = t.onResize(({ cols, rows }) => {
-      backend.resize(tab.id, cols, rows);
-    });
 
     // Poll the sub-shell's foreground process — hidden commands are only
     // intercepted at a bare shell prompt (same rule as the main terminal).
@@ -496,14 +500,16 @@ export function SubShellView({
       safely('sub-shell exit listener', () => unlistenExit?.());
       stopFgPoll?.();
       safely('sub-shell input listener', () => typed.dispose());
-      safely('sub-shell resize listener', () => onResize.dispose());
+      safely('sub-shell size listener', () => view.dispose());
       window.removeEventListener('resize', fitWindow);
       stopFontRefit();
       resizeObserver?.disconnect();
       // Keep-alive PTYs survive the unmount: a promoted sub-shell becomes the
       // session's main view, a demoted main re-shows here, and "turn into
       // workspace" tabs reattach as standalone sessions.
-      safely('sub-shell PTY release', () => pty.release(takePtyKeepAlive(tab.id)));
+      const keepAlive = takePtyKeepAlive(tab.id);
+      safely('sub-shell PTY release', () => pty.release(keepAlive));
+      if (!keepAlive) safely('sub-shell size release', () => backend.releasePty?.(tab.id, { keepOutput: true }));
       // Dispose the renderer addon first: disposing an xterm with a live
       // WebGL addon can throw.
       safely('sub-shell renderer', () => rendererCleanupRef.current?.());
@@ -511,7 +517,7 @@ export function SubShellView({
       unregisterTerminalInput(tab.id, inputHandle);
       safely('sub-shell terminal', () => t.dispose());
       term.current = null;
-      fitAddon.current = null;
+      ptyFit.current = null;
     };
   }, [tab.id, session.id, tab.command]);
 
@@ -522,7 +528,7 @@ export function SubShellView({
     term.current.options.fontFamily = shellFont.family;
     term.current.options.fontSize = shellFont.size;
     term.current.options.lineHeight = shellFont.lineHeight;
-    if (isVisibleRef.current) fitAddon.current?.fit();
+    if (isVisibleRef.current) ptyFit.current?.fit();
   }, [activeTheme, settings.shellFontFamily, settings.shellFontSize, settings.shellLineHeight, settings.uiZoom]);
 
   // Renderer changes hot-swap the addon on the live terminal — recreating the
@@ -555,13 +561,19 @@ export function SubShellView({
       safely('renderer detach', () => rendererCleanupRef.current?.());
       rendererCleanupRef.current = null;
     }
+    // Hidden: other devices may have the terminal in their size. Its output
+    // is still read for the agent's resume hint and the exit.
+    if (!isVisible && spawnedRef.current) {
+      releasedRef.current = true;
+      backend.releasePty?.(tab.id, { keepOutput: true });
+    }
   }, [isVisible]);
 
   // Spawn lazily on first activation so restored tabs don't all fork at once.
   useEffect(() => {
     if (!isVisible || spawnedRef.current) return;
     spawnedRef.current = true;
-    fitAddon.current?.fit();
+    ptyFit.current?.fit();
     spawnRef.current();
   }, [isVisible]);
 
@@ -574,12 +586,15 @@ export function SubShellView({
 
   useEffect(() => {
     if (!isVisible || !term.current) return;
-    fitAddon.current?.fit();
+    ptyFit.current?.fit();
     // Same as ShellTerminal: the webview may drop the accelerated canvas'
     // backing (and WebGL's glyph atlas) while display:none — repaint.
     repaintTerminal(term.current);
+    const size = ptyFit.current?.size();
+    if (size && releasedRef.current && backend.releasePty) backend.resize(tab.id, size.cols, size.rows);
+    releasedRef.current = false;
     if (spawnedRef.current && (tab.agentActive || term.current.buffer.active.type === 'alternate')) {
-      nudgePtyRedraw(backend, tab.id, () => term.current);
+      nudgePtyRedraw(backend, tab.id, () => ptyFit.current?.size());
     }
   }, [isVisible]);
 

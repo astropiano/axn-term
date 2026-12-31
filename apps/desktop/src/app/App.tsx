@@ -19,11 +19,11 @@ import {
   openSessionSink,
 } from '@axn-term/shell-ui';
 import { tauriBackend, tauriServices, tauriFileReader } from '@axn-term/session-backend/tauri';
-import { RoutingBackend, WsBackend } from '@axn-term/session-backend';
+import { RoutingBackend, WsBackend, type PtySize } from '@axn-term/session-backend';
 import type { RemoteAuthority } from '@axn-term/session-backend/remote';
 import { desktopPlatform } from './platform';
 import { DevHmrWindow } from './DevHmr';
-import { authorityStatus, createRemoteAuthority, withAuthorityReflect } from './remoteAuthority';
+import { authorityStatus, createRemoteAuthority, sharedPtySizes, withAuthorityReflect } from './remoteAuthority';
 import { announce, ensureSidecarPublish, isSelfAxis, refreshServer } from './remoteServer';
 import { sidecarRun } from './hostServer';
 
@@ -414,6 +414,7 @@ export default function App() {
             tauriBackend.resize(clientId, cols, rows);
           }
         },
+        onPtySize: (clientId: string, cb: (size: PtySize | undefined) => void) => sharedPtySizes.on(clientId, cb),
         nudgePty: (clientId: string) => {
           const a = authorityRef.current;
           if (!a) return false;
