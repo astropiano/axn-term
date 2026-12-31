@@ -85,3 +85,16 @@ it('asks the host again when it refuses a token that is still valid', async () =
   await vi.waitFor(() => expect(platform().remoteConsole!.get().errorKind).toBe('auth'), { timeout: 4000 });
   expect(updateToken.mock.calls.filter(([min]) => min === Infinity)).toHaveLength(1);
 });
+
+// A new store object closes the shells: see ShellStateStore.
+it.each(['host-1', null])('keeps the state store and the connection through sign-in changes (selected: %s)', async (selected) => {
+  if (!selected) await act(async () => platform().selectedRemote!.select(null));
+  const { stateStore } = platform();
+  const before = platform();
+  const { backend } = shell.props.at(-1)!;
+  await act(async () => setAuth({ ...signedIn, authenticated: false, username: null }));
+  await act(async () => setAuth({ ...signedIn, username: 'someone' }));
+  expect(platform()).not.toBe(before);
+  expect(platform().stateStore).toBe(stateStore);
+  expect(shell.props.at(-1)!.backend).toBe(backend);
+});

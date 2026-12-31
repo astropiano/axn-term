@@ -25,6 +25,11 @@ export type LogLevel = 'error' | 'warn' | 'info' | 'debug' | 'trace';
  * Persisted app/window state. `load` returns the raw saved value (a
  * WindowState or a migration-friendly subset); `undefined`/`null` means
  * "no state yet".
+ *
+ * The object stands for the context it belongs to: handing over another one
+ * means that another computer (or Local) was selected. The sessions leave the
+ * screen until it is loaded, and shells nobody keeps are closed. Keep the same
+ * object through sign-ins and reconnects.
  */
 export interface ShellStateStore {
   load(windowId: string): Promise<unknown>;

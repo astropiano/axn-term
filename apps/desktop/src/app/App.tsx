@@ -23,7 +23,7 @@ import { RoutingBackend, WsBackend } from '@axn-term/session-backend';
 import type { RemoteAuthority } from '@axn-term/session-backend/remote';
 import { desktopPlatform } from './platform';
 import { DevHmrWindow } from './DevHmr';
-import { authorityStatus, createRemoteAuthority, withAuthorityReflect } from './remoteAuthority';
+import { authorityStatus, createRemoteAuthority, useAuthorityPlatform } from './remoteAuthority';
 import { announce, ensureSidecarPublish, isSelfAxis, refreshServer } from './remoteServer';
 import { sidecarRun } from './hostServer';
 
@@ -448,11 +448,7 @@ export default function App() {
     }),
     [],
   );
-  const platform = useMemo(() => {
-    const p = authority ? withAuthorityReflect(authority, desktopPlatform) : desktopPlatform;
-    p.remoteChannels = remoteChannels;
-    return p;
-  }, [authority, remoteChannels]);
+  const platform = useAuthorityPlatform(authority, remoteChannels);
   const remoteBackendFor = useCallback(
     (hostId: string) => {
       const device = pairedDevices(remoteServerRef.current).find(

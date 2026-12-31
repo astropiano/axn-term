@@ -6,7 +6,7 @@ import { RemoteBackend, createMirrorStateStore } from '@axn-term/session-backend
 import { KeycloakProvider, useKeycloak } from './KeycloakContext';
 import { ConnectionGate } from './ConnectionGate';
 import { LoginScreen } from './LoginScreen';
-import { browserPlatform } from './platform';
+import { browserPlatform, browserStateStore } from './platform';
 import { serverConfig } from './serverConfig';
 import { hasLocalShell, localBackend } from '../mobile/localPty';
 import { ensurePinRegistered, isNative, pinnedFetch, PinnedSocket } from '../mobile/native';
@@ -120,10 +120,14 @@ function AppContent() {
   const selectedHubUrl = selectedHost?.url
     ? `${selectedHost.url.replace(/\/+$/, '').replace(/^http/, 'ws')}/remote`
     : undefined;
-  const selectedPinned =
-    selectedHost?.url && selectedHost.spki
-      ? { url: selectedHost.url, spki: selectedHost.spki }
-      : undefined;
+  // Memoized: a new object would open a new connection on every render.
+  const selectedPinned = useMemo(
+    () =>
+      selectedHost?.url && selectedHost.spki
+        ? { url: selectedHost.url, spki: selectedHost.spki }
+        : undefined,
+    [selectedHost],
+  );
   const mirrorMode = remoteOnly || mirrorModeParam || selectedRemote != null;
 
   // The mirror's hub: the selected host's /remote, or the URL-pinned hub
@@ -366,6 +370,29 @@ function AppContent() {
     [],
   );
 
+  // The RemoteBackend serving the shared model — the attached mirror, or
+  // the hosted/cloud backend which is a RemoteBackend too.
+  const modelBackend = authorityBackend ?? (backend instanceof RemoteBackend ? backend : null);
+  // Apart from the platform, which is rebuilt on every sign-in change: another
+  // store means that another computer was selected, which takes the sessions
+  // off the screen and their shells with them.
+  const stateStore = useMemo(() => {
+    if (!modelBackend) return local ? local.reclaimOnLoad(browserStateStore) : browserStateStore;
+    // The session list is the authority's model (desktop via /remote, or
+    // the session host's AxnHostVm in hosted mode), not browser state —
+    // every attached device renders the same sessions.
+    return createMirrorStateStore(() => modelBackend.ramphastosSession(), {
+      // Remote mode is attach-only: never synthesize/spawn sessions — the
+      // desktop authority owns the model. Cloud mode keeps host-created
+      // sessions, so the flag stays off there.
+      attachOnly: mirrorMode,
+      // Android mirror: stamp the remote ref so RoutingBackend routes
+      // these sessions' PTY traffic to the mirror backend (and the
+      // per-remote overlay/dots can name it).
+      remoteRef: authorityBackend && local ? mirrorHostRef : undefined,
+    });
+  }, [modelBackend, authorityBackend, local, mirrorMode, mirrorHostRef]);
+
   const platform = useMemo(() => {
     const p = browserPlatform(
       username,
@@ -383,24 +410,7 @@ function AppContent() {
     // Mirror sessions carry session.remote when a local backend routes
     // them — the overlay then scopes to this host's sessions only.
     p.remoteMirrorHostId = authorityBackend && local ? mirrorHostRef?.hostId : undefined;
-    // The RemoteBackend serving the shared model — the attached mirror, or
-    // the hosted/cloud backend which is a RemoteBackend too.
-    const modelBackend =
-      authorityBackend ?? (backend instanceof RemoteBackend ? backend : null);
     if (modelBackend) {
-      // The session list is the authority's model (desktop via /remote, or
-      // the session host's AxnHostVm in hosted mode), not browser state —
-      // every attached device renders the same sessions.
-      p.stateStore = createMirrorStateStore(() => modelBackend.ramphastosSession(), {
-        // Remote mode is attach-only: never synthesize/spawn sessions — the
-        // desktop authority owns the model. Cloud mode keeps host-created
-        // sessions, so the flag stays off there.
-        attachOnly: mirrorMode,
-        // Android mirror: stamp the remote ref so RoutingBackend routes
-        // these sessions' PTY traffic to the mirror backend (and the
-        // per-remote overlay/dots can name it).
-        remoteRef: authorityBackend && local ? mirrorHostRef : undefined,
-      });
       // The remote console's viewer-side state — /viewportClaims + host
       // identity straight from the replicated model.
       p.remoteConsole = modelBackend.remoteConsole;
@@ -412,11 +422,10 @@ function AppContent() {
           .then((sess) => sess.invoke('/vm/setPluginState', [key, data]))
           .catch(() => {});
       };
-    } else if (local) {
-      p.stateStore = local.reclaimOnLoad(p.stateStore);
     }
+    p.stateStore = stateStore;
     return p;
-  }, [username, logout, login, cancelLogin, authStore, authorityBackend, backend, authenticated, remoteChannels, mirrorMode, remoteContext, local, mirrorHostRef]);
+  }, [username, logout, login, cancelLogin, authStore, authorityBackend, modelBackend, stateStore, authenticated, remoteChannels, remoteContext, local, mirrorHostRef]);
 
   // Web fileReader routes through the owning session's WS connection.
   const fileReader = useCallback(
