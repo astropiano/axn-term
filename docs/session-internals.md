@@ -208,7 +208,9 @@ Every hand-over carries terminal history: PTYs only stream new output, so
 the source serializes each xterm (`serializeTerminal`,
 `@xterm/addon-serialize` — colors, modes, alt screen) into the adopt
 request's `replay`, and the target's views write it (`takePendingReplay`)
-before live output. The receiving window takes focus
+before live output. Unsaved editor text goes along too (`drafts`, from
+`editorDrafts`); a window that holds other unsaved text of the same file
+refuses the session. The receiving window takes focus
 (`platform.window.focus`). A secondary window emptied this way while others
 remain deletes its saved state instead of restoring empty next launch —
 unless it holds `pluginData`/`pluginTabs`; `main` and the last window always
@@ -246,10 +248,21 @@ persona launches) resolve their repository from it.
 The session tab strip keeps `shell` pinned leftmost; sub-view tabs
 **Unsaved editor text** survives the view being unmounted (session or view
 switch): `EditorView` parks it in the in-memory `editorDrafts` store, keyed by
-resolved path, and restores it — still marked unsaved — on the next mount.
+paired host and resolved path, and restores it — still marked unsaved — on the
+next mount; an IDE tab opens its unsaved files again.
 Save drops the draft; the close dialog's Discard calls `EditorHandle.discard()`.
 The `editorAutoSave` setting (`off` | `afterDelay` | `onFocusChange`) saves
 automatically, and also when a dirty editor is hidden or closed.
+
+**Files that change under an editor**: buffers and drafts remember the disk
+text they started from (`base`). `saveFile` reads the file once before it
+writes; if it holds something else by now, the user chooses (`SaveConflictHost`:
+overwrite, load from disk, cancel), and an automatic save writes nothing and
+leaves the text unsaved. A clean buffer re-reads the file when its tab, the
+editor or the window gets the focus — there is no polling. The git view's diff
+editor works the same way: it re-reads with each status refresh, writes its
+edits when another file is picked or the view is left, and keeps what it could
+not write as a draft of its own (`diff: true`), shown again when the view opens.
 
 (editor/browser/shell/preview/git) are drag-reorderable. The session and
 sub-shell context menus offer "Copy path" — the shell's live cwd via
