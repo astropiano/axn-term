@@ -28,10 +28,11 @@ public static class WebSocketProxy
 
     /// <summary>
     /// Query parameters the session host consumes — sub-shell spawns use
-    /// `?cmd=`/`?cwd=` to select the PTY command/directory. Everything else
+    /// `?cmd=`/`?cwd=` to select the PTY command/directory, `?container=` is
+    /// a workspace's sandbox container. Everything else
     /// (notably `access_token`) stays at the gateway.
     /// </summary>
-    private static readonly string[] ForwardedQueryKeys = ["cmd", "cwd"];
+    private static readonly string[] ForwardedQueryKeys = ["cmd", "cwd", "container"];
 
     public static readonly TimeSpan KeepAliveInterval = TimeSpan.FromSeconds(30);
     public static readonly TimeSpan KeepAliveTimeout = TimeSpan.FromSeconds(60);
