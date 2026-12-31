@@ -401,27 +401,85 @@ mod tests {
     }
 }
 
-/// The command line `axn-term session <sub> …` stands for. Arguments join
-/// verbatim — the hidden commands parse the rest of the line themselves
-/// (summary/rename take it whole, matching outer quotes stripped).
+/// `arg` as one token of the app's `shellTokens`: quoted only when it would
+/// not be read back as it is. There are no escapes, so text with both kinds
+/// of quotes is put together from differently quoted parts.
+fn quote_arg(arg: &str) -> String {
+    // JavaScript's `\s` has U+FEFF, Rust's `is_whitespace` has not.
+    let plain = !arg.is_empty()
+        && !arg.starts_with(['"', '\''])
+        && !arg.contains(|c: char| c.is_whitespace() || c == '\u{feff}');
+    if plain {
+        return arg.to_string();
+    }
+    if arg.is_empty() {
+        return "\"\"".into();
+    }
+    if !arg.contains('\'') {
+        return if arg.contains('"') { format!("'{arg}'") } else { format!("\"{arg}\"") };
+    }
+    let mut out = String::new();
+    for (i, part) in arg.split('"').enumerate() {
+        if i > 0 {
+            out.push_str("'\"'");
+        }
+        if !part.is_empty() {
+            out.push_str(&format!("\"{part}\""));
+        }
+    }
+    out
+}
+
+/// How many of `args` the built-in `command` reads as single values. The rest
+/// is text it takes as typed: quotes would end up in a message or a title.
+fn quoted_args(command: &str, args: &[String]) -> usize {
+    match (command, args.first().map(String::as_str)) {
+        ("axn-tell", _) => 1,
+        ("axn-broadcast", Some("-t" | "--to")) => 2,
+        ("axn-awesome", Some("cmd")) => 1,
+        (
+            "axn-acp" | "axn-acp-session" | "axn-agent" | "axn-broadcast" | "axn-broadcast-add"
+            | "axn-broadcast-rm" | "axn-draft" | "axn-focus" | "axn-git" | "axn-progress" | "axn-rename"
+            | "axn-scratch" | "axn-session-mv" | "axn-session-summary" | "axn-sh" | "axn-views" | "axn-worktree",
+            _,
+        ) => 0,
+        _ => args.len(),
+    }
+}
+
+/// The line the app gets for `command` (a command word, or the start of a
+/// line) and `args`. A single argument may already be the whole rest of the
+/// line, so it goes verbatim.
+fn command_line(command: &str, args: &[String]) -> String {
+    let word = command.split_whitespace().next().unwrap_or_default();
+    let quoted = if args.len() == 1 { 0 } else { quoted_args(word, args) };
+    let mut line = command.to_string();
+    for (i, arg) in args.iter().enumerate() {
+        line.push(' ');
+        line.push_str(&if i < quoted { quote_arg(arg) } else { arg.clone() });
+    }
+    line
+}
+
+/// The command line `axn-term session <sub> …` stands for.
 fn session_line(args: &[String]) -> Result<String, String> {
     let (sub, rest) = args.split_first().ok_or("usage: axn-term session <summary|rename|focus|set|create|command> …")?;
     let command = match sub.as_str() {
-        "summary" => "axn-session-summary".to_string(),
-        "rename" => "axn-rename".to_string(),
-        "focus" => "axn-focus".to_string(),
-        "set" => "axn-session set".to_string(),
-        "create" => "axn-session create".to_string(),
+        "summary" => "axn-session-summary",
+        "rename" => "axn-rename",
+        "focus" => "axn-focus",
+        "set" => "axn-session set",
+        "create" => "axn-session create",
         "command" => {
             let (cmd, rest) = rest.split_first().ok_or("usage: axn-term session command <axn-command> [args…]")?;
             if !cmd.starts_with("axn-") {
                 return Err(format!("not an axn-term command: {cmd}"));
             }
-            return Ok(std::iter::once(cmd.as_str()).chain(rest.iter().map(String::as_str)).collect::<Vec<_>>().join(" "));
+            return Ok(command_line(cmd, rest));
         }
         other => return Err(format!("unknown session command: {other}")),
     };
-    Ok(std::iter::once(command.as_str()).chain(rest.iter().map(String::as_str)).collect::<Vec<_>>().join(" "))
+    Ok(command_line(command, rest))
 }
 
 /// `axn-term command [--window <label>] <axn-command> [args…]`.
@@ -435,11 +493,11 @@ fn app_request(args: &[String]) -> Result<crate::control::AppRequest, String> {
         }
         _ => (None, args),
     };
-    let (cmd, _) = rest.split_first().ok_or(USAGE)?;
+    let (cmd, args) = rest.split_first().ok_or(USAGE)?;
     if !cmd.starts_with("axn-") {
         return Err(format!("not an axn-term command: {cmd}"));
     }
-    Ok(crate::control::AppRequest { line: rest.join(" "), window })
+    Ok(crate::control::AppRequest { line: command_line(cmd, args), window })
 }
 
 fn state_dir() -> PathBuf {
@@ -537,6 +595,49 @@ mod session_tests {
         assert_eq!(session_line(&args(&["set", "--summary", "wip"])).unwrap(), "axn-session set --summary wip");
         assert_eq!(session_line(&args(&["create", "src"])).unwrap(), "axn-session create src");
         assert_eq!(session_line(&args(&["command", "axn-workflow", "move", "review"])).unwrap(), "axn-workflow move review");
+    }
+
+    #[test]
+    fn arguments_are_quoted_for_the_apps_parser() {
+        // The app reads this line back in shellCommandSupport.test.ts.
+        let line = session_line(&args(&[
+            "command", "axn-session", "plain", "it's", r"C:\dir\", "", "npm run dev", r#"say "hi""#, "'quoted'",
+            r#"it's "both" ways"#,
+        ]));
+        let expected = r#"axn-session plain it's C:\dir\ "" "npm run dev" 'say "hi"' "'quoted'" "it's "'"'"both"'"'" ways""#;
+        assert_eq!(line.unwrap(), expected);
+        assert_eq!(
+            session_line(&args(&["set", "--name", "my api", "--summary", ""])).unwrap(),
+            r#"axn-session set --name "my api" --summary """#
+        );
+        assert_eq!(
+            session_line(&args(&["create", "/my dir", "-n", "x"])).unwrap(),
+            r#"axn-session create "/my dir" -n x"#
+        );
+    }
+
+    #[test]
+    fn a_whole_line_and_free_text_go_verbatim() {
+        for (list, line) in [
+            (&["command", "axn-tell bob it's done"][..], "axn-tell bob it's done"),
+            // What the shims in pty.rs send.
+            (&["command", "axn-relate", "'add' 'my dir'"], "axn-relate 'add' 'my dir'"),
+            (&["command", "axn-tell", "my api", "the \"fix\" is", "in"], "axn-tell \"my api\" the \"fix\" is in"),
+            (&["command", "axn-broadcast", "--to", "my api", "ls -la"], "axn-broadcast --to \"my api\" ls -la"),
+            (&["summary", "fixing the", "build"], "axn-session-summary fixing the build"),
+            (&["rename", "my api", "2"], "axn-rename my api 2"),
+        ] {
+            assert_eq!(session_line(&args(list)).unwrap(), line);
+        }
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn app_command_keeps_a_quoted_argument_together() {
+        let r = super::app_request(&args(&["axn-session", "create", "/p", "--command", "npm run dev"])).unwrap();
+        assert_eq!(r.line, r#"axn-session create /p --command "npm run dev""#);
+        let r = super::app_request(&args(&["axn-views", "open", "http://x/", "MR dashboard"])).unwrap();
+        assert_eq!(r.line, "axn-views open http://x/ MR dashboard");
     }
 
     #[test]
