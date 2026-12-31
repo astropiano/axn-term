@@ -200,6 +200,10 @@ export function mergeMirrorSessions(
     if (s.repo === undefined && old.repo !== undefined && old.cwd === s.cwd) {
       patch.repo = old.repo;
     }
+    // The remote model lists only sub-shells; files, views and other tabs
+    // opened on this device exist here alone.
+    const localTabs = old.editors?.filter((tab) => tab.kind !== 'shell') ?? [];
+    if (localTabs.length > 0) patch.editors = [...(s.editors ?? []), ...localTabs];
     if (old.pluginState) {
       const pluginState: Record<string, unknown> = { ...old.pluginState };
       for (const [pid, slice] of Object.entries(s.pluginState ?? {})) {
@@ -232,6 +236,8 @@ export interface UseShellSessionsOptions {
   startEmpty?: { workspaceName?: string };
 }
 
+const NO_SESSIONS: ShellSession[] = [];
+
 export function useShellSessions(
   windowId: string,
   stateStore: ShellStateStore,
@@ -244,7 +250,11 @@ export function useShellSessions(
   const [pluginTabs, setPluginTabs] = useState<Record<string, PluginTabSet>>({});
   const [pluginData, setPluginData] = useState<Record<string, unknown>>({});
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  /** The store the model came from. While another one is loading (a remote or
+   *  Local was selected) the model still belongs to the context left behind:
+   *  its sessions must not meet the new backend, nor be saved to the new store. */
+  const [loadedStore, setLoadedStore] = useState<ShellStateStore | null>(null);
+  const loaded = loadedStore === stateStore;
   /** Why the saved state could not be read; nothing is written until it is. */
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -716,7 +726,7 @@ export function useShellSessions(
             'Waiting for remote sessions — the desktop is not publishing (check Settings → Remote).',
           );
         }
-        setLoaded(true);
+        setLoadedStore(stateStore);
 
         if (!saved) {
           saveNow().catch(() => {});
@@ -738,13 +748,13 @@ export function useShellSessions(
             true,
             'No remote sessions — the desktop is not publishing yet (check Settings → Remote).',
           );
-          setLoaded(true);
+          setLoadedStore(stateStore);
           return;
         }
         axnLog('error', 'shell', `loading the window state failed: ${String(e)}`);
         modelStoreRef.current = null;
         setModelStore(null);
-        setLoaded(false);
+        setLoadedStore(null);
         setLoadError(String(e instanceof Error ? e.message : e));
       });
 
@@ -1320,11 +1330,11 @@ export function useShellSessions(
 
   return {
     workspaces,
-    sessions,
+    sessions: loaded ? sessions : NO_SESSIONS,
     selectedWorkspaceId,
     selectedSessionId,
     selectedWorkspace,
-    selectedSession,
+    selectedSession: loaded ? selectedSession : undefined,
     hoveredId,
     setHoveredId,
     setSelectedSessionId: selectSession,
@@ -1366,6 +1376,8 @@ export function useShellSessions(
       startFreshRef.current = true;
       setLoadAttempt((n) => n + 1);
     },
+    /** Something has been loaded: show the app, not the start screen. */
+    booted: loadedStore !== null,
     startedEmpty,
     // Callers outside save before a close, a reload or a hand-over to
     // another window: output goes along.

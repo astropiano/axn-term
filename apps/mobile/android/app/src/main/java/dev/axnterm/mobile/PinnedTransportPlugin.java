@@ -1,17 +1,21 @@
 package dev.axnterm.mobile;
 
 import android.util.Base64;
+import android.webkit.WebView;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.WebViewListener;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -24,6 +28,7 @@ import javax.net.ssl.SSLSession;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 
+import okhttp3.Dispatcher;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -51,10 +56,40 @@ public class PinnedTransportPlugin extends Plugin {
 
     /** hostname (lowercase) → expected leaf SPKI DER. */
     private final Map<String, byte[]> pins = new ConcurrentHashMap<>();
-    private final Map<String, WebSocket> sockets = new ConcurrentHashMap<>();
+    /** Every socket from connect() until it has ended. */
+    private final Map<String, Socket> sockets = new ConcurrentHashMap<>();
     private final ExecutorService io = Executors.newCachedThreadPool();
+    /** Shared: each client has its own connection pool and threads. */
+    private final OkHttpClient client = buildClient();
 
-    private OkHttpClient client() {
+    /** The page that owned the sockets is gone; its successor knows nothing of them. */
+    @Override
+    public void load() {
+        getBridge().addWebViewListener(new WebViewListener() {
+            @Override public void onPageStarted(WebView webView) {
+                closeAll();
+            }
+        });
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        closeAll();
+    }
+
+    private void closeAll() {
+        List<Socket> open;
+        synchronized (sockets) {
+            open = new ArrayList<>(sockets.values());
+            sockets.clear();
+        }
+        // Off the main thread: closing may touch the network.
+        io.execute(() -> {
+            for (Socket s : open) s.ws.cancel();
+        });
+    }
+
+    private OkHttpClient buildClient() {
         // Lenient trust manager — the pin comparison in the hostname
         // verifier is the actual validation (it sees the URL's hostname,
         // which the trust manager's SSLSocket cannot reliably recover).
@@ -66,7 +101,11 @@ public class PinnedTransportPlugin extends Plugin {
         try {
             SSLContext ctx = SSLContext.getInstance("TLS");
             ctx.init(null, new TrustManager[] { tm }, new SecureRandom());
+            // A WebSocket counts as a running request for as long as it is open.
+            Dispatcher dispatcher = new Dispatcher();
+            dispatcher.setMaxRequests(Integer.MAX_VALUE);
             return new OkHttpClient.Builder()
+                .dispatcher(dispatcher)
                 .sslSocketFactory(ctx.getSocketFactory(), tm)
                 .hostnameVerifier(this::pinCheck)
                 .build();
@@ -95,7 +134,10 @@ public class PinnedTransportPlugin extends Plugin {
             call.reject("host and spki are required");
             return;
         }
-        pins.put(host.toLowerCase(), Base64.decode(spki.replace('-', '+').replace('_', '/'), Base64.DEFAULT));
+        byte[] pin = Base64.decode(spki.replace('-', '+').replace('_', '/'), Base64.DEFAULT);
+        byte[] previous = pins.put(host.toLowerCase(), pin);
+        // The pin is checked in the handshake: no reuse of older connections.
+        if (previous != null && !Arrays.equals(previous, pin)) client.connectionPool().evictAll();
         call.resolve();
     }
 
@@ -142,7 +184,7 @@ public class PinnedTransportPlugin extends Plugin {
                         body,
                         contentType != null ? MediaType.get(contentType) : MediaType.get("application/octet-stream"));
                 req.method(method, rb);
-                OkHttpClient c = client().newBuilder()
+                OkHttpClient c = client.newBuilder()
                     .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
                     .build();
                 try (Response res = c.newCall(req.build()).execute()) {
@@ -171,7 +213,12 @@ public class PinnedTransportPlugin extends Plugin {
         if (protocols != null && !protocols.isEmpty()) {
             req.header("Sec-WebSocket-Protocol", protocols);
         }
-        client().newWebSocket(req.build(), new SocketListener(id));
+        synchronized (sockets) {
+            Socket socket = new Socket(id);
+            // Known before it is open, so that close() reaches it while it connects.
+            sockets.put(id, socket);
+            socket.ws = client.newWebSocket(req.build(), socket);
+        }
         call.resolve();
     }
 
@@ -180,15 +227,15 @@ public class PinnedTransportPlugin extends Plugin {
     public void send(PluginCall call) {
         String id = call.getString("id");
         String data = call.getString("data");
-        WebSocket ws = id == null ? null : sockets.get(id);
-        if (ws == null || data == null) {
+        Socket socket = id == null ? null : sockets.get(id);
+        if (socket == null || data == null) {
             call.reject("no such socket");
             return;
         }
         if (call.getBoolean("binary", false)) {
-            ws.send(ByteString.of(Base64.decode(data, Base64.DEFAULT)));
+            socket.ws.send(ByteString.of(Base64.decode(data, Base64.DEFAULT)));
         } else {
-            ws.send(data);
+            socket.ws.send(data);
         }
         call.resolve();
     }
@@ -196,13 +243,21 @@ public class PinnedTransportPlugin extends Plugin {
     @PluginMethod
     public void close(PluginCall call) {
         String id = call.getString("id");
-        WebSocket ws = id == null ? null : sockets.remove(id);
-        if (ws == null) {
-            call.resolve();
-            return;
+        Socket socket = id == null ? null : sockets.remove(id);
+        if (socket != null) {
+            if (socket.open) closeSocket(socket.ws, call.getInt("code", 1000), call.getString("reason", ""));
+            else socket.ws.cancel();
         }
-        ws.close(call.getInt("code", 1000), call.getString("reason", ""));
         call.resolve();
+    }
+
+    /** OkHttp throws for codes that must not be sent, 1005 (none was given) included. */
+    private static void closeSocket(WebSocket ws, int code, String reason) {
+        try {
+            ws.close(code, reason);
+        } catch (IllegalArgumentException e) {
+            ws.close(1000, null);
+        }
     }
 
     private void emit(String id, String type, JSObject extra) {
@@ -217,15 +272,17 @@ public class PinnedTransportPlugin extends Plugin {
         notifyListeners("ws-event", evt);
     }
 
-    private final class SocketListener extends WebSocketListener {
+    private final class Socket extends WebSocketListener {
         private final String id;
+        private volatile WebSocket ws;
+        private volatile boolean open;
 
-        SocketListener(String id) {
+        Socket(String id) {
             this.id = id;
         }
 
         @Override public void onOpen(WebSocket ws, Response res) {
-            sockets.put(id, ws);
+            open = true;
             emit(id, "open", null);
         }
 
@@ -238,16 +295,16 @@ public class PinnedTransportPlugin extends Plugin {
         }
 
         @Override public void onClosing(WebSocket ws, int code, String reason) {
-            ws.close(code, reason);
+            closeSocket(ws, code, reason);
         }
 
         @Override public void onClosed(WebSocket ws, int code, String reason) {
-            sockets.remove(id);
+            sockets.remove(id, this);
             emit(id, "close", new JSObject().put("code", code).put("reason", reason));
         }
 
         @Override public void onFailure(WebSocket ws, Throwable t, Response res) {
-            sockets.remove(id);
+            sockets.remove(id, this);
             emit(id, "fail", new JSObject().put("message", String.valueOf(t.getMessage())));
         }
     }

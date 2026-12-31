@@ -133,7 +133,7 @@ import {
   storedRailOrder,
 } from './railOrder';
 import { applySharedState, openSessionSink, RAIL_ORDER_SHARED_KEY, sharedAfterLocalEdit } from './sharedStateApply';
-import { ptyIdOf, sandboxContainerOf } from '../types';
+import { ptyIdOf, sandboxContainerOf, shownTab } from '../types';
 import { CloseConfirmModal } from './CloseConfirmModal';
 import { useAppCommands } from './useAppCommands';
 import type { SettingsPage } from './settings/pages';
@@ -340,6 +340,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     loadError,
     retryLoad,
     startFresh,
+    booted,
     startedEmpty,
     closeSession,
     saveNow,
@@ -799,6 +800,10 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   // (or a dead-end backend printing a hint when the pairing is gone —
   // never a silent local shell under a remote-labelled session). Sub-shell
   // tabs ride along because their ids appear in session.editors.
+  // Not emptied while another store loads: the views being taken down still
+  // have to release their PTYs on the right backend.
+  const routedSessionsRef = useRef(sessions);
+  if (loaded) routedSessionsRef.current = sessions;
   useEffect(() => {
     if (!(backend instanceof RoutingBackend)) return;
     // One defunct backend per host — a fresh one per call would strand the
@@ -806,7 +811,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     // hint line would never reach the terminal.
     const defunct = new Map<string, SessionBackend>();
     backend.resolve = (ptyId) => {
-      const s = sessionsRef.current.find(
+      const s = routedSessionsRef.current.find(
         (x) =>
           x.id === ptyId ||
           x.mainPtyId === ptyId ||
@@ -872,6 +877,11 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         ? remoteChannels?.get(selectedSession.remote.hostId)
         : undefined,
   );
+  const remoteAuth = platform.remoteAuth;
+  const authSnap = useSyncExternalStore(
+    remoteAuth?.subscribe ?? (() => () => {}),
+    remoteAuth?.get ?? (() => undefined),
+  );
   const remoteStatus = useMemo(():
     | { state: RemoteViewState; hostLabel?: string; detail?: string; onRetry?: () => void; onAction?: () => void; actionLabel?: string }
     | null => {
@@ -898,18 +908,28 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         };
       const st = consoleSnap?.state ?? 'idle';
       if (st === 'ready') return null;
-      const hostLabel = consoleSnap?.hostName ?? consoleSnap?.hostDevice;
+      const hostLabel =
+        consoleSnap?.hostName ?? consoleSnap?.hostDevice ?? selectedSession?.remote?.name;
+      // Before 'idle': a refused connection never gets a session.
+      if (consoleSnap?.errorKind === 'auth')
+        return authSnap?.needsPairing
+          ? {
+              state: 'unpaired',
+              hostLabel,
+              detail: t`That computer removed this device. Pair it again to keep working there.`,
+              onAction: openRemote,
+              actionLabel: t`Pair again`,
+            }
+          : {
+              state: 'auth',
+              hostLabel,
+              detail: authSnap?.error ?? consoleSnap?.error,
+              onAction: openRemote,
+              actionLabel: openRemoteLabel,
+            };
       if (st === 'idle') return { state: 'waiting', hostLabel };
       if (st === 'connecting' || st === 'reconnecting')
         return { state: 'connecting', hostLabel };
-      if (consoleSnap?.errorKind === 'auth')
-        return {
-          state: 'auth',
-          hostLabel,
-          detail: consoleSnap?.error,
-          onAction: openRemote,
-          actionLabel: openRemoteLabel,
-        };
       return {
         state: 'unreachable',
         hostLabel,
@@ -938,7 +958,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
           ?.retryNow,
       };
     return null;
-  }, [platform.remoteMirroring, platform.remoteMirrorHostId, consoleSnap, channelSnap, selectedSession, remoteBackendFor, remoteConsole, t]);
+  }, [platform.remoteMirroring, platform.remoteMirrorHostId, consoleSnap, authSnap, channelSnap, selectedSession, remoteBackendFor, remoteConsole, t]);
   const remoteStatusHost = remoteStatus?.hostLabel ?? t`the remote`;
 
   const activePluginViewRef = useRef(activePluginView);
@@ -1537,7 +1557,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     for (const id of sessionBufferIds()) {
       if (!live.has(id)) dropSessionBuffer(id);
     }
-    syncRetainedPtys(retained);
+    syncRetainedPtys(backend, retained);
     perfMark('buffers_effect_end');
     return () => {
       for (const off of offs) off();
@@ -2670,7 +2690,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   // once the selection commit has mounted the visible view.
   const focusAfterNavRef = useRef(false);
   const focusActiveSessionView = useCallback((session: ShellSession) => {
-    const activeTab = session.activeTab ?? 'shell';
+    const activeTab = shownTab(session);
     // Registration ids: the main shell registers under the session id (its
     // PTY may be a promoted sub-shell's — mainPtyId — while the input
     // handle stays keyed by session), sub-shells and view focusers under
@@ -3301,7 +3321,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   // or plugin views.
   const keybarInputId = (() => {
     if (!selectedSession || viewPlugin) return null;
-    const activeTab = selectedSession.activeTab ?? 'shell';
+    const activeTab = shownTab(selectedSession);
     if (activeTab === 'shell') return selectedSession.id;
     const tab = (selectedSession.editors ?? []).find((e) => e.id === activeTab);
     return tab?.kind === 'shell' ? tab.id : null;
@@ -3468,7 +3488,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     );
   }
 
-  if (!loaded) {
+  if (!booted) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-[var(--chrome)] text-[var(--text-secondary)]">
         <span className="text-[13px]">Loading sessions…</span>
@@ -3587,7 +3607,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
    * whatever editor tab is active — mounted here (the below view for a
    * broadcast session is suppressed, so this is its single mount). */
   const renderSessionTileView = (session: ShellSession) => {
-    const active = session.activeTab ?? 'shell';
+    const active = shownTab(session);
     if (active === 'shell') {
       return (
         <ShellTerminal
@@ -3910,7 +3930,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
           // repaint from a serialized screen stash on remount.
           const isVisible = !viewPlugin;
           const editors = session.editors ?? [];
-          const activeTab = session.activeTab ?? 'shell';
+          const activeTab = shownTab(session);
           return (
             <div
               key={session.id}

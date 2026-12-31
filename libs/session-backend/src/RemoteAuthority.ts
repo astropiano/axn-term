@@ -84,6 +84,7 @@ interface PtyEntry extends PublishedPty {
   spawnedAt: string;
   /** Remote-spawned PTYs are not in window state — kept separately. */
   remote?: boolean;
+  exitedAt?: number;
 }
 
 /**
@@ -123,7 +124,11 @@ export class RemoteAuthority {
    *  liveness via reportViewer heartbeats (re-invoked every ~10s) plus
    *  claims and live streams; lastSeen past the TTL (~30s) with no live
    *  stream means the conn died without telling us — the entry expires. */
-  private viewers = new Map<string, { name?: string; platform?: string; since: number; lastSeen: number }>();
+  private viewers = new Map<string, {
+    name?: string; platform?: string; since: number; lastSeen: number;
+    /** Pulls a stream closed as 'lost' again; older clients end the session. */
+    repulls?: boolean;
+  }>();
   /** Stale-viewer sweep interval — see `viewers`. */
   private sweepTimer: ReturnType<typeof setInterval> | undefined;
   /** Shared plugin-state plane — opaque JSON strings keyed `app:`/`sess:`. */
@@ -241,6 +246,7 @@ export class RemoteAuthority {
         return;
       }
       if (!this.started || this.authority !== authority) return;
+      this.forgetStreams(authority);
       // 'closed' is the terminal state — reconnect now.
       if (state === 'closed') { void this.reconnect(); return; }
       // 'reconnecting' can livelock: SignalR keeps the transport up while
@@ -361,6 +367,7 @@ export class RemoteAuthority {
           this.started = false;
           const stale = this.authority;
           this.authority = undefined;
+          if (stale) this.forgetStreams(stale);
           // Kill the zombie transport before re-helloing — the server
           // rejects a second authority for an owned session.
           await stale?.disconnect().catch(() => {});
@@ -439,6 +446,14 @@ export class RemoteAuthority {
     for (const unsub of this.outputUnsubs.values()) unsub();
     this.outputUnsubs.clear();
     this.streams.clear();
+    this.streamViewers.clear();
+    this.viewers.clear();
+    // Nobody watches any more — the terminals get their own size back.
+    for (const id of [...this.claims.keys()]) {
+      this.claims.delete(id);
+      this.applyEffectiveSize(id);
+    }
+    this.appliedSizes.clear();
     await this.authority?.disconnect();
     this.authority = undefined;
   }
@@ -518,8 +533,7 @@ export class RemoteAuthority {
     this.outputBuffers.delete(id);
     this.outputUnsubs.get(id)?.();
     this.outputUnsubs.delete(id);
-    for (const s of this.streams.get(id) ?? []) s.close(reason);
-    this.streams.delete(id);
+    this.closeStreams(id, reason);
     this.claims.delete(id);
     this.ownerSizes.delete(id);
     this.baseSizes.delete(id);
@@ -619,16 +633,17 @@ export class RemoteAuthority {
     this.refreshConsole();
   }
 
-  private touchViewer(viewer: string, name?: string, platform?: string): void {
+  private touchViewer(viewer: string, name?: string, platform?: string, repulls?: boolean): void {
     if (viewer === 'anon') return;
     const cur = this.viewers.get(viewer);
     if (cur) {
       cur.lastSeen = Date.now();
       if (name !== undefined) cur.name = name;
       if (platform !== undefined) cur.platform = platform;
+      cur.repulls ||= repulls;
     } else {
       const now = Date.now();
-      this.viewers.set(viewer, { name, platform, since: now, lastSeen: now });
+      this.viewers.set(viewer, { name, platform, since: now, lastSeen: now, repulls });
     }
     this.patchViewers();
   }
@@ -638,9 +653,14 @@ export class RemoteAuthority {
    *  a roster entry behind. Heartbeats (reportViewer) refresh lastSeen; a
    *  live stream also proves liveness — older clients never heartbeat but
    *  stay listed while they hold one. Everything else past the TTL expires:
-   *  claims (they pin the effective viewport) and the roster entry. */
+   *  claims (they pin the effective viewport) and the roster entry. The hub
+   *  never closes the streams of a viewer that is gone, so they are closed
+   *  here — later, a browser slows the heartbeat of a hidden tab to 1/min. */
   private sweepViewers(): void {
     const cutoff = Date.now() - 30_000;
+    const gone = Date.now() - 120_000;
+    for (const [id, e] of this.ptys)
+      if (e.remote && e.exitedAt !== undefined && e.exitedAt < cutoff) this.removePty(id, 'closed');
     let claimsChanged = false;
     let rosterChanged = false;
     for (const [viewer, v] of this.viewers) {
@@ -656,11 +676,12 @@ export class RemoteAuthority {
         this.applyEffectiveSize(id);
         claimsChanged = true;
       }
-      let streaming = false;
-      for (const ref of this.streamViewers.values()) {
-        if (ref.viewer === viewer) { streaming = true; break; }
+      const streams = [...this.streamViewers].filter(([, ref]) => ref.viewer === viewer);
+      if (streams.length && !(v.repulls && v.lastSeen < gone)) continue;
+      for (const [s] of streams) {
+        s.close('lost');
+        this.onStreamClosed(s);
       }
-      if (streaming) continue;
       this.viewers.delete(viewer);
       rosterChanged = true;
     }
@@ -690,6 +711,8 @@ export class RemoteAuthority {
   }
 
   private onStreamAnnounced(s: RamphastosStream): void {
+    // The library reports a close here too, after onClose.
+    if (s.closed) return;
     const ref = streamPtyRef(s.name);
     if (ref.id === undefined) return;
     const { id, viewer } = ref;
@@ -744,6 +767,24 @@ export class RemoteAuthority {
     );
   }
 
+  /** The hub closed all streams when it lost us, and a restarted one numbers
+   *  them from 1 again — an old stream would answer to a new one's id. */
+  private forgetStreams(authority: RamphastosAuthority): void {
+    authority.streams.clear();
+    this.streams.clear();
+    this.streamViewers.clear();
+  }
+
+  /** Our own close is not reported back — the bookkeeping goes here. */
+  private closeStreams(id: string, reason: string): void {
+    const set = this.streams.get(id);
+    this.streams.delete(id);
+    for (const s of set ?? []) {
+      this.streamViewers.delete(s);
+      s.close(reason);
+    }
+  }
+
   private onStreamClosed(s: RamphastosStream, _reason?: string): void {
     const ref = this.streamViewers.get(s);
     this.streamViewers.delete(s);
@@ -765,8 +806,9 @@ export class RemoteAuthority {
       return;
     }
     // This client's claim leaves the collection — the PTY relaxes to the
-    // smallest width still claimed (or the owner's own geometry).
-    if (viewer) {
+    // smallest width still claimed (or the owner's own geometry). Two tabs of
+    // one browser share the viewer id: it leaves with the last of them.
+    if (viewer && ![...(set ?? [])].some((o) => this.streamViewers.get(o)?.viewer === viewer)) {
       this.dropClaim(id, viewer);
       this.pruneViewer(viewer);
     }
@@ -774,10 +816,12 @@ export class RemoteAuthority {
 
   private subscribeBackendExit(): void {
     const backend = this.opts.backend;
-    this.backendUnsubs.push(
+    // Runs again on every reconnect.
+    for (const unsub of this.backendUnsubs) unsub();
+    this.backendUnsubs = [
       backend.onSessionExit?.((ptyId) => this.onPtyExited(ptyId, null)) ?? (() => {}),
       backend.onSubshellExit?.((ptyId, code) => this.onPtyExited(ptyId, code)) ?? (() => {}),
-    );
+    ];
   }
 
   private onPtyExited(id: string, code: number | null): void {
@@ -785,11 +829,12 @@ export class RemoteAuthority {
     if (!entry) return;
     entry.status = 'exited';
     entry.exitCode = code;
+    entry.exitedAt = Date.now();
     this.patchPtys();
     // Keep the entry — viewers see the dead terminal until it is removed
-    // (state save for sessions, closePty for remote-spawned).
-    for (const s of this.streams.get(id) ?? []) s.close(code !== null ? `exited:${code}` : 'exited');
-    this.streams.delete(id);
+    // (state save for sessions; closePty or the sweep for remote-spawned,
+    // whose output may still be fetched).
+    this.closeStreams(id, code !== null ? `exited:${code}` : 'exited');
     this.claims.delete(id);
     this.outputUnsubs.get(id)?.();
     this.outputUnsubs.delete(id);
@@ -884,6 +929,7 @@ export class RemoteAuthority {
           viewer,
           a[1] === undefined ? undefined : String(a[1]),
           a[2] === undefined ? undefined : String(a[2]),
+          a[3] === true,
         );
         return { ok: true };
       }

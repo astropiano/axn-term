@@ -8,7 +8,7 @@ import { placeHoverCard } from './hoverCardPlacement';
 import type { ShellSession } from './types';
 import { useSettings } from './SettingsProvider';
 import { getXtermColors, resolveShellFont } from './themes';
-import { registerTerminal, resizeSessionBuffer, serializeTerminal, setPendingReplay, takePendingReplay, takeReloadReplay, takePtyKeepAlive, unregisterTerminal, registerTerminalElement, terminalSelection, handleClipboardWrites, terminalHasFocus, registerTerminalInput, unregisterTerminalInput, registerSelectionResolver, unregisterSelectionResolver, claimSessionBuffer, releaseSessionBuffer, hasSessionBuffer, type SelectionResolver, type TerminalInput } from './terminalRegistry';
+import { registerTerminal, resizeSessionBuffer, serializeTerminal, setPendingReplay, takePendingReplay, takeReloadReplay, takePtyKeepAlive, unregisterTerminal, registerTerminalElement, terminalSelection, handleCopyShortcut, handleClipboardWrites, terminalHasFocus, registerTerminalInput, unregisterTerminalInput, registerSelectionResolver, unregisterSelectionResolver, claimSessionBuffer, releaseSessionBuffer, hasSessionBuffer, type SelectionResolver, type TerminalInput } from './terminalRegistry';
 import { applyTerminalRenderer, createTerminalInput, isUserInput, OSC_REPORT_RAW_WAIT_MS, oscReportTarget, refitOnFontLoad, registerDeviceStatus, repaintTerminal, safely } from './terminalRenderer';
 import { acquirePty, nudgePtyRedraw } from './ptyLifetime';
 import { attachTypedInput } from './typedInput';
@@ -1084,6 +1084,7 @@ export function ShellTerminal({
         // keydown *and* keypress/keyup paths so xterm.js never emits the bare
         // \r for Shift+Enter.
         term.attachCustomKeyEventHandler((event: KeyboardEvent) => {
+          if (handleCopyShortcut(event, term, services.copyText)) return false;
           // App navigation shortcuts must bubble to ShellApp's window
           // listener instead of becoming escape sequences.
           if (

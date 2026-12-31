@@ -57,10 +57,10 @@ interface PtyEntry {
   intentionalClose?: boolean;
   /** Stream closed because the tab was hidden — re-pull when shown. */
   released?: boolean;
-  /** Stream died with the transport — re-pull on the next session. */
+  /** Stream died with the transport or the authority — re-pull once back. */
   lost?: boolean;
-  /** Tail replay + stream re-pull in flight. */
-  reacquiring?: boolean;
+  /** Tail replay + stream re-pull in flight; a newer run replaces it. */
+  reacquiring?: object;
 }
 
 /** RIS — clears screen and scrollback before a re-acquire replays the tail. */
@@ -99,6 +99,9 @@ class SupersededError extends Error {
     super('remote connect superseded');
   }
 }
+
+/** Discovery answered, but nothing is mirrored for this account (yet). */
+class NoMirrorError extends Error {}
 
 /** Per-device viewer identity — stable across reloads (localStorage) so a
  *  refreshed page reattaches as the same roster/claims entry instead of
@@ -154,6 +157,11 @@ export class RemoteBackend implements SessionBackend {
   private pulls = new Map<string, RamphastosSession>();
   /** Bumped by chooseSession/disconnect — an older attempt is dropped. */
   private connectGen = 0;
+  /** Bumped by disconnect — what was still running must not reconnect. */
+  private disconnects = 0;
+  /** Streams of the dropped session (wire id → name). The hub keeps a
+   *  viewer's streams when it leaves and announces them on the next attach. */
+  private leftovers = new Map<number, string>();
 
   private opts: RemoteBackendOptions;
 
@@ -197,6 +205,10 @@ export class RemoteBackend implements SessionBackend {
   private connErrorKind?: 'unreachable' | 'ws-broken' | 'auth' | 'authority-offline';
   /** Mirrored sessions this account owns (filled by discovery). */
   private availableSessions: RemoteSessionInfo[] = [];
+  /** Console state while no session is attached. */
+  private downState: 'idle' | 'reconnecting' | 'closed' = 'idle';
+  private downSince = 0;
+  private attachedAt = 0;
   /** Polls discovery while the authority is offline — the transport is
    *  fine, only the desktop went away, so reconnect machinery doesn't
    *  apply. Fires when the mirrored session reports online again. */
@@ -226,7 +238,12 @@ export class RemoteBackend implements SessionBackend {
     if (this.consoleSession && this.consoleSession === this.session) return;
     void this.connect().then((session) => {
       if (session === this.session && this.consoleCbs.size) this.bindConsole(session);
-    }).catch(() => {});
+    }).catch((e) => {
+      if (!this.consoleCbs.size) return;
+      this.connErrorKind = classifyRemoteConnError(e) ?? this.connErrorKind;
+      this.scheduleReconnect();
+      this.refreshConsole();
+    });
   }
 
   /** Feed the console from `session` — rebinding drops the old feed. */
@@ -265,11 +282,13 @@ export class RemoteBackend implements SessionBackend {
         };
       } catch { /* opaque */ }
     }
+    // Keep naming the host we lost — "Connecting to <host>".
+    const known = session ? undefined : this.consoleSnapshot;
     this.consoleSnapshot = {
       role: 'viewer',
-      state: session?.state ?? 'idle',
-      hostName: (vm?.hostname as string | undefined) ?? undefined,
-      hostDevice: (vm?.device as string | undefined) ?? undefined,
+      state: session?.state ?? this.downState,
+      hostName: (vm?.hostname as string | undefined) ?? known?.hostName,
+      hostDevice: (vm?.device as string | undefined) ?? known?.hostDevice,
       selfViewerId: this.viewerId,
       ptys: ptys.map((p) => ({
         id: String(p.id),
@@ -303,14 +322,30 @@ export class RemoteBackend implements SessionBackend {
     this.reconnectAttempt++;
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = undefined;
-      void this.connect()
-        .then(() => this.refreshConsole())
-        .catch(async (e) => {
-          this.connErrorKind = classifyRemoteConnError(e) ?? (await this.probe());
-          this.refreshConsole();
-          this.scheduleReconnect();
-        });
+      this.tryConnect();
     }, base + Math.random() * 500);
+  }
+
+  private tryConnect(): void {
+    const disconnects = this.disconnects;
+    void this.connect()
+      .then(() => this.refreshConsole())
+      .catch(async (e) => {
+        // No mirror (any more) is not a failure of the connection.
+        const kind =
+          e instanceof NoMirrorError
+            ? this.attachedSessionId ? 'authority-offline' : undefined
+            : classifyRemoteConnError(e) ?? (await this.probe());
+        if (disconnects !== this.disconnects || this.session) return;
+        // A short drop is not an outage — keep reconnecting for a while.
+        const brief = this.downState === 'reconnecting' && Date.now() - this.downSince < 8_000;
+        if (!brief || kind === 'auth') {
+          this.connErrorKind = kind;
+          this.downState = kind ? 'closed' : 'idle';
+        }
+        this.refreshConsole();
+        this.scheduleReconnect();
+      });
   }
 
   private retryNow(): void {
@@ -320,13 +355,7 @@ export class RemoteBackend implements SessionBackend {
     }
     // Really now — an in-flight connect is reused, a waiting backoff is
     // skipped (rescheduling the timer would just wait it out again).
-    void this.connect()
-      .then(() => this.refreshConsole())
-      .catch(async (e) => {
-        this.connErrorKind = classifyRemoteConnError(e) ?? (await this.probe());
-        this.refreshConsole();
-        this.scheduleReconnect();
-      });
+    this.tryConnect();
   }
 
   /** HTTP reachability of the hub — a response (even 4xx) means the server
@@ -400,7 +429,7 @@ export class RemoteBackend implements SessionBackend {
     const session = this.session;
     if (session) {
       // Streams died with the authority — mark for re-pull.
-      this.dropStreams(true);
+      this.dropStreams(session, true);
       this.resumeStreams(session);
     }
     this.refreshConsole();
@@ -422,7 +451,8 @@ export class RemoteBackend implements SessionBackend {
     this.connectPromise = undefined;
     this.connectGen++;
     // The old desktop's streams, waiters and queued input don't carry over.
-    this.dropStreams(false);
+    this.dropStreams(old, false);
+    this.leftovers.clear();
     for (const [, waiters] of this.streamWaiters)
       for (const w of waiters) w.reject(new Error('remote session switched'));
     this.streamWaiters.clear();
@@ -430,11 +460,11 @@ export class RemoteBackend implements SessionBackend {
     this.tailsFetched.clear();
     this.unbindConsole();
     if (old) void old.disconnect().catch(() => {});
+    this.consoleSnapshot = { ...this.consoleSnapshot, hostName: undefined, hostDevice: undefined };
+    this.downState = 'reconnecting';
+    this.downSince = Date.now();
     this.refreshConsole();
-    void this.connect().then(() => this.refreshConsole()).catch(() => {
-      this.refreshConsole();
-      this.scheduleReconnect();
-    });
+    this.tryConnect();
   }
 
   /**
@@ -514,17 +544,19 @@ export class RemoteBackend implements SessionBackend {
           `remote session discovery failed: ${e instanceof Error ? e.message : e}`,
         );
     }
-    // Prefer a live authority — offline mirrors stay listed (the
-    // desktop may return) but attaching to a dead one fails every
-    // stream open with authority_offline.
-    sessionId ??= this.availableSessions.find((s) => s.online)?.id
+    if (gen !== this.connectGen) throw new SupersededError();
+    // A reconnect stays with its desktop. Else prefer a live authority —
+    // offline mirrors stay listed (the desktop may return) but attaching
+    // to a dead one fails every stream open with authority_offline.
+    sessionId ??= this.findSessionRecord(this.attachedSessionId)?.id
+      ?? this.availableSessions.find((s) => s.online)?.id
       ?? this.availableSessions[0]?.id;
     if (!sessionId) {
       // Not terminal — 'no mirror yet' is a pending state: keep polling
       // on the reconnect backoff so a desktop publishing later attaches
       // on its own, while this attempt still reports the honest reason.
       this.scheduleReconnect();
-      throw new Error(
+      throw new NoMirrorError(
         'no mirrored sessions for this account — is the desktop remote-enabled and signed in?',
       );
     }
@@ -550,6 +582,11 @@ export class RemoteBackend implements SessionBackend {
       void session.disconnect().catch(() => {});
       throw new SupersededError();
     }
+    // The hub correlates invokes of all viewers by this id alone — counting
+    // from 1 on every device mixes up their answers. TS-private in the lib.
+    const counter = session as unknown as { invokeCounter?: number };
+    if (typeof counter.invokeCounter === 'number')
+      counter.invokeCounter = Math.floor(Math.random() * 2 ** 48);
     session.onStream((s) => this.handleStreamAnnounce(s, session));
     // Streams announced during the handshake (host Attach declares
     // pty:* before our onStream subscription lands) sit in
@@ -558,31 +595,36 @@ export class RemoteBackend implements SessionBackend {
     for (const s of session.streams.values()) this.handleStreamAnnounce(s, session);
     this.session = session;
     this.reconnectAttempt = 0;
+    this.attachedAt = Date.now();
+    this.stopAuthorityProbe();
     this.connErrorKind = undefined;
+    // The last argument tells the authority that this client pulls a stream
+    // again when it is closed as 'lost' — older ones take it for an exit.
     const report = () =>
       void this.session?.invoke('/vm/reportViewer', [
         this.viewerId,
         this.opts.viewerName ??
           (typeof navigator !== 'undefined' ? `browser — ${navigator.platform}` : 'client'),
         'web',
+        true,
       ]).catch(() => {});
     report();
     // Heartbeat — the authority expires roster entries/claims that go
     // stale, so the client count tracks actually-live devices. Without
     // this a dead conn ghosts the roster forever.
     this.heartbeatTimer ??= setInterval(report, 10_000);
+    // A restarted desktop publishes its terminals a beat after it attached.
+    const unModel = session.onChange(() => {
+      if (this.session === session) this.resumeStreams(session);
+    });
     // A dropped transport must not be reused — clear the cached promise
     // so the next call reconnects (and re-fetches the token). Only the
     // current session may touch shared state: a replaced one (picker
     // switch, disconnect) closing late must not kill the new one.
     session.onStateChange?.((state) => {
+      if (state === 'closed') unModel();
       if (this.session !== session) return;
-      if (state === 'ready') {
-        // Back from 'reconnecting' — send input queued meanwhile.
-        this.flushPending();
-        return;
-      }
-      if (state !== 'closed') return;
+      if (state !== 'closed' && state !== 'reconnecting') return;
       this.session = undefined;
       this.connectPromise = undefined;
       // Stop pinging a dead session — the next connect() reports again.
@@ -590,11 +632,23 @@ export class RemoteBackend implements SessionBackend {
       this.heartbeatTimer = undefined;
       // The library keeps dead streams open on transport loss — drop them
       // so the next session re-pulls instead of writing into the old conn.
-      this.dropStreams(true);
+      this.dropStreams(session, true);
       // The console feed rebinds when the next session connects.
       this.unbindConsole();
+      this.downState = 'reconnecting';
+      this.downSince = Date.now();
       this.refreshConsole();
-      this.scheduleReconnect();
+      if (state === 'closed') {
+        this.scheduleReconnect();
+        return;
+      }
+      // The library would reconnect this session in place: with the token of
+      // the first connect, without the output sent meanwhile, and with stream
+      // ids that mean nothing to a hub that was restarted. Start over instead.
+      void session.disconnect().catch(() => {});
+      // Without a delay, unless the hub drops us right after every attach.
+      if (Date.now() - this.attachedAt < 5_000) this.scheduleReconnect();
+      else this.retryNow();
     });
     if (this.consoleCbs.size) this.bindConsole(session);
     this.resumeStreams(session);
@@ -607,30 +661,45 @@ export class RemoteBackend implements SessionBackend {
   }
 
   /** Forget every pty stream ref; `lost` marks live ones for re-pull. */
-  private dropStreams(lost: boolean): void {
+  private dropStreams(session: RamphastosSession | undefined, lost: boolean): void {
     for (const entry of this.ptys.values()) {
-      if (!entry.stream) continue;
+      if (lost && !entry.released && (entry.stream || entry.reacquiring)) entry.lost = true;
+      delete entry.reacquiring;
+      if (entry.stream) this.closeOwnStream(session, entry.stream);
       delete entry.stream;
-      if (lost && !entry.released) entry.lost = true;
     }
     this.pulls.clear();
+    this.claimSent.clear();
     this.controlStream = undefined;
   }
 
-  /** New session: re-pull what the old one carried or was waiting for. */
+  /** No stream, but a view waits for one — pulled as soon as it can be. */
+  private markLost(id: string): void {
+    const entry = this.ptys.get(id) ?? {};
+    if (!entry.stream && !entry.released) entry.lost = true;
+    this.ptys.set(id, entry);
+  }
+
+  /** Tell the hub we are done with a stream we opened — it outlives our
+   *  connection. Closing one the host opened would end its terminal. */
+  private closeOwnStream(session: RamphastosSession | undefined, stream: RamphastosStream): void {
+    if (session?.vmType !== 'client') return;
+    this.leftovers.set(stream.streamId, stream.name);
+    stream.close('lost');
+  }
+
+  /** Re-pull what the old session carried or was waiting for. */
   private resumeStreams(session: RamphastosSession): void {
-    const lost = [...this.ptys].filter(([, e]) => e.lost).map(([id]) => id);
-    if (session.vmType !== 'client') {
-      // Server-authoritative hosts re-announce pty streams on attach.
-      for (const id of lost) delete this.ptys.get(id)!.lost;
-      return;
+    // Server-authoritative hosts re-announce pty streams on attach.
+    if (session.vmType !== 'client') return;
+    for (const [id, entry] of this.ptys) {
+      if (entry.lost && !entry.reacquiring && this.replicaHasPty(session, id)) this.reacquire(id);
     }
-    for (const id of lost) this.reacquire(id);
     for (const id of this.streamWaiters.keys()) {
-      if (!this.ptys.get(id)?.reacquiring && this.pulls.get(id) !== session) this.pullStream(id);
+      if (this.pulls.get(id) !== session && this.replicaHasPty(session, id)) this.pullStream(id);
     }
     for (const id of this.pendingWrites.keys()) {
-      if (!this.streamWaiters.has(id) && !this.ptys.get(id)?.reacquiring)
+      if (!this.streamWaiters.has(id) && !this.ptys.get(id)?.reacquiring && this.replicaHasPty(session, id))
         void this.waitForStream(id).catch(() => {});
     }
   }
@@ -666,16 +735,6 @@ export class RemoteBackend implements SessionBackend {
     });
   }
 
-  /** Send input queued while the transport was reconnecting. */
-  private flushPending(): void {
-    for (const [id, queued] of this.pendingWrites) {
-      const stream = this.ptys.get(id)?.stream;
-      if (!stream || stream.closed) continue;
-      this.pendingWrites.delete(id);
-      for (const d of queued) stream.write(d);
-    }
-  }
-
   // ---- stream bookkeeping ----
 
   private handleStreamAnnounce(stream: RamphastosStream, session: RamphastosSession): void {
@@ -687,6 +746,15 @@ export class RemoteBackend implements SessionBackend {
     }
     const { id, viewer } = ptyStreamRef(stream.name);
     if (id === undefined) return;
+    if (this.leftovers.get(stream.streamId) === stream.name) {
+      this.leftovers.delete(stream.streamId);
+      // A restarted hub counts from 1 again, so this can also be the grant of
+      // our new pull — that one is adopted by now.
+      queueMicrotask(() => {
+        if (this.ptys.get(id)?.stream !== stream) stream.close('lost');
+      });
+      return;
+    }
     // `pty:<id>@<viewer>` was opened by one client, but the server announces it
     // to all. Only the one we are pulling is ours: another viewer hiding its
     // tab closes its stream, not the terminal. Our viewer id alone does not
@@ -738,13 +806,20 @@ export class RemoteBackend implements SessionBackend {
     // The grant announce reaches this client via onStream too — adopting
     // twice would double-wire onData/onClose.
     if (entry.stream === stream) return;
+    // A stream grant means the authority is back — drop the probe/flag and
+    // re-pull the rest without waiting for the next poll tick.
+    if (this.connErrorKind === 'authority-offline') this.authorityRecovered();
+    // A server-authoritative host announces the stream again by itself; what
+    // was printed meanwhile comes from its tail.
+    if (entry.lost && this.session?.vmType !== 'client')
+      void this.fetchTail(id, true).catch(() => {});
     entry.stream = stream;
     delete entry.released;
     delete entry.lost;
     this.ptys.set(id, entry);
-    // A stream grant means the authority is back — drop the probe/flag and
-    // re-pull the rest without waiting for the next poll tick.
-    if (this.connErrorKind === 'authority-offline') this.authorityRecovered();
+    // The claim went with the old stream.
+    const size = this.viewSizes.get(id);
+    if (size && !this.viewportPaused) this.queueClaim(id, size.cols, size.rows);
 
     const waiters = this.streamWaiters.get(id);
     if (waiters) {
@@ -774,6 +849,14 @@ export class RemoteBackend implements SessionBackend {
     const entry = this.ptys.get(id);
     if (!entry) return;
     entry.stream = undefined;
+    if (!entry.intentionalClose && /^(authority |lost$)/.test(reason ?? '')) {
+      // Only the stream ended, the terminal is still there.
+      entry.lost = true;
+      this.claimSent.delete(id);
+      if (reason === 'lost') this.reacquire(id);
+      else this.markAuthorityOffline();
+      return;
+    }
     this.pendingWrites.delete(id);
     this.tailsFetched.delete(id);
     for (const cb of this.closedCbs.get(id) ?? []) cb();
@@ -887,7 +970,10 @@ export class RemoteBackend implements SessionBackend {
         // Self-heal: a row pointing at a pty the host never had is dead
         // weight — report it like a real pty exit so the app drops it
         // instead of leaving a permanently-failing session behind.
-        this.sessionExitCbs.forEach((cb) => cb(clientId));
+        // Not while the desktop is away: its terminals come back with it.
+        if (this.session !== session || this.connErrorKind === 'authority-offline')
+          this.markLost(clientId);
+        else this.sessionExitCbs.forEach((cb) => cb(clientId));
         throw new Error(
           `the host doesn't publish session '${clientId}' — it closed or the mirror is stale`,
         );
@@ -914,8 +1000,7 @@ export class RemoteBackend implements SessionBackend {
   write(clientId: string, data: string): void {
     const entry = this.ptys.get(clientId);
     const stream = entry?.stream && !entry.stream.closed ? entry.stream : undefined;
-    const reconnecting = this.session?.state === 'reconnecting';
-    if (stream && !reconnecting) {
+    if (stream) {
       try {
         stream.write(data);
         return;
@@ -929,8 +1014,6 @@ export class RemoteBackend implements SessionBackend {
     const q = this.pendingWrites.get(clientId) ?? [];
     q.push(data);
     this.pendingWrites.set(clientId, q);
-    // Reconnecting in place: flushed when the session is ready again.
-    if (stream && reconnecting) return;
     if (entry?.released || entry?.lost) {
       this.reacquire(clientId);
     } else if (!entry?.reacquiring) {
@@ -940,6 +1023,8 @@ export class RemoteBackend implements SessionBackend {
     }
   }
 
+  /** Size of each terminal shown here — claimed again on resume/reconnect. */
+  private viewSizes = new Map<string, { cols: number; rows: number }>();
   private lastCols = 0;
   private lastRows = 0;
   private viewportPaused = false;
@@ -956,13 +1041,15 @@ export class RemoteBackend implements SessionBackend {
     void this.session?.invoke('/vm/unclaimViewport', [clientId, this.viewerId]);
     if (this.remoteSpawned.has(clientId)) return;
     // Only pull-based (client-authoritative) streams can be re-acquired.
-    if (this.session?.vmType !== 'client') return;
+    if (this.session && this.session.vmType !== 'client') return;
     const entry = this.ptys.get(clientId);
     const s = entry?.stream;
-    if (!entry || !s) return;
+    if (!entry || !(s || entry.lost || entry.reacquiring)) return;
     delete entry.stream;
+    delete entry.lost;
+    delete entry.reacquiring;
     entry.released = true;
-    s.close('hidden');
+    s?.close('hidden');
   }
 
   /**
@@ -974,14 +1061,18 @@ export class RemoteBackend implements SessionBackend {
     if (!entry || entry.reacquiring) return;
     delete entry.released;
     delete entry.lost;
-    entry.reacquiring = true;
+    const run = (entry.reacquiring = {});
+    // Ended early by dropStreams, releasePty and disconnect.
+    const current = () => entry.reacquiring === run && this.ptys.get(clientId) === entry;
     this.tailsFetched.add(clientId);
-    void this.fetchTail(clientId, true)
+    void this.fetchTail(clientId, true, current)
       .catch((e) => console.error(`[remote] ptyTail ${clientId} failed`, e))
-      .then(() => this.ensureStream(clientId))
+      .then(() => (current() ? this.ensureStream(clientId) : undefined))
       .catch(() => {})
       .finally(() => {
-        entry.reacquiring = false;
+        if (!current()) return;
+        delete entry.reacquiring;
+        if (!entry.stream) entry.lost = true;
       });
   }
 
@@ -1003,6 +1094,7 @@ export class RemoteBackend implements SessionBackend {
     if (this.ptys.get(clientId)?.released) this.reacquire(clientId);
     this.lastCols = cols;
     this.lastRows = rows;
+    this.viewSizes.set(clientId, { cols, rows });
     if (this.viewportPaused) return;
     this.queueClaim(clientId, cols, rows);
   }
@@ -1031,9 +1123,11 @@ export class RemoteBackend implements SessionBackend {
     this.claimPending.clear();
     for (const [clientId, c] of pending) {
       const sent = this.claimSent.get(clientId);
-      if (sent?.cols === c.cols && sent?.rows === c.rows) continue;
+      if (!this.session || (sent?.cols === c.cols && sent?.rows === c.rows)) continue;
       this.claimSent.set(clientId, c);
-      void this.session?.invoke('/vm/resizePty', [clientId, c.cols, c.rows, this.viewerId]);
+      this.session.invoke('/vm/resizePty', [clientId, c.cols, c.rows, this.viewerId]).catch(() => {
+        if (this.claimSent.get(clientId) === c) this.claimSent.delete(clientId);
+      });
     }
   }
 
@@ -1041,6 +1135,7 @@ export class RemoteBackend implements SessionBackend {
   private clearClaim(clientId: string): void {
     this.claimPending.delete(clientId);
     this.claimSent.delete(clientId);
+    this.viewSizes.delete(clientId);
   }
 
   setViewportPaused(paused: boolean): void {
@@ -1065,7 +1160,8 @@ export class RemoteBackend implements SessionBackend {
     if (!paused) {
       for (const [clientId, entry] of this.ptys) {
         if (!entry.released && entry.stream) {
-          this.queueClaim(clientId, this.lastCols || 80, this.lastRows || 24);
+          const size = this.viewSizes.get(clientId);
+          this.queueClaim(clientId, size?.cols ?? (this.lastCols || 80), size?.rows ?? (this.lastRows || 24));
         }
       }
     }
@@ -1100,11 +1196,14 @@ export class RemoteBackend implements SessionBackend {
     // stream open is sequenced AFTER the tail — firing both concurrently
     // lets live frames paint first and the snapshot land on top, which
     // freezes the dumped screen and duplicates its overlapping lines.
+    const disconnects = this.disconnects;
     const openStream = () => {
       // Attaching to a pre-existing PTY on an authority session: no stream
       // was ever announced — pull it so the listener actually gets data.
-      if (!this.ptys.get(clientId)?.stream)
-        void this.ensureStream(clientId).catch(() => {});
+      if (disconnects === this.disconnects && !this.ptys.get(clientId)?.stream)
+        void this.ensureStream(clientId).catch(() => {
+          if (disconnects === this.disconnects) this.markLost(clientId);
+        });
     };
     if (!this.tailsFetched.has(clientId)) {
       this.tailsFetched.add(clientId);
@@ -1125,11 +1224,11 @@ export class RemoteBackend implements SessionBackend {
    * the hub session is still connecting — an immediate invoke would reject
    * with 'not connected' and the replay would never happen (black terminal).
    */
-  private async fetchTail(clientId: string, reset = false): Promise<void> {
+  private async fetchTail(clientId: string, reset = false, current = () => true): Promise<void> {
     const session = await this.connect();
     const r = await invoke(session, 'ptyTail', clientId);
     const b64 = r.data as string | undefined;
-    if (!b64) return;
+    if (!b64 || !current()) return;
     const bin = (reset ? RESET : '') + atob(b64);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -1370,14 +1469,17 @@ export class RemoteBackend implements SessionBackend {
     this.session = undefined;
     this.connectPromise = undefined;
     this.connectGen++;
+    this.disconnects++;
     this.unbindConsole();
+    this.downState = 'idle';
+    this.dropStreams(session, false);
+    this.leftovers.clear();
     this.ptys.clear();
-    this.pulls.clear();
     this.tailsFetched.clear();
     clearTimeout(this.claimTimer);
     this.claimTimer = undefined;
     this.claimPending.clear();
-    this.claimSent.clear();
+    this.viewSizes.clear();
     // Leave gracefully: drop this device's viewport claims BEFORE the conn
     // dies — the transport keeps streams alive for reconnect, so without an
     // explicit unclaim the remote PTYs stay pinned at our geometry until

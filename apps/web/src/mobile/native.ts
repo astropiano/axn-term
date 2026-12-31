@@ -111,21 +111,23 @@ interface PinnedTransportPlugin {
 }
 const PinnedTransport = registerPlugin<PinnedTransportPlugin>('PinnedTransport');
 
-const registeredPins = new Map<string, Promise<void>>();
+const registeredPins = new Map<string, { spki: string; done: Promise<void> }>();
+const hostOf = (origin: string) => new URL(origin).hostname.toLowerCase();
 
 /**
  * Register `spki` (b64url) as the TLS pin for `origin`'s hostname.
- * Memoized — repeated calls join the first registration.
+ * Memoized — repeated calls join the first registration; another key (the
+ * host was set up anew) replaces it.
  */
 export function ensurePinRegistered(origin: string, spki: string): Promise<void> {
   if (!isNative || !spki) return Promise.resolve();
-  const host = new URL(origin).hostname.toLowerCase();
-  let p = registeredPins.get(host);
-  if (!p) {
-    p = PinnedTransport.registerPin({ host, spki });
-    registeredPins.set(host, p);
+  const host = hostOf(origin);
+  let pin = registeredPins.get(host);
+  if (pin?.spki !== spki) {
+    pin = { spki, done: PinnedTransport.registerPin({ host, spki }) };
+    registeredPins.set(host, pin);
   }
-  return p;
+  return pin.done;
 }
 
 /** Register pins for every candidate address a pair link advertises. */
@@ -143,18 +145,23 @@ export async function registerStoredPins(): Promise<void> {
   if (!isNative) return;
   try {
     const s = JSON.parse(localStorage.getItem('axn-term:settings') ?? '{}') as {
-      remoteDevice?: { url?: string; spki?: string };
-      remoteDevices?: { url?: string; spki?: string }[];
+      remoteDevice?: { hostId?: string; url?: string; spki?: string };
+      remoteDevices?: { hostId?: string; url?: string; spki?: string }[];
     };
     const devs = [...(s.remoteDevices ?? []), ...(s.remoteDevice ? [s.remoteDevice] : [])];
-    // Pin every endpoint host of the paired server — a network switch can
-    // move the device to another advertised address.
-    const gateways = (loadServer()?.endpoints ?? []).map((e) => e.gateway);
+    // Pin every endpoint host of the paired server, with its own key — a
+    // network switch can move the device to another advertised address.
+    const server = loadServer();
+    const gateways = (server?.endpoints ?? []).map((e) => e.gateway);
     await Promise.all(
       devs
         .filter((d) => d?.spki)
         .flatMap((d) =>
-          [...(d.url ? [d.url] : []), ...gateways].map((u) => ensurePinRegistered(u, d!.spki!)),
+          [...(d.url ? [d.url] : []), ...(d.hostId === server?.id ? gateways : [])]
+            // This also runs while a new link is being redeemed, whose key
+            // must not be replaced by the stored one.
+            .filter((u) => !registeredPins.has(hostOf(u)))
+            .map((u) => ensurePinRegistered(u, d.spki!)),
         ),
     );
   } catch {
@@ -194,6 +201,8 @@ const bytesToB64 = (bytes: Uint8Array): string => {
   return btoa(s);
 };
 
+// Native sockets outlive the page: ids must not repeat after a reload.
+const PAGE_ID = Date.now().toString(36);
 let socketSeq = 0;
 
 /**
@@ -217,13 +226,28 @@ export class PinnedSocket {
   onmessage: ((event: { data: string | ArrayBuffer }) => void) | null = null;
   onclose: ((event: { code: number; reason: string }) => void) | null = null;
 
-  private readonly id = `sock-${++socketSeq}`;
+  private readonly id = `sock-${PAGE_ID}-${++socketSeq}`;
   private listener?: { remove(): Promise<void> };
   private closed = false;
 
+  /** The connection is over, whoever ended it: `onclose` fires once. */
+  private finish(code: number, reason: string): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.readyState = 3;
+    void this.listener?.remove().catch(() => {});
+    this.onclose?.({ code, reason });
+  }
+
+  private fail(reason: string): void {
+    if (this.closed) return;
+    if (this.readyState === 0) this.onerror?.();
+    this.finish(1006, reason);
+  }
+
   constructor(url: string, protocols?: string | string[], ready?: Promise<unknown>) {
     void PinnedTransport.addListener('ws-event', (e) => {
-      if (e.id !== this.id) return;
+      if (e.id !== this.id || this.closed) return;
       if (e.type === 'open') {
         this.readyState = 1;
         this.onopen?.();
@@ -232,25 +256,25 @@ export class PinnedSocket {
       } else if (e.type === 'binary') {
         this.onmessage?.({ data: b64toBytes(e.data ?? '').buffer as ArrayBuffer });
       } else if (e.type === 'close') {
-        this.readyState = 3;
-        this.onclose?.({ code: e.code ?? 1006, reason: e.reason ?? '' });
+        this.finish(e.code ?? 1006, e.reason ?? '');
       } else if (e.type === 'fail') {
-        if (this.readyState === 0) this.onerror?.();
-        this.readyState = 3;
-        this.onclose?.({ code: 1006, reason: e.message ?? 'socket error' });
+        this.fail(e.message ?? 'socket error');
       }
     }).then((h) => {
       this.listener = h;
       if (this.closed) void h.remove();
     });
-    const open = () =>
+    const failed = (e: unknown) => this.fail(String(e));
+    const open = () => {
+      if (this.closed) return;
       void PinnedTransport.connect({
         id: this.id,
         url,
         protocols: Array.isArray(protocols) ? protocols.join(', ') : protocols,
-      }).catch(() => this.onerror?.());
+      }).catch(failed);
+    };
     // Pin registration must land before the handshake.
-    if (ready) void ready.then(open, () => this.onerror?.());
+    if (ready) void ready.then(open, failed);
     else open();
   }
 
@@ -266,11 +290,11 @@ export class PinnedSocket {
   }
 
   close(code = 1000, reason = ''): void {
-    if (this.closed) return;
-    this.closed = true;
-    this.readyState = 3;
+    if (this.readyState >= 2) return;
+    this.readyState = 2; // CLOSING
     void PinnedTransport.close({ id: this.id, code, reason }).catch(() => {});
-    void this.listener?.remove().catch(() => {});
+    // Like the DOM socket: never from inside close() itself.
+    queueMicrotask(() => this.finish(code, reason));
   }
 }
 

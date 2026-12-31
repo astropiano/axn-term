@@ -8,6 +8,7 @@ const connectMock = vi.fn();
 const created: FakeAuthority[] = [];
 class FakeAuthority {
   sessionId?: string;
+  streams = new Map<number, FakeStream>();
   state = 'ready';
   invokeCb?: (i: { path: string; args: unknown[] }) => unknown;
   streamCb?: (s: FakeStream) => void;
@@ -33,7 +34,9 @@ class FakeAuthority {
     this.errorCb = cb;
     return () => {};
   }
-  onStateChange() {
+  stateCb?: (state: string) => void;
+  onStateChange(cb: (state: string) => void) {
+    this.stateCb = cb;
     return () => {};
   }
 }
@@ -509,6 +512,145 @@ describe('RemoteAuthority', () => {
       stream.close('gone');
       await vi.advanceTimersByTimeAsync(40_000);
       expect(roster()).not.toContain('v-2');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('closes the streams of a viewer that is gone, unless it is an older client', async () => {
+    vi.useFakeTimers();
+    try {
+      const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend: fakeBackend() });
+      await a.start();
+      const auth = inner(a);
+      a.reflectPtys([{ id: 'p1', kind: 'session' as const }]);
+      const gone = new FakeStream('pty:p1@new');
+      const old = new FakeStream('pty:p1@old');
+      auth.streamCb!(gone);
+      auth.streamCb!(old);
+      await auth.invokeCb!({ path: '/vm/reportViewer', args: ['new', 'phone', 'web', true] });
+      await auth.invokeCb!({ path: '/vm/reportViewer', args: ['old', 'phone', 'web'] });
+      await vi.advanceTimersByTimeAsync(70_000);
+      expect(gone.closed).toBe(false); // may be a hidden browser tab
+      await vi.advanceTimersByTimeAsync(70_000);
+      expect([gone.closed, old.closed]).toEqual([true, false]);
+      expect(Object.keys(a.remoteConsole.get().viewers ?? {})).toEqual(['owner', 'old']);
+      await a.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('writes no output to a closed stream', async () => {
+    let output: (d: Uint8Array) => void = () => {};
+    const backend = {
+      ...fakeBackend(),
+      onOutput: vi.fn((_id: string, cb: (d: Uint8Array) => void) => { output = cb; return () => {}; }),
+    };
+    const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend });
+    await a.start();
+    a.reflectPtys([{ id: 'p1', kind: 'session' as const }]);
+    const stream = new FakeStream('pty:p1@v');
+    const write = vi.spyOn(stream, 'write');
+    inner(a).streamCb!(stream);
+    stream.close('hidden');
+    inner(a).streamCb!(stream); // the library reports closes here too
+    output(enc('x'));
+    expect(write).not.toHaveBeenCalled();
+    await a.stop();
+  });
+
+  it('forgets its streams when the connection drops — a restarted hub reuses their ids', async () => {
+    let output: (d: Uint8Array) => void = () => {};
+    const backend = {
+      ...fakeBackend(),
+      onOutput: vi.fn((_id: string, cb: (d: Uint8Array) => void) => { output = cb; return () => {}; }),
+    };
+    const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend });
+    await a.start();
+    const auth = inner(a);
+    a.reflectPtys([{ id: 'p1', kind: 'session' as const }]);
+    const stream = new FakeStream('pty:p1@v');
+    const write = vi.spyOn(stream, 'write');
+    auth.streams.set(1, stream);
+    auth.streamCb!(stream);
+    auth.stateCb!('reconnecting');
+    auth.stateCb!('ready');
+    output(enc('x'));
+    expect(write).not.toHaveBeenCalled();
+    expect(auth.streams.size).toBe(0);
+    await a.stop();
+  });
+
+  it('gives the terminal its own size back when sharing stops', async () => {
+    const backend = fakeBackend();
+    const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend });
+    await a.start();
+    a.reflectPtys([{ id: 'p1', kind: 'session' as const }]);
+    a.claimOwnerSize('p1', 200, 50); // the desktop's own terminal
+    await inner(a).invokeCb!({ path: '/vm/resizePty', args: ['p1', 40, 20, 'phone'] });
+    expect(backend.resize).toHaveBeenLastCalledWith('p1', 40, 20);
+    await a.stop();
+    expect(backend.resize).toHaveBeenLastCalledWith('p1', 200, 50);
+  });
+
+  it("a second browser tab closing keeps the first tab's claim", async () => {
+    const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend: fakeBackend() });
+    await a.start();
+    const auth = inner(a);
+    a.reflectPtys([{ id: 'p1', kind: 'session' as const }]);
+    // Both tabs of one browser share the viewer id (localStorage).
+    const [tab1, tab2] = [new FakeStream('pty:p1@browser'), new FakeStream('pty:p1@browser')];
+    auth.streamCb!(tab1);
+    auth.streamCb!(tab2);
+    await auth.invokeCb!({ path: '/vm/resizePty', args: ['p1', 80, 24, 'browser'] });
+    const claims = () => Object.keys(a.remoteConsole.get().claims['p1'] ?? {});
+    tab2.close('hidden');
+    expect(claims()).toContain('browser');
+    tab1.close('hidden');
+    expect(claims()).not.toContain('browser');
+    await a.stop();
+  });
+
+  it('forgets a finished one-shot command after its output could be fetched', async () => {
+    vi.useFakeTimers();
+    try {
+      let exit: (id: string, code: number | null) => void = () => {};
+      const backend = {
+        ...fakeBackend(),
+        onSubshellExit: (cb: typeof exit) => { exit = cb; return () => {}; },
+      };
+      const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend });
+      await a.start();
+      const invoke = inner(a).invokeCb!;
+      await invoke({ path: '/vm/createPty', args: ['x', 80, 24, 'true', '/'] });
+      exit('x', 0);
+      expect(await invoke({ path: '/vm/ptyTail', args: ['x'] })).toMatchObject({ ok: true });
+      await vi.advanceTimersByTimeAsync(50_000);
+      expect(await invoke({ path: '/vm/ptyTail', args: ['x'] })).toHaveProperty('error');
+      await a.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('subscribes to exits once, however often it reconnects', async () => {
+    vi.useFakeTimers();
+    try {
+      const live = new Set<object>();
+      const backend = {
+        ...fakeBackend(),
+        onSessionExit: vi.fn(() => { const k = {}; live.add(k); return () => live.delete(k); }),
+      };
+      const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend });
+      await a.start();
+      for (let i = 0; i < 3; i++) {
+        inner(a).stateCb!('closed');
+        await vi.advanceTimersByTimeAsync(2_000);
+      }
+      expect(backend.onSessionExit).toHaveBeenCalledTimes(4);
+      expect(live.size).toBe(1);
+      await a.stop();
     } finally {
       vi.useRealTimers();
     }

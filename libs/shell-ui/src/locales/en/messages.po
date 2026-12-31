@@ -186,6 +186,10 @@ msgstr "{n} pull requests"
 msgid "{name} · diagram {n}"
 msgstr "{name} · diagram {n}"
 
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
+msgid "{name} needs a pairing code. On that computer, open Remote → Pair a device, then scan the code here."
+msgstr "{name} needs a pairing code. On that computer, open Remote → Pair a device, then scan the code here."
+
 #: libs/shell-ui/src/app/settings/PluginSettings.tsx
 msgid "{on} of {total} on"
 msgstr "{on} of {total} on"
@@ -2900,6 +2904,10 @@ msgstr "Overwrite"
 msgid "Pair a device"
 msgstr "Pair a device"
 
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "Pair again"
+msgstr "Pair again"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Paired devices"
 msgstr "Paired devices"
@@ -4065,6 +4073,11 @@ msgstr "Text"
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx
 msgid "Text size"
 msgstr "Text size"
+
+#: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
+#: libs/shell-ui/src/app/ShellApp.tsx
+msgid "That computer removed this device. Pair it again to keep working there."
+msgstr "That computer removed this device. Pair it again to keep working there."
 
 #: libs/shell-ui/src/app/session-plugins/forgeSetup.tsx
 msgid "The command line tool was not found on this machine. Install it from <0>{installUrl}</0>, then check again."

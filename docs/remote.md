@@ -214,12 +214,14 @@ never fight a remote claim — the "sometimes the smallest wins" flicker).
   to the remaining claimants' size. A device watching *nothing* leaves
   no claim — nothing pinned.
 - A dead client never unclaims — claims expire with the viewer
-  liveness sweep (~30s), and a closing conn's streams drop their claims
-  immediately (`streamViewers`).
+  liveness sweep (~30s), and a viewer's claim on a terminal goes with its
+  last stream for it (`streamViewers`; two tabs of one browser share the
+  viewer id). When publishing stops, every terminal gets the owner's size
+  back.
 - **Pause viewport** drops *every* claim this device holds in one call
   (`/vm/pauseViewport`), so the mirrored UI renders at full local width
   — the explicit relax, no ghost session needed. Resume re-asserts the
-  still-mounted claims.
+  still-mounted claims, each at its own size; so does a reconnect.
 - Remote-spawned PTYs (created via `/vm/openSession`) take the caller's
   geometry directly — claims don't apply to them.
 - The repaint nudge (`nudgePtyRedraw`, shrink one row + restore so the
@@ -230,6 +232,26 @@ never fight a remote claim — the "sometimes the smallest wins" flicker).
   the effective size; remotely `RemoteBackend.nudgePty` → `/vm/pokePty`.
   Absent the capability the caller falls back to raw resizes (correct on
   unshared PTYs).
+
+## Connection loss
+
+A lost connection never ends a terminal; only the stream reasons
+`exited[:code]`, `closed` and `gone` do. After `authority offline`,
+`authority replaced` or `lost` the viewer keeps the terminal, queues input,
+and pulls the stream again (tail first) once the desktop publishes it.
+
+- The viewer does not let the client library reconnect in place: it opens
+  a new session with a fresh token. A restarted hub numbers its streams
+  from 1 again, so a stream id is only valid on the connection it came
+  from — the authority forgets its streams on a drop for the same reason.
+- The hub keeps the streams of a viewer that left. A viewer closes its own
+  on `disconnect()` and closes leftovers after a reconnect; the authority
+  closes those of a viewer without a heartbeat for 2 minutes. It does so
+  only for clients that announced (4th argument of `/vm/reportViewer`) that
+  they pull a `lost` stream again — older ones would end the session.
+- The console state is `reconnecting` for the first seconds, then `closed`
+  with an `errorKind`, until the desktop answers. It is never `idle` while
+  a desktop we were attached to is gone.
 
 ## Invariants to not regress
 

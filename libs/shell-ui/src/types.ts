@@ -132,6 +132,15 @@ export type SessionMainView = 'shell' | 'agent';
 export type AgentCli = 'devin' | 'claude' | 'agy' | 'codex' | 'opencode';
 
 /**
+ * The tab a session shows. An active tab that is not in the list counts as the
+ * main shell: on a mirrored session it may have been closed on the other side,
+ * or not have arrived yet.
+ */
+export function shownTab(session: { activeTab?: string; editors?: { id: string }[] }): string {
+  const active = session.activeTab;
+  return active && session.editors?.some((e) => e.id === active) ? active : 'shell';
+}
+/**
  * Tab kinds that take terminal input — broadcast fan-out only targets
  * sessions whose *active* view is one of these. Any view that renders a
  * PTY (main shell 'shell' tab id, 'shell'-kind editor tabs) declares
@@ -144,7 +153,7 @@ export function activeTabAcceptsInput(session: {
   activeTab?: string;
   editors?: { id: string; kind?: string }[];
 }): boolean {
-  const active = session.activeTab ?? 'shell';
+  const active = shownTab(session);
   const kind =
     active === 'shell'
       ? 'shell'
