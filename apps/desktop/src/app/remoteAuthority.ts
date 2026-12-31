@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 import { RemoteAuthority, type PublishedPty } from '@axn-term/session-backend/remote';
 import { SharedPtySizes, type SessionOpenRequest } from '@axn-term/session-backend';
 import { tauriBackend } from '@axn-term/session-backend/tauri';
-import { ptyIdOf, serializeTerminal, terminalSize, type ShellSession } from '@axn-term/shell-ui';
+import { closeSubShellSink, openSubShellSink, ptyIdOf, serializeTerminal, terminalSize, type ShellSession } from '@axn-term/shell-ui';
 import { desktopPlatform } from './platform';
 
 const authorityUrl = import.meta.env.VITE_REMOTE_AUTHORITY_URL as string | undefined;
@@ -79,6 +79,11 @@ export function createRemoteAuthority(opts?: {
     meta: { kind: 'desktop', window: desktopPlatform.window?.id ?? 'main' },
     onSharedState: opts?.onSharedState,
     onOpenSession: opts?.onOpenSession,
+    onOpenSubShell: async (o) => {
+      if (!openSubShellSink.current) throw new Error('the window is not ready');
+      await openSubShellSink.current(o);
+    },
+    onCloseSubShell: (id) => closeSubShellSink.current?.(id),
   });
   authorityStatus.set('connecting');
   authority

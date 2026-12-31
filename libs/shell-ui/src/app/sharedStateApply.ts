@@ -1,4 +1,4 @@
-import type { SessionOpenRequest } from '@axn-term/session-backend';
+import type { SessionOpenRequest, SubShellOpenRequest } from '@axn-term/session-backend';
 
 /** Shared-plane key the rail order publishes under (pluginData `axn-rail`
  *  folded back on viewers). */
@@ -23,6 +23,17 @@ export const applySharedState: {
  */
 export const openSessionSink: {
   current: ((opts: SessionOpenRequest) => string | undefined) | undefined;
+} = { current: undefined };
+
+/**
+ * Sinks for `/vm/openSubShell` and `/vm/closeSubShell`, bound and called the
+ * same way: a viewer opens or closes a sub-shell tab in the shared model.
+ */
+export const openSubShellSink: {
+  current: ((opts: SubShellOpenRequest) => Promise<void>) | undefined;
+} = { current: undefined };
+export const closeSubShellSink: {
+  current: ((id: string) => void) | undefined;
 } = { current: undefined };
 
 /**

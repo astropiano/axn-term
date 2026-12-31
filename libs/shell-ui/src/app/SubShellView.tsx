@@ -46,6 +46,10 @@ import type { EditorTab, ShellSession } from '../types';
 import { createFlowControl } from '../flowControl';
 import { axnLog } from './log';
 
+/** Exited sub-shells whose view was dropped since: they wait for Enter, a new
+ *  view must not run their command again by itself. */
+const exitedTabs = new Set<string>();
+
 /**
  * A sub-shell sub-view: a child PTY of the session spawned via
  * `create_subshell` — `sh -c <command>` for one-shot commands, or the default
@@ -57,6 +61,8 @@ export function SubShellView({
   sandboxContainer,
   tab,
   isVisible,
+  startSize,
+  onSpawned,
   onClose,
   onRename,
   onUpdateTab,
@@ -73,6 +79,11 @@ export function SubShellView({
   sandboxContainer: string | undefined;
   tab: EditorTab;
   isVisible: boolean;
+  /** Start (or re-run) now in this size, also while hidden: another device
+   *  asked for the tab. */
+  startSize?: PtySize;
+  /** The sub-shell runs, or could not be started. */
+  onSpawned?: (error?: unknown) => void;
   onClose: () => void;
   /** Rename this tab (`axn-rename`); empty label resets to the default. */
   onRename?: (label: string) => void;
@@ -102,8 +113,8 @@ export function SubShellView({
   /** The size was given up while hidden. */
   const releasedRef = useRef(false);
   const spawnedRef = useRef(false);
-  const exitedRef = useRef(false);
-  const spawnRef = useRef<() => void>(() => {});
+  const exitedRef = useRef(exitedTabs.has(tab.id));
+  const spawnRef = useRef<(initial?: boolean) => void>(() => {});
   // Foreground process of this sub-shell's PTY — gates axn-* interception.
   const foregroundRef = useRef<string | null>(null);
   // Agent conversations in this tab (see subShellAgents.ts): the output tail
@@ -115,6 +126,8 @@ export function SubShellView({
   const closingRef = useRef(false);
   const shellNameRef = useRef('');
   const isVisibleRef = useRef(isVisible);
+  const startSizeRef = useRef(startSize);
+  const onSpawnedRef = useRef(onSpawned);
   const onCloseRef = useRef(onClose);
   const onRenameRef = useRef(onRename);
   const onUpdateTabRef = useRef(onUpdateTab);
@@ -128,6 +141,8 @@ export function SubShellView({
   const onCompleteInputRef = useRef(onCompleteInput);
   const onUserInputRef = useRef(onUserInput);
   isVisibleRef.current = isVisible;
+  startSizeRef.current = startSize;
+  onSpawnedRef.current = onSpawned;
   onCloseRef.current = onClose;
   onRenameRef.current = onRename;
   onUpdateTabRef.current = onUpdateTab;
@@ -157,6 +172,7 @@ export function SubShellView({
 
     const shellFont = resolveShellFont(settings);
     const t = new Terminal({
+      ...startSizeRef.current,
       cursorBlink: true,
       fontSize: shellFont.size,
       fontFamily: shellFont.family,
@@ -252,13 +268,15 @@ export function SubShellView({
         // Stateless transports need it explicitly (desktop inherits the
         // parent's anyway).
         sandboxContainer: sandboxContainerRef.current,
-        ...view.size(),
+        ...((!isVisibleRef.current && startSizeRef.current) || view.size()),
       }) ?? Promise.resolve(false);
     });
     const spawn = (initial = false) => {
       exitedRef.current = false;
+      exitedTabs.delete(tab.id);
       (initial ? pty.start() : pty.restart()).then(() => {
         if (!active) return;
+        onSpawnedRef.current?.();
         // The seed ran at least once — store the fallback resume line so a
         // respawn (restart, Enter re-run) continues the agent conversation
         // even when no session name was captured.
@@ -275,10 +293,11 @@ export function SubShellView({
       }).catch((e) => {
         if (!active) return;
         exitedRef.current = true;
+        onSpawnedRef.current?.(e);
         t.writeln(`\r\nFailed to start sub-shell: ${String(e)}`);
       });
     };
-    spawnRef.current = () => spawn(true);
+    spawnRef.current = spawn;
 
     // One ordered writer per PTY: input after an OSC report waits until
     // the report's alive probe settles (DA1 must never overtake it).
@@ -471,6 +490,7 @@ export function SubShellView({
     const unlistenExit = backend.onSubshellExit?.((ptyId, exitCode) => {
       if (ptyId !== tab.id) return;
       exitedRef.current = true;
+      exitedTabs.add(tab.id);
       t.writeln(
         `\r\n\x1b[2m[process exited${exitCode != null ? ` (${exitCode})` : ''} — Enter to re-run, Esc to close]\x1b[0m`,
       );
@@ -478,7 +498,7 @@ export function SubShellView({
 
     // A StrictMode replay retains the lazy-start flag, so the replacement
     // view must attach its completion handler to the shared pending spawn.
-    if (spawnedRef.current) spawn(true);
+    if (spawnedRef.current && !exitedRef.current) spawn(true);
 
     return () => {
       active = false;
@@ -574,8 +594,16 @@ export function SubShellView({
     if (!isVisible || spawnedRef.current) return;
     spawnedRef.current = true;
     ptyFit.current?.fit();
-    spawnRef.current();
+    if (!exitedRef.current) spawnRef.current(true);
   }, [isVisible]);
+
+  useEffect(() => {
+    if (!startSize) return;
+    const again = exitedRef.current;
+    spawnedRef.current = true;
+    if (again) term.current?.reset();
+    spawnRef.current(!again);
+  }, [startSize]);
 
   // Looking at the tab acknowledges its agent's "needs input" warning; a
   // critical flag (pending permission) waits for the agent's next event.

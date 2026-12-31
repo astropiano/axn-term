@@ -458,6 +458,19 @@ export interface RemoteConsole {
    * id, rejects when the authority can't or won't open one.
    */
   openSession?(opts: SessionOpenRequest): Promise<string>;
+  /**
+   * Who starts a new sub-shell: true = the authority, asked with
+   * `openSubShell`; false = nobody, it is too old for that; undefined = the
+   * host has no model of its own and `createSubshell` spawns as usual.
+   */
+  opensSubShells?(): boolean | undefined;
+  /**
+   * Ask the authority to open a sub-shell tab in the shared model. Resolves
+   * once it runs and is published here, rejects with the reason otherwise.
+   */
+  openSubShell?(opts: SubShellOpenRequest): Promise<void>;
+  /** Close a sub-shell tab in the authority's model, so on every device. */
+  closeSubShell?(id: string): void;
 }
 
 /** What a viewer may ask for when the authority opens a session. */
@@ -469,6 +482,18 @@ export interface SessionOpenRequest {
   shell?: string;
   mainView?: 'shell' | 'agent';
   acpCommand?: string[];
+}
+
+/** A sub-shell tab a viewer wants the authority to open, in the viewer's size. */
+export interface SubShellOpenRequest extends PtySize {
+  /** Chosen by the viewer: `sh-<uuid>`. That of a sub-shell that has exited
+   *  runs it again. */
+  id: string;
+  sessionId: string;
+  command?: string;
+  cwd?: string;
+  label?: string;
+  agent?: string;
 }
 
 /**

@@ -14,6 +14,7 @@ import type {
   RemoteConsoleSnapshot,
   SessionBackend,
   SessionOpenRequest,
+  SubShellOpenRequest,
   SubshellSpawnOptions,
   Unsubscribe,
 } from './types';
@@ -146,6 +147,15 @@ export class RemoteBackend implements SessionBackend {
   private sessionExitCbs = new Set<(ptyId: string) => void>();
   private subshellExitCbs = new Set<(ptyId: string, exitCode: number | null) => void>();
   private subshells = new Set<string>();
+  /** Sub-shells the authority is starting for us — not to be attached yet. */
+  private opening = new Map<string, Promise<void>>();
+  /** Those whose first stream waits for the tail. */
+  private untailed = new Set<string>();
+  /** Sub-shells opened from here whose exit was not reported yet. */
+  private openedHere = new Set<string>();
+  /** Sub-shells whose exit was reported here — a new spawn runs them again. */
+  private exitedHere = new Set<string>();
+  private hostOpensSubShells?: boolean;
   private parents = new Map<string, string>();
   private remoteSpawned = new Set<string>();
   /** This device's identity in the per-session width-claims/roster
@@ -234,6 +244,11 @@ export class RemoteBackend implements SessionBackend {
     retryNow: () => this.retryNow(),
     chooseSession: (id) => this.chooseSession(id),
     openSession: (opts) => this.requestSessionOpen(opts),
+    opensSubShells: () => this.opensSubShells(),
+    openSubShell: (opts) => this.requestSubShell(opts),
+    closeSubShell: (id) => {
+      void this.invoke('closeSubShell', id).catch(() => {});
+    },
   };
 
   private ensureConsoleFeed(): void {
@@ -490,6 +505,44 @@ export class RemoteBackend implements SessionBackend {
     throw new Error(typeof res.error === 'string' ? res.error : 'session not opened');
   }
 
+  /** The last answer stays while the connection is down. */
+  private opensSubShells(): boolean | undefined {
+    if (this.session)
+      this.hostOpensSubShells =
+        this.session.vmType === 'client' ? this.session.vm().opensSubShells === true : undefined;
+    return this.hostOpensSubShells;
+  }
+
+  private requestSubShell(opts: SubShellOpenRequest): Promise<void> {
+    const { id, sessionId, command, cwd, label, agent, cols, rows } = opts;
+    const request = (async () => {
+      const session = await this.connect();
+      const res = await invoke(
+        session, 'openSubShell', id, sessionId, command, cwd, label, agent, cols, rows,
+      );
+      if (res.ok !== true)
+        throw new Error(typeof res.error === 'string' ? res.error : 'sub-shell not opened');
+      if (!this.replicaHasPty(session, id)) await this.waitForReplicaPty(session, id, 3_000);
+      if (!this.replicaHasPty(this.session ?? session, id))
+        throw new Error(`the host doesn't publish sub-shell '${id}'`);
+    })();
+    this.opening.set(id, request);
+    this.openedHere.add(id);
+    this.untailed.add(id);
+    this.tailsFetched.add(id);
+    request.then(
+      () => this.opening.delete(id),
+      () => {
+        this.opening.delete(id);
+        this.openedHere.delete(id);
+        this.untailed.delete(id);
+        this.tailsFetched.delete(id);
+        this.pendingWrites.delete(id);
+      },
+    );
+    return request;
+  }
+
   private async connect(): Promise<RamphastosSession> {
     if (!this.connectPromise) {
       const gen = ++this.connectGen;
@@ -716,9 +769,15 @@ export class RemoteBackend implements SessionBackend {
 
   /** Is `id` a PTY the authority's model currently publishes? */
   private replicaHasPty(session: RamphastosSession, id: string): boolean {
-    return ((session.vm().ptys as { id?: unknown }[] | undefined) ?? []).some(
-      (p) => p?.id === id,
-    );
+    return this.replicaPty(session, id) !== undefined;
+  }
+
+  private replicaPty(session: RamphastosSession, id: string) {
+    return (
+      (session.vm().ptys as
+        | { id?: unknown; sessionId?: string; status?: string; exitCode?: number | null }[]
+        | undefined) ?? []
+    ).find((p) => p?.id === id);
   }
 
   /**
@@ -876,6 +935,8 @@ export class RemoteBackend implements SessionBackend {
     // carries the process exit code; "closed" is another client's closePty.
     const code = reason?.startsWith('exited:') ? Number.parseInt(reason.slice(7), 10) : null;
     if (this.subshells.has(id)) {
+      this.openedHere.delete(id);
+      if (reason?.startsWith('exited')) this.exitedHere.add(id);
       this.subshells.delete(id);
       this.parents.delete(id);
       for (const cb of this.subshellExitCbs) cb(id, Number.isNaN(code) ? null : code);
@@ -932,6 +993,15 @@ export class RemoteBackend implements SessionBackend {
     const done = () => {
       if (this.pulls.get(id) === session) this.pulls.delete(id);
     };
+    // Published before it runs — input sent already would be lost. Then what
+    // it printed so far, before the live output.
+    const first =
+      this.opening.get(id) ??
+      (this.untailed.delete(id) ? this.fetchTail(id).catch(() => {}) : undefined);
+    if (first) {
+      first.then(() => this.session === session && this.pullStream(id), done);
+      return;
+    }
     session.openStream(`pty:${id}@${this.viewerId}`, { direction: 'duplex' })
       .then((s) => {
         done();
@@ -1390,12 +1460,27 @@ export class RemoteBackend implements SessionBackend {
       // An unknown id is a spawn request, and mirroring is attach-only —
       // on the authority it becomes a detached ghost no model publishes.
       if (session.vmType === 'client') {
-        if (!this.replicaHasPty(session, ptyId))
+        const known = this.replicaPty(session, ptyId);
+        if (this.opening.has(ptyId)) {
+          await this.opening.get(ptyId);
+        } else if (this.exitedHere.has(ptyId) && known?.status === 'exited' && this.opensSubShells()) {
+          await this.requestSubShell({
+            id: ptyId, sessionId: known.sessionId ?? '', cols: opts.cols, rows: opts.rows,
+          });
+        }
+        this.exitedHere.delete(ptyId);
+        if (!this.replicaHasPty(this.session ?? session, ptyId))
           throw new Error(
             `the host doesn't publish sub-shell '${ptyId}' — mirrored sessions are attach-only`,
           );
         this.ptys.set(ptyId, this.ptys.get(ptyId) ?? {});
-        await this.waitForStream(ptyId);
+        const stream = await this.waitForStream(ptyId);
+        // A short command can be done before its stream was open to say so.
+        const now = this.replicaPty(this.session ?? session, ptyId);
+        if (this.openedHere.has(ptyId) && now?.status === 'exited') {
+          this.handleStreamClosed(ptyId, `exited:${now.exitCode ?? ''}`);
+          stream.close('hidden');
+        }
         return false;
       }
       const result = await invoke(session, 'createPty', ptyId, opts.cols, opts.rows,
