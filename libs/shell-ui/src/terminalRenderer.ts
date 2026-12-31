@@ -2,6 +2,7 @@ import type { ITerminalAddon, Terminal } from '@xterm/xterm';
 import { WebglAddon } from '@xterm/addon-webgl';
 import type { CanvasAddon } from '@xterm/addon-canvas';
 import { axnLog } from './app/log';
+import { isWebKitGtk } from './platform';
 
 /** `terminalRenderer` config values. */
 export type TerminalRendererMode = 'auto' | 'webgl' | 'canvas' | 'dom';
@@ -58,7 +59,7 @@ export function loadCanvasRenderer(): Promise<void> {
 }
 
 export function applyTerminalRenderer(
-  term: Pick<Terminal, 'loadAddon'> & Partial<Pick<Terminal, 'clearTextureAtlas' | 'options'>>,
+  term: Pick<Terminal, 'loadAddon'> & Partial<Pick<Terminal, 'clearTextureAtlas' | 'options' | 'onRender' | 'refresh' | 'element'>>,
   mode?: string,
   factories: RendererFactories = {},
 ): { applied: TerminalRendererApplied; dispose: () => void } {
@@ -136,12 +137,14 @@ export function applyTerminalRenderer(
     counted = true;
     axnLog('debug', 'terminal-renderer', `mode=${m} applied=webgl`);
     const stopGlyphRefresh = refreshGlyphsOnFontLoad(term);
+    const stopLastFrame = isWebKitGtk ? showLastFrame(term) : () => {};
     return {
       applied: 'webgl',
       dispose: () => {
         disposed = true;
         release();
         stopGlyphRefresh();
+        stopLastFrame();
         disposeActive();
       },
     };
@@ -180,6 +183,34 @@ function refreshGlyphsOnFontLoad(
   return () => {
     disposed = true;
     fonts.removeEventListener('loadingdone', clear);
+  };
+}
+
+/**
+ * WebKitGTK without its DMABUF renderer (WEBKIT_DISABLE_DMABUF_RENDERER=1, a
+ * common workaround on Wayland) shows a WebGL drawing only when the next one
+ * follows. A blinking cursor provides that; without focus the last output
+ * would stay invisible. So draw one row once more when the output pauses.
+ */
+export function showLastFrame(
+  term: Partial<Pick<Terminal, 'options' | 'onRender' | 'refresh' | 'element'>>,
+): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let ours = false;
+  const sub = term.onRender?.(({ start, end }) => {
+    // Output drawn together with our row still needs its own second frame.
+    const again = ours && start === 0 && end === 0;
+    ours = false;
+    clearTimeout(timer);
+    if (again || (term.options?.cursorBlink && term.element?.classList.contains('focus'))) return;
+    timer = setTimeout(() => {
+      ours = true;
+      safely('show the last frame', () => term.refresh?.(0, 0));
+    }, 50);
+  });
+  return () => {
+    clearTimeout(timer);
+    sub?.dispose();
   };
 }
 
