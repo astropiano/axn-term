@@ -100,6 +100,31 @@ Spawning on a *mirrored* host can't attach a client-side pty (the model
 owns sessions), so `openSession({remote: mirrorHostId})` invokes
 `/vm/openSession` on the authority — the host opens a real session and it
 lands in the shared model on every device via the replica merge.
+Every plain "New session" in a mirrored context goes the same way, in the
+browser too. The host opens it in the background; the device that asked
+selects it once the replica brings it, unless the user picked another
+session meanwhile, and shows the reason if the host refuses. Arguments:
+name, cwd, workspace id and, only when chosen, a JSON string with `shell`,
+`mainView` and `acpCommand` — older hosts ignore it and open their default.
+
+Sub-shells work the same way with `/vm/openSubShell` (id, session id,
+command, cwd, label, agent, cols, rows). The viewer picks the id
+(`sh-<uuid>`) and shows the tab at once as `pending`, which survives the
+replica merge; the host adds it to its model without activating it, starts
+it hidden in the size of the viewer and answers once it runs. Only then
+does the viewer open the stream, so typed input is not lost. The id of an
+exited sub-shell runs it again. `/vm/closeSubShell` closes the tab in the
+host's model — `/vm/closePty` still only takes a terminal out of the mirror.
+A host that can do this publishes `opensSubShells`; without it the viewer
+opens no tab and says so.
+
+**Opening a remote writes nothing to its shared settings.** Icons
+(`app:icons`), plugin switches (`app:axn-plugins`) and rail order
+(`app:axn-rail`) are published by the host; a mirror sends one only when
+the user changes it there, as the host's current value plus that change.
+Until the replica has arrived the mirror shows an empty stand-in
+(`WindowState.connecting`), which is never saved or published. The rail
+order is a bare list on the wire; readers also accept `{ order }`.
 
 ## Where the hub lives
 
@@ -127,6 +152,11 @@ Two hub deployments, same protocol:
 - Each pairing's refresh token sits in the keychain
   (`host-refresh-<hostId>`); `remoteAuth.getAccessToken(hostId)` mints
   per-host JWTs; `forgetDevice(hostId)` removes one pairing.
+- Refresh tokens rotate on every use. If the answer got lost, the old
+  token returns the same successor again — until the successor, or an
+  access token issued with it, was used. From then on the old one counts
+  as stolen and unpairs the device; for the first minute it is only
+  refused (409), so two windows sharing a keychain can converge.
 - Mobile pairing UI lives in the Remote view (`MobilePairingSection`) —
   the rail icon must therefore be visible even with zero pairings.
 - Device identity (`dev` claim) is minted at pairing; the host dedupes
@@ -159,7 +189,10 @@ Two hub deployments, same protocol:
   - **Viewing now**: live viewers and how many sessions each has open.
     A viewer id is not a paired-device id, so the two lists stay apart.
   - **Paired devices**: the roster, those in use first, each with
-    Revoke; past authorizations fold under History.
+    Revoke; past authorizations fold under History. Revoking takes effect
+    at once: the host ends the device's open shells and `/remote`
+    connections and refuses its access tokens. Other devices stay
+    connected.
   - **Hosts**: paired hosts with state and **Open session**; address,
     ids, publish state and Forget sit behind the row's chevron.
   - Clients (web/phone) get where they are attached, pause-viewport in
@@ -186,18 +219,26 @@ never fight a remote claim — the "sometimes the smallest wins" flicker).
 
 - `/vm/resizePty` from a client is a **claim tagged with its viewerId**,
   not a size command (`RemoteBackend.resize`). It only fires while the
-  terminal is visible — xterm's `onResize` is guarded by `isVisible`.
+  terminal is visible (`pushSize` in the terminal views).
+- The authority publishes the real size of every watched PTY
+  (`/ptySizes`), and each device, the host's own window included, draws
+  the terminal in it (`SessionBackend.onPtySize`, `ptyFit.ts`): output
+  wrapped for a phone damages lines on a wider screen. What a device
+  claims stays the size its container fits, never the smaller size it
+  draws in. Older apps ignore the field and draw at their own width.
 - Hiding or unmounting the view **drops the claim**
   (`releasePty` → `/vm/unclaimViewport`) and the host PTY relaxes back
   to the remaining claimants' size. A device watching *nothing* leaves
   no claim — nothing pinned.
 - A dead client never unclaims — claims expire with the viewer
-  liveness sweep (~30s), and a closing conn's streams drop their claims
-  immediately (`streamViewers`).
+  liveness sweep (~30s), and a viewer's claim on a terminal goes with its
+  last stream for it (`streamViewers`; two tabs of one browser share the
+  viewer id). When publishing stops, every terminal gets the owner's size
+  back.
 - **Pause viewport** drops *every* claim this device holds in one call
-  (`/vm/pauseViewport`), so the mirrored UI renders at full local width
+  (`/vm/pauseViewport`), so this device no longer narrows the others
   — the explicit relax, no ghost session needed. Resume re-asserts the
-  still-mounted claims.
+  still-mounted claims, each at its own size; so does a reconnect.
 - Remote-spawned PTYs (created via `/vm/openSession`) take the caller's
   geometry directly — claims don't apply to them.
 - The repaint nudge (`nudgePtyRedraw`, shrink one row + restore so the
@@ -208,6 +249,26 @@ never fight a remote claim — the "sometimes the smallest wins" flicker).
   the effective size; remotely `RemoteBackend.nudgePty` → `/vm/pokePty`.
   Absent the capability the caller falls back to raw resizes (correct on
   unshared PTYs).
+
+## Connection loss
+
+A lost connection never ends a terminal; only the stream reasons
+`exited[:code]`, `closed` and `gone` do. After `authority offline`,
+`authority replaced` or `lost` the viewer keeps the terminal, queues input,
+and pulls the stream again (tail first) once the desktop publishes it.
+
+- The viewer does not let the client library reconnect in place: it opens
+  a new session with a fresh token. A restarted hub numbers its streams
+  from 1 again, so a stream id is only valid on the connection it came
+  from — the authority forgets its streams on a drop for the same reason.
+- The hub keeps the streams of a viewer that left. A viewer closes its own
+  on `disconnect()` and closes leftovers after a reconnect; the authority
+  closes those of a viewer without a heartbeat for 2 minutes. It does so
+  only for clients that announced (4th argument of `/vm/reportViewer`) that
+  they pull a `lost` stream again — older ones would end the session.
+- The console state is `reconnecting` for the first seconds, then `closed`
+  with an `errorKind`, until the desktop answers. It is never `idle` while
+  a desktop we were attached to is gone.
 
 ## Invariants to not regress
 

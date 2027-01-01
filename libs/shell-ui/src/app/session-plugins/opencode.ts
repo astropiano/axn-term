@@ -3,12 +3,11 @@ import { axnLog } from '../log';
 import { registerAgentLauncher } from './agentRegistry';
 import {
   agentResumeMenuItem,
-  lastAgentSession,
   noteAgentTitle,
   rememberLastAgentSession,
 } from './agentResume';
 import { agentResumePanel } from './agentResumePanel';
-import { agentCommand } from './devWorkflow';
+import { agentCommand } from './devWorkflow/template';
 import { shellQuote, shellWord } from '../../shellQuote';
 
 interface OpencodePluginState {
@@ -16,6 +15,11 @@ interface OpencodePluginState {
   opencodeSeen?: boolean;
   /** Conversation id captured from the exit hint (`opencode -s ses_…`). */
   opencodeSessionId?: string;
+  /**
+   * The conversation before a fresh launch: its exit hint is still in the
+   * output tail and must not be taken for the new run's.
+   */
+  opencodePreviousId?: string;
   /**
    * When the currently observed opencode process went foreground —
    * `session list` is project-global, so a captured id is only trusted when
@@ -60,6 +64,9 @@ const ANSI_RE = /\[[0-9;?]*[ -/]*[@-~]/g;
 // resume hint the TUI prints on exit (`… opencode -s ses_…`).
 const EXIT_TAIL_CHARS = 16_384;
 
+/** The app waits for `onClose` — a stuck `opencode` must not keep it open. */
+const CLOSE_LOOKUP_MS = 5_000;
+
 /**
  * The opencode TUI prints its resume hint on exit, e.g.
  * `Continue the session with: opencode -s ses_abc123`. Match any
@@ -75,6 +82,15 @@ export function findOpencodeSessionId(output: string): string | undefined {
     last = m[1];
   }
   return last;
+}
+
+/** This run's id from the output tail, if it is spelled out there. */
+function hintedSessionId(
+  ctx: SessionViewContext & PluginApi,
+  tail: string,
+): string | undefined {
+  const id = findOpencodeSessionId(tail);
+  return id === getState(ctx).opencodePreviousId ? undefined : id;
 }
 
 /**
@@ -104,7 +120,7 @@ async function resolveOpencodeSessionId(
   } catch {
     // Backend without exec (web) or the query failed — tail scan wins.
   }
-  return findOpencodeSessionId(tail);
+  return hintedSessionId(ctx, tail);
 }
 
 /**
@@ -213,7 +229,7 @@ export const opencodePlugin: SessionViewPlugin = {
     // the running conversation too (manual `opencode -s` behaves like a
     // resumed exit-hint).
     const tail = ctx.session.output?.slice(-EXIT_TAIL_CHARS) ?? '';
-    const id = findOpencodeSessionId(tail);
+    const id = hintedSessionId(ctx, tail);
     if (id && id !== state.opencodeSessionId) {
       ctx.updatePluginState({ opencodeSessionId: id });
     }
@@ -228,20 +244,25 @@ export const opencodePlugin: SessionViewPlugin = {
     if (st?.attention) ctx.setAttention(null);
 
     const words = command.trim().split(/\s+/);
+    const state = getState(ctx);
     if (isFreshOpencodeLaunch(words)) {
       // A fresh `opencode` starts a new conversation — the old resume id no
       // longer applies (mirrors devin's invalidate-on-manual-resume).
       ctx.updatePluginState({
         opencodeSessionId: undefined,
+        opencodePreviousId: state.opencodeSessionId ?? state.opencodePreviousId,
         opencodeActive: true,
         opencodeStartedAt: Date.now(),
       });
-    } else if (words[0] === 'opencode') {
+    } else {
       const sIdx = words.findIndex((w) => w === '-s' || w === '--session');
-      if (sIdx >= 0 && words[sIdx + 1]) {
+      // The resume menu's line starts with a `cd` to the folder.
+      const id = words[0] === 'opencode' && sIdx >= 0 ? words[sIdx + 1] : findOpencodeSessionId(command);
+      if (id) {
         // Manual `opencode -s <id>` — adopt it as the running conversation.
         ctx.updatePluginState({
-          opencodeSessionId: words[sIdx + 1],
+          opencodeSessionId: id,
+          opencodePreviousId: undefined,
           opencodeActive: true,
           opencodeStartedAt: Date.now(),
         });
@@ -273,16 +294,21 @@ export const opencodePlugin: SessionViewPlugin = {
       value: (ctx) => agentResumePanel(ctx, 'opencode', opencodePlugin),
     },
   ],
-  // OpenCode exits with the session (no graceful-close capture): keep the
-  // last record so a different shell can still pick the conversation up.
-  onClose: (ctx) => {
-    const state = getState(ctx);
-    if (!state.opencodeSeen) return;
+  // OpenCode exits with the session (no graceful-close capture): capture the
+  // open conversation for the restore, and keep the last record so a
+  // different shell can still pick it up. A run that ended before is
+  // recorded already (onProcessEnd).
+  onClose: async (ctx) => {
+    if (!getState(ctx).opencodeActive) return;
     const tail = ctx.getSession().output?.slice(-EXIT_TAIL_CHARS) ?? '';
-    void (async () => {
-      // exec usually fails during teardown — then the tail scan applies.
-      rememberOpencodeLast(ctx, await resolveOpencodeSessionId(ctx, tail));
-    })();
+    const id = await Promise.race([
+      resolveOpencodeSessionId(ctx, tail),
+      new Promise<string | undefined>((resolve) =>
+        setTimeout(() => resolve(hintedSessionId(ctx, tail)), CLOSE_LOOKUP_MS),
+      ),
+    ]);
+    if (id) ctx.updatePluginState({ opencodeSessionId: id });
+    rememberOpencodeLast(ctx, id);
   },
 
   onSessionOpen: (ctx) => {
@@ -294,10 +320,9 @@ export const opencodePlugin: SessionViewPlugin = {
     const state = getState(ctx);
     if (!restoreSession || !state.opencodeSeen || !state.opencodeActive) return;
 
-    // If the app persisted a newer last record, prefer its line (e.g. the
-    // named `opencode -s` captured on exit).
-    const last = lastAgentSession(ctx);
-    const line = last?.command ?? opencodeResumeLine(state);
+    // Not the `last` record: that is the conversation that ended before the
+    // open one unless the app closed cleanly.
+    const line = opencodeResumeLine(state);
     axnLog('info', 'opencode-restore', `will resume opencode for session ${ctx.session.id}: ${line}`);
     void (async () => {
       const gotOutput = await ctx.waitForSessionOutput(10_000);

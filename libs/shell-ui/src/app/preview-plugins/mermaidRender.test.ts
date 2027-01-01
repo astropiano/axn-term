@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { untitleSvg } from './mermaidRender';
+import { renderMermaidInto, untitleSvg } from './mermaidRender';
 
 describe('untitleSvg', () => {
   it('moves the root title into aria-label and keeps node titles', () => {
@@ -22,3 +22,13 @@ describe('untitleSvg', () => {
     expect(el.querySelector('title')).toBeNull();
   });
 });
+
+it('leaves nothing behind in the page when a diagram has a syntax error', async () => {
+  // jsdom has no text metrics; mermaid's error drawing asks for them.
+  (SVGElement.prototype as unknown as { getBBox: () => unknown }).getBBox = () => ({ x: 0, y: 0, width: 10, height: 10 });
+  const host = document.createElement('div');
+  const before = document.body.children.length;
+  for (let i = 0; i < 3; i++) await renderMermaidInto(host, 'graph TD; A--', 'dark');
+  expect(host.textContent).toContain('mermaid:');
+  expect(document.body.children.length).toBe(before);
+}, 30_000);

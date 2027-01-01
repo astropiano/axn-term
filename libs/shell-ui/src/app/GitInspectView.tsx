@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { t } from '@lingui/core/macro';
 import { surfaceRef } from '../motion';
 import { useSessionBackend, useShellServices } from '../services';
 import { registerViewFocus } from './viewFocus';
@@ -53,7 +54,10 @@ import {
 import type { Explanation, ExplanationMap, ReviewAgent } from './gitReview';
 import { monaco, applyAxnMonacoTheme, languageForPath, AXN_MONACO_THEME } from './monacoSetup';
 import { bindEditorClipboard } from './monacoClipboard';
-import { backendFileService } from './fileService';
+import { backendFileService, resolvePath } from './fileService';
+import { editorDrafts, inFolder, type MountedEditor } from './editorDrafts';
+import { fileText, replaceText } from './monacoText';
+import { conflictMessage, saveFile, type SaveResult } from './saveFile';
 import { GitGraph } from './GitGraph';
 import {
   assignLanes,
@@ -91,17 +95,24 @@ interface DiffContent {
   /** Message shown instead of the diff (identical files, nothing selected). */
   note?: string;
   /**
-   * Absolute worktree path the modified side mirrors — set only when the
-   * diff shows the live file on disk (unstaged/untracked/conflicted), making
-   * the modified editor writable.
+   * The worktree file the modified side mirrors — set only when the diff
+   * shows the live file on disk (unstaged/untracked/conflicted), making the
+   * modified editor writable.
    */
-  editablePath?: string;
+  file?: MountedEditor['file'];
+  /** `modified` is text from earlier that was never written to the file. */
+  unsaved?: boolean;
 }
 
 /** Handle parents use to save pending diff edits before swapping views. */
 interface DiffEditorApi {
-  /** Write pending modified-side edits to disk; resolves immediately when clean. */
-  flush(): Promise<void>;
+  isDirty(): boolean;
+  /**
+   * Write pending modified-side edits to disk; resolves immediately when
+   * clean. False when the file changed meanwhile and stays as it is: the
+   * edits are only in this editor then. `ask` lets the user decide.
+   */
+  flush(ask: boolean): Promise<boolean>;
   /** Center a line in the pane for `side` (comment navigation). */
   reveal(side: 'old' | 'new', line: number): void;
 }
@@ -126,8 +137,8 @@ function MonacoDiff({
 }: {
   diff: DiffContent;
   sideBySide: boolean;
-  /** Persist modified-side edits (only passed when diff.editablePath is set). */
-  onSave?: (contents: string) => Promise<void>;
+  /** Persist modified-side edits (of a diff with a `file`). */
+  onSave: (file: MountedEditor['file'], contents: string, ask: boolean) => Promise<SaveResult>;
   apiRef?: { current: DiffEditorApi | null };
   onDirtyChange?: (dirty: boolean) => void;
   /** Open an agent conversation about the selected text (review-agent talk). */
@@ -157,26 +168,63 @@ function MonacoDiff({
   onDirtyChangeRef.current = onDirtyChange;
   const onSaveRef = useRef(onSave);
   onSaveRef.current = onSave;
-  const editablePathRef = useRef(diff.editablePath);
-  editablePathRef.current = diff.editablePath;
+  /** The diff in the editor. */
+  const shownRef = useRef<DiffContent | null>(null);
 
-  const saveRef = useRef(async () => {});
-  saveRef.current = async () => {
+  const markDirty = (dirty: boolean) => {
+    dirtyRef.current = dirty;
+    onDirtyChangeRef.current?.(dirty);
+  };
+
+  const park = () => {
     const editor = editorRef.current;
-    if (!editor || !dirtyRef.current || !editablePathRef.current || !onSaveRef.current) return;
-    try {
-      await onSaveRef.current(editor.getModifiedEditor().getValue());
-    } catch {
-      return; // the parent surfaced the error; keep dirty so a retry is possible
+    const file = shownRef.current?.file;
+    if (editor && file && dirtyRef.current) {
+      editorDrafts.set({ ...file, text: fileText(editor.getModifiedEditor()) });
     }
-    dirtyRef.current = false;
-    onDirtyChangeRef.current?.(false);
+  };
+
+  const pendingSave = useRef<Promise<boolean> | null>(null);
+  const save = async (ask: boolean): Promise<boolean> => {
+    const editor = editorRef.current;
+    const file = shownRef.current?.file;
+    if (!editor || !file || !dirtyRef.current) return true;
+    const modified = editor.getModifiedEditor();
+    const contents = fileText(modified);
+    let result: SaveResult;
+    try {
+      result = await onSaveRef.current(file, contents, ask);
+    } catch {
+      return true; // the parent surfaced the error and kept the text as a draft
+    }
+    if (result.outcome === 'conflict') return false;
+    if (shownRef.current?.file !== file) return true;
+    if (result.outcome === 'reload') {
+      replaceText(modified, result.text);
+      markDirty(false);
+    } else {
+      markDirty(fileText(modified) !== contents);
+    }
+    return true;
+  };
+  const saveRef = useRef(save);
+  saveRef.current = async (ask) => {
+    // One at a time: the next one compares with what this one wrote.
+    while (pendingSave.current) await pendingSave.current;
+    const run = save(ask);
+    pendingSave.current = run;
+    try {
+      return await run;
+    } finally {
+      pendingSave.current = null;
+    }
   };
 
   useEffect(() => {
     if (!apiRef) return;
     apiRef.current = {
-      flush: () => saveRef.current(),
+      isDirty: () => dirtyRef.current,
+      flush: (ask) => saveRef.current(ask),
       reveal: (side, line) => {
         const editor = editorRef.current;
         if (!editor) return;
@@ -218,18 +266,22 @@ function MonacoDiff({
       mod: modifiedEditor.createDecorationsCollection(),
     };
     const changeSub = modifiedEditor.onDidChangeModelContent(() => {
-      if (suppressDirty.current || dirtyRef.current || !editablePathRef.current) return;
-      dirtyRef.current = true;
-      onDirtyChangeRef.current?.(true);
+      if (suppressDirty.current || dirtyRef.current || !shownRef.current?.file) return;
+      markDirty(true);
     });
     // CtrlCmd is Cmd on macOS / Ctrl elsewhere; WinCtrl is Ctrl on
     // macOS+Linux / Win on Windows — together both ⌘S and Ctrl+S save.
-    const saveKey = () => void saveRef.current();
+    const saveKey = () => void saveRef.current(true);
     modifiedEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, saveKey);
     modifiedEditor.addCommand(monaco.KeyMod.WinCtrl | monaco.KeyCode.KeyS, saveKey);
     bindEditorClipboard(modifiedEditor, services);
     bindEditorClipboard(editor.getOriginalEditor(), services);
     return () => {
+      // The tab or session is being left: like a switch to another file, that
+      // writes the edits. What cannot be written stays a draft.
+      park();
+      if (!pendingSave.current) void saveRef.current(false);
+      shownRef.current = null;
       changeSub.dispose();
       modelsRef.current?.original.dispose();
       modelsRef.current?.modified.dispose();
@@ -273,10 +325,12 @@ function MonacoDiff({
   }, [sideBySide]);
 
   useEffect(() => {
-    dirtyRef.current = false;
-    onDirtyChangeRef.current?.(false);
     const editor = editorRef.current;
-    if (!editor || diff.binary) return;
+    if (!editor) return;
+    // The same file read again keeps its place.
+    const view = shownRef.current?.title === diff.title ? editor.saveViewState() : null;
+    shownRef.current = diff;
+    markDirty(!!diff.unsaved);
     suppressDirty.current = true;
     modelsRef.current?.original.dispose();
     modelsRef.current?.modified.dispose();
@@ -284,24 +338,19 @@ function MonacoDiff({
     const modified = monaco.editor.createModel(diff.modified, diff.language);
     modelsRef.current = { original, modified };
     editor.setModel({ original, modified });
-    editor.updateOptions({ readOnly: !diff.editablePath });
+    if (view) editor.restoreViewState(view);
+    editor.updateOptions({ readOnly: !diff.file });
     suppressDirty.current = false;
+    if (!diff.file) return;
+    return editorDrafts.mount({
+      file: diff.file,
+      opened: diff.modified,
+      park,
+      discard: () => markDirty(false),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [diff]);
 
-  if (diff.binary) {
-    return (
-      <div className="flex h-full w-full items-center justify-center text-[13px] text-[var(--text-secondary)]">
-        Binary file — no diff to display
-      </div>
-    );
-  }
-  if (diff.note) {
-    return (
-      <div className="flex h-full w-full items-center justify-center text-[13px] text-[var(--text-secondary)]">
-        {diff.note}
-      </div>
-    );
-  }
   return (
     <div
       className="h-full w-full"
@@ -537,6 +586,7 @@ export function GitInspectView({
   const root = tab.path;
   const base = tab.base?.trim() || undefined;
   const sessionId = session.id;
+  const host = session.remote?.hostId ?? '';
   const [status, setStatus] = useState<WorktreeStatus | null>(null);
   const [commits, setCommits] = useState<GitCommit[]>([]);
   const [head, setHead] = useState<string | null>(null);
@@ -567,11 +617,14 @@ export function GitInspectView({
   const [explanations, setExplanations] = useState<ExplanationMap>({});
   const [pendingExplain, setPendingExplain] = useState<Set<string>>(new Set());
   const [explainPop, setExplainPop] = useState<ExplainPop | null>(null);
+  const lastLogRef = useRef<string | null>(null);
   const loadSeq = useRef(0);
   const selRef = useRef(sel);
   const selFileRef = useRef(selFile);
   selRef.current = sel;
   selFileRef.current = selFile;
+  const diffRef = useRef(diff);
+  diffRef.current = diff;
 
   const hasChanges =
     !!status &&
@@ -632,7 +685,11 @@ export function GitInspectView({
             `-n${LOG_LIMIT}`,
             `--format=${LOG_FORMAT}`,
           ]).catch(() => '');
-          setCommits(parseLog(logOut));
+          // An unchanged log keeps its list, and with it the drawn graph.
+          if (logOut !== lastLogRef.current) {
+            lastLogRef.current = logOut;
+            setCommits(parseLog(logOut));
+          }
         }
         setError(null);
       } catch (e) {
@@ -645,28 +702,32 @@ export function GitInspectView({
   /**
    * Persist the diff editor's pending edits, if any. Called before the diff
    * is swapped for another file/commit so edits are never silently dropped.
+   * False: the file changed on disk and the user stays with the edits.
    */
-  const flushDiff = useCallback(async () => {
-    try {
-      await diffApiRef.current?.flush();
-    } catch (e) {
-      setError(String(e));
-    }
-  }, []);
+  const flushDiff = useCallback(async () => (await diffApiRef.current?.flush(true)) ?? true, []);
 
   const saveDiff = useCallback(
-    async (contents: string) => {
-      const editablePath = diff?.editablePath;
-      if (!editablePath) return;
+    async (file: MountedEditor['file'], contents: string, ask: boolean) => {
       setDiffSaving(true);
+      // Kept until it is written: the view may close, or the write fail.
+      editorDrafts.set({ ...file, text: contents });
       try {
-        await backendFileService(gitBackendHandle(), sessionId).writeFile(
-          editablePath,
-          root,
-          contents,
-        );
+        const service = backendFileService(gitBackendHandle(), sessionId);
+        const result = await saveFile(service, file, contents, ask);
+        if (result.outcome === 'conflict') {
+          setError(conflictMessage(result));
+          return result;
+        }
+        if (result.outcome === 'reload') {
+          editorDrafts.drop(file);
+          file.base = result.text;
+        } else {
+          editorDrafts.saved(file, contents);
+          file.base = contents;
+        }
         setError(null);
         await refresh();
+        return result;
       } catch (e) {
         setError(String(e));
         throw e;
@@ -674,12 +735,12 @@ export function GitInspectView({
         setDiffSaving(false);
       }
     },
-    [diff, root, refresh],
+    [refresh],
   );
 
+  /** `again`: the shown file, after a refresh — replaced only if it changed. */
   const loadWorktreeDiff = useCallback(
-    async (f: StatusFile, area: NonNullable<FileSel['area']>) => {
-      await flushDiff();
+    async (f: StatusFile, area: NonNullable<FileSel['area']>, again = false) => {
       const seq = ++loadSeq.current;
       const path = f.path;
       const oldPath = f.oldPath ?? f.path;
@@ -703,34 +764,57 @@ export function GitInspectView({
         modified = f.worktree === 'D' ? '' : await readDisk(sessionId, root, path);
       }
       if (seq !== loadSeq.current) return;
-      const mod = modified ?? '';
-      if (isBinary(original) || isBinary(mod)) {
-        setDiff({ title: path, language: 'plaintext', original: '', modified: '', binary: true });
-        return;
-      }
       // The modified side mirrors the worktree file for unstaged/untracked/
       // conflicted rows — those are editable. Staged diffs show the index
       // blob, so editing there is not offered.
       const worktreeBacked =
         area === 'untracked' ||
         ((area === 'unstaged' || area === 'conflicted') && f.worktree !== 'D');
+      const file =
+        worktreeBacked && backend.writeFile
+          ? { host, path: resolvePath(root, path), base: modified ?? '', diff: true }
+          : undefined;
+      const title = area === 'staged' ? `${path} — staged` : `${path} — working tree`;
+      const current = diffRef.current;
+      if (again && current?.title === title) {
+        const base = current.file?.base ?? current.modified;
+        if (diffApiRef.current?.isDirty()) {
+          if (modified !== base) setError(conflictMessage({}));
+          return;
+        }
+        if (current.original === original && modified === base) return;
+      }
+      const draft = file && editorDrafts.get(file);
+      if (file && draft && draft.text !== modified) {
+        if (draft.base !== modified) setError(conflictMessage({}));
+        file.base = draft.base;
+        setDiff({ title, language: languageForPath(path), original, modified: draft.text, file, unsaved: true });
+        return;
+      }
+      if (draft) editorDrafts.drop(draft);
+      if (isBinary(original) || isBinary(modified)) {
+        setDiff({ title: path, language: 'plaintext', original: '', modified: '', binary: true });
+        return;
+      }
+      if (modified === null) {
+        const note = t`This file cannot be shown: it is not UTF-8 text, or it cannot be read.`;
+        setDiff({ title, language: 'plaintext', original: '', modified: '', note });
+        return;
+      }
       setDiff({
-        title:
-          area === 'staged' ? `${path} — staged` : `${path} — working tree`,
+        title,
         language: languageForPath(path),
         original,
-        modified: mod,
-        note: original === mod ? 'No differences' : undefined,
-        editablePath:
-          worktreeBacked && backend.writeFile ? `${root}/${path}` : undefined,
+        modified,
+        note: original === modified ? 'No differences' : undefined,
+        file,
       });
     },
-    [root, backend, flushDiff],
+    [root, backend, host],
   );
 
   const loadCommitDiff = useCallback(
     async (commit: GitCommit, f: CommitFile) => {
-      await flushDiff();
       const seq = ++loadSeq.current;
       const parent = commit.parents[0];
       const oldPath = f.oldPath ?? f.path;
@@ -753,15 +837,14 @@ export function GitInspectView({
         note: original === modified ? 'No differences' : undefined,
       });
     },
-    [root, flushDiff],
+    [root],
   );
 
   const selectCommit = useCallback(
     async (commit: GitCommit, initialPath?: string) => {
+      if (!(await flushDiff())) return;
       setSel({ kind: 'commit', commit });
       setSelFile(null);
-      // Flush before setDiff(null) unmounts the diff editor.
-      await flushDiff();
       if (commit.hash === '') {
         setSel({ kind: 'worktree' });
         setDiff(null);
@@ -802,21 +885,22 @@ export function GitInspectView({
   );
 
   const selectWorktreeFile = useCallback(
-    (f: StatusFile, area: NonNullable<FileSel['area']>) => {
+    async (f: StatusFile, area: NonNullable<FileSel['area']>) => {
+      if (!(await flushDiff())) return;
       setSel({ kind: 'worktree' });
       setSelFile({ path: f.path, oldPath: f.oldPath, area });
       void loadWorktreeDiff(f, area);
     },
-    [loadWorktreeDiff],
+    [loadWorktreeDiff, flushDiff],
   );
 
   const selectCommitFile = useCallback(
-    (f: CommitFile) => {
-      if (sel.kind !== 'commit') return;
+    async (f: CommitFile) => {
+      if (sel.kind !== 'commit' || !(await flushDiff())) return;
       setSelFile({ path: f.path, oldPath: f.oldPath });
       void loadCommitDiff(sel.commit, f);
     },
-    [sel, loadCommitDiff],
+    [sel, loadCommitDiff, flushDiff],
   );
 
   // "Show changes" deep link (a path action on a file's hover menu): once the
@@ -856,7 +940,13 @@ export function GitInspectView({
   );
 
   const stage = (paths: string[]) => runOp(['add', '--', ...paths]);
-  const unstage = (paths: string[]) => runOp(['restore', '--staged', '--', ...paths]);
+  // `reset`, not `restore --staged`: it also works before the first commit.
+  // A renamed file is two index entries, the new name and the old one's deletion.
+  const unstage = (files: StatusFile[]) =>
+    runOp([
+      'reset', '-q', '--',
+      ...files.flatMap((f) => (f.index === 'R' && f.oldPath ? [f.oldPath, f.path] : [f.path])),
+    ]);
 
   const doCommit = async () => {
     const msg = commitMsg.trim();
@@ -1252,11 +1342,13 @@ export function GitInspectView({
     if (isVisible) void refresh(true);
   }, [isVisible, refresh]);
 
+  // The main PTY id differs from session.id after a sub-shell promotion.
+  const ptyId = ptyIdOf(session);
   useEffect(() => {
     // Repo state can change through shell commands — refresh once the PTY
-    // goes quiet (same trick as the git-status plugin). The main PTY id
-    // differs from session.id after a sub-shell promotion.
-    const ptyId = ptyIdOf(session);
+    // goes quiet (same trick as the git-status plugin). Keyed on the id: the
+    // session object changes with every title or status, and re-subscribing
+    // then would drop the refresh that is waiting.
     let timer: number | undefined;
     const unlisten = backend.onOutput(ptyId, () => {
       window.clearTimeout(timer);
@@ -1268,35 +1360,95 @@ export function GitInspectView({
       window.clearTimeout(timer);
       unlisten();
     };
-  }, [session, isVisible, refresh]);
+  }, [backend, ptyId, isVisible, refresh]);
 
-  // Drop the selected file/diff when it vanished from the worktree status.
+  // Follow the worktree status: the selected file is read again, or dropped
+  // when it vanished from the status (committed or restored meanwhile).
+  const restoredRef = useRef(false);
   useEffect(() => {
     if (!status || selRef.current.kind !== 'worktree') return;
-    const file = selFileRef.current;
-    if (!file) return;
     const lists = [status.staged, status.unstaged, status.untracked, status.conflicted];
-    if (!lists.some((l) => l.some((f) => f.path === file.path))) {
-      setSelFile(null);
-      setDiff(null);
+    const file = selFileRef.current;
+    if (!file) {
+      // Edits that could not be written when the view was left come back,
+      // also those of a file git has no changes for by now.
+      if (restoredRef.current || tab.selectFile) return;
+      restoredRef.current = true;
+      const [draft] = editorDrafts.collect((d) => !!d.diff && d.host === host && inFolder(root, d.path));
+      if (!draft || diffRef.current) return;
+      const path = draft.path.slice(root.replace(/\/+$/, '').length + 1);
+      const area = (['unstaged', 'untracked', 'conflicted'] as const).find((a) =>
+        status[a].some((f) => f.path === path),
+      );
+      const entry = area && status[area].find((f) => f.path === path);
+      void selectWorktreeFile(entry ?? { path, index: ' ', worktree: 'M' }, area ?? 'unstaged');
+      return;
     }
+    if (lists.some((l) => l.some((f) => f.path === file.path))) {
+      const entry = file.area && status[file.area].find((f) => f.path === file.path);
+      if (file.area && entry) void loadWorktreeDiff(entry, file.area, true);
+      return;
+    }
+    if (diffApiRef.current?.isDirty()) {
+      // Written, the edits put the file back into the status. If they cannot
+      // be, they stay on screen.
+      void diffApiRef.current.flush(false);
+      return;
+    }
+    setSelFile(null);
+    setDiff(null);
+    // Per status only: the callbacks change with the session's other state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status]);
 
   // -- derived ----------------------------------------------------------------
 
-  const wipCommit: GitCommit | null =
-    hasChanges && head
-      ? {
-          hash: '',
-          parents: [head],
-          author: '',
-          time: 0,
-          refs: [],
-          subject: 'Uncommitted changes',
-        }
-      : null;
-  const graphCommits = wipCommit ? [wipCommit, ...commits] : commits;
-  const { rows, laneCount } = assignLanes(graphCommits);
+  // The graph is up to LOG_LIMIT rows: everything it gets stays the same
+  // object until the history, the selection or a badge really changes.
+  const wipParent = hasChanges ? head : null;
+  const { rows, laneCount } = useMemo(() => {
+    if (!wipParent) return assignLanes(commits);
+    const wip: GitCommit = {
+      hash: '',
+      parents: [wipParent],
+      author: '',
+      time: 0,
+      refs: [],
+      subject: 'Uncommitted changes',
+    };
+    return assignLanes([wip, ...commits]);
+  }, [commits, wipParent]);
+
+  const commitTarget = useCallback(
+    (c: GitCommit): ReviewTarget => ({
+      key: explainKeyForCommit(c.hash),
+      name: `commit ${c.hash.slice(0, 7)}`,
+      subject: `commit ${c.hash.slice(0, 7)}: ${c.subject}`,
+      getDiff: () => diffTextForCommit(sessionId, root, c),
+    }),
+    [sessionId, root],
+  );
+  const graphRowExtra = useCallback(
+    (c: GitCommit) => explainBadge(commitTarget(c)),
+    [explainBadge, commitTarget],
+  );
+  const openCommitMenu = (c: GitCommit, pos: { x: number; y: number }) =>
+    setViewMenu({
+      x: pos.x,
+      y: pos.y,
+      title: `${c.hash.slice(0, 10)} ${c.subject}`,
+      items: [
+        { label: 'Copy commit hash', onClick: () => void services.copyText(c.hash) },
+        ...reviewItems(commitTarget(c)),
+      ],
+    });
+  const graphActionsRef = useRef({ selectCommit, openCommitMenu });
+  graphActionsRef.current = { selectCommit, openCommitMenu };
+  const onGraphSelect = useCallback((c: GitCommit) => void graphActionsRef.current.selectCommit(c), []);
+  const onGraphContextMenu = useCallback(
+    (c: GitCommit, pos: { x: number; y: number }) => graphActionsRef.current.openCommitMenu(c, pos),
+    [],
+  );
 
   /**
    * The compare section rides the commit-selection machinery: a synthetic
@@ -1332,7 +1484,6 @@ export function GitInspectView({
     void selectCommit(compareCommit);
   }, [base, compareCommit, selectCommit]);
 
-  const stagedPaths = status?.staged.map((f) => f.path) ?? [];
   const unstagedPaths = status?.unstaged.map((f) => f.path) ?? [];
   const untrackedPaths = status?.untracked.map((f) => f.path) ?? [];
 
@@ -1361,7 +1512,7 @@ export function GitInspectView({
           const items: ViewMenuItem[] = [];
           if (action === 'stage') items.push({ label: 'Stage', onClick: () => void stage([f.path]) });
           if (action === 'unstage')
-            items.push({ label: 'Unstage', onClick: () => void unstage([f.path]) });
+            items.push({ label: 'Unstage', onClick: () => void unstage([f]) });
           if (deleted)
             items.push({
               label: 'Restore deleted file',
@@ -1401,7 +1552,7 @@ export function GitInspectView({
             onClick={(e) => {
               e.stopPropagation();
               if (action === 'stage') void stage([f.path]);
-              else void unstage([f.path]);
+              else void unstage([f]);
             }}
           >
             {action === 'stage' ? (
@@ -1559,7 +1710,7 @@ export function GitInspectView({
                       'staged',
                       'unstage',
                       'unstage all',
-                      () => void unstage(stagedPaths),
+                      () => void unstage(status.staged),
                     )}
                     {section(
                       'Unstaged',
@@ -1607,7 +1758,7 @@ export function GitInspectView({
                     onClick={() => void doCommit()}
                     disabled={
                       busy ||
-                      (!amend && (commitMsg.trim() === '' || stagedPaths.length === 0))
+                      (!amend && (commitMsg.trim() === '' || !status?.staged.length))
                     }
                     className="rounded bg-[var(--accent)] px-3 py-1 text-[11px] font-semibold text-[var(--text-inverted)] transition hover:opacity-90 disabled:opacity-40"
                   >
@@ -1621,7 +1772,8 @@ export function GitInspectView({
               <button
                 type="button"
                 onClick={() => {
-                  void flushDiff().then(() => {
+                  void flushDiff().then((ok) => {
+                    if (!ok) return;
                     setSel({ kind: 'worktree' });
                     setSelFile(null);
                     setDiff(null);
@@ -1729,7 +1881,7 @@ export function GitInspectView({
             <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-[var(--text-secondary)]">
               {diff?.title ?? 'select a file or commit'}
             </span>
-            {diff?.editablePath && (
+            {diff?.file && (
               <>
                 {diffDirty && (
                   <span
@@ -1739,7 +1891,7 @@ export function GitInspectView({
                 )}
                 <button
                   type="button"
-                  onClick={() => void diffApiRef.current?.flush()}
+                  onClick={() => void diffApiRef.current?.flush(true)}
                   disabled={diffSaving || !diffDirty}
                   data-tip={diffSaveTip}
                   aria-label={diffSaveTip}
@@ -1921,7 +2073,11 @@ export function GitInspectView({
             </div>
           )}
           <div className="min-h-0 flex-1">
-            {diff ? (
+            {diff?.binary || diff?.note ? (
+              <div className="flex h-full w-full items-center justify-center text-[13px] text-[var(--text-secondary)]">
+                {diff.binary ? 'Binary file — no diff to display' : diff.note}
+              </div>
+            ) : diff ? (
               <MonacoDiff
                 diff={diff}
                 sideBySide={sideBySide}
@@ -1985,38 +2141,12 @@ export function GitInspectView({
               rows={rows}
               laneCount={laneCount}
               selectedHash={
-                sel.kind === 'commit' ? sel.commit.hash : wipCommit ? '' : null
+                sel.kind === 'commit' ? sel.commit.hash : wipParent ? '' : null
               }
-              onSelect={(c) => void selectCommit(c)}
-              onContextMenu={(c, pos) => {
-                const target: ReviewTarget = {
-                  key: explainKeyForCommit(c.hash),
-                  name: `commit ${c.hash.slice(0, 7)}`,
-                  subject: `commit ${c.hash.slice(0, 7)}: ${c.subject}`,
-                  getDiff: () => diffTextForCommit(sessionId, root, c),
-                };
-                const items: ViewMenuItem[] = [
-                  {
-                    label: 'Copy commit hash',
-                    onClick: () => void services.copyText(c.hash),
-                  },
-                  ...reviewItems(target),
-                ];
-                setViewMenu({
-                  x: pos.x,
-                  y: pos.y,
-                  title: `${c.hash.slice(0, 10)} ${c.subject}`,
-                  items,
-                });
-              }}
-              rowExtra={(c) =>
-                explainBadge({
-                  key: explainKeyForCommit(c.hash),
-                  name: `commit ${c.hash.slice(0, 7)}`,
-                  subject: `commit ${c.hash.slice(0, 7)}: ${c.subject}`,
-                  getDiff: () => diffTextForCommit(sessionId, root, c),
-                })
-              }
+              onSelect={onGraphSelect}
+              onContextMenu={onGraphContextMenu}
+              rowExtra={graphRowExtra}
+              minute={Math.floor(Date.now() / 60_000)}
             />
           )}
         </div>

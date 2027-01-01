@@ -19,11 +19,11 @@ jobs:
       matrix:
         shard: [1, 2]
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           run_install: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -34,17 +34,20 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           run_install: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # Catalog drift check — catches un-extracted strings (lingui check sync).
       - run: pnpm i18n:check
+      # The app reads the compiled catalogs: without a compile, new texts show up as codes.
+      - name: compiled catalogs are up to date
+        run: pnpm i18n:compile && git diff --exit-code --stat -- libs/shell-ui/src/locales
       # oxlint (.oxlintrc.json): fails on errors; exhaustive-deps findings are warnings only.
       - run: pnpm lint
       # Desktop app sources plus the libs' tests and stories
@@ -55,11 +58,11 @@ jobs:
   bundle:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           run_install: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -87,16 +90,17 @@ jobs:
   dotnet:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
-      - run: dotnet test axn-term.slnx
+      # A test that hangs is stopped and named, instead of blocking the job.
+      - run: dotnet test axn-term.slnx --blame-hang-timeout 2m --blame-hang-dump-type none
 
   rust:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # tauri codegen embeds frontendDist (../dist) and panics without it. No
       # test looks inside, so a placeholder page stands in for the real bundle
       # (built by the `bundle` job).

@@ -4,7 +4,7 @@ import { StatusChip } from '../StatusChip';
 /**
  * The header chip of a session's merge/pull request — the shared
  * `StatusChip` coloured by `MrTone`, which the GitLab and GitHub plugins get
- * from the one `mrStatusTone` rule in glabMr.tsx.
+ * from the one `mrStatusTone` rule in mrModel.ts.
  */
 
 export type MrTone = 'red' | 'orange' | 'yellow' | 'green' | 'violet' | 'gray';

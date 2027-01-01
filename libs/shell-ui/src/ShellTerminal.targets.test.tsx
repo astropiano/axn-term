@@ -72,7 +72,7 @@ async function setup(line: string): Promise<ILink[]> {
     root!.render(
       <SettingsProvider>
         <ShellServicesProvider services={services} fileReader={fileReader}>
-          <ShellTerminal session={storySessions[0]} backend={storyBackend} isVisible />
+          <ShellTerminal session={storySessions[0]} backend={storyBackend} spawnSession={async () => false} isVisible />
         </ShellServicesProvider>
       </SettingsProvider>,
     ),
@@ -118,4 +118,15 @@ it('gives a claimed URL the target card, not the key inside it', async () => {
   const open = [...document.querySelectorAll('button')].find((b) => b.textContent?.includes('Open link'))!;
   await act(async () => open.click());
   expect(openExternal).toHaveBeenCalledWith('https://jira.example/browse/AIACC-9');
+});
+
+// xterm link ranges are buffer cells; a CJK character takes two of them.
+it('puts links on the cells of their text when wide characters precede them', async () => {
+  const links = await setup('日本語e\u0301 😀: https://example.com/a AIACC-7');
+  const { term } = providers[providers.length - 1];
+  for (const text of ['https://example.com/a', 'AIACC-7']) {
+    const { start, end } = links.find((l) => l.text === text)!.range;
+    const line = term.buffer.active.getLine(start.y - 1)!;
+    expect(line.translateToString(true, start.x - 1, end.x)).toBe(text);
+  }
 });

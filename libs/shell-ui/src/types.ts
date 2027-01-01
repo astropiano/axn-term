@@ -132,6 +132,15 @@ export type SessionMainView = 'shell' | 'agent';
 export type AgentCli = 'devin' | 'claude' | 'agy' | 'codex' | 'opencode';
 
 /**
+ * The tab a session shows. An active tab that is not in the list counts as the
+ * main shell: on a mirrored session it may have been closed on the other side,
+ * or not have arrived yet.
+ */
+export function shownTab(session: { activeTab?: string; editors?: { id: string }[] }): string {
+  const active = session.activeTab;
+  return active && session.editors?.some((e) => e.id === active) ? active : 'shell';
+}
+/**
  * Tab kinds that take terminal input — broadcast fan-out only targets
  * sessions whose *active* view is one of these. Any view that renders a
  * PTY (main shell 'shell' tab id, 'shell'-kind editor tabs) declares
@@ -144,7 +153,7 @@ export function activeTabAcceptsInput(session: {
   activeTab?: string;
   editors?: { id: string; kind?: string }[];
 }): boolean {
-  const active = session.activeTab ?? 'shell';
+  const active = shownTab(session);
   const kind =
     active === 'shell'
       ? 'shell'
@@ -217,6 +226,9 @@ export interface EditorTab {
    */
   tasks?: Task[];
   progress?: number;
+  /** For kind 'shell' on a mirror: asked for here, the computer has not
+   *  published it yet. */
+  pending?: boolean;
   /** For kinds 'shell'/'acp': working directory override; defaults to the session's live cwd. */
   cwd?: string;
   /** For kinds 'shell'/'acp'/'plugin': custom tab label; absent falls back to the command/dir default. */
@@ -391,6 +403,20 @@ export function ptyIdOf(session: ShellSession): string {
 }
 
 /**
+ * The container a session's shells run in: the one it was spawned into — it
+ * keeps that one when the workspace's changes later — else its workspace's.
+ */
+export function sandboxContainerOf(
+  session: ShellSession,
+  workspaces: readonly Workspace[],
+): string | undefined {
+  return (
+    session.sandboxContainer ??
+    workspaces.find((w) => w.id === session.workspaceId)?.sandbox?.container
+  );
+}
+
+/**
  * Display name — `session.name` can be empty (no custom name, no detected
  * process title yet); fall back to the running process, then a label, so
  * panels/tiles/broadcast headers never render a blank row.
@@ -416,6 +442,11 @@ export interface WindowState {
   restoredFromBackup?: boolean;
   /** Name of the preserved failed state file, when one exists. */
   failedStateFile?: string;
+  /**
+   * A mirror that is still connecting: an empty stand-in to render, nothing
+   * in it comes from the remote. The real model follows through `watch`.
+   */
+  connecting?: boolean;
   /**
    * Detached sub-view tabs hosted by plugin views, keyed by plugin id. Only
    * plugins declaring `hostsTabs` collect entries; sub-shell tabs are never

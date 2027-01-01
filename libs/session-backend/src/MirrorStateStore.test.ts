@@ -95,3 +95,49 @@ describe('MirrorStateStore.watch', () => {
     expect(connect).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('MirrorStateStore.save', () => {
+  beforeEach(() => vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** A desktop that shares plugin state `a`, seen through one store. */
+  function setup() {
+    const s = { ...fakeSession(), shared: { n: 1 } as unknown, invoke: vi.fn(async () => ({ ok: true })) };
+    s.vm = () => ({ pluginStates: [{ key: 'app:a', data: JSON.stringify(s.shared) }] });
+    const store = createMirrorStateStore(async () => s as unknown as RamphastosSession);
+    const save = (a: unknown) => store.save('w', { workspaces: [], sessions: [], pluginData: { a } });
+    return { s, store, save };
+  }
+
+  it('writes back no plugin state it only received', async () => {
+    const { s, store, save } = setup();
+    await store.load('w');
+    await save({ n: 1 });
+    expect(s.invoke).not.toHaveBeenCalled();
+    await save({ n: 2 });
+    expect(s.invoke.mock.calls).toEqual([['/vm/setPluginState', ['app:a', '{"n":2}']]]);
+  });
+
+  it('sends the same edit again after another device overruled it', async () => {
+    const { s, store, save } = setup();
+    await store.load('w');
+    await save({ n: 2 });
+    s.shared = { n: 2 };
+    await store.load('w');
+    s.shared = { n: 3 };
+    await store.load('w');
+    await save({ n: 3 });
+    expect(s.invoke).toHaveBeenCalledTimes(1);
+    await save({ n: 2 });
+    expect(s.invoke).toHaveBeenCalledTimes(2);
+  });
+
+  it('marks what it returns while the mirror is still connecting', async () => {
+    vi.useFakeTimers();
+    const store = createMirrorStateStore(() => new Promise(() => {}));
+    const loading = store.load('w');
+    await vi.advanceTimersByTimeAsync(750);
+    expect(await loading).toMatchObject({ sessions: [], connecting: true });
+    vi.useRealTimers();
+  });
+});

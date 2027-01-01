@@ -78,7 +78,7 @@ describe('parseConfigYaml', () => {
 const INVALID_YAML = 'theme: [unclosed\n';
 
 let root: Root | undefined;
-let attention: Record<string, unknown> = {};
+let attention: ReturnType<typeof useAppAttention> = {};
 
 function AttentionProbe() {
   attention = useAppAttention();
@@ -100,10 +100,13 @@ afterEach(async () => {
 });
 
 describe('SettingsProvider with an invalid config.yaml', () => {
-  function setup(initial: string) {
+  function setup(initial: string | Error) {
     let watchCb: (yaml: string | null) => void = () => {};
     const store: AppConfigStore = {
-      load: () => Promise.resolve(initial),
+      load: async () => {
+        if (initial instanceof Error) throw initial;
+        return initial;
+      },
       save: vi.fn(() => Promise.resolve()),
       watch: (cb) => {
         watchCb = cb;
@@ -170,6 +173,21 @@ describe('SettingsProvider with an invalid config.yaml', () => {
     await act(async () => t.ctx().updateSettings({ shellFontSize: 18 }));
     expect(t.store.save).toHaveBeenCalledTimes(1);
   });
+
+  it('never writes over a file it could not read, until it can', async () => {
+    const t = setup(new Error('Permission denied (os error 13)'));
+    await render(t.element);
+    expect(attention[CONFIG_ATTENTION_SOURCE]?.message).toContain('Permission denied');
+    await act(async () => t.ctx().updateSettings({ shellFontSize: 20 }));
+    expect(t.ctx().settings.shellFontSize).toBe(20);
+    expect(t.store.save).not.toHaveBeenCalled();
+
+    await act(async () => t.fire('shellFontSize: 15\n'));
+    expect(attention[CONFIG_ATTENTION_SOURCE]).toBeUndefined();
+    expect(t.ctx().settings.shellFontSize).toBe(15);
+    await act(async () => t.ctx().updateSettings({ shellFontSize: 18 }));
+    expect(t.store.save).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('parsePluginsYaml', () => {
@@ -187,10 +205,13 @@ describe('parsePluginsYaml', () => {
 });
 
 describe('PluginSettingsProvider with an invalid plugins.yaml', () => {
-  function setup(initial: string) {
+  function setup(initial: string | Error) {
     let watchCb: (yaml: string | null) => void = () => {};
     const store: PluginSettingsStore = {
-      read: () => Promise.resolve(initial),
+      read: async () => {
+        if (initial instanceof Error) throw initial;
+        return initial;
+      },
       write: vi.fn(() => Promise.resolve()),
       watch: (cb) => {
         watchCb = cb;
@@ -240,6 +261,20 @@ describe('PluginSettingsProvider with an invalid plugins.yaml', () => {
     await act(async () => t.fire('devin:\n  restore-session: true\n'));
     expect(attention[PLUGINS_ATTENTION_SOURCE]).toBeUndefined();
     expect(t.ctx().pluginSettings.devin?.restoreSession).toBe(true);
+    await act(async () => t.ctx().updatePluginSection('claude', { enabled: true }));
+    expect(t.store.write).toHaveBeenCalledTimes(1);
+  });
+
+  it('never writes over a file it could not read, until it can', async () => {
+    const t = setup(new Error('Permission denied (os error 13)'));
+    await render(t.element);
+    expect(attention[PLUGINS_ATTENTION_SOURCE]?.message).toContain('Permission denied');
+    await act(async () => t.ctx().updatePluginSection('claude', { enabled: true }));
+    expect(t.ctx().pluginSettings.claude?.enabled).toBe(true);
+    expect(t.store.write).not.toHaveBeenCalled();
+
+    await act(async () => t.fire('devin:\n  restore-session: true\n'));
+    expect(attention[PLUGINS_ATTENTION_SOURCE]).toBeUndefined();
     await act(async () => t.ctx().updatePluginSection('claude', { enabled: true }));
     expect(t.store.write).toHaveBeenCalledTimes(1);
   });

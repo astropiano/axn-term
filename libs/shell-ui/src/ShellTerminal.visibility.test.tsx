@@ -29,7 +29,7 @@ async function renderTerminal(backend: SessionBackend, isVisible: boolean) {
     root!.render(
       <SettingsProvider>
         <ShellServicesProvider services={services} fileReader={fileReader}>
-          <ShellTerminal session={storySessions[0]} backend={backend} isVisible={isVisible} />
+          <ShellTerminal session={storySessions[0]} backend={backend} spawnSession={async () => false} isVisible={isVisible} />
         </ShellServicesProvider>
       </SettingsProvider>,
     ),
@@ -86,7 +86,7 @@ it('never writes retained session.output into a fresh terminal', async () => {
     root!.render(
       <SettingsProvider>
         <ShellServicesProvider services={services} fileReader={fileReader}>
-          <ShellTerminal session={session} backend={storyBackend} isVisible />
+          <ShellTerminal session={session} backend={storyBackend} spawnSession={async () => false} isVisible />
         </ShellServicesProvider>
       </SettingsProvider>,
     ),

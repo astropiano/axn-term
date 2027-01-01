@@ -96,6 +96,14 @@ it('Shift+Enter builds a multi-line buffer that sends as a bracketed paste', asy
   ]);
 });
 
+it('Enter that ends an input method composition does not send', async () => {
+  await mount();
+  await act(async () => typeText(input(), 'にほん'));
+  await act(async () => key(input(), 'Enter', { isComposing: true }));
+  expect(writes).toEqual([]);
+  expect(input().value).toBe('にほん');
+});
+
 it('Escape clears the buffer without writing', async () => {
   await mount();
   await act(async () => typeText(input(), 'rm -rf /'));

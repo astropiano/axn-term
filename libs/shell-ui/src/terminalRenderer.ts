@@ -2,6 +2,7 @@ import type { ITerminalAddon, Terminal } from '@xterm/xterm';
 import { WebglAddon } from '@xterm/addon-webgl';
 import type { CanvasAddon } from '@xterm/addon-canvas';
 import { axnLog } from './app/log';
+import { isWebKitGtk } from './platform';
 
 /** `terminalRenderer` config values. */
 export type TerminalRendererMode = 'auto' | 'webgl' | 'canvas' | 'dom';
@@ -58,7 +59,7 @@ export function loadCanvasRenderer(): Promise<void> {
 }
 
 export function applyTerminalRenderer(
-  term: Pick<Terminal, 'loadAddon'> & Partial<Pick<Terminal, 'clearTextureAtlas' | 'options'>>,
+  term: Pick<Terminal, 'loadAddon'> & Partial<Pick<Terminal, 'clearTextureAtlas' | 'options' | 'onRender' | 'onWriteParsed' | 'refresh' | 'element' | 'buffer' | 'rows'>>,
   mode?: string,
   factories: RendererFactories = {},
 ): { applied: TerminalRendererApplied; dispose: () => void } {
@@ -136,12 +137,14 @@ export function applyTerminalRenderer(
     counted = true;
     axnLog('debug', 'terminal-renderer', `mode=${m} applied=webgl`);
     const stopGlyphRefresh = refreshGlyphsOnFontLoad(term);
+    const stopLastFrame = isWebKitGtk ? showLastFrame(term) : () => {};
     return {
       applied: 'webgl',
       dispose: () => {
         disposed = true;
         release();
         stopGlyphRefresh();
+        stopLastFrame();
         disposeActive();
       },
     };
@@ -180,6 +183,78 @@ function refreshGlyphsOnFontLoad(
   return () => {
     disposed = true;
     fonts.removeEventListener('loadingdone', clear);
+  };
+}
+
+/**
+ * WebKitGTK without its DMABUF renderer (WEBKIT_DISABLE_DMABUF_RENDERER=1, a
+ * common workaround on Wayland) shows a WebGL drawing only when the next one
+ * follows. A blinking cursor provides that; without focus the last output
+ * would stay invisible. So draw one row once more when the output pauses: the
+ * cursor's, because xterm drops the cursor from a drawing without its row.
+ */
+export function showLastFrame(
+  term: Partial<Pick<Terminal, 'options' | 'onRender' | 'onWriteParsed' | 'refresh' | 'element' | 'buffer' | 'rows'>>,
+): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let ours: number | undefined;
+  const cursorRow = () => {
+    const buffer = term.buffer?.active;
+    const row = buffer ? buffer.baseY + buffer.cursorY - buffer.viewportY : 0;
+    return row < (term.rows ?? 0) ? row : 0; // scrolled out of view: any row
+  };
+  // Output drawn together with our row still needs its own second frame.
+  const wrote = term.onWriteParsed?.(() => (ours = undefined));
+  const sub = term.onRender?.(({ start, end }) => {
+    const again = start === ours && end === ours;
+    ours = undefined;
+    clearTimeout(timer);
+    if (again || (term.options?.cursorBlink && term.element?.classList.contains('focus'))) return;
+    timer = setTimeout(() => {
+      const row = (ours = cursorRow());
+      safely('show the last frame', () => term.refresh?.(row, row));
+    }, 50);
+  });
+  return () => {
+    clearTimeout(timer);
+    wrote?.dispose();
+    sub?.dispose();
+  };
+}
+
+/**
+ * xterm measures its cells when it opens and on size changes only. A terminal
+ * opened while the shell font was still loading (the first one after a
+ * launch) keeps the fallback font's cell size until its next resize, which
+ * then changes the cells after the columns were counted: the right edge is
+ * cut off. Measure again once the font is there, then `refit`.
+ *
+ * `document.fonts.check()` is no help: WebKit answers true for a bundled font
+ * it has not loaded yet.
+ */
+const loadedFonts = new Set<string>();
+export function refitOnFontLoad(term: Pick<Terminal, 'options'>, refit: () => void): () => void {
+  const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
+  const { fontFamily, fontSize } = term.options;
+  const font = `${fontSize ?? 14}px ${fontFamily}`;
+  if (!fonts?.load || !fontFamily || loadedFonts.has(font)) return () => {};
+  let disposed = false;
+  void fonts.load(font).then(
+    () => {
+      loadedFonts.add(font);
+      if (disposed) return;
+      safely('measure the loaded font', () => {
+        // Setting an option to another value is xterm's public way to measure.
+        const family = term.options.fontFamily;
+        term.options.fontFamily = 'monospace';
+        term.options.fontFamily = family;
+      });
+      refit();
+    },
+    () => {},
+  );
+  return () => {
+    disposed = true;
   };
 }
 

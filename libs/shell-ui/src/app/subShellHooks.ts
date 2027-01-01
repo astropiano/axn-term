@@ -4,6 +4,7 @@ import {
   nextHookAttention,
   pollHookEvents,
   type HookEventSource,
+  type HookFileStat,
 } from './session-plugins/agentHookBridge';
 import type { EditorTab } from '../types';
 
@@ -26,6 +27,7 @@ export interface TabHookWatcher {
 export function createTabHookWatcher(opts: {
   tabId: string;
   read: (path: string) => Promise<string>;
+  stat?: HookFileStat;
   /** `$AXN_TERM_STATE_DIR` as the PTYs see it; undefined when it cannot be read. */
   stateDir: () => Promise<string | undefined>;
   getTab: () => EditorTab;
@@ -41,7 +43,7 @@ export function createTabHookWatcher(opts: {
     if (!stateDir) return;
     let src = sources.get(agent);
     if (!src) sources.set(agent, (src = {}));
-    const events = await pollHookEvents(opts.read, [agentPtyEventFile(stateDir, agent, opts.tabId)], src);
+    const events = await pollHookEvents(opts.read, [agentPtyEventFile(stateDir, agent, opts.tabId)], src, opts.stat);
     let status = opts.getTab().hookStatus;
     let attention = opts.getTab().hookAttention;
     const patch: TabHookPatch = {};

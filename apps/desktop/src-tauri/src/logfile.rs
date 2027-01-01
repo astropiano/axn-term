@@ -97,7 +97,9 @@ impl log::Log for AppLogger {
             record.target(),
             record.args()
         );
-        eprint!("{}", line);
+        // Not `eprint!`: it panics once the terminal the app was started from
+        // is gone, and the panic hook logs through here again.
+        let _ = std::io::stderr().write_all(line.as_bytes());
         if let Ok(mut f) = self.file.lock() {
             f.write_line(&line);
         }
@@ -260,4 +262,42 @@ pub(crate) fn log_dir() -> Result<String, String> {
         .and_then(|p| p.clone())
         .and_then(|p| p.parent().map(|d| d.display().to_string()))
         .unwrap_or_else(|| default_log_dir().display().to_string()))
+}
+
+#[cfg(test)]
+mod logfile_tests {
+    use std::process::{Command, Stdio};
+
+    const CHILD: &str = "AXN_TERM_TEST_LOG_CHILD";
+
+    /// Runs itself as a second process whose stderr goes away, like an app
+    /// started from a terminal that was closed since.
+    #[test]
+    fn logging_survives_a_stderr_that_is_gone() {
+        if std::env::var_os(CHILD).is_some() {
+            let _ = std::io::stdin().read_line(&mut String::new());
+            super::init();
+            log::info!("still here");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("axn-term-log-{}", std::process::id()));
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "logfile::logfile_tests::logging_survives_a_stderr_that_is_gone", "--nocapture"])
+            .env(CHILD, "1")
+            .env("AXN_TERM_LOG_DIR", &dir)
+            .env("AXN_TERM_STATE_DIR", &dir)
+            .env("LOG_LEVEL", "info")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        drop(child.stderr.take());
+        drop(child.stdin.take());
+        let status = child.wait().unwrap();
+        let log = std::fs::read_to_string(dir.join(super::FILE_NAME)).unwrap_or_default();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(status.success(), "{status}");
+        assert!(log.contains("still here"), "{log}");
+    }
 }

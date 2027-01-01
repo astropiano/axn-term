@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import { useShellServices } from '../services';
@@ -183,7 +183,7 @@ function CommitHoverCard({
  * lanes passing straight through, lanes ending in the dot (own lane + merges)
  * and lanes forked off the dot toward secondary parents.
  */
-function RowEdges({ row, index }: { row: GraphRow; index: number }) {
+const RowEdges = memo(function RowEdges({ row, index }: { row: GraphRow; index: number }) {
   const cy = ROW_H / 2;
   const dotX = laneX(row.lane);
   const hash = row.commit.hash;
@@ -257,7 +257,7 @@ function RowEdges({ row, index }: { row: GraphRow; index: number }) {
       )}
     </svg>
   );
-}
+});
 
 export interface GitGraphProps {
   rows: GraphRow[];
@@ -269,13 +269,24 @@ export interface GitGraphProps {
   onContextMenu?: (commit: GitCommit, pos: { x: number; y: number }) => void;
   /** Optional extra content rendered inside each row (e.g. review badges). */
   rowExtra?: (commit: GitCommit) => ReactNode;
+  /** Changes once a minute, so the relative times move on although the graph is memoised. */
+  minute?: number;
 }
 
 /**
  * GitKraken-style lane graph: SVG edges per row plus a text overlay with
  * refs, subject, author and relative time. Clicking a row selects it.
+ * Memoised, as it draws hundreds of rows: pass stable `rows` and callbacks.
  */
-export function GitGraph({ rows, laneCount, selectedHash, onSelect, onContextMenu, rowExtra }: GitGraphProps) {
+export const GitGraph = memo(function GitGraph({
+  rows,
+  laneCount,
+  selectedHash,
+  onSelect,
+  onContextMenu,
+  rowExtra,
+  minute,
+}: GitGraphProps) {
   const width = graphWidth(laneCount);
   const [tip, setTip] = useState<CommitTip | null>(null);
   const tipRef = useRef<CommitTip | null>(null);
@@ -407,7 +418,7 @@ export function GitGraph({ rows, laneCount, selectedHash, onSelect, onContextMen
           </div>
         );
       }),
-    [rows, width, selectedHash, onSelect, onContextMenu, rowExtra, enterRow, leaveRow],
+    [rows, width, selectedHash, onSelect, onContextMenu, rowExtra, minute, enterRow, leaveRow],
   );
 
   return (
@@ -427,4 +438,4 @@ export function GitGraph({ rows, laneCount, selectedHash, onSelect, onContextMen
       )}
     </div>
   );
-}
+});

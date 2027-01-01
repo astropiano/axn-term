@@ -1,5 +1,5 @@
 import { RamphastosAuthority, RamphastosStream } from 'ramphastos-client';
-import type { PathStat, RemoteConsole, RemoteConsoleSnapshot, SessionBackend, Unsubscribe } from './types';
+import type { PathStat, PtySize, RemoteConsole, RemoteConsoleSnapshot, SessionBackend, SessionOpenRequest, SubShellOpenRequest, Unsubscribe } from './types';
 import { scopeSessionId } from './remoteScope.ts';
 
 /** One published terminal in the authority's replicated model. */
@@ -50,8 +50,11 @@ export interface RemoteAuthorityOptions {
    * replay it on attach instead of opening a black screen.
    */
   getScrollback?: (ptyId: string) => string | Uint8Array | undefined;
-  /** Live local terminal geometry — the owner's own size claim. */
+  /** What the live local terminal's container fits — the owner's own size
+   *  claim, not the smaller size it is drawn in while a viewer is attached. */
   getPtySize?: (ptyId: string) => { cols: number; rows: number } | undefined;
+  /** The real size of a PTY that others watch; undefined = nobody does. */
+  onPtySize?: (ptyId: string, size: PtySize | undefined) => void;
   /**
    * Fired when a client writes shared state via `setPluginState` — lets the
    * host apply shared settings (e.g. `app:icons`) into its own config.
@@ -65,11 +68,15 @@ export interface RemoteAuthorityOptions {
    * every attached device). Absent → `/vm/openSession` answers
    * `{ok:false}` and callers fall back to whatever they can do locally.
    */
-  onOpenSession?: (opts: {
-    name?: string;
-    cwd?: string;
-    workspaceId?: string;
-  }) => string | undefined | Promise<string | undefined>;
+  onOpenSession?: (opts: SessionOpenRequest) => string | undefined | Promise<string | undefined>;
+  /**
+   * A viewer asks for a sub-shell tab in one of the published sessions. The
+   * app adds it to its model and starts it; resolves once it runs, rejects
+   * with the reason. Published as `opensSubShells`, so viewers know up front.
+   */
+  onOpenSubShell?: (opts: SubShellOpenRequest) => Promise<void>;
+  /** A viewer closed a sub-shell tab. */
+  onCloseSubShell?: (id: string) => void;
   /**
    * Allow remote clients to spawn PTYs (`createPty`). Off by default: a
    * mirroring authority's model comes from the host's window state, and a
@@ -88,6 +95,7 @@ interface PtyEntry extends PublishedPty {
   spawnedAt: string;
   /** Remote-spawned PTYs are not in window state — kept separately. */
   remote?: boolean;
+  exitedAt?: number;
 }
 
 /**
@@ -127,7 +135,11 @@ export class RemoteAuthority {
    *  liveness via reportViewer heartbeats (re-invoked every ~10s) plus
    *  claims and live streams; lastSeen past the TTL (~30s) with no live
    *  stream means the conn died without telling us — the entry expires. */
-  private viewers = new Map<string, { name?: string; platform?: string; since: number; lastSeen: number }>();
+  private viewers = new Map<string, {
+    name?: string; platform?: string; since: number; lastSeen: number;
+    /** Pulls a stream closed as 'lost' again; older clients end the session. */
+    repulls?: boolean;
+  }>();
   /** Stale-viewer sweep interval — see `viewers`. */
   private sweepTimer: ReturnType<typeof setInterval> | undefined;
   /** Shared plugin-state plane — opaque JSON strings keyed `app:`/`sess:`. */
@@ -245,6 +257,7 @@ export class RemoteAuthority {
         return;
       }
       if (!this.started || this.authority !== authority) return;
+      this.forgetStreams(authority);
       // 'closed' is the terminal state — reconnect now.
       if (state === 'closed') { void this.reconnect(); return; }
       // 'reconnecting' can livelock: SignalR keeps the transport up while
@@ -365,6 +378,7 @@ export class RemoteAuthority {
           this.started = false;
           const stale = this.authority;
           this.authority = undefined;
+          if (stale) this.forgetStreams(stale);
           // Kill the zombie transport before re-helloing — the server
           // rejects a second authority for an owned session.
           await stale?.disconnect().catch(() => {});
@@ -443,6 +457,15 @@ export class RemoteAuthority {
     for (const unsub of this.outputUnsubs.values()) unsub();
     this.outputUnsubs.clear();
     this.streams.clear();
+    this.streamViewers.clear();
+    this.viewers.clear();
+    // Nobody watches any more — the terminals get their own size back.
+    for (const id of [...this.claims.keys()]) {
+      this.claims.delete(id);
+      this.applyEffectiveSize(id);
+    }
+    this.publishSizes();
+    this.appliedSizes.clear();
     await this.authority?.disconnect();
     this.authority = undefined;
   }
@@ -457,9 +480,11 @@ export class RemoteAuthority {
       hostname: hostname(),
       defaultCwd: '/',
       defaultShell: this.defaultShell,
+      opensSubShells: !!this.opts.onOpenSubShell,
       ptys: [...this.ptys.values()].filter((e) => !e.remote).map(publicEntry),
       workspaces: this.workspaceEntries(),
       viewportClaims,
+      ptySizes: this.sharedSizes(),
       pluginStates: [...this.pluginStates].map(([key, data]) => ({ key, data })),
       viewers: Object.fromEntries(
         [...this.viewers].map(([id, v]) => [id, { name: v.name, platform: v.platform }]),
@@ -522,8 +547,7 @@ export class RemoteAuthority {
     this.outputBuffers.delete(id);
     this.outputUnsubs.get(id)?.();
     this.outputUnsubs.delete(id);
-    for (const s of this.streams.get(id) ?? []) s.close(reason);
-    this.streams.delete(id);
+    this.closeStreams(id, reason);
     this.claims.delete(id);
     this.ownerSizes.delete(id);
     this.baseSizes.delete(id);
@@ -561,6 +585,36 @@ export class RemoteAuthority {
     if (cur?.cols === size.cols && cur?.rows === size.rows) return;
     this.appliedSizes.set(id, size);
     this.opts.backend.resize(id, size.cols, size.rows);
+    this.publishSizes();
+  }
+
+  /** Real size of every PTY of the model somebody watches. Viewers of a
+   *  claim-less stream (viewport paused) draw it in that size too. */
+  private sharedSizes(): Record<string, PtySize> {
+    const sizes: Record<string, PtySize> = {};
+    for (const [id, e] of this.ptys) {
+      if (e.remote || (!this.claims.has(id) && !this.streams.has(id))) continue;
+      const size = this.effectiveSize(id);
+      if (size) sizes[id] = size;
+    }
+    return sizes;
+  }
+
+  private toldSizes: Record<string, PtySize> = {};
+  /** Tell every device, the owner's own views included, what to draw in. */
+  private publishSizes(): void {
+    const before = this.toldSizes;
+    const sizes = (this.toldSizes = this.sharedSizes());
+    for (const [id, size] of Object.entries(sizes))
+      if (before[id]?.cols !== size.cols || before[id].rows !== size.rows) this.opts.onPtySize?.(id, size);
+    for (const id of Object.keys(before)) {
+      if (sizes[id]) continue;
+      // A buffer without a view has no size of its own to return to.
+      const own = this.effectiveSize(id);
+      if (own) this.opts.onPtySize?.(id, own);
+      this.opts.onPtySize?.(id, undefined);
+    }
+    this.patchReplace('/ptySizes', sizes);
   }
 
   /** Owner-side geometry: the local terminal's size is ONE claimant like
@@ -610,6 +664,7 @@ export class RemoteAuthority {
     const value: Record<string, Record<string, { cols: number; rows: number }>> = {};
     for (const [id, m] of this.claims) value[id] = Object.fromEntries(m);
     this.patchReplace('/viewportClaims', value);
+    this.publishSizes();
     this.refreshConsole();
   }
 
@@ -623,16 +678,17 @@ export class RemoteAuthority {
     this.refreshConsole();
   }
 
-  private touchViewer(viewer: string, name?: string, platform?: string): void {
+  private touchViewer(viewer: string, name?: string, platform?: string, repulls?: boolean): void {
     if (viewer === 'anon') return;
     const cur = this.viewers.get(viewer);
     if (cur) {
       cur.lastSeen = Date.now();
       if (name !== undefined) cur.name = name;
       if (platform !== undefined) cur.platform = platform;
+      cur.repulls ||= repulls;
     } else {
       const now = Date.now();
-      this.viewers.set(viewer, { name, platform, since: now, lastSeen: now });
+      this.viewers.set(viewer, { name, platform, since: now, lastSeen: now, repulls });
     }
     this.patchViewers();
   }
@@ -642,9 +698,14 @@ export class RemoteAuthority {
    *  a roster entry behind. Heartbeats (reportViewer) refresh lastSeen; a
    *  live stream also proves liveness — older clients never heartbeat but
    *  stay listed while they hold one. Everything else past the TTL expires:
-   *  claims (they pin the effective viewport) and the roster entry. */
+   *  claims (they pin the effective viewport) and the roster entry. The hub
+   *  never closes the streams of a viewer that is gone, so they are closed
+   *  here — later, a browser slows the heartbeat of a hidden tab to 1/min. */
   private sweepViewers(): void {
     const cutoff = Date.now() - 30_000;
+    const gone = Date.now() - 120_000;
+    for (const [id, e] of this.ptys)
+      if (e.remote && e.exitedAt !== undefined && e.exitedAt < cutoff) this.removePty(id, 'closed');
     let claimsChanged = false;
     let rosterChanged = false;
     for (const [viewer, v] of this.viewers) {
@@ -660,11 +721,12 @@ export class RemoteAuthority {
         this.applyEffectiveSize(id);
         claimsChanged = true;
       }
-      let streaming = false;
-      for (const ref of this.streamViewers.values()) {
-        if (ref.viewer === viewer) { streaming = true; break; }
+      const streams = [...this.streamViewers].filter(([, ref]) => ref.viewer === viewer);
+      if (streams.length && !(v.repulls && v.lastSeen < gone)) continue;
+      for (const [s] of streams) {
+        s.close('lost');
+        this.onStreamClosed(s);
       }
-      if (streaming) continue;
       this.viewers.delete(viewer);
       rosterChanged = true;
     }
@@ -694,6 +756,8 @@ export class RemoteAuthority {
   }
 
   private onStreamAnnounced(s: RamphastosStream): void {
+    // The library reports a close here too, after onClose.
+    if (s.closed) return;
     const ref = streamPtyRef(s.name);
     if (ref.id === undefined) return;
     const { id, viewer } = ref;
@@ -712,6 +776,7 @@ export class RemoteAuthority {
     s.onData((data) => this.opts.backend.write(id, decodeUtf8(data)));
     s.onClose((reason) => this.onStreamClosed(s, reason));
     this.subscribeOutput(id);
+    this.publishSizes();
   }
 
   private subscribeOutput(id: string): void {
@@ -725,9 +790,18 @@ export class RemoteAuthority {
         // unmounted-session attach can paint; without it they open black.
         let buf = this.outputBuffers.get(id);
         if (!buf) this.outputBuffers.set(id, (buf = { chunks: [], bytes: 0 }));
-        buf.chunks.push(data);
-        buf.bytes += data.length;
-        while (buf.bytes > RemoteAuthority.OUTPUT_TAIL_MAX) buf.bytes -= buf.chunks.shift()!.length;
+        // One batch of output can be larger than the whole tail: keep its end.
+        const max = RemoteAuthority.OUTPUT_TAIL_MAX;
+        const kept = data.length > max ? data.slice(-max) : data;
+        buf.chunks.push(kept);
+        buf.bytes += kept.length;
+        while (buf.bytes > max) {
+          const oldest = buf.chunks[0];
+          const cut = Math.min(buf.bytes - max, oldest.length);
+          if (cut === oldest.length) buf.chunks.shift();
+          else buf.chunks[0] = oldest.subarray(cut);
+          buf.bytes -= cut;
+        }
         const set = this.streams.get(id);
         if (set?.size)
           for (const s of set) {
@@ -737,6 +811,25 @@ export class RemoteAuthority {
           }
       }),
     );
+  }
+
+  /** The hub closed all streams when it lost us, and a restarted one numbers
+   *  them from 1 again — an old stream would answer to a new one's id. */
+  private forgetStreams(authority: RamphastosAuthority): void {
+    authority.streams.clear();
+    this.streams.clear();
+    this.streamViewers.clear();
+  }
+
+  /** Our own close is not reported back — the bookkeeping goes here. */
+  private closeStreams(id: string, reason: string): void {
+    const set = this.streams.get(id);
+    this.streams.delete(id);
+    for (const s of set ?? []) {
+      this.streamViewers.delete(s);
+      s.close(reason);
+    }
+    this.publishSizes();
   }
 
   private onStreamClosed(s: RamphastosStream, _reason?: string): void {
@@ -760,19 +853,23 @@ export class RemoteAuthority {
       return;
     }
     // This client's claim leaves the collection — the PTY relaxes to the
-    // smallest width still claimed (or the owner's own geometry).
-    if (viewer) {
+    // smallest width still claimed (or the owner's own geometry). Two tabs of
+    // one browser share the viewer id: it leaves with the last of them.
+    if (viewer && ![...(set ?? [])].some((o) => this.streamViewers.get(o)?.viewer === viewer)) {
       this.dropClaim(id, viewer);
       this.pruneViewer(viewer);
     }
+    this.publishSizes();
   }
 
   private subscribeBackendExit(): void {
     const backend = this.opts.backend;
-    this.backendUnsubs.push(
+    // Runs again on every reconnect.
+    for (const unsub of this.backendUnsubs) unsub();
+    this.backendUnsubs = [
       backend.onSessionExit?.((ptyId) => this.onPtyExited(ptyId, null)) ?? (() => {}),
       backend.onSubshellExit?.((ptyId, code) => this.onPtyExited(ptyId, code)) ?? (() => {}),
-    );
+    ];
   }
 
   private onPtyExited(id: string, code: number | null): void {
@@ -780,12 +877,13 @@ export class RemoteAuthority {
     if (!entry) return;
     entry.status = 'exited';
     entry.exitCode = code;
+    entry.exitedAt = Date.now();
     this.patchPtys();
     // Keep the entry — viewers see the dead terminal until it is removed
-    // (state save for sessions, closePty for remote-spawned).
-    for (const s of this.streams.get(id) ?? []) s.close(code !== null ? `exited:${code}` : 'exited');
-    this.streams.delete(id);
+    // (state save for sessions; closePty or the sweep for remote-spawned,
+    // whose output may still be fetched).
     this.claims.delete(id);
+    this.closeStreams(id, code !== null ? `exited:${code}` : 'exited');
     this.outputUnsubs.get(id)?.();
     this.outputUnsubs.delete(id);
   }
@@ -879,6 +977,7 @@ export class RemoteAuthority {
           viewer,
           a[1] === undefined ? undefined : String(a[1]),
           a[2] === undefined ? undefined : String(a[2]),
+          a[3] === true,
         );
         return { ok: true };
       }
@@ -907,9 +1006,16 @@ export class RemoteAuthority {
           name: a[0] === undefined ? undefined : String(a[0]),
           cwd: a[1] === undefined ? undefined : String(a[1]),
           workspaceId: a[2] === undefined ? undefined : String(a[2]),
+          ...sessionViewOf(a[3]),
         });
         return id ? { ok: true, id } : { ok: false, error: 'session not opened' };
       }
+      case 'openSubShell':
+        return this.openSubShell(a);
+      case 'closeSubShell':
+        if (!this.opts.onCloseSubShell) return { ok: false, error: 'closeSubShell unsupported' };
+        this.opts.onCloseSubShell(String(a[0]));
+        return { ok: true };
       case 'upsertWorkspace': {
         // Shared workspace names — rename on one device lands everywhere.
         const id = String(a[0]);
@@ -998,7 +1104,10 @@ export class RemoteAuthority {
           return { ok: false, error: `stat failed: ${String(e)}` };
         }
         return stat
-          ? { ok: true, resolved: stat.path, isFile: stat.isFile, isDir: stat.isDir }
+          ? {
+              ok: true, resolved: stat.path, isFile: stat.isFile, isDir: stat.isDir,
+              modifiedAt: stat.modifiedAt, size: stat.size,
+            }
           : { ok: false, error: 'not found' };
       }
       case 'fsList': {
@@ -1087,6 +1196,40 @@ export class RemoteAuthority {
     return { ok: true, spawned: true, id };
   }
 
+  /** `/vm/openSubShell`: id, session, command, cwd, label, agent, cols, rows. */
+  private async openSubShell(a: unknown[]): Promise<Record<string, unknown>> {
+    const refuse = (error: string) => ({ ok: false, error });
+    if (!this.opts.onOpenSubShell) return refuse('openSubShell unsupported');
+    const [id, sessionId, ...texts] = a.slice(0, 6);
+    if (typeof id !== 'string' || !SUB_SHELL_ID.test(id)) return refuse('invalid sub-shell id');
+    if (texts.some((v) => v !== undefined && !isSpawnText(v))) return refuse('invalid arguments');
+    const [command, cwd, label, agent] = texts as (string | undefined)[];
+    const known = this.ptys.get(id);
+    const rerun =
+      known?.kind === 'subshell' && known.sessionId === sessionId && known.status === 'exited';
+    if (known && !rerun) return refuse(`'${id}' is already in use`);
+    const session = [...this.ptys.values()].find(
+      (e) => e.kind === 'session' && !e.remote && e.sessionId === sessionId,
+    );
+    if (!session?.sessionId) return refuse(`no session '${String(sessionId)}'`);
+    if (rerun) {
+      known.status = 'running';
+      this.outputBuffers.delete(id);
+      this.subscribeOutput(id);
+    }
+    try {
+      await this.opts.onOpenSubShell({
+        id, sessionId: session.sessionId, command, cwd, label, agent,
+        cols: spawnSize(a[6], 80), rows: spawnSize(a[7], 24),
+      });
+    } catch (e) {
+      if (rerun) known.status = 'exited';
+      return refuse(e instanceof Error ? e.message : String(e));
+    }
+    if (rerun) this.patchPtys();
+    return { ok: true };
+  }
+
   /** Resolve a possibly-relative path against the PTY's live cwd. */
   private async resolvePath(id: string, path: string): Promise<string | undefined> {
     const entry = this.ptys.get(id);
@@ -1130,6 +1273,15 @@ const streamPtyRef = (name: string): { id?: string; viewer: string } => {
 const num = (v: unknown): number | undefined =>
   typeof v === 'number' && Number.isFinite(v) ? v : undefined;
 
+const SUB_SHELL_ID = /^sh-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+/** Something a process can be started with (Linux caps one argument at 128 KiB). */
+const isSpawnText = (v: unknown): v is string =>
+  typeof v === 'string' && v.length < 128 * 1024 && !v.includes('\0');
+
+const spawnSize = (v: unknown, fallback: number): number =>
+  Math.min(1000, Math.max(2, Math.floor(num(v) ?? fallback)));
+
 const noSuchPty = (id: string) => ({ ok: false, error: `no live pty '${id}'` });
 
 const decodeUtf8 = (data: Uint8Array): string => new TextDecoder().decode(data);
@@ -1148,4 +1300,23 @@ function hostname(): string {
   // Browser/tauri runtimes don't expose os.hostname(); the meta/device
   // identity carries the real name — this is a display fallback.
   return 'desktop';
+}
+
+/** The view part of a `/vm/openSession` request — a JSON string, absent from
+ *  older viewers. Anything malformed falls back to the desktop's defaults. */
+function sessionViewOf(raw: unknown): Pick<SessionOpenRequest, 'shell' | 'mainView' | 'acpCommand'> {
+  let view: Record<string, unknown> | null = null;
+  try {
+    view = typeof raw === 'string' ? (JSON.parse(raw) as Record<string, unknown> | null) : null;
+  } catch {
+    // malformed
+  }
+  const { shell, mainView, acpCommand } = view ?? {};
+  return {
+    ...(typeof shell === 'string' ? { shell } : {}),
+    ...(mainView === 'shell' || mainView === 'agent' ? { mainView } : {}),
+    ...(Array.isArray(acpCommand) && acpCommand.length > 0 && acpCommand.every((x) => typeof x === 'string')
+      ? { acpCommand: acpCommand as string[] }
+      : {}),
+  };
 }

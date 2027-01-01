@@ -181,6 +181,26 @@ it('keeps a name given to addSession when the terminal reports its own title', a
   expect(byId(plain).name).toBe('/tmp');
 });
 
+it('ignores a terminal title that repeats: no render, no save', async () => {
+  const save = vi.fn(() => Promise.resolve());
+  await mount({ load: () => Promise.resolve(saved), save, delete: () => Promise.resolve() });
+  await act(async () => hook.applySessionAutoName('s1', '~/repo'));
+  await tick();
+  save.mockClear();
+  const [sessions, before] = [hook.sessions, renders];
+
+  // A shell reports its title with every prompt.
+  for (let i = 0; i < 10; i++) await act(async () => hook.applySessionAutoName('s1', '~/repo'));
+  await tick();
+  expect(hook.sessions).toBe(sessions);
+  // React may call the component once more before it sees the state is the same.
+  expect(renders).toBeLessThanOrEqual(before + 1);
+  expect(save).not.toHaveBeenCalled();
+
+  await act(async () => hook.applySessionAutoName('s1', '~/other'));
+  expect(hook.sessions[0].name).toBe('~/other');
+});
+
 describe('retained output', () => {
   /** A store that saves at once; the initial load's flush is already done. */
   async function settled(initial: WindowState = saved) {
@@ -646,5 +666,59 @@ describe('failed saves', () => {
     await act(async () => hook.dismissStateNotice());
     expect(hook.stateNotice).toContain('restored from a backup');
     error.mockRestore();
+  });
+});
+
+describe('a saved state that cannot be read', () => {
+  const unreadable = () => {
+    const { store } = controlledStore();
+    const load = vi.fn<ShellStateStore['load']>(() => Promise.reject('Too many open files (os error 24)'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    return { store: { ...store, load }, load };
+  };
+
+  it('is never written over, and loads on a retry', async () => {
+    const { store, load } = unreadable();
+    await mount(store);
+    expect(hook.loaded).toBe(false);
+    expect(hook.loadError).toContain('Too many open files');
+    expect(hook.sessions).toEqual([]);
+    // Closing or reloading the window saves as well.
+    await act(async () => hook.saveNow());
+    await tick();
+    expect(store.save).not.toHaveBeenCalled();
+
+    load.mockResolvedValue(saved);
+    await act(async () => hook.retryLoad());
+    expect(hook.loadError).toBeNull();
+    expect(hook.loaded).toBe(true);
+    expect(hook.sessions.map((s) => s.name)).toEqual(['one']);
+  });
+
+  it('is replaced once the user chooses a new window', async () => {
+    const { store } = unreadable();
+    await mount(store);
+    await act(async () => hook.startFresh());
+    expect(hook.loaded).toBe(true);
+    expect(hook.sessions).toHaveLength(1);
+    expect(store.save).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a mirror waiting for its remote', async () => {
+    const { store } = unreadable();
+    await mount({ ...store, attachOnly: true });
+    expect(hook.loadError).toBeNull();
+    expect(hook.loaded).toBe(true);
+    expect(hook.sessions).toEqual([]);
+    expect(hook.stateNotice).toContain('Waiting for remote sessions');
+  });
+
+  it('is not what a first start looks like', async () => {
+    const { store, load } = unreadable();
+    load.mockResolvedValue(null);
+    await mount(store);
+    expect(hook.loadError).toBeNull();
+    expect(hook.sessions).toHaveLength(1);
+    expect(store.save).toHaveBeenCalledTimes(1);
   });
 });

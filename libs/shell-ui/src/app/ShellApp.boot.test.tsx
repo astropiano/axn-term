@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ShellApp } from './ShellApp';
+import { editorDrafts } from './editorDrafts';
 import { storyBackend, storyPlatform, storySessions } from './storyMocks';
 import { dispatchSessionCommand } from './session-plugins/plugin';
 import { registerSessionViewPlugin } from './session-plugins';
@@ -15,7 +16,7 @@ import type { WindowState } from '../types';
 let root: Root | undefined;
 let container: HTMLDivElement;
 
-async function mountApp(platform: ShellPlatform) {
+async function mountApp(platform: ShellPlatform, backend = storyBackend) {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -23,7 +24,7 @@ async function mountApp(platform: ShellPlatform) {
     root!.render(
       <SettingsProvider>
         <ShellApp
-          backend={storyBackend}
+          backend={backend}
           services={{ copyText: () => Promise.resolve(), openExternal: () => {} }}
           platform={platform}
           fileReader={() => undefined}
@@ -62,6 +63,23 @@ it('gets from "Loading sessions…" to the loaded app without a hook-order crash
   expect(container.textContent).not.toContain('Loading sessions…');
   expect(container.textContent).not.toContain('unexpected error');
   expect(errors.map(String).join('\n')).not.toMatch(/Rendered more hooks|#310/);
+});
+
+it('says that the saved sessions could not be read and offers another try', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const load = vi.fn<() => Promise<unknown>>(() => Promise.reject('failed to read state.json'));
+  await mountApp({ ...storyPlatform, stateStore: { ...storyPlatform.stateStore, load } });
+  expect(container.textContent).toContain('Your saved sessions could not be read');
+  expect(container.textContent).toContain('failed to read state.json');
+
+  load.mockResolvedValue({
+    id: 'main',
+    workspaces: [{ id: 'w1', name: 'back again' }],
+    sessions: storySessions,
+  });
+  const retry = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Try again')!;
+  await act(async () => retry.click());
+  expect(container.textContent).toContain('back again');
 });
 
 it('toggles the settings dialog on the app menu event (Preferences…, ⌘,)', async () => {
@@ -203,4 +221,89 @@ it('shows no shortcut for an action the browser keeps the key of', async () => {
   expect(newSession.hasAttribute('aria-keyshortcuts')).toBe(false);
   // Only the palette's key is left.
   expect(container.querySelectorAll('kbd')).toHaveLength(1);
+});
+
+it('keeps the last folder a Windows shell reported when an earlier check answers last', async () => {
+  registerSessionViewPlugin({
+    id: 'cwd-test',
+    title: 'Cwd test',
+    renderRail: ({ sessions }) => <span data-testid="cwd-test">{sessions[0]?.cwd}</span>,
+  });
+  const session = { ...storySessions[0], shell: 'pwsh.exe', cwd: 'C:\\start' };
+  const outputs = new Set<(bytes: Uint8Array) => void>();
+  const answer = new Map<string, () => void>();
+  await mountApp(
+    {
+      ...storyPlatform,
+      stateStore: {
+        ...storyPlatform.stateStore,
+        load: () =>
+          Promise.resolve({
+            id: 'main',
+            workspaces: [{ id: 'w1', name: 'ws' }],
+            sessions: [session],
+            selectedWorkspaceId: 'w1',
+            selectedSessionId: session.id,
+          }),
+      },
+    },
+    {
+      ...storyBackend,
+      onOutput: (_id, cb) => {
+        outputs.add(cb);
+        return () => outputs.delete(cb);
+      },
+      statPath: (_id, _cwd, path) =>
+        new Promise((r) => answer.set(path, () => r({ path, isDir: true, isFile: false }))),
+    },
+  );
+  const cwd = () => container.querySelector('[data-testid="cwd-test"]')?.textContent;
+  for (const dir of ['C:\\slow', 'C:\\fast']) {
+    outputs.forEach((cb) => cb(new TextEncoder().encode(`\x1b]0;${dir}\x07`)));
+  }
+  await vi.waitFor(() => expect(answer.has('C:\\fast')).toBe(true));
+
+  await act(async () => answer.get('C:\\fast')!());
+  expect(cwd()).toBe('C:\\fast');
+  await act(async () => answer.get('C:\\slow')!());
+  expect(cwd()).toBe('C:\\fast');
+});
+
+it('asks before a reload drops unsaved text, and only then', async () => {
+  const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {});
+  await mountApp(storyPlatform);
+  await act(async () => new Promise((r) => setTimeout(r, 0)));
+  const press = () =>
+    act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'R', code: 'KeyR', ctrlKey: true, shiftKey: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  const dialog = () => document.querySelector('[data-testid="plugin-confirm"]');
+  const click = (label: string) =>
+    act(async () => {
+      [...dialog()!.querySelectorAll('button')].find((b) => b.textContent === label)!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  const draft = { host: '', path: '/notes.txt', text: 'typed', base: '' };
+
+  editorDrafts.set(draft);
+  try {
+    await press();
+    expect(dialog()?.textContent).toContain('/notes.txt');
+    expect(reload).not.toHaveBeenCalled();
+    await click('Cancel');
+    expect(dialog()).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
+    expect(editorDrafts.get(draft)?.text).toBe('typed');
+
+    await press();
+    await click('Discard and reload');
+    expect(reload).toHaveBeenCalledOnce();
+  } finally {
+    editorDrafts.drop(draft);
+  }
+
+  await press();
+  expect(dialog()).toBeNull();
+  expect(reload).toHaveBeenCalledTimes(2);
 });

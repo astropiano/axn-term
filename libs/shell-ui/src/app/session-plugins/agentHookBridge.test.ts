@@ -6,6 +6,8 @@ import {
   EVENT_POLL_MS,
   releaseHookRuntime,
 } from './agentHookBridge';
+import { dispatchOutput, dispatchProcessEnd, makeHarness } from './agentTestkit';
+import { claudePlugin } from './claude';
 
 const spec = { agent: 'leaktest', events: [], configPath: 'x', mapEvent: () => null } as AgentHookSpec;
 
@@ -18,6 +20,7 @@ function makeCtx() {
     getSession: () => ({ id: 's1', pluginState: {} }),
     exec: vi.fn(() => new Promise<string>((r) => pending.push(r))),
     getTty: async () => '/dev/pts/9',
+    statPath: async () => null,
     readFile,
     setAttention: vi.fn(),
     updatePluginState: vi.fn(),
@@ -62,4 +65,24 @@ it('polls when the agent restarted before the lookup finished', async () => {
   readFile.mockClear();
   await vi.advanceTimersByTimeAsync(EVENT_POLL_MS * 4);
   expect(readFile).not.toHaveBeenCalled();
+});
+
+it('tries a failed hook install again only when the agent is started again', async () => {
+  const h = makeHarness('claude', {}, {}, { installHooks: true });
+  const writeFile = vi.fn(async (path: string) => {
+    if (path.endsWith('settings.json')) throw new Error('forbidden path');
+  });
+  Object.assign(h.ctx, { writeFile });
+  const attempts = () => writeFile.mock.calls.filter(([path]) => path.endsWith('settings.json')).length;
+  const run = async () => {
+    for (let i = 0; i < 10; i++) {
+      dispatchOutput(claudePlugin, h.ctx);
+      await vi.advanceTimersByTimeAsync(5);
+    }
+  };
+  await run();
+  expect(attempts()).toBe(1);
+  dispatchProcessEnd(claudePlugin, h.ctx);
+  await run();
+  expect(attempts()).toBe(2);
 });

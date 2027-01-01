@@ -4,7 +4,8 @@
 use std::path::Path;
 #[cfg(unix)]
 use crate::pty::resolve_shell;
-use std::time::Duration;
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
 
 /// Large enough for `glab api graphql` MR overviews (~90 KB with busy review
 /// threads); still bounds what a runaway command can push over IPC.
@@ -55,13 +56,26 @@ pub(crate) struct ExecOutput {
     pub(crate) stderr_truncated: bool,
 }
 
+/// One output stream of a command, filled by a reader thread.
+#[derive(Default)]
+struct Capture {
+    kept: Vec<u8>,
+    over: bool,
+    /// The pipe ended: nobody holds it open any more.
+    ended: bool,
+    /// The result was taken; what still arrives is dropped.
+    taken: bool,
+}
+
+type SharedCapture = Arc<(Mutex<Capture>, Condvar)>;
+
 /// Read `pipe` to EOF, keeping at most `cap` bytes. Past the cap `over` is
 /// called once (it kills the command) and the rest is read and dropped, so
 /// the writer never blocks on a full pipe.
-pub(crate) fn read_capped(mut pipe: impl std::io::Read, cap: usize, over: impl FnOnce()) -> (Vec<u8>, bool) {
-    let mut kept = Vec::new();
+fn read_capped(mut pipe: impl std::io::Read, cap: usize, capture: &SharedCapture, over: impl FnOnce()) {
     let mut buf = vec![0u8; 64 * 1024];
     let mut over = Some(over);
+    let (state, ended) = &**capture;
     loop {
         let n = match pipe.read(&mut buf) {
             Ok(0) => break,
@@ -69,15 +83,31 @@ pub(crate) fn read_capped(mut pipe: impl std::io::Read, cap: usize, over: impl F
             Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
             Err(_) => break,
         };
-        let room = cap.saturating_sub(kept.len());
-        kept.extend_from_slice(&buf[..n.min(room)]);
+        let mut state = state.lock().unwrap();
+        if state.taken {
+            continue;
+        }
+        let room = cap.saturating_sub(state.kept.len());
+        state.kept.extend_from_slice(&buf[..n.min(room)]);
         if n > room {
+            state.over = true;
+            drop(state);
             if let Some(over) = over.take() {
                 over();
             }
         }
     }
-    (kept, over.is_none())
+    state.lock().unwrap().ended = true;
+    ended.notify_all();
+}
+
+/// What was read, once the pipe ended or `deadline` passed.
+fn take_output(capture: &SharedCapture, deadline: Instant) -> (Vec<u8>, bool) {
+    let (state, ended) = &**capture;
+    let left = deadline.saturating_duration_since(Instant::now());
+    let (mut state, _) = ended.wait_timeout_while(state.lock().unwrap(), left, |s| !s.ended).unwrap();
+    state.taken = true;
+    (std::mem::take(&mut state.kept), state.over)
 }
 
 /// Kill the command with everything it started: they would otherwise keep
@@ -108,8 +138,14 @@ fn kill_tree(pid: u32) {
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
+/// How long the pipes may stay open after the command itself has exited. A
+/// job it left in the background (a git hook starting a server) can hold them
+/// for hours; what the command wrote is in the pipe already and read at once.
+const LEFTOVER_GRACE: Duration = Duration::from_secs(1);
+
 /// `cmd.output()` with a deadline and an optional cap per stream. A timeout
-/// or an output past `max_output` kills the command and its descendants.
+/// or an output past `max_output` kills the command and its descendants. A
+/// background job that outlives the command is neither awaited nor killed.
 pub(crate) fn output_with_timeout(
     mut cmd: std::process::Command,
     timeout: Duration,
@@ -118,7 +154,6 @@ pub(crate) fn output_with_timeout(
     use std::process::Stdio;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::mpsc::{channel, RecvTimeoutError};
-    use std::sync::Arc;
 
     cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(unix)]
@@ -145,18 +180,13 @@ pub(crate) fn output_with_timeout(
     });
 
     let cap = max_output.unwrap_or(usize::MAX);
-    let stderr_pipe = child.stderr.take();
-    let stderr_reader = std::thread::spawn(move || match stderr_pipe {
-        Some(pipe) => read_capped(pipe, cap, || kill_tree(pid)),
-        None => (Vec::new(), false),
-    });
-    let (stdout, stdout_truncated) = match child.stdout.take() {
-        Some(pipe) => read_capped(pipe, cap, || kill_tree(pid)),
-        None => (Vec::new(), false),
-    };
+    let stdout = capture(child.stdout.take(), cap, pid);
+    let stderr = capture(child.stderr.take(), cap, pid);
     let status = child.wait();
     drop(done_tx);
-    let (stderr, stderr_truncated) = stderr_reader.join().unwrap_or_default();
+    let deadline = Instant::now() + LEFTOVER_GRACE;
+    let (stdout, stdout_truncated) = take_output(&stdout, deadline);
+    let (stderr, stderr_truncated) = take_output(&stderr, deadline);
     if timed_out.load(Ordering::SeqCst) {
         return Err(format!("command timed out after {} s", timeout.as_secs()));
     }
@@ -167,6 +197,18 @@ pub(crate) fn output_with_timeout(
         stdout_truncated,
         stderr_truncated,
     })
+}
+
+/// Read `pipe` on a thread of its own. It reads on after the result was
+/// taken: closing the pipe would kill a leftover job that prints (SIGPIPE).
+fn capture(pipe: Option<impl std::io::Read + Send + 'static>, cap: usize, pid: u32) -> SharedCapture {
+    let shared = SharedCapture::default();
+    let reader = Arc::clone(&shared);
+    std::thread::spawn(move || match pipe {
+        Some(pipe) => read_capped(pipe, cap, &reader, || kill_tree(pid)),
+        None => read_capped(std::io::empty(), cap, &reader, || ()),
+    });
+    shared
 }
 
 /// Output cut at the cap while the command was still writing.
@@ -195,27 +237,88 @@ pub(crate) async fn plugin_exec(cwd: Option<String>, command: String) -> Result<
 /// inherit launchd's minimal PATH (`/usr/bin:/bin:/usr/sbin:/sbin`), which
 /// misses Homebrew (`/opt/homebrew/bin`) and anything the user's profile
 /// adds — so `sh -c glab ...` fails with "command not found" while session
-/// PTYs work (portable-pty runs them as login shells). Captured once, lazily.
+/// PTYs work (portable-pty runs them as login shells). Captured once: `setup`
+/// starts it on a background thread, a caller that comes earlier waits for it.
+/// `None` (shell failed or timed out) leaves callers on the inherited PATH.
 #[cfg(unix)]
 pub(crate) fn login_shell_path() -> Option<String> {
     use std::sync::OnceLock;
     static PATH: OnceLock<Option<String>> = OnceLock::new();
     PATH.get_or_init(|| {
-        let output = std::process::Command::new(resolve_shell(None))
-            .args(["-l", "-i", "-c", "env"])
-            .stdin(std::process::Stdio::null())
-            .output()
-            .ok()?;
-        if !output.status.success() {
-            return None;
-        }
-        String::from_utf8_lossy(&output.stdout)
-            .lines()
-            .filter_map(|line| line.strip_prefix("PATH="))
-            .rfind(|p| !p.is_empty())
-            .map(|p| p.to_string())
+        let mut cmd = std::process::Command::new(resolve_shell(None));
+        cmd.args(["-l", "-i", "-c", "env"]);
+        path_from_env_output(cmd, LOGIN_SHELL_TIMEOUT)
     })
     .clone()
+}
+
+/// A startup file that hangs must not hold terminals back forever.
+#[cfg(unix)]
+const LOGIN_SHELL_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// The last non-empty `PATH=` line `cmd` prints. Waits for `cmd` itself, not
+/// for EOF: a job its startup files left in the background keeps stdout open.
+#[cfg(unix)]
+fn path_from_env_output(mut cmd: std::process::Command, timeout: Duration) -> Option<String> {
+    use std::process::Stdio;
+
+    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    // A session of its own, so a timeout can kill the whole tree. Only a
+    // process group would leave an interactive shell in the background of the
+    // terminal the app was started from, where SIGTTIN/SIGTTOU stop it.
+    crate::devhmr::own_process_group(&mut cmd);
+    let mut child = cmd.spawn().ok()?;
+    let mut stdout = child.stdout.take()?;
+    let deadline = Instant::now() + timeout;
+    let mut output = Vec::new();
+    let status = loop {
+        // Before the read: once the shell has exited, all it wrote is in the
+        // pipe.
+        let status = child.try_wait();
+        read_available(&mut stdout, &mut output);
+        match status {
+            Ok(Some(status)) => break status,
+            Ok(None) if Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            _ => {
+                crate::devhmr::kill_process_group(&mut child);
+                log::warn!("login shell did not finish within {timeout:?}, using the inherited PATH");
+                return None;
+            }
+        }
+    };
+    // A leftover job may still print; closing the pipe would kill it (SIGPIPE).
+    std::thread::spawn(move || std::io::copy(&mut stdout, &mut std::io::sink()));
+    if !status.success() {
+        return None;
+    }
+    String::from_utf8_lossy(&output)
+        .lines()
+        .filter_map(|line| line.strip_prefix("PATH="))
+        .rfind(|p| !p.is_empty())
+        .map(|p| p.to_string())
+}
+
+/// Append what `pipe` holds right now, without waiting for more. At most
+/// 1 MiB (the largest pipe Linux gives a user), so that a job that never
+/// stops printing cannot keep this going.
+#[cfg(unix)]
+fn read_available(pipe: &mut std::process::ChildStdout, output: &mut Vec<u8>) {
+    use nix::poll::{poll, PollFd, PollFlags};
+    use std::io::Read;
+    use std::os::fd::AsFd;
+
+    let mut buf = vec![0u8; 64 * 1024];
+    for _ in 0..16 {
+        if !matches!(poll(&mut [PollFd::new(pipe.as_fd(), PollFlags::POLLIN)], 0u8), Ok(1)) {
+            return;
+        }
+        match pipe.read(&mut buf) {
+            Ok(0) | Err(_) => return,
+            Ok(n) => output.extend_from_slice(&buf[..n]),
+        }
+    }
 }
 
 /// `name` (an executable basename, no separators) resolves on `path` —
@@ -256,9 +359,16 @@ fn executable_on_path(name: &str, path: Option<&str>) -> bool {
 /// Which of `names` resolve as executables on the PATH sessions see —
 /// the captured login-shell PATH on unix (GUI apps inherit launchd's
 /// minimal PATH, see `login_shell_path`), the process PATH on Windows.
-/// Used by the plugin-enable suggestion to spot tools that exist.
+/// Used by the plugin-enable suggestion to spot tools that exist. Async +
+/// spawn_blocking: it runs at launch and may wait for the login shell.
 #[tauri::command]
-pub(crate) fn resolve_processes(names: Vec<String>) -> Vec<String> {
+pub(crate) async fn resolve_processes(names: Vec<String>) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || resolve_processes_blocking(names))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+fn resolve_processes_blocking(names: Vec<String>) -> Vec<String> {
     #[cfg(unix)]
     let path = login_shell_path().or_else(|| std::env::var("PATH").ok());
     #[cfg(windows)]
@@ -532,7 +642,7 @@ mod exec_tests {
     #[cfg(unix)]
     #[test]
     fn a_runaway_command_is_stopped_at_the_cap() {
-        let start = std::time::Instant::now();
+        let start = Instant::now();
         let mut cmd = std::process::Command::new("sh");
         // The background `sleep` holds the pipes too: the whole group must go.
         cmd.args(["-c", "sleep 60 & yes"]);
@@ -559,10 +669,15 @@ mod exec_tests {
 
     #[test]
     fn capped_reads_drain_the_rest_and_report_once() {
+        let read = |pipe: &[u8], cap, over: &mut dyn FnMut()| {
+            let capture = SharedCapture::default();
+            read_capped(pipe, cap, &capture, over);
+            take_output(&capture, Instant::now())
+        };
         let mut calls = 0;
-        let (kept, over) = read_capped(&[7u8; 200_000][..], 1000, || calls += 1);
+        let (kept, over) = read(&[7u8; 200_000], 1000, &mut || calls += 1);
         assert_eq!((kept.len(), over, calls), (1000, true, 1));
-        let (kept, over) = read_capped(&b"abc"[..], 3, || panic!("not over"));
+        let (kept, over) = read(b"abc", 3, &mut || panic!("not over"));
         assert_eq!((kept, over), (b"abc".to_vec(), false));
     }
 
@@ -602,9 +717,110 @@ mod exec_tests {
         // The background `sleep` inherits stdout: without a group kill the
         // pipe would stay open for 30 s after `sh` itself died.
         cmd.args(["-c", "sleep 30 & sleep 30"]);
-        let start = std::time::Instant::now();
+        let start = Instant::now();
         let err = output_with_timeout(cmd, Duration::from_millis(300), None).unwrap_err();
         assert!(err.contains("timed out"), "{err}");
         assert!(start.elapsed() < Duration::from_secs(10));
+    }
+
+    /// `script` with a job in the background that holds both pipes open.
+    #[cfg(unix)]
+    fn output_beside_a_job(job: &str, script: &str) -> (ExecOutput, Duration) {
+        let mut cmd = std::process::Command::new("sh");
+        cmd.args(["-c", &format!("({job}) & {script}")]);
+        let start = Instant::now();
+        let output = output_with_timeout(cmd, Duration::from_secs(20), None).unwrap();
+        (output, start.elapsed())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_leftover_job_is_not_awaited_and_costs_no_output() {
+        let script = "head -c 3000000 /dev/zero | tr '\\0' x; echo err >&2; exit 3";
+        let (output, took) = output_beside_a_job("sleep 15", script);
+        assert!(took < Duration::from_secs(10), "{took:?}");
+        assert_eq!((output.stdout.len(), &output.stderr[..]), (3_000_000, &b"err\n"[..]));
+        assert_eq!(output.status.code(), Some(3));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_leftover_job_survives_and_can_still_print() {
+        let done = std::env::temp_dir().join(format!("axn-exec-job-{}", std::process::id()));
+        let _ = std::fs::remove_file(&done);
+        let job = format!("sleep 3; echo late; echo late >&2; touch '{}'", done.display());
+        let (output, took) = output_beside_a_job(&job, "echo now");
+        assert_eq!(output.stdout, b"now\n");
+        assert!(took < Duration::from_secs(3), "{took:?}");
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !done.exists() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(done.exists());
+        let _ = std::fs::remove_file(&done);
+    }
+
+    #[cfg(unix)]
+    fn path_from_script(script: &str, timeout: Duration) -> (Option<String>, Duration) {
+        let mut cmd = std::process::Command::new("sh");
+        cmd.args(["-c", script]);
+        let start = Instant::now();
+        let path = path_from_env_output(cmd, timeout);
+        (path, start.elapsed())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn login_shell_path_is_the_last_one_printed() {
+        // More than a pipe holds, so the output has to be read while the
+        // shell still runs.
+        let noisy = "head -c 300000 /dev/zero | tr '\\0' x; echo; PATH=/a/bin:/b/bin /usr/bin/env";
+        let long = Duration::from_secs(10);
+        assert_eq!(path_from_script(noisy, long).0.as_deref(), Some("/a/bin:/b/bin"));
+        let twice = "echo PATH=/from/rc; echo PATH=/real; echo PATH=";
+        assert_eq!(path_from_script(twice, long).0.as_deref(), Some("/real"));
+        assert_eq!(path_from_script("echo PATH=/a; exit 1", long).0, None);
+        assert_eq!(path_from_script("true", long).0, None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn hanging_login_shell_is_killed_at_the_timeout() {
+        let pid_file = std::env::temp_dir().join(format!("axn-login-shell-{}", std::process::id()));
+        let script = format!("echo $$ > '{}'; echo PATH=/a; sleep 5; true", pid_file.display());
+        let (path, took) = path_from_script(&script, Duration::from_millis(300));
+        assert_eq!(path, None);
+        assert!(took < Duration::from_secs(3), "{took:?}");
+        // Gone with its `sleep`, and reaped: a zombie would still take signals.
+        let pid = std::fs::read_to_string(&pid_file).unwrap().trim().parse().unwrap();
+        let alive = nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid), None);
+        assert_eq!(alive, Err(nix::errno::Errno::ESRCH));
+        let _ = std::fs::remove_file(&pid_file);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn background_job_of_the_login_shell_is_neither_awaited_nor_broken() {
+        let done = std::env::temp_dir().join(format!("axn-login-shell-job-{}", std::process::id()));
+        let _ = std::fs::remove_file(&done);
+        // Writing to a closed stdout would kill the job before `touch`.
+        let script = format!("(sleep 2; echo late; touch '{}') & echo PATH=/a/bin", done.display());
+        let (path, took) = path_from_script(&script, Duration::from_secs(10));
+        assert_eq!(path.as_deref(), Some("/a/bin"));
+        assert!(took < Duration::from_millis(1500), "{took:?}");
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !done.exists() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(done.exists());
+        let _ = std::fs::remove_file(&done);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn resolve_processes_keeps_the_names_on_the_path() {
+        let names = vec!["sh".to_string(), "no-such-tool-axn".to_string(), "/bin/sh".to_string()];
+        let found = tauri::async_runtime::block_on(resolve_processes(names));
+        assert_eq!(found, Ok(vec!["sh".to_string()]));
     }
 }

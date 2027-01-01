@@ -30,6 +30,11 @@ the Unix default makes `*`/`**` never match dot components, so `.env`,
 
 ## `~/.axn-term/`
 
+On Linux and macOS the folder is open to its owner only (0700; an older, open
+one is closed at the next start or write) and new files are 0600. An existing
+`config.yaml` or `plugins.yaml` keeps its mode, and one that is a symbolic
+link is written through the link, so it can live in a dotfiles folder.
+
 - `state.json` — persisted windows, workspaces, sessions, selections —
   everything but the sessions' retained output (see `scrollback/`).
   Structural changes (session/workspace add, close, rename, move, reorder,
@@ -74,7 +79,10 @@ the Unix default makes `*`/`**` never match dot components, so `.env`,
   the window state carries `restoredFromBackup`/`failedStateFile` markers
   (stripped on save) for a frontend banner. Any other read error (EMFILE,
   permissions) is not corruption: load/save/delete return the error and
-  write nothing, so a save never merges into empty or older state.
+  write nothing, so a save never merges into empty or older state. The
+  window then shows the error with "Try again" and saves nothing; only the
+  user's "Start with a new window" replaces the state. A mirror
+  (`attachOnly`) keeps waiting for its remote instead.
 - `sessions.json` — legacy single-window state, migrated into `state.json`.
 - `kv.json` — key-value store behind `services.storage` (desktop; web uses
   `localStorage` under `axn-kv:`). A missing file is an empty store; an
@@ -93,7 +101,8 @@ the Unix default makes `*`/`**` never match dot components, so `.env`,
   external edits; the provider skips its own write echo and never writes
   back so user formatting survives. Invalid YAML keeps the last valid
   settings + raises `Invalid plugin settings`; while the file is invalid,
-  UI changes stay in memory (same for config.yaml). External `.mjs` plugin
+  or could not be read at startup, UI changes stay in memory (same for
+  config.yaml). External `.mjs` plugin
   *files* are still startup-only. Web has no `watch`.
 - `config.yaml` — app settings via `platform.configStore` →
   `SettingsProvider` (`read_config`/`write_config`; a legacy
@@ -103,6 +112,11 @@ the Unix default makes `*`/`**` never match dot components, so `.env`,
   + last valid kept. Web keeps `localStorage` (`axn-term:settings`).
   Settings → Config and logs offers Import/Export
   (`platform.configFileStorage`).
+- Workspace set (panel toolbar: save, open from file; `workspaceSet.ts`) —
+  one JSON file with the window state, `pluginData`/`pluginTabs` included,
+  and the settings. Tokens (`remoteAuthorityToken`, plugin fields marked
+  `secret`) are left out; opening a set keeps this device's tokens and
+  whatever plugin data the file does not name.
 - `plugins/` — external plugins (`*.mjs` and sandboxed `<dir>/`); see
   [plugins.md](plugins.md).
 - `control.sock` — the session-command socket; see

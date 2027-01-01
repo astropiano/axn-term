@@ -8,6 +8,7 @@ const connectMock = vi.fn();
 const created: FakeAuthority[] = [];
 class FakeAuthority {
   sessionId?: string;
+  streams = new Map<number, FakeStream>();
   state = 'ready';
   invokeCb?: (i: { path: string; args: unknown[] }) => unknown;
   streamCb?: (s: FakeStream) => void;
@@ -33,7 +34,9 @@ class FakeAuthority {
     this.errorCb = cb;
     return () => {};
   }
-  onStateChange() {
+  stateCb?: (state: string) => void;
+  onStateChange(cb: (state: string) => void) {
+    this.stateCb = cb;
     return () => {};
   }
 }
@@ -150,6 +153,26 @@ describe('RemoteAuthority', () => {
     auth.streamCb!(stream);
     stream.emit(enc('hello\n'));
     expect(backend.write).toHaveBeenCalledWith('p1', 'hello\n');
+  });
+
+  it('keeps the last 64 KB for a late viewer, also of one larger chunk', async () => {
+    const outputs: ((d: Uint8Array) => void)[] = [];
+    const backend = { ...fakeBackend(), onOutput: vi.fn((_id: string, cb: (d: Uint8Array) => void) => { outputs.push(cb); return () => {}; }) };
+    const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend });
+    await a.start();
+    a.reflectPtys([{ id: 'p1', kind: 'session' as const }]);
+    const tail = async () => {
+      const r = (await inner(a).invokeCb!({ path: '/vm/ptyTail', args: ['p1'] })) as { data?: string };
+      return atob(r.data ?? '');
+    };
+    const emit = (text: string) => outputs.forEach((cb) => cb(enc(text)));
+    // The desktop batches output into chunks of up to 256 KB.
+    emit('a'.repeat(200_000) + 'END');
+    expect(await tail()).toHaveLength(64 * 1024);
+    expect((await tail()).endsWith('aaaEND')).toBe(true);
+    emit('more');
+    expect(await tail()).toHaveLength(64 * 1024);
+    expect((await tail()).endsWith('ENDmore')).toBe(true);
   });
 
   it('answers setPtyMeta/upsertWorkspace/setPluginState', async () => {
@@ -402,6 +425,50 @@ describe('RemoteAuthority', () => {
     expect(res.error).toBeTruthy();
   });
 
+  it('tells every device the real size of a watched PTY, a poke not included', async () => {
+    vi.useFakeTimers();
+    try {
+      const told: unknown[] = [];
+      const a = new RemoteAuthority({
+        url: 'ws://h', sessionId: 's1', backend: fakeBackend(),
+        getPtySize: () => ({ cols: 200, rows: 50 }),
+        onPtySize: (id, size) => told.push([id, size && `${size.cols}x${size.rows}`]),
+      });
+      await a.start();
+      const auth = inner(a);
+      a.reflectPtys([{ id: 'p1', kind: 'session' as const }, { id: 'p2', kind: 'session' as const }]);
+      const invoke = auth.invokeCb!;
+      const published = () => patchesFor(auth, '/ptySizes').map((p) => p.value);
+      a.claimOwnerSize('p1', 200, 50);
+      a.claimOwnerSize('p2', 200, 50);
+      expect(told).toEqual([]);
+      expect(published().filter((v) => Object.keys(v as object).length)).toEqual([]);
+
+      await invoke({ path: '/vm/resizePty', args: ['p1', 40, 10, 'v-phone'] });
+      await invoke({ path: '/vm/resizePty', args: ['p1', 120, 40, 'v-tablet'] });
+      a.pokePty('p1');
+      await vi.advanceTimersByTimeAsync(100);
+      a.claimOwnerSize('p1', 250, 60);
+      expect(told).toEqual([['p1', '40x10']]);
+      expect(published().at(-1)).toEqual({ p1: { cols: 40, rows: 10 } });
+
+      // The phone dies without a word, the tablet goes on.
+      for (let i = 0; i < 5; i++) {
+        await vi.advanceTimersByTimeAsync(10_000);
+        await invoke({ path: '/vm/reportViewer', args: ['v-tablet'] });
+      }
+      expect(told.at(-1)).toEqual(['p1', '120x40']);
+      expect(published().at(-1)).toEqual({ p1: { cols: 120, rows: 40 } });
+
+      await invoke({ path: '/vm/unclaimViewport', args: ['p1', 'v-tablet'] });
+      expect(told.slice(-2)).toEqual([['p1', '250x60'], ['p1', undefined]]);
+      expect(published().at(-1)).toEqual({});
+      await a.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('ptyTail serves the rolling output tail to EVERY attacher — second viewer is not black', async () => {
     // Regression (multi-viewer black pty): the capture buffer only filled
     // while ZERO streams were attached and the output pipe was released
@@ -494,6 +561,145 @@ describe('RemoteAuthority', () => {
     }
   });
 
+  it('closes the streams of a viewer that is gone, unless it is an older client', async () => {
+    vi.useFakeTimers();
+    try {
+      const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend: fakeBackend() });
+      await a.start();
+      const auth = inner(a);
+      a.reflectPtys([{ id: 'p1', kind: 'session' as const }]);
+      const gone = new FakeStream('pty:p1@new');
+      const old = new FakeStream('pty:p1@old');
+      auth.streamCb!(gone);
+      auth.streamCb!(old);
+      await auth.invokeCb!({ path: '/vm/reportViewer', args: ['new', 'phone', 'web', true] });
+      await auth.invokeCb!({ path: '/vm/reportViewer', args: ['old', 'phone', 'web'] });
+      await vi.advanceTimersByTimeAsync(70_000);
+      expect(gone.closed).toBe(false); // may be a hidden browser tab
+      await vi.advanceTimersByTimeAsync(70_000);
+      expect([gone.closed, old.closed]).toEqual([true, false]);
+      expect(Object.keys(a.remoteConsole.get().viewers ?? {})).toEqual(['owner', 'old']);
+      await a.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('writes no output to a closed stream', async () => {
+    let output: (d: Uint8Array) => void = () => {};
+    const backend = {
+      ...fakeBackend(),
+      onOutput: vi.fn((_id: string, cb: (d: Uint8Array) => void) => { output = cb; return () => {}; }),
+    };
+    const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend });
+    await a.start();
+    a.reflectPtys([{ id: 'p1', kind: 'session' as const }]);
+    const stream = new FakeStream('pty:p1@v');
+    const write = vi.spyOn(stream, 'write');
+    inner(a).streamCb!(stream);
+    stream.close('hidden');
+    inner(a).streamCb!(stream); // the library reports closes here too
+    output(enc('x'));
+    expect(write).not.toHaveBeenCalled();
+    await a.stop();
+  });
+
+  it('forgets its streams when the connection drops — a restarted hub reuses their ids', async () => {
+    let output: (d: Uint8Array) => void = () => {};
+    const backend = {
+      ...fakeBackend(),
+      onOutput: vi.fn((_id: string, cb: (d: Uint8Array) => void) => { output = cb; return () => {}; }),
+    };
+    const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend });
+    await a.start();
+    const auth = inner(a);
+    a.reflectPtys([{ id: 'p1', kind: 'session' as const }]);
+    const stream = new FakeStream('pty:p1@v');
+    const write = vi.spyOn(stream, 'write');
+    auth.streams.set(1, stream);
+    auth.streamCb!(stream);
+    auth.stateCb!('reconnecting');
+    auth.stateCb!('ready');
+    output(enc('x'));
+    expect(write).not.toHaveBeenCalled();
+    expect(auth.streams.size).toBe(0);
+    await a.stop();
+  });
+
+  it('gives the terminal its own size back when sharing stops', async () => {
+    const backend = fakeBackend();
+    const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend });
+    await a.start();
+    a.reflectPtys([{ id: 'p1', kind: 'session' as const }]);
+    a.claimOwnerSize('p1', 200, 50); // the desktop's own terminal
+    await inner(a).invokeCb!({ path: '/vm/resizePty', args: ['p1', 40, 20, 'phone'] });
+    expect(backend.resize).toHaveBeenLastCalledWith('p1', 40, 20);
+    await a.stop();
+    expect(backend.resize).toHaveBeenLastCalledWith('p1', 200, 50);
+  });
+
+  it("a second browser tab closing keeps the first tab's claim", async () => {
+    const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend: fakeBackend() });
+    await a.start();
+    const auth = inner(a);
+    a.reflectPtys([{ id: 'p1', kind: 'session' as const }]);
+    // Both tabs of one browser share the viewer id (localStorage).
+    const [tab1, tab2] = [new FakeStream('pty:p1@browser'), new FakeStream('pty:p1@browser')];
+    auth.streamCb!(tab1);
+    auth.streamCb!(tab2);
+    await auth.invokeCb!({ path: '/vm/resizePty', args: ['p1', 80, 24, 'browser'] });
+    const claims = () => Object.keys(a.remoteConsole.get().claims['p1'] ?? {});
+    tab2.close('hidden');
+    expect(claims()).toContain('browser');
+    tab1.close('hidden');
+    expect(claims()).not.toContain('browser');
+    await a.stop();
+  });
+
+  it('forgets a finished one-shot command after its output could be fetched', async () => {
+    vi.useFakeTimers();
+    try {
+      let exit: (id: string, code: number | null) => void = () => {};
+      const backend = {
+        ...fakeBackend(),
+        onSubshellExit: (cb: typeof exit) => { exit = cb; return () => {}; },
+      };
+      const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend });
+      await a.start();
+      const invoke = inner(a).invokeCb!;
+      await invoke({ path: '/vm/createPty', args: ['x', 80, 24, 'true', '/'] });
+      exit('x', 0);
+      expect(await invoke({ path: '/vm/ptyTail', args: ['x'] })).toMatchObject({ ok: true });
+      await vi.advanceTimersByTimeAsync(50_000);
+      expect(await invoke({ path: '/vm/ptyTail', args: ['x'] })).toHaveProperty('error');
+      await a.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('subscribes to exits once, however often it reconnects', async () => {
+    vi.useFakeTimers();
+    try {
+      const live = new Set<object>();
+      const backend = {
+        ...fakeBackend(),
+        onSessionExit: vi.fn(() => { const k = {}; live.add(k); return () => live.delete(k); }),
+      };
+      const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend });
+      await a.start();
+      for (let i = 0; i < 3; i++) {
+        inner(a).stateCb!('closed');
+        await vi.advanceTimersByTimeAsync(2_000);
+      }
+      expect(backend.onSessionExit).toHaveBeenCalledTimes(4);
+      expect(live.size).toBe(1);
+      await a.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('rejects unknown commands and missing ptys', async () => {
     const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend: fakeBackend() });
     await a.start();
@@ -528,6 +734,25 @@ describe('RemoteAuthority', () => {
     });
   });
 
+  it.each([
+    ['{"shell":"fish","mainView":"agent","acpCommand":["vibe","--acp"]}',
+      { shell: 'fish', mainView: 'agent', acpCommand: ['vibe', '--acp'] }],
+    // Anything it does not understand is left out, never a failed request.
+    ['{"shell":7,"mainView":"other","acpCommand":["vibe",1]}', {}],
+    ['not json', {}],
+    ['null', {}],
+    [undefined, {}],
+  ])('/vm/openSession passes on the view a viewer chose: %s', async (raw, view) => {
+    const onOpenSession = vi.fn<(opts: unknown) => Promise<string>>(async () => 'pty-9');
+    const a = new RemoteAuthority({
+      url: 'ws://h', sessionId: 's1', backend: fakeBackend(), onOpenSession,
+    });
+    await a.start();
+    const args = [null, null, 'w1', ...(raw === undefined ? [] : [raw])];
+    expect(await inner(a).invokeCb!({ path: '/vm/openSession', args })).toEqual({ ok: true, id: 'pty-9' });
+    expect(onOpenSession.mock.calls[0][0]).toEqual({ workspaceId: 'w1', ...view });
+  });
+
   it('/vm/openSession answers ok:false when the app is not wired or declines', async () => {
     const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend: fakeBackend() });
     await a.start();
@@ -538,6 +763,76 @@ describe('RemoteAuthority', () => {
     };
     expect(res.ok).toBe(false);
     expect(res.error).toBe('openSession unsupported');
+  });
+
+  describe('/vm/openSubShell', () => {
+    const id = 'sh-01234567-89ab-cdef-0123-456789abcdef';
+    const open = async (onOpenSubShell = vi.fn<(opts: unknown) => Promise<void>>(async () => {})) => {
+      const onCloseSubShell = vi.fn();
+      const backend = { ...fakeBackend(), onSubshellExit: vi.fn((_cb: (id: string, code: number | null) => void) => () => {}) };
+      const a = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend, onOpenSubShell, onCloseSubShell });
+      await a.start();
+      const main = { id: 'p1', sessionId: 'sess-1', kind: 'session' as const };
+      a.reflectPtys([main]);
+      return {
+        a, backend, main, onOpenSubShell, onCloseSubShell,
+        ask: (...args: unknown[]) => inner(a).invokeCb!({ path: '/vm/openSubShell', args }),
+      };
+    };
+
+    it('asks the app for the tab, in the size of the viewer', async () => {
+      const { ask, onOpenSubShell } = await open();
+      expect(await ask(id, 'sess-1', 'make', '/repo', 'build', 'claude', 44, 60)).toEqual({ ok: true });
+      expect(onOpenSubShell).toHaveBeenCalledWith({
+        id, sessionId: 'sess-1', command: 'make', cwd: '/repo', label: 'build', agent: 'claude', cols: 44, rows: 60,
+      });
+      await ask(id, 'sess-1', null, null, null, null, 'x', 1e9);
+      expect(onOpenSubShell).toHaveBeenLastCalledWith({ id, sessionId: 'sess-1', cols: 80, rows: 1000 });
+    });
+
+    it.each([
+      ['a foreign id', ['p2', 'sess-1'], /invalid sub-shell id/],
+      ['an id that is no string', [7, 'sess-1'], /invalid sub-shell id/],
+      ['an unknown session', [id, 'sess-9'], /no session 'sess-9'/],
+      ['no session', [id], /no session/],
+      ['a command that is no string', [id, 'sess-1', { rm: 1 }], /invalid arguments/],
+      ['a cwd with a NUL', [id, 'sess-1', null, '/a\0b'], /invalid arguments/],
+      ['an endless command', [id, 'sess-1', 'x'.repeat(200_000)], /invalid arguments/],
+    ])('refuses %s', async (_what, args, error) => {
+      const { ask, onOpenSubShell } = await open();
+      expect(await ask(...args)).toEqual({ ok: false, error: expect.stringMatching(error) });
+      expect(onOpenSubShell).not.toHaveBeenCalled();
+    });
+
+    it('refuses an id in use, but runs an exited sub-shell of the session again', async () => {
+      const { a, ask, backend, main, onOpenSubShell } = await open();
+      a.reflectPtys([main, { id, sessionId: 'sess-1', kind: 'subshell' }]);
+      expect(await ask(id, 'sess-1')).toMatchObject({ ok: false, error: `'${id}' is already in use` });
+      backend.onSubshellExit.mock.calls[0][0](id, 0);
+      expect(await ask(id, 'sess-1', null, null, null, null, 44, 60)).toEqual({ ok: true });
+      expect(onOpenSubShell).toHaveBeenCalledTimes(1);
+      const ptys = patchesFor(inner(a), '/ptys').at(-1)!.value as { id: string; status: string }[];
+      expect(ptys.find((p) => p.id === id)?.status).toBe('running');
+    });
+
+    it('hands the reason of the app back, and says up front whether it can', async () => {
+      const { a, ask } = await open(vi.fn(async () => { throw new Error('session not found'); }));
+      expect(await ask(id, 'sess-1')).toEqual({ ok: false, error: 'session not found' });
+      const published = (x: RA) =>
+        (x as unknown as { snapshot(): Record<string, unknown> }).snapshot().opensSubShells;
+      expect(published(a)).toBe(true);
+      const plain = new RemoteAuthority({ url: 'ws://h', sessionId: 's1', backend: fakeBackend() });
+      await plain.start();
+      expect(published(plain)).toBe(false);
+      expect(await inner(plain).invokeCb!({ path: '/vm/openSubShell', args: [id, 'sess-1'] }))
+        .toEqual({ ok: false, error: 'openSubShell unsupported' });
+    });
+
+    it('/vm/closeSubShell closes the tab in the app', async () => {
+      const { a, onCloseSubShell } = await open();
+      expect(await inner(a).invokeCb!({ path: '/vm/closeSubShell', args: [id] })).toEqual({ ok: true });
+      expect(onCloseSubShell).toHaveBeenCalledWith(id);
+    });
   });
 
   it('rejects an interactive createPty on a mirrored host — no ghost spawns', async () => {

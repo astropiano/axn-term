@@ -58,7 +58,7 @@ describe('ramStatusGroup (session panel System accordion)', () => {
 
   it('reports swap in use next to it, judged on its own thresholds', () => {
     const swap = ramStatusGroup(stats())!.meters[1];
-    expect(swap).toMatchObject({ label: 'Swap', value: '1.2 GB', pct: 30, level: 1, color: 'var(--yellow)' });
+    expect(swap).toMatchObject({ label: 'Swap', value: '30%', pct: 30, level: 1, color: 'var(--yellow)' });
     expect(swap.detail).toBe('1.2 GB of 4.0 GB');
     expect(ramStatusGroup(stats({ swapFreeKb: 1 * GB }))!.meters[1].level).toBe(3);
   });

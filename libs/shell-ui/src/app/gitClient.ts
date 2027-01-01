@@ -53,7 +53,10 @@ export async function repoInfo(sessionId: string, cwd: string): Promise<RepoInfo
     .then((s) => s.trim())
     .catch(() => undefined);
   const group = remote ? parseGitRemote(remote)?.[0] : undefined;
+  // This status runs in the background: refreshing the index would take
+  // index.lock and fail a `git add` running in the terminal.
   const statusOutput = await git(sessionId, cwd, [
+    '--no-optional-locks',
     'status',
     '--porcelain',
     '--branch',
@@ -70,16 +73,17 @@ function parseGitRemote(url: string): [string, string] | null {
   let path: string;
   const at = withoutGit.indexOf('@');
   const scheme = withoutGit.indexOf('://');
-  if (at !== -1) {
-    const afterHost = withoutGit.slice(at + 1);
-    const i = afterHost.search(/[:/]/);
-    if (i === -1) return null;
-    path = afterHost.slice(i + 1);
-  } else if (scheme !== -1) {
+  if (scheme !== -1) {
+    // `user@` and `:port` belong to the host.
     const afterScheme = withoutGit.slice(scheme + 3);
     const i = afterScheme.indexOf('/');
     if (i === -1) return null;
     path = afterScheme.slice(i + 1);
+  } else if (at !== -1) {
+    const afterHost = withoutGit.slice(at + 1);
+    const i = afterHost.search(/[:/]/);
+    if (i === -1) return null;
+    path = afterHost.slice(i + 1);
   } else {
     path = withoutGit;
   }
@@ -99,14 +103,17 @@ function parseGitStatus(
   const lines = output.split('\n');
   const branchLine = lines.shift();
   if (!branchLine?.startsWith('## ')) return null;
-  const rest = branchLine.slice(3);
+  // An unborn branch (fresh `git init`) is reported as `No commits yet on
+  // <branch>` (`Initial commit on <branch>` before git 2.16).
+  const rest = branchLine.slice(3).replace(/^(?:No commits yet|Initial commit) on /, '');
 
   let branch: string | null = null;
   let remoteBranchMissing = false;
   let ahead = 0;
   let behind = 0;
 
-  if (rest.startsWith('HEAD')) {
+  // Not just `HEAD`: a branch can be named `HEAD-fix`.
+  if (rest.startsWith('HEAD (no branch)')) {
     branch = null;
   } else {
     const dots = rest.indexOf('...');

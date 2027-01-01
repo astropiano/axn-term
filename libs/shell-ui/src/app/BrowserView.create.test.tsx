@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { BrowserView } from './BrowserView';
 import { SettingsProvider } from '../SettingsProvider';
@@ -37,6 +38,18 @@ const backend = {
   },
 };
 
+const view = (
+  <SessionBackendProvider backend={backend as never}>
+    <ShellPlatformProvider platform={storyPlatform}>
+      <ShellServicesProvider services={services} fileReader={() => undefined}>
+        <SettingsProvider>
+          <BrowserView path="/w" isVisible onOpenFile={onOpenFile} sessionId="s1" />
+        </SettingsProvider>
+      </ShellServicesProvider>
+    </ShellPlatformProvider>
+  </SessionBackendProvider>
+);
+
 let root: Root | undefined;
 let host: HTMLDivElement | undefined;
 
@@ -49,17 +62,7 @@ beforeEach(async () => {
   document.body.appendChild(host);
   root = createRoot(host);
   await act(async () =>
-    root!.render(
-      <SessionBackendProvider backend={backend as never}>
-        <ShellPlatformProvider platform={storyPlatform}>
-          <ShellServicesProvider services={services} fileReader={() => undefined}>
-            <SettingsProvider>
-              <BrowserView path="/w" isVisible onOpenFile={onOpenFile} sessionId="s1" />
-            </SettingsProvider>
-          </ShellServicesProvider>
-        </ShellPlatformProvider>
-      </SessionBackendProvider>,
-    ),
+    root!.render(view),
   );
 });
 afterEach(async () => {
@@ -69,6 +72,12 @@ afterEach(async () => {
   mkdir.mockClear();
   writeFile.mockClear();
   onOpenFile.mockClear();
+});
+
+it('does not call a folder empty before its files are here', () => {
+  const first = renderToString(view);
+  expect(first).toContain('loading...');
+  expect(first).not.toContain('empty directory');
 });
 
 const rowButton = (name: string) =>
@@ -138,4 +147,26 @@ it('refuses a name the folder already has, and a path', async () => {
   await type('a/b');
   await enter();
   expect(document.body.textContent).toContain('enter a plain name');
+});
+
+it('shows the current folder when an earlier listing answers last', async () => {
+  let answerSlow!: () => void;
+  const slow = new Promise<void>((r) => (answerSlow = r));
+  tree['/w/docs/sub'] = [{ name: 'new.md', isDirectory: false }];
+  const listDir = vi.spyOn(backend, 'listDir').mockImplementation(async (_s, path) => {
+    if (path === '/w/docs') await slow;
+    return tree[path].map((e) => ({ ...e, isFile: !e.isDirectory, isSymlink: false }));
+  });
+  const goTo = async (path: string) => {
+    await act(async () => document.querySelector<HTMLElement>('span[data-tip$="(click to edit)"]')!.click());
+    await type(path);
+    await enter();
+  };
+  await goTo('/w/docs');
+  await goTo('/w/docs/sub');
+  expect(rowButton('new.md')).toBeTruthy();
+  await act(async () => answerSlow());
+  expect(rowButton('old.md')).toBeUndefined();
+  expect(rowButton('new.md')).toBeTruthy();
+  listDir.mockRestore();
 });

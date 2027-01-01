@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { t } from '@lingui/core/macro';
 import type { PluginSettingsStore } from '../platform';
 import { load as loadYaml, dump } from 'js-yaml';
 import type { PluginSettings, PluginSettingsSection } from './pluginSettings';
@@ -10,7 +11,7 @@ import {
 import { axnLog } from './log';
 import { setAppAttention } from './attention';
 
-/** App-level attention source key raised while plugins.yaml fails to parse. */
+/** App-level attention source key raised while plugins.yaml fails to load. */
 export const PLUGINS_ATTENTION_SOURCE = 'Invalid plugin settings';
 
 export type PluginsParseResult =
@@ -41,6 +42,13 @@ function invalidPluginsAttention(error: string) {
   return {
     level: 'warning' as const,
     message: `plugins.yaml is invalid — keeping current plugin settings, changes are not saved until it is fixed (${error})`,
+  };
+}
+
+function unreadablePluginsAttention(error: string) {
+  return {
+    level: 'warning' as const,
+    message: t`plugins.yaml cannot be read — using the plugin settings in memory, changes are not saved until it can be read again (${error})`,
   };
 }
 
@@ -121,9 +129,9 @@ export function PluginSettingsProvider({
   // Latest settings for the watch callback's no-op comparison.
   const settingsRef = useRef(pluginSettings);
   settingsRef.current = pluginSettings;
-  // Set while the on-disk plugins.yaml is known to be invalid: UI changes
-  // stay in memory and never overwrite the user's broken file. Cleared once
-  // a valid file is read again.
+  // Set while the on-disk plugins.yaml is known to be invalid or could not be
+  // read: UI changes stay in memory and never overwrite the user's file.
+  // Cleared once a valid file is read again.
   const fileInvalidRef = useRef(false);
 
   useEffect(() => {
@@ -157,10 +165,14 @@ export function PluginSettingsProvider({
         setLoaded(true);
       } catch (err) {
         axnLog('error', 'plugin-settings', `failed to load plugins.yaml: ${String(err)}`);
-        if (!cancelled) {
+        if (cancelled) return;
+        // Unless the watcher got through in the meantime.
+        if (lastWrittenRef.current === null) {
+          fileInvalidRef.current = true;
+          setAppAttention(PLUGINS_ATTENTION_SOURCE, unreadablePluginsAttention(String(err)));
           setPluginSettings(defaultPluginSettings);
-          setLoaded(true);
         }
+        setLoaded(true);
       }
     })();
     return () => {
@@ -205,7 +217,7 @@ export function PluginSettingsProvider({
     settingsRef.current = next;
     setPluginSettings(next);
     if (fileInvalidRef.current) {
-      axnLog('warn', 'plugin-settings', 'plugins.yaml is invalid — not overwriting it');
+      axnLog('warn', 'plugin-settings', 'plugins.yaml is invalid or unreadable — not overwriting it');
       return;
     }
     const yaml = dump(pluginSettingsToYaml(next), { sortKeys: true });

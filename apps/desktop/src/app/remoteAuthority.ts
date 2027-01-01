@@ -1,6 +1,8 @@
+import { useMemo, useRef } from 'react';
 import { RemoteAuthority, type PublishedPty } from '@axn-term/session-backend/remote';
+import { SharedPtySizes, type SessionOpenRequest } from '@axn-term/session-backend';
 import { tauriBackend } from '@axn-term/session-backend/tauri';
-import { ptyIdOf, serializeTerminal, terminalSize, type ShellSession } from '@axn-term/shell-ui';
+import { closeSubShellSink, openSubShellSink, ptyIdOf, serializeTerminal, terminalSize, type ShellSession } from '@axn-term/shell-ui';
 import { desktopPlatform } from './platform';
 
 const authorityUrl = import.meta.env.VITE_REMOTE_AUTHORITY_URL as string | undefined;
@@ -36,6 +38,9 @@ export const authorityStatus = (() => {
     },
   };
 })();
+/** Real sizes of the terminals other devices watch; outlives each authority. */
+export const sharedPtySizes = new SharedPtySizes();
+
 const authorityWsOnly = import.meta.env.VITE_REMOTE_WS_ONLY === 'true';
 
 /**
@@ -54,11 +59,7 @@ export function createRemoteAuthority(opts?: {
   /** Client shared-state writes (e.g. `app:icons`) land here — applied into config. */
   onSharedState?: (key: string, data: string | undefined) => void;
   /** A viewer asks this host to open a session in the shared model. */
-  onOpenSession?: (opts: {
-    name?: string;
-    cwd?: string;
-    workspaceId?: string;
-  }) => string | undefined | Promise<string | undefined>;
+  onOpenSession?: (opts: SessionOpenRequest) => string | undefined | Promise<string | undefined>;
 }): RemoteAuthority | undefined {
   const url = (opts?.url ?? authorityUrl)?.trim();
   if (!url) return undefined;
@@ -73,10 +74,16 @@ export function createRemoteAuthority(opts?: {
     // Viewers replay scrollback on attach — pull it from the live xterm
     // buffer (the PTY itself has no retained history).
     getScrollback: (ptyId) => serializeTerminal(ptyId),
-      getPtySize: (ptyId) => terminalSize(ptyId),
+    getPtySize: (ptyId) => terminalSize(ptyId),
+    onPtySize: (ptyId, size) => sharedPtySizes.set(ptyId, size),
     meta: { kind: 'desktop', window: desktopPlatform.window?.id ?? 'main' },
     onSharedState: opts?.onSharedState,
     onOpenSession: opts?.onOpenSession,
+    onOpenSubShell: async (o) => {
+      if (!openSubShellSink.current) throw new Error('the window is not ready');
+      await openSubShellSink.current(o);
+    },
+    onCloseSubShell: (id) => closeSubShellSink.current?.(id),
   });
   authorityStatus.set('connecting');
   authority
@@ -110,32 +117,48 @@ export function createRemoteAuthority(opts?: {
 }
 
 /**
- * stateStore decorator: every persisted WindowState is mirrored into the
- * authority's replica (structural changes save eagerly, so the replica
- * tracks adds/closes/renames in near-real-time).
+ * The desktop's platform, publishing through `authority` while there is one:
+ * every persisted WindowState is mirrored into the authority's replica
+ * (structural changes save eagerly, so the replica tracks adds/closes/renames
+ * in near-real-time).
+ *
+ * The stateStore stays the same object for good: another one means that
+ * another computer was selected, which takes the sessions off the screen and
+ * their shells with them. The authority comes and goes with every sign-in.
  */
-export function withAuthorityReflect(
-  authority: RemoteAuthority,
-  platform: typeof desktopPlatform,
+export function useAuthorityPlatform(
+  authority: RemoteAuthority | undefined,
+  remoteChannels: typeof desktopPlatform.remoteChannels,
 ): typeof desktopPlatform {
-  const inner = platform.stateStore;
-  return {
-    ...platform,
-    remoteAuthorityStatus: authorityStatus,
-    remoteConsole: authority.remoteConsole,
-    publishSharedState: (key, data) => authority.setSharedState(key, data),
-    stateStore: {
+  const current = useRef(authority);
+  current.current = authority;
+  const stateStore = useMemo<typeof desktopPlatform.stateStore>(() => {
+    const inner = desktopPlatform.stateStore;
+    return {
       ...inner,
       save: async (windowId, state, outputs) => {
         try {
-          authority.reflectPtys(ptysFromWindowState(state), workspacesFromWindowState(state));
+          current.current?.reflectPtys(ptysFromWindowState(state), workspacesFromWindowState(state));
         } catch {
           // model reflection must never block a save
         }
         return inner.save(windowId, state, outputs);
       },
-    },
-  };
+    };
+  }, []);
+  return useMemo(
+    () => ({
+      ...desktopPlatform,
+      stateStore,
+      remoteChannels,
+      ...(authority && {
+        remoteAuthorityStatus: authorityStatus,
+        remoteConsole: authority.remoteConsole,
+        publishSharedState: (key: string, data: string) => authority.setSharedState(key, data),
+      }),
+    }),
+    [authority, remoteChannels, stateStore],
+  );
 }
 
 /** WindowState → the published workspace list (id + display name). */

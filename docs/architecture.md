@@ -98,7 +98,10 @@ The Rust side owns everything a browser can't do:
 - `remote.rs` — the token-gated remote-control HTTP server
   (`AXN_TERM_REMOTE_CONTROL_PORT`) the flow tests drive the app through.
 - `procinfo.rs`, `exec.rs`, `files.rs`, `git.rs` — foreground-process/cwd
-  probes and the fs/exec/git helpers behind backend commands.
+  probes and the fs/exec/git helpers behind backend commands. File reads
+  and child processes run on a blocking pool, never the main thread (a dead
+  network mount would freeze every window), so their answers can arrive out
+  of order.
 - `devhmr.rs` — the axn-term-hmr dev variant: spawns
   `pnpm exec vite --port 5914 --strictPort` in a picked checkout, tracks
   its status/log, and points session windows at the external origin.
@@ -122,7 +125,9 @@ The Rust side owns everything a browser can't do:
   owns the PTYs, `WsControlRouter` routes the JSON control messages
   (`resize`, `fs-*`, `cwd`, `exec`, `fg-process`, `session`) alongside the
   raw PTY stream, `ControlListener`/`ControlBroker` implement the
-  `axn-term session …` socket inside the container.
+  `axn-term session …` socket inside the container. `CloudHub` serves the
+  same PTYs over `/ramphastos`; there `exec` runs beside the session's
+  message queue, so a slow command never holds up keystrokes.
 - `RemoteBackend` (`libs/session-backend/remote`) is an alternative web
   backend that speaks to a Ramphastos hub (`/ramphastos` on a session
   host): one multiplexed connection, `createPty` commands, PTY IO on

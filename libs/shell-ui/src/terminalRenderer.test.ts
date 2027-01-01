@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi } from 'vitest';
-import { applyTerminalRenderer, createTerminalInput, isUserInput, repaintTerminal } from './terminalRenderer';
+import { applyTerminalRenderer, createTerminalInput, isUserInput, repaintTerminal, showLastFrame } from './terminalRenderer';
 import type { Terminal } from '@xterm/xterm';
 import type { ITerminalAddon } from '@xterm/xterm';
 
@@ -126,6 +126,90 @@ describe('applyTerminalRenderer', () => {
     expect(applied).toBe('webgl');
     holder.dispose();
     dispose();
+  });
+});
+
+describe('showLastFrame', () => {
+  const setup = (focused = false) => {
+    vi.useFakeTimers();
+    let render: (range: { start: number; end: number }) => void = () => {};
+    let write = (): void => {};
+    const element = document.createElement('div');
+    if (focused) element.className = 'focus';
+    const refresh = vi.fn();
+    const dispose = vi.fn();
+    const active = { baseY: 100, cursorY: 4, viewportY: 100 };
+    const stop = showLastFrame({
+      element,
+      rows: 24,
+      buffer: { active } as unknown as Terminal['buffer'],
+      options: { cursorBlink: true },
+      refresh,
+      onWriteParsed: (cb) => {
+        write = cb;
+        return { dispose };
+      },
+      onRender: (cb) => {
+        render = cb;
+        return { dispose };
+      },
+    });
+    return { render: (start: number, end: number) => render({ start, end }), write: () => write(), active, refresh, dispose, stop };
+  };
+
+  it('draws once more when the output pauses, not after every frame and not for its own frame', () => {
+    const t = setup();
+    for (let i = 0; i < 5; i++) {
+      t.render(i, i + 1);
+      vi.advanceTimersByTime(16);
+    }
+    expect(t.refresh).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(60);
+    expect(t.refresh).toHaveBeenCalledTimes(1);
+    t.render(4, 4);
+    vi.advanceTimersByTime(1000);
+    expect(t.refresh).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it("draws the cursor's row, or xterm would drop the cursor", () => {
+    const t = setup();
+    t.render(3, 3);
+    vi.advanceTimersByTime(60);
+    expect(t.refresh).toHaveBeenLastCalledWith(4, 4);
+    t.active.viewportY = 50; // scrolled back, the cursor is out of view
+    t.render(0, 23);
+    vi.advanceTimersByTime(60);
+    expect(t.refresh).toHaveBeenLastCalledWith(0, 0);
+    vi.useRealTimers();
+  });
+
+  it('output drawn together with its own frame gets another one', () => {
+    const t = setup();
+    t.render(3, 3);
+    vi.advanceTimersByTime(60);
+    t.render(0, 8);
+    vi.advanceTimersByTime(60);
+    expect(t.refresh).toHaveBeenCalledTimes(2);
+    t.write(); // the last step of a progress bar: the cursor's row alone
+    t.render(4, 4);
+    vi.advanceTimersByTime(60);
+    expect(t.refresh).toHaveBeenCalledTimes(3);
+    vi.useRealTimers();
+  });
+
+  it('leaves a focused terminal to its blinking cursor, and stops', () => {
+    const focused = setup(true);
+    focused.render(0, 5);
+    vi.advanceTimersByTime(1000);
+    expect(focused.refresh).not.toHaveBeenCalled();
+    const stopped = setup();
+    stopped.render(0, 5);
+    stopped.stop();
+    vi.advanceTimersByTime(1000);
+    expect(stopped.refresh).not.toHaveBeenCalled();
+    expect(stopped.dispose).toHaveBeenCalled();
+    vi.useRealTimers();
   });
 });
 

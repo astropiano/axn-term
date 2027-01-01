@@ -191,11 +191,20 @@ export function forgeCliCommand(
   args: string,
   timeoutSeconds = FORGE_CLI_TIMEOUT_SECONDS,
 ): string {
+  return forgeShellCommand(cli, `${cli} ${args}`, timeoutSeconds);
+}
+
+/** `forgeCliCommand` for a shell command that calls the CLI itself, e.g. twice. */
+export function forgeShellCommand(
+  cli: ForgeCli,
+  command: string,
+  timeoutSeconds = FORGE_CLI_TIMEOUT_SECONDS,
+): string {
   const t = Math.max(1, Math.floor(timeoutSeconds));
   return [
     `command -v ${cli} >/dev/null 2>&1 || { echo '${cliMissingMarker(cli)}' >&2; exit 127; }`,
     `f="\${TMPDIR:-/tmp}/.axn-forge-timeout.$$"; rm -f "$f"`,
-    `${cli} ${args} & p=$!`,
+    `${command} & p=$!`,
     `( trap 'kill -KILL $kids 2>/dev/null; kill $s 2>/dev/null; exit 0' TERM; sleep ${t} & s=$!; wait $s && { echo > "$f"; kids=$(pgrep -P $p 2>/dev/null); kill -TERM $p $kids 2>/dev/null; sleep 2; kill -KILL $p $kids 2>/dev/null; } ) >/dev/null 2>&1 & w=$!`,
     `wait $p; rc=$?`,
     `kill $w 2>/dev/null; wait $w 2>/dev/null`,

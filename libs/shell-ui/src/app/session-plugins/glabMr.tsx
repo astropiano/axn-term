@@ -3,7 +3,7 @@ import { Fold, MotionList, surfaceRef } from '../../motion';
 import { FoldChevron } from '../FoldChevron';
 import { Plural } from '@lingui/react/macro';
 import { axnLog } from '../log';
-import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { PublishPanelStatus } from '../PanelStatusSection';
 import { ghostButtonClass } from '../chromeStyles';
 import { PanelHeader, PanelHeaderButton, PanelHeaderChip, PanelHeaderSpacer } from '../PanelHeader';
@@ -17,7 +17,6 @@ import {
   Globe,
   History,
   List,
-  MessageSquare,
   Orbit,
   PenLine,
   RefreshCw,
@@ -34,6 +33,7 @@ import type {
   SessionViewContext,
   SessionViewPlugin,
 } from './plugin';
+import { isPluginEnabled } from './plugin';
 import type { RepoInfo, ShellSession, SessionAttention} from '../../types';
 import {
   createMrPeopleCache,
@@ -47,7 +47,23 @@ import { MrActionColumn, useSharedActionColumnWidth } from './MrActionColumn';
 import { MrMap } from './mrMap';
 import { Segmented } from './tracker/parts';
 import { CardChips, NAMED_CHIP_COLORS } from './cardEnrichers';
-import { MrStatusChip, worstTone, type MrTone } from './mrStatus';
+import {
+  asReviewer,
+  mergeMine,
+  mrNeedsAction,
+  mrReviewerFacts,
+  mrStatusTone,
+  mrTodoCount,
+  mrWaitingForMe,
+  openThreads,
+  summarizeOpenThreads,
+  type GlabMrItem,
+  type MrDiscussion,
+  type MrStatusFacts,
+  type MrThreadSummary,
+  type ReviewerFacts,
+} from './mrModel';
+import { SessionMergedChip, SessionMrChip, ThreadIndicator } from './mrChips';
 import {
   MR_SORT_MODES,
   mrHiddenByFlags,
@@ -58,14 +74,13 @@ import {
 import { MrDescription } from './mrDescription';
 import {
   findMerged,
-  mergedVerdict,
   repoSig,
   type MergedCandidate,
   type SessionMerged,
 } from './mrMerged';
 import { shellQuote } from '../../shellQuote';
 import { sessionLastSelectedAt } from '../attention';
-import { getSessionViewPlugins, isPluginEnabled } from './index';
+import { getSessionViewPlugins } from './pluginRegistry';
 import { PanelSearch, PluginIcon } from '../SessionPanel';
 import { toggleCollapsedGroup, useCollapsedGroup } from '../collapsedGroups';
 import { RailItem } from '../RailItem';
@@ -91,63 +106,29 @@ import {
 } from './forge';
 import { relativeAgo } from './relativeTime';
 
-// ---------------------------------------------------------------------------
-// Shared types
-// ---------------------------------------------------------------------------
-
-/** One resolvable discussion thread on an MR (GraphQL shape, normalized). */
-export interface MrDiscussion {
-  resolvable: boolean;
-  resolved: boolean;
-  /** Note authors in chronological order. */
-  notes: string[];
-  /** When the newest note was posted (ISO), when known. */
-  lastAt?: string;
-}
-
-export interface MrThreadSummary {
-  waitingForMe: number;
-  waitingForOther: number;
-  /** The newest note across the open threads; `author` is `you` for mine. */
-  lastComment?: { author: string; at: string };
-}
-
-/** An open merge request as tracked by the glab-mr plugin. */
-export interface GlabMrItem {
-  /** project fullPath + '!' + iid — unique across projects. */
-  key: string;
-  iid: number;
-  /** e.g. `!75` */
-  reference: string;
-  title: string;
-  /** MR body text (may be empty). */
-  description: string;
-  url: string;
-  /** e.g. `mygroup/dev/axn-dev-cli` */
-  project: string;
-  sourceBranch: string;
-  targetBranch: string;
-  draft: boolean;
-  conflicts: boolean;
-  /** detailed_merge_status, lowercased (e.g. `mergeable`, `ci_still_running`). */
-  mergeStatus: string;
-  /** head pipeline status, lowercased; null when no pipeline exists. */
-  pipeline: string | null;
-  /** Fully approved (all required approvals). */
-  approved: boolean;
-  /** usernames that approved. */
-  approvedBy: string[];
-  author: string;
-  assignees: string[];
-  reviewers: string[];
-  updatedAt: string;
-  discussions: MrDiscussion[];
-  /** Unresolved threads as counted by GitLab; wins over `discussions` when set. */
-  openThreadCount?: number;
-  /** User (non-system) notes as counted by GitLab. */
-  noteCount?: number;
-  threadSummary?: MrThreadSummary;
-}
+export {
+  asReviewer,
+  mergeMine,
+  mrAwaitingOthers,
+  mrNeedsAction,
+  mrReviewerFacts,
+  mrReviewerTone,
+  mrStatusTone,
+  mrTodoCount,
+  mrWaitingForMe,
+  myOpenThreads,
+  myThreadsAnswered,
+  openThreads,
+  summarizeOpenThreads,
+} from './mrModel';
+export type {
+  GlabMrItem,
+  MrDiscussion,
+  MrStatusFacts,
+  MrThreadSummary,
+  ReviewerFacts,
+} from './mrModel';
+export { SessionMergedChip, SessionMrChip, ThreadIndicator, threadSummaryTip } from './mrChips';
 
 /** Per-session MR summary stored in pluginState (`glab-mr.mrs`). */
 interface SessionMr {
@@ -163,58 +144,6 @@ interface SessionMr {
   threadSummary?: MrThreadSummary;
   mergeStatus: string;
   pipeline: string | null;
-}
-
-// ---------------------------------------------------------------------------
-// Classification helpers (pure — unit tested)
-// ---------------------------------------------------------------------------
-
-/** Number of unresolved resolvable discussion threads. */
-export function openThreads(mr: Pick<GlabMrItem, 'discussions' | 'openThreadCount'>): number {
-  return mr.openThreadCount ?? mr.discussions.filter((d) => d.resolvable && !d.resolved).length;
-}
-
-/**
- * Unresolved threads I participate in — i.e. resolvable, unresolved
- * discussions that contain at least one note by `me`.
- */
-export function myOpenThreads(
-  mr: Pick<GlabMrItem, 'discussions'>,
-  me: string,
-): MrDiscussion[] {
-  return mr.discussions.filter(
-    (d) => d.resolvable && !d.resolved && d.notes.includes(me),
-  );
-}
-
-/**
- * A thread I participate in got an answer: the last note in an unresolved
- * thread of mine is not mine.
- */
-export function myThreadsAnswered(
-  mr: Pick<GlabMrItem, 'discussions'>,
-  me: string,
-): boolean {
-  return myOpenThreads(mr, me).some((d) => d.notes[d.notes.length - 1] !== me);
-}
-
-export function summarizeOpenThreads(
-  mr: Pick<GlabMrItem, 'discussions'>,
-  me: string,
-): MrThreadSummary {
-  const summary: MrThreadSummary = { waitingForMe: 0, waitingForOther: 0 };
-  for (const discussion of mr.discussions) {
-    if (!discussion.resolvable || discussion.resolved) continue;
-    const last = discussion.notes[discussion.notes.length - 1];
-    if (!last) continue;
-    if (last === me) summary.waitingForOther += 1;
-    else summary.waitingForMe += 1;
-    const at = discussion.lastAt;
-    if (at && (!summary.lastComment || Date.parse(at) > Date.parse(summary.lastComment.at))) {
-      summary.lastComment = { author: last === me ? 'you' : last, at };
-    }
-  }
-  return summary;
 }
 
 import { extractTicketFromTitle } from '../ticketKeys';
@@ -241,219 +170,6 @@ export function glabMrIdentifiers(ctx: SessionIdentifierContext): SessionIdentif
     }
   }
   return out;
-}
-
-/**
- * "Needs action" for an MR I own (assignee, or author without assignee):
- * merge conflicts, a failing pipeline, a thread someone else answered last,
- * or approved (ready to merge). The thread *count* is every open thread, but
- * only threads waiting on me make it an action: when each open thread was
- * last answered by me, only others can resolve them — an approved MR that GitLab
- * will not merge yet then stays yellow rather than red, as in mr-inbox. Without a
- * thread summary (discussions unavailable) any open thread counts, to be safe.
- */
-export function mrNeedsAction(
-  mr: Pick<GlabMrItem, 'conflicts' | 'approved' | 'pipeline' | 'discussions' | 'openThreadCount'> &
-    Partial<Pick<GlabMrItem, 'threadSummary' | 'mergeStatus'>>,
-): boolean {
-  if (mr.conflicts || mr.pipeline === 'failed') return true;
-  const summary = mr.threadSummary;
-  const open = openThreads(mr);
-  if (!summary) return mr.approved || open > 0;
-  if (summary.waitingForMe > 0) return true;
-  return mr.approved && !(open > 0 && mr.mergeStatus !== 'mergeable');
-}
-
-/**
- * Things to do on an MR — the number inside its map dot: unresolved threads,
- * plus one each for a failing pipeline and merge conflicts (the `mrNeedsAction`
- * reasons a count can express).
- */
-export function mrTodoCount(
-  mr: Pick<GlabMrItem, 'conflicts' | 'pipeline' | 'discussions' | 'openThreadCount'>,
-): number {
-  return openThreads(mr) + (mr.pipeline === 'failed' ? 1 : 0) + (mr.conflicts ? 1 : 0);
-}
-
-/** Open threads that only others can resolve (every one was last answered by me). */
-export function mrAwaitingOthers(
-  mr: Pick<GlabMrItem, 'discussions' | 'openThreadCount'> & Partial<Pick<GlabMrItem, 'threadSummary'>>,
-): boolean {
-  return !!mr.threadSummary && mr.threadSummary.waitingForMe === 0 && openThreads(mr) > 0;
-}
-
-/** What the header chip needs from an MR/PR — the GitLab and GitHub session state both fit. */
-export interface MrStatusFacts {
-  draft: boolean;
-  conflicts: boolean;
-  /** head pipeline / aggregated checks, lowercased; null when none. */
-  pipeline: string | null;
-  /** `detailed_merge_status` (GitLab) or `mergeStateStatus` (GitHub), lowercased. */
-  mergeStatus: string;
-  /** Unresolved threads; undefined when the fetch failed. */
-  openThreads?: number;
-  discussionsResolved?: boolean;
-  threadSummary?: MrThreadSummary;
-  /** GitHub `reviewDecision === changes_requested`. */
-  changesRequested?: boolean;
-  /**
-   * Set for an MR in the "review requested" bucket: the colour is then the
-   * reviewer's (`mrReviewerTone`), not the owner's.
-   */
-  reviewer?: ReviewerFacts;
-}
-
-/** What `mrStatusTone` needs to colour an MR from the reviewer's seat. */
-export interface ReviewerFacts {
-  /** `mrWaitingForMe`: no review from me yet, or a thread of mine was answered. */
-  waiting: boolean;
-  /** I have at least one open thread on it. */
-  pending: boolean;
-}
-
-/** Reviewer facts for an MR that is in `review` and not in `mine` (mine wins), else undefined. */
-export function asReviewer<T extends Pick<GlabMrItem, 'key' | 'approvedBy' | 'discussions'>>(
-  m: T,
-  mine: Pick<GlabMrItem, 'key'>[],
-  review: Pick<GlabMrItem, 'key'>[],
-  me: string,
-): ReviewerFacts | undefined {
-  if (mine.some((x) => x.key === m.key)) return undefined;
-  return review.some((x) => x.key === m.key) ? mrReviewerFacts(m, me) : undefined;
-}
-
-export function mrReviewerFacts(
-  mr: Pick<GlabMrItem, 'approvedBy' | 'discussions'>,
-  me: string,
-): ReviewerFacts {
-  return { waiting: mrWaitingForMe(mr, me), pending: myOpenThreads(mr, me).length > 0 };
-}
-
-/**
- * The chip colour for a reviewer — a reviewer does not own the merge, so the
- * owner's "ready to merge", pipeline and conflict reds do not apply:
- * red = my move (no review from me yet, or a thread of mine was answered);
- * yellow = the author has something to fix first (failing pipeline, conflicts),
- * or nothing is left for me and it is not mine to merge (e.g. I approved);
- * green = I have posted and the open threads wait on the author.
- */
-export function mrReviewerTone(f: MrStatusFacts & { reviewer: ReviewerFacts }): { tone: MrTone; reasons: string[] } {
-  if (f.reviewer.waiting) {
-    return {
-      tone: 'red',
-      reasons: [f.reviewer.pending ? 'a thread of yours was answered' : 'no review from you yet'],
-    };
-  }
-  // Blocked on the author — not mine to fix, and not "all clear" either.
-  const blocked: string[] = [];
-  if (f.pipeline === 'failed') blocked.push('pipeline failed');
-  if (f.conflicts) blocked.push('merge conflicts');
-  if (blocked.length) return { tone: 'yellow', reasons: blocked };
-  if (f.reviewer.pending) return { tone: 'green', reasons: ['your threads are waiting on the author'] };
-  if (f.draft) return { tone: 'gray', reasons: ['draft'] };
-  return { tone: 'yellow', reasons: ['reviewed — not yours to merge'] };
-}
-
-/** The chip for a branch whose MR/PR already merged (see `mrMerged.ts`). */
-export function SessionMergedChip({
-  forge,
-  icon,
-  merged,
-}: {
-  forge: 'GitLab' | 'GitHub';
-  icon: ReactNode;
-  merged: SessionMerged;
-}) {
-  const { tone, reasons } = mergedVerdict(merged);
-  const tip = [forge, `${merged.reference} ${merged.title}`, `  ${reasons.join(' · ')}`].join('\n');
-  return (
-    <MrStatusChip tone={tone} href={merged.url} tip={tip} icon={icon}>
-      {merged.reference} {tone === 'violet' ? 'merged' : 'merged+'}
-    </MrStatusChip>
-  );
-}
-
-const PIPELINE_RUNNING = ['running', 'pending', 'created', 'preparing', 'scheduled', 'waiting_for_resource'];
-
-/**
- * The chip colour, shared by the GitLab and GitHub plugins (same thread
- * colours as `ThreadIndicator`): red = your move — failing pipeline, conflicts,
- * changes requested, a thread someone else answered last, or all green and
- * ready to merge; orange = blocked on something outside the MR (a dependency
- * MR, a rebase) or threads we could not load; yellow = waiting on others
- * (pipeline running, every open thread last answered by you); green = nothing
- * to do; gray = draft with nothing wrong. Highest severity wins; `reasons`
- * explain it in the tooltip.
- */
-export function mrStatusTone(f: MrStatusFacts): { tone: MrTone; reasons: string[] } {
-  if (f.reviewer) return mrReviewerTone({ ...f, reviewer: f.reviewer });
-  const red: string[] = [];
-  const orange: string[] = [];
-  const yellow: string[] = [];
-  if (f.conflicts) red.push('merge conflicts');
-  if (f.pipeline === 'failed') red.push('pipeline failed');
-  if (f.changesRequested) red.push('changes requested');
-  const mine = f.threadSummary?.waitingForMe ?? 0;
-  if (mine > 0) red.push(`${mine} open thread${mine === 1 ? '' : 's'} waiting on you`);
-  const ready = f.mergeStatus === 'mergeable' || f.mergeStatus === 'clean';
-  if (ready && !f.draft && f.pipeline !== 'failed' && !f.conflicts) red.push('ready to merge — your move');
-
-  if (f.mergeStatus === 'blocked_status') orange.push('blocked by another merge request');
-  if (f.mergeStatus === 'need_rebase' || f.mergeStatus === 'behind') orange.push('needs a rebase');
-  const unknownThreads = f.openThreads === undefined && f.discussionsResolved === false;
-  if (unknownThreads) orange.push('open threads (details unavailable)');
-
-  if (f.pipeline && PIPELINE_RUNNING.includes(f.pipeline)) yellow.push(`pipeline ${f.pipeline}`);
-  const theirs = f.threadSummary?.waitingForOther ?? 0;
-  if (theirs > 0) yellow.push(`${theirs} open thread${theirs === 1 ? '' : 's'} waiting on others`);
-  if ((f.openThreads ?? 0) > 0 && !f.threadSummary && !unknownThreads) yellow.push('open threads');
-
-  if (red.length) return { tone: 'red', reasons: red };
-  if (orange.length) return { tone: 'orange', reasons: orange };
-  if (yellow.length) return { tone: 'yellow', reasons: yellow };
-  if (f.draft) return { tone: 'gray', reasons: ['draft'] };
-  return { tone: 'green', reasons: ['nothing to do'] };
-}
-
-/** The shared header chip for a session's MRs/PRs: first ref (+N), worst tone, reasons per item. */
-export function SessionMrChip({
-  forge,
-  icon,
-  items,
-  label,
-}: {
-  forge: 'GitLab' | 'GitHub';
-  icon: ReactNode;
-  items: Array<MrStatusFacts & { reference: string; title: string; url: string }>;
-  /** A related folder's name: the tooltip says whose MR it is. */
-  label?: string;
-}) {
-  const verdicts = items.map((m) => ({ m, v: mrStatusTone(m) }));
-  const tone = worstTone(verdicts.map((x) => x.v.tone));
-  const tip = [
-    label ? `${forge} · related folder ${label}` : forge,
-    ...verdicts.map(({ m, v }) => `${m.reference} ${m.title}\n  ${v.reasons.join(' · ')}`),
-  ].join('\n');
-  const first = items[0];
-  return (
-    <MrStatusChip tone={tone} href={first.url} tip={tip} icon={icon}>
-      {first.reference}
-      {items.length > 1 ? `+${items.length - 1}` : ''}
-    </MrStatusChip>
-  );
-}
-
-/**
- * "Waiting for me" as a reviewer: I have not approved yet and either I have
- * left no open thread (fresh review), or a thread I posted has been answered.
- * When all my open threads end with my own note the ball is with the author.
- */
-export function mrWaitingForMe(
-  mr: Pick<GlabMrItem, 'approvedBy' | 'discussions'>,
-  me: string,
-): boolean {
-  if (mr.approvedBy.includes(me)) return false;
-  return myOpenThreads(mr, me).length === 0 || myThreadsAnswered(mr, me);
 }
 
 // ---------------------------------------------------------------------------
@@ -1195,19 +911,6 @@ const rawKey = (raw: RawGqlMr) => `${raw.project?.fullPath ?? ''}!${Number(raw.i
 const discussionStamp = (raw: RawGqlMr) =>
   `${raw.userNotesCount ?? '?'}|${raw.resolvableDiscussionsCount ?? '?'}|${raw.resolvedDiscussionsCount ?? '?'}`;
 
-/** Mine = assigned to me ∪ authored by me with no assignee (deduped). */
-export function mergeMine<T extends GlabMrItem>(
-  assigned: T[],
-  authored: T[],
-): T[] {
-  const byKey = new Map<string, T>();
-  for (const mr of assigned) byKey.set(mr.key, mr);
-  for (const mr of authored) {
-    if (mr.assignees.length === 0) byKey.set(mr.key, mr);
-  }
-  return [...byKey.values()];
-}
-
 let refreshInFlight: Promise<void> | null = null;
 
 
@@ -1483,49 +1186,6 @@ function projectShort(fullPath: string): string {
 }
 
 export { relativeAgo };
-
-export function threadSummaryTip(open: number, summary?: MrThreadSummary, now = Date.now()): string {
-  const plural = (n: number) => `${n} open thread${n === 1 ? '' : 's'}`;
-  if (!summary) return `${plural(open)} · last commenter unavailable`;
-  const lines = [plural(open)];
-  if (summary.waitingForMe > 0) lines.push(`• ${summary.waitingForMe} last answered by someone else — your move`);
-  if (summary.waitingForOther > 0) lines.push(`• ${summary.waitingForOther} last answered by you — waiting on others`);
-  const unknown = open - summary.waitingForMe - summary.waitingForOther;
-  if (unknown > 0) lines.push(`• ${unknown} without a loaded last comment`);
-  if (summary.lastComment) {
-    const ago = relativeAgo(summary.lastComment.at, now);
-    lines.push(`Last comment by ${summary.lastComment.author}${ago ? ` · ${ago}` : ''}`);
-  }
-  return lines.join('\n');
-}
-
-function threadSummaryColor(summary?: MrThreadSummary): string {
-  if (!summary) return 'var(--orange)';
-  if (summary.waitingForMe > 0) return 'var(--red)';
-  if (summary.waitingForOther > 0) return 'var(--yellow)';
-  return 'var(--orange)';
-}
-
-export function ThreadIndicator({
-  open,
-  summary,
-  children,
-}: {
-  open: number;
-  summary?: MrThreadSummary;
-  children: ReactNode;
-}) {
-  return (
-    <span
-      className="flex shrink-0 items-center gap-0.5"
-      data-tip={threadSummaryTip(open, summary)}
-      style={{ color: threadSummaryColor(summary) }}
-    >
-      <MessageSquare className="h-3 w-3" />
-      {children}
-    </span>
-  );
-}
 
 function sessionThreadLabel(mr: SessionMr): string | null {
   if (mr.openThreads === undefined) return mr.discussionsResolved ? null : 'open threads';

@@ -4,14 +4,14 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { ErrorBoundary } from './ErrorBoundary';
 import { dump } from 'js-yaml';
 import { PanelLeft, X, Settings, FileText, Folder, Eye, Plus, Search, TerminalSquare } from 'lucide-react';
-import { ShellTerminal, splitAnsiTail, stripAnsi } from '../ShellTerminal';
+import { ShellTerminal } from '../ShellTerminal';
 import {
   SessionBackendProvider,
   ShellPlatformProvider,
   ShellServicesProvider,
   bindShellServices,
 } from '../services';
-import type { FileReader, RemoteConsole, SessionBackend, ShellServices } from '@axn-term/session-backend';
+import type { FileReader, PtySize, RemoteConsole, SessionBackend, ShellServices } from '@axn-term/session-backend';
 import { RoutingBackend, defunctBackend } from '@axn-term/session-backend';
 import type { ShellPlatform } from '../platform';
 import { isMac, registerShellPlatform, revealLabel as osRevealLabel } from '../platform';
@@ -41,7 +41,10 @@ import { RemoteStatusView, type RemoteViewState } from './RemoteStatusView';
 import { EmptyState } from './EmptyState';
 import { perfMark } from '../perf';
 import { AcpSessionTab } from './acp/AcpSessionTab';
+import { closeAcpChats, mainAcpTabId } from './acp/acpChat';
+import { editorDrafts, tabsEditFile, type HostFile } from './editorDrafts';
 import { backendFileService, resolvePath } from './fileService';
+import { buildWorkspaceSet, keepPluginSecrets } from './workspaceSet';
 import { useShellSessions, MAX_OUTPUT_LENGTH } from './useShellSessions';
 import { useAgentTasks, type TasksWsResolver } from './useAgentTasks';
 import { MemoryStatsProvider } from './useMemoryStats';
@@ -52,19 +55,18 @@ import {
 } from './session-plugins';
 import { useSettings, CONFIG_ATTENTION_SOURCE } from '../SettingsProvider';
 import { timeOutput } from './outputStats';
-import { setPtyPaused } from './ptyPause';
+import { createOutputBatch } from './outputBatch';
+import { attachSessionFeed } from './sessionFeed';
 import { createRestoreQueue, createSettleSignal, defaultRestoreConcurrency } from './restoreQueue';
-import { dropSessionBuffer, keepPtyAlive, setBufferPriority, writeSessionBuffer, serializeTerminal, sessionBufferIds, setPendingReplay, stashTerminalReplays, takePtyKeepAlive, terminalAt, terminalIdOf, trackSessionBuffer } from '../terminalRegistry';
+import { dropSessionBuffer, keepPtyAlive, setBufferPriority, serializeTerminal, sessionBufferIds, setPendingReplay, stashTerminalReplays, takePtyKeepAlive, terminalAt, terminalIdOf, terminalSize } from '../terminalRegistry';
 import { acquirePty, syncRetainedPtys } from '../ptyLifetime';
-import { foregroundStatusPatch } from '../foregroundStatus';
-import { processCwdTracksLocation, windowsCwdFromTitle } from './shellTitle';
+import { processCwdTracksLocation } from './shellTitle';
 import { stampSpawnedShell } from './spawnedShell';
-import { agentInputPluginFor } from './session-plugins/agentHookBridge';
-import { createTerminalInput, OSC_REPORT_RAW_WAIT_MS, oscReportTarget, safely } from '../terminalRenderer';
 import { createFileDrop } from './fileDrop';
 import { MoveToWorkspaceModal } from './MoveToWorkspaceModal';
 import { runSubShellClosers } from './subShellAgents';
 import { PickerHost } from './pickerHost';
+import { SaveConflictHost } from './saveConflict';
 import { TagHost } from './tagHost';
 import {
   requestAdopt,
@@ -98,7 +100,7 @@ import {
   PLUGINS_ATTENTION_SOURCE,
   usePluginSettings,
 } from './PluginSettingsProvider';
-import { normalizePluginSettings, pluginSettingsToYaml, PLUGINS_ENABLED_DATA_KEY, PLUGINS_ENABLED_SHARED_KEY, type PluginSettings } from './pluginSettings';
+import { enabledFlags, normalizePluginSettings, pluginSettingsToYaml, PLUGINS_ENABLED_DATA_KEY, PLUGINS_ENABLED_SHARED_KEY, type PluginSettings } from './pluginSettings';
 import { axnLog } from './log';
 import { IconBagContext, collectIconBag, ICONS_PLUGIN_DATA_KEY, ICONS_SHARED_KEY, type IconBag } from './iconModel';
 import { bindAppRuntime } from './appRuntime';
@@ -130,8 +132,9 @@ import {
   railViewIds,
   storedRailOrder,
 } from './railOrder';
-import { applySharedState, openSessionSink, RAIL_ORDER_SHARED_KEY } from './sharedStateApply';
-import { ptyIdOf } from '../types';
+import { isReviewAgent } from './gitReview';
+import { applySharedState, closeSubShellSink, openSessionSink, openSubShellSink, RAIL_ORDER_SHARED_KEY, sharedAfterLocalEdit } from './sharedStateApply';
+import { ptyIdOf, sandboxContainerOf, shownTab } from '../types';
 import { CloseConfirmModal } from './CloseConfirmModal';
 import { useAppCommands } from './useAppCommands';
 import type { SettingsPage } from './settings/pages';
@@ -160,13 +163,16 @@ import {
   releaseHookSpec,
 } from './session-plugins/agentHookBridge';
 import { terminalInput } from '../terminalRegistry';
+import { useShownViewFocus } from './useShownViewFocus';
 import { focusView } from './viewFocus';
 import { RailItem, RailShortcutContext } from './RailItem';
 import { nextKeptViews } from './keptViews';
 import { publishActiveView, registerViewHost, setFrameOriginAllower, useRuntimeViews } from './viewHost';
 import type { RailEntry } from './session-plugins/plugin';
 import {
+  dialogButtonClass,
   dialogPanelClass,
+  dialogPrimaryButtonClass,
   ghostButtonClass,
   primaryButtonClass,
   quietButtonClass,
@@ -278,6 +284,14 @@ export function ShellApp({ backend, remoteBackendFor, services, platform, fileRe
   );
 }
 
+/** The paired host a session's files are on; empty for this machine. */
+const hostOf = (session: ShellSession | undefined) => session?.remote?.hostId ?? '';
+const editorsOf = (session: ShellSession) => ({
+  host: hostOf(session),
+  cwd: session.cwd,
+  tabs: session.editors,
+});
+
 /** Any live session id — set by the inner component once sessions load. */
 let liveSessionResolver: (() => string | null) | null = null;
 function resolveAnySessionId(): string | null {
@@ -324,6 +338,11 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     appendSessionOutput,
     sessionOutput,
     loaded,
+    modelReady,
+    loadError,
+    retryLoad,
+    startFresh,
+    booted,
     startedEmpty,
     closeSession,
     saveNow,
@@ -518,8 +537,11 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         new Set(railPlugins.filter((slot) => slot.entry?.runtime).map((slot) => slot.key)),
       );
       mergePluginData(RAIL_ORDER_KEY, { order });
+      if (platform.remoteMirroring && modelReady) {
+        platform.publishSharedState?.(RAIL_ORDER_SHARED_KEY, JSON.stringify(order));
+      }
     },
-    [railPlugins, pluginData, mergePluginData],
+    [railPlugins, pluginData, mergePluginData, platform, modelReady],
   );
 
   // Rail reordering is pointer-driven, not HTML5 drag-and-drop: rail views
@@ -677,6 +699,15 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     () => typeof window === 'undefined' || !window.matchMedia(SMALL_SCREEN_QUERY).matches
   );
   const [sidebarWidth, setSidebarWidth] = useState(288);
+  const sidebarElRef = useRef<HTMLDivElement | null>(null);
+  const sidebarRef = useCallback((el: HTMLDivElement) => {
+    sidebarElRef.current = el;
+    const leave = surfaceRef('sidePanel')(el);
+    return () => {
+      sidebarElRef.current = null;
+      leave?.();
+    };
+  }, []);
   // Touch-primary devices get the mobile affordances: the key bar under the
   // terminal, and a root sized to the visual viewport so the on-screen
   // keyboard shrinks the app instead of covering it.
@@ -771,6 +802,10 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   // (or a dead-end backend printing a hint when the pairing is gone —
   // never a silent local shell under a remote-labelled session). Sub-shell
   // tabs ride along because their ids appear in session.editors.
+  // Not emptied while another store loads: the views being taken down still
+  // have to release their PTYs on the right backend.
+  const routedSessionsRef = useRef(sessions);
+  if (loaded) routedSessionsRef.current = sessions;
   useEffect(() => {
     if (!(backend instanceof RoutingBackend)) return;
     // One defunct backend per host — a fresh one per call would strand the
@@ -778,7 +813,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     // hint line would never reach the terminal.
     const defunct = new Map<string, SessionBackend>();
     backend.resolve = (ptyId) => {
-      const s = sessionsRef.current.find(
+      const s = routedSessionsRef.current.find(
         (x) =>
           x.id === ptyId ||
           x.mainPtyId === ptyId ||
@@ -844,6 +879,11 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         ? remoteChannels?.get(selectedSession.remote.hostId)
         : undefined,
   );
+  const remoteAuth = platform.remoteAuth;
+  const authSnap = useSyncExternalStore(
+    remoteAuth?.subscribe ?? (() => () => {}),
+    remoteAuth?.get ?? (() => undefined),
+  );
   const remoteStatus = useMemo(():
     | { state: RemoteViewState; hostLabel?: string; detail?: string; onRetry?: () => void; onAction?: () => void; actionLabel?: string }
     | null => {
@@ -870,18 +910,28 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         };
       const st = consoleSnap?.state ?? 'idle';
       if (st === 'ready') return null;
-      const hostLabel = consoleSnap?.hostName ?? consoleSnap?.hostDevice;
+      const hostLabel =
+        consoleSnap?.hostName ?? consoleSnap?.hostDevice ?? selectedSession?.remote?.name;
+      // Before 'idle': a refused connection never gets a session.
+      if (consoleSnap?.errorKind === 'auth')
+        return authSnap?.needsPairing
+          ? {
+              state: 'unpaired',
+              hostLabel,
+              detail: t`That computer removed this device. Pair it again to keep working there.`,
+              onAction: openRemote,
+              actionLabel: t`Pair again`,
+            }
+          : {
+              state: 'auth',
+              hostLabel,
+              detail: authSnap?.error ?? consoleSnap?.error,
+              onAction: openRemote,
+              actionLabel: openRemoteLabel,
+            };
       if (st === 'idle') return { state: 'waiting', hostLabel };
       if (st === 'connecting' || st === 'reconnecting')
         return { state: 'connecting', hostLabel };
-      if (consoleSnap?.errorKind === 'auth')
-        return {
-          state: 'auth',
-          hostLabel,
-          detail: consoleSnap?.error,
-          onAction: openRemote,
-          actionLabel: openRemoteLabel,
-        };
       return {
         state: 'unreachable',
         hostLabel,
@@ -910,7 +960,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
           ?.retryNow,
       };
     return null;
-  }, [platform.remoteMirroring, platform.remoteMirrorHostId, consoleSnap, channelSnap, selectedSession, remoteBackendFor, remoteConsole, t]);
+  }, [platform.remoteMirroring, platform.remoteMirrorHostId, consoleSnap, authSnap, channelSnap, selectedSession, remoteBackendFor, remoteConsole, t]);
   const remoteStatusHost = remoteStatus?.hostLabel ?? t`the remote`;
 
   const activePluginViewRef = useRef(activePluginView);
@@ -1070,26 +1120,71 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     [updateSessionWith],
   );
 
+  const [openError, setOpenError] = useState<string | null>(null);
+  /** Is this a session of the connected computer, not of this device? */
+  const isMirrored = useCallback(
+    (session: ShellSession) =>
+      platform.remoteMirroring === true &&
+      (!platform.remoteMirrorHostId || session.remote?.hostId === platform.remoteMirrorHostId),
+    [platform],
+  );
+
   // Open a sub-shell tab for a session: `sh -c <command>` for a one-shot
   // command, or an interactive shell when `command` is unset. `cwd` pins the
   // working directory; otherwise the session's live cwd is used. `agent`
   // marks the tab as hosting an agent conversation (git "talk" tabs) — its
   // re-spawns resume the agent session instead of re-running `command`.
+  // In a mirrored session the computer opens it, in its own model.
   const openSubShell = useCallback(
     (sessionId: string, command?: string, cwd?: string, label?: string, agent?: AgentCli) => {
-      if (!sessionsRef.current.some((s) => s.id === sessionId)) return undefined;
+      const target = sessionsRef.current.find((s) => s.id === sessionId);
+      if (!target) return undefined;
+      const remote = isMirrored(target) ? platform.remoteConsole : undefined;
+      const asks = remote?.opensSubShells?.();
+      if (asks === false) {
+        setOpenError(t`The computer can't open sub-shells for other devices yet. Update axn-term there.`);
+        return undefined;
+      }
       const id = `sh-${crypto.randomUUID()}`;
       updateSessionWith(sessionId, (session) => ({
         editors: [
           ...(session.editors ?? []),
-          { id, path: '', kind: 'shell', command, cwd, label, agent },
+          { id, path: '', kind: 'shell', command, cwd, label, agent, ...(asks && { pending: true }) },
         ],
         activeTab: id,
       }));
+      if (asks) {
+        const size = terminalSize(sessionId) ?? { cols: 80, rows: 24 };
+        remote?.openSubShell?.({ id, sessionId, command, cwd, label, agent, ...size }).then(
+          () =>
+            updateSessionWith(sessionId, (session) => ({
+              editors: session.editors?.map((e) => (e.id === id ? { ...e, pending: undefined } : e)),
+            })),
+          (e: unknown) => {
+            updateSessionWith(sessionId, (session) => ({
+              editors: session.editors?.filter((tab) => tab.id !== id),
+              activeTab: session.activeTab === id ? 'shell' : session.activeTab,
+            }));
+            const reason = e instanceof Error ? e.message : String(e);
+            setOpenError(t`Could not open a sub-shell on the remote: ${reason}`);
+          },
+        );
+      }
       return id;
     },
-    [updateSessionWith]
+    [updateSessionWith, isMirrored, platform, t]
   );
+
+  // Sub-shells other devices asked for start at once, in the size given here,
+  // though the tab is not shown. Their view stays mounted (null) until the
+  // session is, or the output until then would be missing.
+  const [startedForOthers, setStartedForOthers] = useState<Record<string, PtySize | null>>({});
+  const subShellStarts = useRef(new Map<string, (error?: unknown) => void>());
+  const settleSubShellStart = useCallback((id: string, error?: unknown) => {
+    subShellStarts.current.get(id)?.(error);
+    subShellStarts.current.delete(id);
+    setStartedForOthers((prev) => (prev[id] ? { ...prev, [id]: null } : prev));
+  }, []);
 
   // Open an agent-chat (ACP) tab: `acpCommand` is the agent executable +
   // argv the backend spawns and pipes NDJSON to (`axn-acp <cmd> [args]`).
@@ -1109,6 +1204,20 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     },
     [updateSession]
   );
+
+  // A session another device opens for us exists here only once the replica
+  // brings it: remember the wish and select the row when it is there, unless
+  // the user has picked something else in the meantime.
+  const openedOnRemoteRef = useRef<{ from: string; id?: string } | null>(null);
+  const selectOpenedOnRemote = useCallback(() => {
+    const opened = openedOnRemoteRef.current;
+    if (!opened?.id || !sessionsRef.current.some((s) => s.id === opened.id)) return;
+    openedOnRemoteRef.current = null;
+    if (opened.from && selectedSessionIdRef.current !== opened.from) return;
+    broadcastSet.replaceAll([opened.id]);
+    selectSessionRef.current?.(opened.id);
+  }, []);
+  useEffect(selectOpenedOnRemote, [sessions, selectOpenedOnRemote]);
 
   // Opening a session — plugin api, `axn-session`, the panel's New button —
   // selects it and dismisses a covering plugin view so the user lands on it.
@@ -1147,16 +1256,12 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       // In a mirrored model the authority already runs on the host —
       // a remote marking for the MIRROR host can't attach (the model owns
       // sessions): ask the authority to open it — it lands via the replica.
-      const mirrorDevice = platform.remoteMirroring
-        ? pairedDevices(settings).find(
-            (d) => !d.self && d.hostId === platform.remoteMirrorHostId,
-          )
-        : undefined;
       // In the mirrored context a plain open belongs to the shared model —
       // as does an explicit remote request naming the mirror host. Only a
       // DIFFERENT host spawns a routed /ws session row. A bare `--remote`
       // inside a mirror means "the remote" — the selected one, not
       // roster[0] (that could spawn an invisible session on another host).
+      // Without a mirror host id (browser) nothing is routed anywhere else.
       const remoteTarget =
         opts?.remote === true
           ? (platform.remoteMirrorHostId ??
@@ -1164,11 +1269,32 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
           : typeof opts?.remote === 'string'
             ? opts.remote
             : platform.remoteMirrorHostId;
-      const wantsMirror = mirrorDevice && remoteTarget === mirrorDevice.hostId;
-      if (wantsMirror) {
-        void platform.remoteConsole
-          ?.openSession?.({ name: name ?? mirrorDevice.name, cwd, workspaceId: ws?.id })
-          .catch(() => {});
+      const wantsMirror =
+        platform.remoteMirroring &&
+        (!platform.remoteMirrorHostId || remoteTarget === platform.remoteMirrorHostId);
+      if (wantsMirror && platform.remoteConsole?.openSession) {
+        const request = { from: selectedSessionIdRef.current, id: undefined };
+        if (!background) openedOnRemoteRef.current = request;
+        platform.remoteConsole
+          .openSession({
+            name,
+            cwd,
+            workspaceId: ws?.id,
+            shell: opts?.shell,
+            mainView: opts?.mainView,
+            acpCommand: opts?.acpCommand,
+          })
+          .then(
+            (id) => {
+              if (openedOnRemoteRef.current !== request) return;
+              openedOnRemoteRef.current = { ...request, id };
+              selectOpenedOnRemote();
+            },
+            (e: unknown) => {
+              const reason = e instanceof Error ? e.message : String(e);
+              setOpenError(t`Could not open a session on the remote: ${reason}`);
+            },
+          );
         return undefined;
       }
       const remote = opts?.remote &&
@@ -1202,7 +1328,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     // discovery lands (remoteMirroring/remoteMirrorHostId flip), and a
     // stale closure silently falls back to a doomed local spawn — the
     // "tap remote host → session vanishes" phone bug.
-    [addSession, settings, platform],
+    [addSession, settings, platform, selectOpenedOnRemote, t],
   );
 
   // Activate one of a session's tabs ('shell' = the main terminal) and bring
@@ -1237,19 +1363,26 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     [services],
   );
 
-  const pendingOutputRef = useRef(new Map<string, string>());
-  const outputFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flushSessionOutputRef = useRef<() => void>(() => {});
+  // Terminal output reaches session state and plugin onOutput in batches. The
+  // terminal itself writes every chunk immediately; only the text copy waits.
+  const flushOutputRef = useRef<(batch: [sessionId: string, text: string][]) => void>(() => {});
+  const [outputBatch] = useState(() =>
+    createOutputBatch({
+      intervalMs: OUTPUT_FLUSH_INTERVAL_MS,
+      max: MAX_OUTPUT_LENGTH,
+      onFlush: (batch) => flushOutputRef.current(batch),
+    }),
+  );
   /** Live session including output still waiting for the next batch flush. */
   const liveSessionWithPending = useCallback((sessionId: string) => {
     const session = sessionsRef.current.find((s) => s.id === sessionId);
     if (!session) return session;
-    const combined = sessionOutput(sessionId) + (pendingOutputRef.current.get(sessionId) ?? '');
+    const combined = sessionOutput(sessionId) + outputBatch.pending(sessionId);
     return {
       ...session,
       output: combined.length > MAX_OUTPUT_LENGTH ? combined.slice(-MAX_OUTPUT_LENGTH) : combined,
     };
-  }, [sessionOutput]);
+  }, [sessionOutput, outputBatch]);
 
   const buildPluginApi = useCallback(
     (session: ShellSession, plugin: SessionViewPlugin) =>
@@ -1410,25 +1543,14 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     pushSandboxViewData();
   }, [enabledPlugins, sessions, pluginData]);
 
-  // Terminal output reaches session state and plugin onOutput in batches:
-  // per-chunk updates re-rendered the whole app thousands of times a second
-  // during bursts (`cat` of a big file, build logs). The terminal itself
-  // writes every chunk immediately; only the text copy for plugins waits.
-  const flushSessionOutput = useCallback(() => timeOutput('flush', 0, () => {
-    if (outputFlushTimerRef.current !== null) {
-      clearTimeout(outputFlushTimerRef.current);
-      outputFlushTimerRef.current = null;
-    }
-    const pending = pendingOutputRef.current;
-    if (pending.size === 0) return;
-    const batch = [...pending];
-    pending.clear();
+  flushOutputRef.current = (batch) => timeOutput('flush', 0, () => {
     for (const [sessionId, text] of batch) {
       appendSessionOutput(sessionId, text);
       const originalSession = sessionsRef.current.find((s) => s.id === sessionId);
       if (!originalSession) continue;
       const session = { ...originalSession, output: sessionOutput(sessionId) };
       for (const plugin of enabledPluginsRef.current) {
+        if (!plugin.onOutput && !plugin.hookSpec) continue;
         const ctx = buildPluginApi(session, plugin);
         plugin.onOutput?.(ctx, text);
         // Declarative agent-hook bridging — spec-only plugins (external
@@ -1436,24 +1558,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         if (plugin.hookSpec) maybeWireHookSpec(plugin, ctx);
       }
     }
-  }), [appendSessionOutput, buildPluginApi, sessionOutput]);
-  flushSessionOutputRef.current = flushSessionOutput;
-
-  const handleSessionOutput = useCallback((sessionId: string, text: string) => {
-    if (!text) return;
-    const pending = pendingOutputRef.current;
-    const combined = (pending.get(sessionId) ?? '') + text;
-    pending.set(
-      sessionId,
-      combined.length > MAX_OUTPUT_LENGTH ? combined.slice(-MAX_OUTPUT_LENGTH) : combined,
-    );
-    if (outputFlushTimerRef.current === null) {
-      outputFlushTimerRef.current = setTimeout(
-        () => flushSessionOutputRef.current(),
-        OUTPUT_FLUSH_INTERVAL_MS,
-      );
-    }
-  }, []);
+  });
 
   // Session PTYs are owned by session state, not by mounted views —
   // plugin-style: only the selected session mounts a view. Output
@@ -1481,144 +1586,31 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       const [ptyId, tabIds = ''] = rest.split(':');
       retained.push(ptyId, ...tabIds.split(',').filter(Boolean));
       live.add(sessionId);
-      // The headless buffer keeps the session's screen current while no
-      // view is mounted — plugins read it via getScreenLines, a remount
-      // serializes it for the repaint. It also answers terminal queries
-      // (ConPTY shells block on the startup cursor-position query); those
-      // replies are PTY input like any other, so they go through the same
-      // ordered writer rather than a bare backend.write.
-      const bufferInput = createTerminalInput(
-        (d) => backend.write(ptyId, d),
-        backend.writeWhenRaw ? (d) => backend.writeWhenRaw!(ptyId, d, OSC_REPORT_RAW_WAIT_MS) : undefined,
-        oscReportTarget(
-          backend.getForegroundProcess ? (id) => backend.getForegroundProcess!(id) : undefined,
-          ptyId,
-        ),
-      );
-      const bufferTerm = trackSessionBuffer(sessionId, {
-        pause: () => setPtyPaused(backend, ptyId, 'buffer', true),
-        resume: () => setPtyPaused(backend, ptyId, 'buffer', false),
-        write: (d) => bufferInput.send(d),
-      });
-      // Windows shells whose prompt we inject with a cwd report (cmd's
-      // PROMPT, the PowerShell prompt function): the OSC 0 title is then
-      // exactly the working directory — the only live cwd source for
-      // PowerShell, whose process cwd never leaves the spawn dir.
-      const titleSub = bufferTerm.onTitleChange((title) => {
-        const session = sessionsRef.current.find((s) => s.id === sessionId);
-        const reported = session && windowsCwdFromTitle(title, session.shell);
-        if (!session || !reported || reported === session.cwd) return;
-        const adopt = () => updateSession(sessionId, { cwd: reported });
-        if (!backend.statPath) return adopt();
-        void backend
-          .statPath(ptyIdOf(session), '', reported)
-          .then((stat) => {
-            if (stat?.isDir) adopt();
-          })
-          .catch(() => {});
-      });
-      offs.push(() => titleSub.dispose());
-      const decoder = new TextDecoder();
-      // PTY chunks split escape sequences mid-way — hold back a trailing
-      // incomplete sequence so stripAnsi never leaks `7;file://` /
-      // `2;ls` fragments into retained output and plugin hooks.
-      let pending = '';
       offs.push(
-        backend.onOutput(ptyId, (bytes) =>
-          timeOutput('headless', bytes.length, () => {
-            firstOutputWaitersRef.current.get(sessionId)?.(); // a restoring shell is up
-            writeSessionBuffer(sessionId, bytes);
-            const [complete, tail] = splitAnsiTail(
-              pending + decoder.decode(bytes, { stream: true }),
-            );
-            pending = tail;
-            const text = stripAnsi(complete);
-            if (text) handleSessionOutput(sessionId, text);
-          }),
-        ),
+        attachSessionFeed({
+          backend,
+          sessionId,
+          ptyId,
+          getSession: () => sessionsRef.current.find((s) => s.id === sessionId),
+          updateSession: (patch) => updateSession(sessionId, patch),
+          onOutput: () => firstOutputWaitersRef.current.get(sessionId)?.(),
+          onText: (text) => outputBatch.push(sessionId, text),
+          defaultShell: settings.defaultShell,
+          shellNames: sessionShellNamesRef.current,
+        }),
       );
-
-      // cwd + foreground-process polling used to ride each session's
-      // hidden view — sessions own it now (background sessions must still
-      // track agent exits and where devin actually ran for restore).
-      const timers: ReturnType<typeof setInterval>[] = [];
-      if (backend.getCwd) {
-        // In-flight guard: a host slow to answer must not get a new
-        // request stacked on every tick.
-        let cwdBusy = false;
-        const pollCwd = async () => {
-          if (cwdBusy) return;
-          cwdBusy = true;
-          try {
-            const current = sessionsRef.current.find((s) => s.id === sessionId);
-            // PowerShell/pwsh never move their process cwd — the PEB read
-            // stays at the spawn dir and would overwrite the title-reported
-            // cwd with a stale value. Their title is authoritative.
-            if (!current || !processCwdTracksLocation(current.shell)) return;
-            const cwd = (await backend.getCwd!(ptyId)) ?? null;
-            // A cwd patch is structural — updateSession saves it eagerly.
-            if (cwd && cwd !== current.cwd) updateSession(sessionId, { cwd });
-          } catch {
-            // ignore
-          } finally {
-            cwdBusy = false;
-          }
-        };
-        void pollCwd();
-        timers.push(setInterval(pollCwd, 1000));
-      }
-      if (backend.getForegroundProcess) {
-        let processBusy = false;
-        const pollProcess = async () => {
-          if (processBusy) return;
-          processBusy = true;
-          try {
-            const process = (await backend.getForegroundProcess!(ptyId)) ?? null;
-            const session = sessionsRef.current.find((s) => s.id === sessionId);
-            if (!session) return;
-            const processName = process?.toLowerCase() ?? '';
-            if (!sessionShellNamesRef.current.has(sessionId)) {
-              const resolved =
-                settings.defaultShell?.trim() || (await backend.getDefaultShell?.()) || 'sh';
-              sessionShellNamesRef.current.set(
-                sessionId,
-                resolved.split(/[/\\]/).pop()!.toLowerCase(),
-              );
-            }
-            const isShell =
-              !processName || processName === sessionShellNamesRef.current.get(sessionId);
-            const agent = isShell ? undefined : agentInputPluginFor(processName)?.id;
-            const processDisplay = isShell ? undefined : (process ?? undefined);
-            const patch = foregroundStatusPatch(session, processDisplay);
-            if (agent !== session.agentInput) patch.agentInput = agent;
-            if (Object.keys(patch).length > 0) updateSession(sessionId, patch);
-          } catch {
-            // ignore
-          } finally {
-            processBusy = false;
-          }
-        };
-        void pollProcess();
-        timers.push(setInterval(pollProcess, 1000));
-      }
-      offs.push(() => timers.forEach((t) => clearInterval(t)));
     }
     for (const id of sessionBufferIds()) {
       if (!live.has(id)) dropSessionBuffer(id);
     }
-    syncRetainedPtys(retained);
+    syncRetainedPtys(backend, retained);
     perfMark('buffers_effect_end');
     return () => {
-      for (const off of offs) safely('session output listener', off);
+      for (const off of offs) off();
     };
-  }, [backend, sessionPtyKey, handleSessionOutput]);
+  }, [backend, sessionPtyKey, outputBatch]);
 
-  useEffect(
-    () => () => {
-      if (outputFlushTimerRef.current !== null) clearTimeout(outputFlushTimerRef.current);
-    },
-    [],
-  );
+  useEffect(() => outputBatch.dispose, [outputBatch]);
 
   // Promote a sub-shell tab to the session's main shell: the tab's PTY takes
   // over the pinned "shell" view (session.mainPtyId) and the old main PTY
@@ -1704,6 +1696,8 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         const data = serializeTerminal(id);
         if (data) replay[id] = data;
       }
+      // Unsaved text lives in this window's memory only.
+      const drafts = editorDrafts.collect((file) => tabsEditFile(editorsOf(session), file));
       const result = await requestAdopt(peers, {
         to: target.windowId,
         from: windowId,
@@ -1712,6 +1706,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         session: { ...(liveSessionWithPending(sessionId) ?? session), workspaceId: target.workspace.id },
         beforeSessionId: beforeSessionId ?? null,
         replay,
+        drafts,
       });
       if (!result.ok) {
         for (const id of ptyIds) takePtyKeepAlive(id);
@@ -1725,6 +1720,17 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       for (const plugin of enabledPluginsRef.current) {
         if (plugin.hookSpec) dropHookSpec(plugin, buildPluginApi(session, plugin));
       }
+      // The session layer owns the PTY too, and is its only owner while no
+      // view shows it: `keepPtyAlive` is read by views alone.
+      spawnHandlesRef.current.get(sessionId)?.release(true);
+      // The unsaved text is the other window's now — unless a tab that stays
+      // here has the file open too.
+      const staysOpen = (file: HostFile) =>
+        sessionsRef.current.some((s) => s.id !== sessionId && tabsEditFile(editorsOf(s), file)) ||
+        Object.values(pluginTabsRef.current).some((set) =>
+          tabsEditFile({ host: hostOf(sessionsRef.current[0]), tabs: set.editors }, file),
+        );
+      for (const draft of drafts) if (!staysOpen(draft)) editorDrafts.forget(draft);
       closeSession(sessionId, 'moved to other window');
     },
     [platform.peers, windowId, closeSession, buildPluginApi, liveSessionWithPending],
@@ -1752,6 +1758,23 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         ack(false, 'the session is already in that window');
         return;
       }
+      // Two unsaved versions of one file: neither may replace the other.
+      const drafts = req.drafts ?? [];
+      editorDrafts.collect(() => false); // parks what open editors hold
+      const clash = drafts.find((d) => (editorDrafts.get(d)?.text ?? d.text) !== d.text)?.path;
+      if (clash) {
+        ack(false, t`${clash} has other unsaved changes in that window — save or discard them first`);
+        return;
+      }
+      for (const draft of drafts) editorDrafts.set(draft);
+      // A session that comes back: no view may have read the marks of its
+      // way out, and they would keep its PTYs running once it is closed here.
+      for (const id of [
+        ptyIdOf(req.session),
+        ...(req.session.editors ?? []).filter((e) => e.kind === 'shell').map((e) => e.id),
+      ]) {
+        takePtyKeepAlive(id);
+      }
       for (const [id, data] of Object.entries(req.replay ?? {})) {
         if (typeof data === 'string') setPendingReplay(id, data);
       }
@@ -1767,7 +1790,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       // The user just sent a session here — show it.
       platform.window?.focus?.();
     });
-  }, [platform.peers, windowId, adoptSession, moveSessionToWorkspace, setSelectedSessionId, saveNow]);
+  }, [platform.peers, windowId, adoptSession, moveSessionToWorkspace, setSelectedSessionId, saveNow, t]);
 
   const pickMoveTarget = useCallback(
     (sessionId: string, target: WorkspaceTarget) => {
@@ -2156,6 +2179,29 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     [flushPendingSessionOpen],
   );
 
+  // The one place a session's main PTY is started from: by its mounted view or
+  // by the session level below, whichever comes first.
+  const spawnSession = useCallback(
+    async (sessionId: string, ptyId: string, size: { cols: number; rows: number }) => {
+      const session = sessionsRef.current.find((s) => s.id === sessionId);
+      if (!session) return false;
+      const sandboxContainer = sandboxContainerOf(session, workspacesRef.current);
+      const spawned = await backend.createSession(ptyId, {
+        // Remote sessions get the HOST's default shell — a local path
+        // (e.g. this mac's defaultShell) is meaningless there.
+        shell: session.remote
+          ? session.shell?.trim() || undefined
+          : session.shell?.trim() || settings.defaultShell?.trim() || undefined,
+        cwd: session.cwd,
+        sandboxContainer,
+        ...size,
+      });
+      if (spawned && sandboxContainer) updateSession(sessionId, { sandboxContainer });
+      return spawned;
+    },
+    [backend, settings.defaultShell, updateSession],
+  );
+
   // Sessions spawn eagerly at session level — plugin-style views only
   // attach to an already-running PTY, so background sessions (restored
   // agents, devin -r) keep running with no view mounted. A mounted view's
@@ -2205,29 +2251,10 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     const handles = pairs.map(({ sessionId, ptyId }) => {
       const session = sessionsRef.current.find((s) => s.id === sessionId);
       if (!session) return undefined;
-      // The workspace's sandbox override, stamped on first spawn — the
-      // session keeps its container even if the workspace's changes later;
-      // a new session in the workspace picks up the new one.
-      const sandboxContainer =
-        session.sandboxContainer ??
-        workspacesRef.current.find((w) => w.id === session.workspaceId)?.sandbox?.container;
-      if (sandboxContainer && sandboxContainer !== session.sandboxContainer) {
-        updateSession(session.id, { sandboxContainer });
-      }
+      // No view exists to fit — the backend default size; a mounted
+      // view's post-spawn resize corrects it once it attaches.
       const handle = acquirePty(backend, ptyId, () =>
-        backend.createSession(ptyId, {
-          // Remote sessions get the HOST's default shell — a local path
-          // (e.g. this mac's defaultShell) is meaningless there.
-          shell: session.remote
-            ? session.shell?.trim() || undefined
-            : session.shell?.trim() || settings.defaultShell?.trim() || undefined,
-          cwd: session.cwd,
-          sandboxContainer,
-          // No view exists to fit — the backend default size; a mounted
-          // view's post-spawn resize corrects it once it attaches.
-          cols: 80,
-          rows: 24,
-        }),
+        spawnSession(sessionId, ptyId, { cols: 80, rows: 24 }),
       );
       spawnHandlesRef.current.set(sessionId, handle);
       if (!queued.has(sessionId)) {
@@ -2273,7 +2300,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     });
     perfMark('spawn_effect_end');
     return () => handles.forEach((h) => h?.release());
-  }, [backend, sessionPtyKey, handleSessionReady, settings.defaultShell]);
+  }, [backend, sessionPtyKey, handleSessionReady, spawnSession, settings.defaultShell]);
 
   // Switching to a session that is still waiting its turn: its view spawns it
   // on mount; this only moves it to the front for the ones nobody asked for.
@@ -2343,12 +2370,16 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     (e: React.MouseEvent) => {
       e.preventDefault();
       const startX = e.clientX;
-      const startWidth = sidebarWidth;
+      let width = sidebarWidth;
+      // The drag moves the element itself; React hears about the width once, on
+      // release — as state, every mouse move would render the whole app.
       const onMove = (event: MouseEvent) => {
-        const next = startWidth + (event.clientX - startX);
-        setSidebarWidth(Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, next)));
+        const next = sidebarWidth + (event.clientX - startX);
+        width = Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, next));
+        if (sidebarElRef.current) sidebarElRef.current.style.width = `${width}px`;
       };
       const onUp = () => {
+        setSidebarWidth(width);
         window.removeEventListener('mousemove', onMove);
         window.removeEventListener('mouseup', onUp);
       };
@@ -2366,6 +2397,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   // parent link moved elsewhere. Only call after any state save — the
   // resulting session-exited events are ignored while closing.
   const killWindowSessions = useCallback(() => {
+    closeAcpChats();
     for (const session of sessionsRef.current) {
       backend.close(ptyIdOf(session));
       for (const tab of session.editors ?? []) {
@@ -2378,7 +2410,9 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     if (closingRef.current) return;
     closingRef.current = true;
     axnLog('info', 'shell', `closeNow (sessions=${sessionsRef.current.length}, shutdown=${shutdownRequestedRef.current})`);
-    flushSessionOutputRef.current();
+    outputBatch.flush();
+    // Before the save, so that no chat is stored as still working.
+    closeAcpChats();
     const win = platform.window;
 
     try {
@@ -2442,7 +2476,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       killWindowSessions();
       await win?.destroy().catch(() => {});
     }
-  }, [saveNow, updateSession, buildPluginApi, platform, killWindowSessions]);
+  }, [saveNow, updateSession, buildPluginApi, platform, killWindowSessions, outputBatch]);
 
   const removeAndClose = useCallback(async () => {
     if (closingRef.current) return;
@@ -2497,7 +2531,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   // before the session/PTY is torn down — same order as window close.
   const closeSessionGracefully = useCallback(
     async (sessionId: string) => {
-      flushSessionOutputRef.current();
+      outputBatch.flush();
       const session = sessionsRef.current.find((s) => s.id === sessionId);
       if (!session) return;
       // Closing a remote session kills the PTY on the host — not just the
@@ -2530,7 +2564,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       }
       closeSession(sessionId, 'user close');
     },
-    [buildPluginApi, closeSession, backend, confirmForPlugin, t],
+    [buildPluginApi, closeSession, backend, confirmForPlugin, t, outputBatch],
   );
 
   useEffect(() => {
@@ -2539,7 +2573,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       // expected and must not mutate state or re-trigger a save.
       if (closingRef.current) return;
       // Plugins must see the session's last output before it closes.
-      flushSessionOutputRef.current();
+      outputBatch.flush();
       // The payload is a PTY id — a promoted sub-shell PTY maps back to its
       // owning session via mainPtyId.
       const session = sessionsRef.current.find(
@@ -2549,7 +2583,15 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       if (session) closeSession(session.id, 'pty exited');
     });
     return () => unlisten?.();
-  }, [closeSession, backend]);
+  }, [closeSession, backend, outputBatch]);
+
+  // An agent chat runs on while its view is hidden and ends with its tab:
+  // closed, or gone with its session (closed, moved to another window).
+  useEffect(() => {
+    closeAcpChats(
+      new Set(sessions.flatMap((s) => [mainAcpTabId(s.id), ...(s.editors ?? []).map((e) => e.id)])),
+    );
+  }, [sessions]);
 
   // Route sub-shell exits to the owning session's plugins — the payload is
   // the tab's PTY id, which equals the editors[] tab id (SubShellView spawns
@@ -2632,13 +2674,25 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     null,
   );
   const reloadWindow = useCallback(async () => {
+    // Unsaved text lives in memory only.
+    const unsaved = [...new Set(editorDrafts.collect(() => true).map((draft) => draft.path))];
+    if (unsaved.length > 0) {
+      const ok = await confirmForPlugin({
+        title: t`Discard unsaved changes?`,
+        message: `${t`Reloading the window loses the unsaved text in:`}\n${unsaved.join('\n')}`,
+        confirmLabel: t`Discard and reload`,
+      });
+      if (!ok) return;
+    }
     // Snapshot every live terminal's screen for the reloaded page — the PTYs
     // survive, so each reattaching view restores its scrollback (see
     // stashTerminalReplays).
     stashTerminalReplays();
+    // Unlike a PTY, an agent chat cannot be picked up again by the new page.
+    closeAcpChats();
     await saveNow().catch(() => {});
     window.location.reload();
-  }, [saveNow]);
+  }, [saveNow, confirmForPlugin, t]);
   useEffect(() => {
     const onContextMenu = (event: MouseEvent) => {
       if (event.defaultPrevented) return;
@@ -2682,7 +2736,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   // once the selection commit has mounted the visible view.
   const focusAfterNavRef = useRef(false);
   const focusActiveSessionView = useCallback((session: ShellSession) => {
-    const activeTab = session.activeTab ?? 'shell';
+    const activeTab = shownTab(session);
     // Registration ids: the main shell registers under the session id (its
     // PTY may be a promoted sub-shell's — mainPtyId — while the input
     // handle stays keyed by session), sub-shells and view focusers under
@@ -2712,6 +2766,12 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     attempt();
   }, [focusActiveSessionView]);
   useEffect(applyFocusAfterNav);
+  const focusShownView = useShownViewFocus(
+    selectedSession && !activePluginView && broadcastIds.length < 2
+      ? `${selectedSession.id} ${shownTab(selectedSession)}`
+      : null,
+    () => !!selectedSessionRef.current && focusActiveSessionView(selectedSessionRef.current),
+  );
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -2800,6 +2860,8 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         // Nothing renders when the session is already showing, so the effect
         // above would not run — apply it once the pick has settled.
         setTimeout(applyFocusAfterNav, 0);
+      } else {
+        setTimeout(focusShownView, 0);
       }
       setActivePluginView(null);
       noteSessionSelected(id);
@@ -2809,7 +2871,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         setSidebarOpen(false);
       }
     },
-    [setSelectedSessionId, clearSessionAttention, applyFocusAfterNav]
+    [setSelectedSessionId, clearSessionAttention, applyFocusAfterNav, focusShownView]
   );
   selectSessionRef.current = handleSelectSession;
 
@@ -2865,9 +2927,8 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   }, []);
 
   const handleSaveWorkspaces = useCallback(async () => {
-    const snapshot = {
-      version: 1,
-      windowState: {
+    const snapshot = buildWorkspaceSet(
+      {
         id: windowId,
         workspaces,
         sessions: sessions.map((s) => ({
@@ -2880,10 +2941,13 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         })),
         selectedWorkspaceId,
         selectedSessionId,
-      } as WindowState,
+        pluginTabs,
+        pluginData,
+      },
       settings,
       pluginSettings,
-    };
+      getSessionViewPlugins(),
+    );
     const content = JSON.stringify(snapshot, null, 2);
     try {
       await platform.workspaceSetStorage.save(content, 'axn-term-state.json');
@@ -2891,7 +2955,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     } catch (err) {
       axnLog('error', 'workspace-set', `failed to save workspace set: ${String(err)}`);
     }
-  }, [windowId, workspaces, sessions, selectedWorkspaceId, selectedSessionId, settings, pluginSettings]);
+  }, [windowId, workspaces, sessions, selectedWorkspaceId, selectedSessionId, pluginTabs, pluginData, settings, pluginSettings]);
 
   const handleLoadWorkspaces = useCallback(async () => {
     try {
@@ -2915,7 +2979,11 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         typeof snapshot.pluginSettings === 'object' &&
         !Array.isArray(snapshot.pluginSettings)
       ) {
-        const normalized = normalizePluginSettings(snapshot.pluginSettings);
+        const normalized = keepPluginSecrets(
+          normalizePluginSettings(snapshot.pluginSettings),
+          pluginSettings,
+          getSessionViewPlugins(),
+        );
         const yaml = dump(pluginSettingsToYaml(normalized), { sortKeys: true });
         platform.pluginSettingsStore.write(yaml).catch((err) =>
           axnLog('error', 'workspace-set', `failed to write plugins: ${String(err)}`),
@@ -2926,7 +2994,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     } catch (err) {
       axnLog('error', 'workspace-set', `failed to load workspace set: ${String(err)}`);
     }
-  }, [importWindowState, updateSettings, setPluginSettings]);
+  }, [importWindowState, updateSettings, setPluginSettings, pluginSettings]);
 
   const openEditor = useCallback(
     (sessionId: string, path: string, ptyId?: string) => {
@@ -3008,14 +3076,18 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       if (!tab) return;
       requestEditorClose(tab, () => {
         if (!sessionsRef.current.some((s) => s.id === session.id)) return;
-        if (tab.kind === 'shell') backend.close(tabId);
+        if (tab.kind === 'shell') {
+          if (isMirrored(session)) platform.remoteConsole?.closeSubShell?.(tabId);
+          backend.close(tabId);
+          settleSubShellStart(tabId, new Error('closed'));
+        }
         updateSessionWith(session.id, (latest) => ({
           editors: (latest.editors ?? []).filter((e) => e.id !== tabId),
           activeTab: (latest.activeTab ?? 'shell') === tabId ? 'shell' : latest.activeTab,
         }));
       });
     },
-    [updateSessionWith, requestEditorClose]
+    [backend, updateSessionWith, requestEditorClose, isMirrored, platform, settleSubShellStart]
   );
 
   // Patch fields on an editor tab — SubShellView uses it to persist an
@@ -3301,13 +3373,14 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     },
   });
 
-  // The PTY the touch key bar targets: the session's live main PTY on the
-  // shell tab, the tab's own PTY on sub-shell tabs — nothing on non-terminal
-  // tabs (editors/browsers have their own input) or plugin views.
-  const keybarPtyId = (() => {
+  // The terminal input (`registerTerminalInput` id) the touch key bar
+  // targets: the session's on the shell tab, the tab's own on sub-shell tabs
+  // — nothing on non-terminal tabs (editors/browsers have their own input)
+  // or plugin views.
+  const keybarInputId = (() => {
     if (!selectedSession || viewPlugin) return null;
-    const activeTab = selectedSession.activeTab ?? 'shell';
-    if (activeTab === 'shell') return ptyIdOf(selectedSession);
+    const activeTab = shownTab(selectedSession);
+    if (activeTab === 'shell') return selectedSession.id;
     const tab = (selectedSession.editors ?? []).find((e) => e.id === activeTab);
     return tab?.kind === 'shell' ? tab.id : null;
   })();
@@ -3322,53 +3395,73 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     [settings, pluginData],
   );
   // Publish the effective bag whenever it changes — desktop authority
-  // patches replicas, a remote viewer's write rides /vm/setPluginState
-  // upstream and the authority applies it into its own settings.
+  // patches replicas. A remote viewer sends only what was edited on it
+  // (below): its write rides /vm/setPluginState upstream and the authority
+  // applies it into its own settings.
   const iconBagJson = JSON.stringify(iconBag);
   const lastPublishedIcons = useRef<string | undefined>(undefined);
   useEffect(() => {
     // Not before load: pluginData is still empty, the bag would be local-only.
-    if (!loaded || iconBagJson === lastPublishedIcons.current) return;
+    if (!modelReady || platform.remoteMirroring || iconBagJson === lastPublishedIcons.current) return;
     lastPublishedIcons.current = iconBagJson;
     platform.publishSharedState?.(ICONS_SHARED_KEY, iconBagJson);
-  }, [loaded, iconBagJson, platform]);
+  }, [modelReady, iconBagJson, platform]);
+  const ownIconsSeen = useRef<IconBag | null>(null);
+  useEffect(() => {
+    const own = collectIconBag(settings);
+    const before = ownIconsSeen.current;
+    ownIconsSeen.current = modelReady && platform.remoteMirroring ? own : null;
+    if (!before || !ownIconsSeen.current) return;
+    const shared = (pluginDataRef.current[ICONS_PLUGIN_DATA_KEY] ?? {}) as IconBag;
+    const next = sharedAfterLocalEdit(before, own, shared);
+    if (next) platform.publishSharedState?.(ICONS_SHARED_KEY, JSON.stringify(next));
+  }, [modelReady, settings, platform]);
 
   // Same convergence for plugin activation: the effective enabled flags
   // publish whenever they change — the authority's write lands in the
-  // replica, a viewer's write rides upstream and applies into plugins.yaml.
-  const pluginEnabledDigest = useMemo(() => {
-    const flags: Record<string, boolean> = {};
-    for (const [key, section] of Object.entries(effectivePluginSettings)) {
-      if (typeof section.enabled === 'boolean') flags[key] = section.enabled;
-    }
-    return JSON.stringify(flags);
-  }, [effectivePluginSettings]);
+  // replica, a viewer's edit rides upstream and applies into plugins.yaml.
+  const pluginEnabledDigest = useMemo(
+    () => JSON.stringify(enabledFlags(effectivePluginSettings)),
+    [effectivePluginSettings],
+  );
   const lastPublishedPlugins = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!loaded || pluginEnabledDigest === lastPublishedPlugins.current) return;
+    if (!modelReady || platform.remoteMirroring || pluginEnabledDigest === lastPublishedPlugins.current) return;
     lastPublishedPlugins.current = pluginEnabledDigest;
     platform.publishSharedState?.(PLUGINS_ENABLED_SHARED_KEY, pluginEnabledDigest);
-  }, [loaded, pluginEnabledDigest, platform]);
+  }, [modelReady, pluginEnabledDigest, platform]);
+  const ownFlagsSeen = useRef<Record<string, boolean> | null>(null);
+  useEffect(() => {
+    const own = enabledFlags(pluginSettings);
+    const before = ownFlagsSeen.current;
+    ownFlagsSeen.current =
+      modelReady && pluginSettingsLoaded && platform.remoteMirroring ? own : null;
+    if (!before || !ownFlagsSeen.current) return;
+    const shared = (pluginDataRef.current[PLUGINS_ENABLED_DATA_KEY] ?? {}) as Record<string, boolean>;
+    const next = sharedAfterLocalEdit(before, own, shared);
+    if (next) platform.publishSharedState?.(PLUGINS_ENABLED_SHARED_KEY, JSON.stringify(next));
+  }, [modelReady, pluginSettingsLoaded, pluginSettings, platform]);
 
   // Rail order syncs too — `app:axn-rail` carries the ordered slot keys so
   // every device lays the rail out identically. A drag on any device
-  // publishes the new order; last writer wins.
+  // publishes the new order (on a mirror: dropRailPlugin); last writer wins.
   const railOrderJson = JSON.stringify(storedRailOrder(pluginData));
   const lastPublishedRailOrder = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!loaded || railOrderJson === lastPublishedRailOrder.current) return;
+    if (!modelReady || platform.remoteMirroring || railOrderJson === lastPublishedRailOrder.current) return;
     lastPublishedRailOrder.current = railOrderJson;
     platform.publishSharedState?.(RAIL_ORDER_SHARED_KEY, railOrderJson);
-  }, [loaded, railOrderJson, platform]);
+  }, [modelReady, railOrderJson, platform]);
 
   // Sink for shared-state writes that land in live window state rather
   // than a file — the desktop authority applies a viewer's `app:axn-rail`
   // order here (mergePluginData → republished → all devices converge).
   useEffect(() => {
     applySharedState.current = (key, data) => {
-      if (key !== RAIL_ORDER_SHARED_KEY || !Array.isArray(data)) return;
-      const order = data.filter((x): x is string => typeof x === 'string');
-      mergePluginData(RAIL_ORDER_KEY, { order });
+      if (key !== RAIL_ORDER_SHARED_KEY) return;
+      const order = storedRailOrder({ [RAIL_ORDER_KEY]: data });
+      // No drag leaves an empty order; older viewers send one on opening.
+      if (order.length > 0) mergePluginData(RAIL_ORDER_KEY, { order });
     };
     return () => {
       applySharedState.current = undefined;
@@ -3379,12 +3472,59 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   // host to open a session in the shared model. Background — the desktop's
   // own selection must not be yanked by a request from another device.
   useEffect(() => {
-    openSessionSink.current = (o) =>
-      openSession(o.workspaceId, o.cwd, o.name, true);
+    openSessionSink.current = ({ workspaceId, cwd, name, ...view }) =>
+      openSession(workspaceId, cwd, name, true, view);
     return () => {
       openSessionSink.current = undefined;
     };
   }, [openSession]);
+
+  // The same for its sub-shells: the tab is added here, the active one stays.
+  useEffect(() => {
+    const ownerOf = (id: string) =>
+      sessionsRef.current.find((s) => s.editors?.some((e) => e.id === id && e.kind === 'shell'));
+    openSubShellSink.current = async ({ id, sessionId, command, cwd, label, agent, cols, rows }) => {
+      const session = sessionsRef.current.find((s) => s.id === sessionId && !s.remote);
+      if (!session) throw new Error(`no session '${sessionId}'`);
+      const owner = ownerOf(id);
+      if (owner ? owner !== session : sessionsRef.current.some((s) => ptyIdOf(s) === id))
+        throw new Error(`'${id}' is already in use`);
+      const started = new Promise<void>((resolve, reject) => {
+        subShellStarts.current.set(id, (error) => (error === undefined ? resolve() : reject(error)));
+      });
+      setStartedForOthers((prev) => ({ ...prev, [id]: { cols, rows } }));
+      if (!owner) {
+        const tab: EditorTab = {
+          id, path: '', kind: 'shell', command, cwd, label,
+          agent: isReviewAgent(agent) ? agent : undefined,
+        };
+        updateSessionWith(sessionId, (s) => ({ editors: [...(s.editors ?? []), tab] }));
+      }
+      await started.catch((e: unknown) => {
+        const failed = ownerOf(id);
+        if (!owner && failed) closeTab(failed, id);
+        throw e;
+      });
+    };
+    closeSubShellSink.current = (id) => {
+      const session = ownerOf(id);
+      if (session) closeTab(session, id);
+    };
+    return () => {
+      openSubShellSink.current = undefined;
+      closeSubShellSink.current = undefined;
+    };
+  }, [updateSessionWith, closeTab]);
+  /** Only the selected session has a view per tab, a broadcast tile just one. */
+  const inBroadcast = (id: string) => broadcastIds.length > 1 && broadcastSet.has(id);
+  const allTabsMountedIn = inBroadcast(selectedSessionId) ? '' : selectedSessionId;
+  useEffect(() => {
+    const mounted = sessions.find((s) => s.id === allTabsMountedIn)?.editors ?? [];
+    setStartedForOthers((prev) => {
+      const kept = Object.entries(prev).filter(([id, size]) => size || !mounted.some((e) => e.id === id));
+      return kept.length === Object.keys(prev).length ? prev : Object.fromEntries(kept);
+    });
+  }, [sessions, allTabsMountedIn, startedForOthers]);
 
   // uiZoom scales the chrome; insets that must match the unscaled window
   // (the macOS traffic lights) are computed against it.
@@ -3401,7 +3541,10 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
   const panelToggle = (
     <button
       type="button"
-      onClick={() => setSidebarOpen((v) => !v)}
+      onClick={() => {
+        setSidebarOpen((v) => !v);
+        setTimeout(focusShownView, 0);
+      }}
       data-tip={`${panelToggleLabel}\n${panelToggleShortcutLabel(isMac)}`}
       aria-label={panelToggleLabel}
       aria-expanded={sidebarOpen}
@@ -3424,7 +3567,36 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     </button>
   );
 
-  if (!loaded) {
+  if (loadError !== null) {
+    return (
+      <div
+        role="alert"
+        className="flex h-screen w-full flex-col items-center justify-center gap-3 bg-[var(--chrome)] p-6 text-center text-[13px] text-[var(--text-secondary)]"
+        data-tauri-drag-region
+      >
+        <p className="font-semibold text-[var(--text-primary)]">
+          <Trans>Your saved sessions could not be read</Trans>
+        </p>
+        <p className="max-w-md">
+          <Trans>
+            They were not changed. Try again; if that keeps failing, you can start with a new
+            window, which replaces them.
+          </Trans>
+        </p>
+        <p className="max-w-md break-all text-[11px]">{loadError}</p>
+        <div className="flex gap-2">
+          <button type="button" onClick={startFresh} className={dialogButtonClass}>
+            <Trans>Start with a new window</Trans>
+          </button>
+          <button type="button" autoFocus onClick={retryLoad} className={dialogPrimaryButtonClass}>
+            <Trans>Try again</Trans>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!booted) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-[var(--chrome)] text-[var(--text-secondary)]">
         <span className="text-[13px]">Loading sessions…</span>
@@ -3463,8 +3635,11 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                     ) : ed.kind === 'shell' ? (
                       <SubShellView
                         session={session}
+                        sandboxContainer={sandboxContainerOf(session, workspaces)}
                         tab={ed}
                         isVisible={visible}
+                        startSize={startedForOthers[ed.id] ?? undefined}
+                        onSpawned={(error) => settleSubShellStart(ed.id, error)}
                         onClose={() => closeTab(session, ed.id)}
                         onRename={(label) => renameTab(session.id, ed.id, label)}
                         onUpdateTab={(patch) => updateEditorTab(session.id, ed.id, patch)}
@@ -3482,6 +3657,8 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                         path={ed.path}
                         cwd={session.cwd}
                         sessionId={session.id}
+                        host={hostOf(session)}
+                        dirty={ed.dirty}
                         isVisible={visible}
                         focusId={ed.id}
                         fileService={backendFileService(backend, session.id)}
@@ -3493,6 +3670,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                         tab={ed}
                         backend={backend}
                         isVisible={visible}
+                        focusId={ed.id}
                         onUpdateTab={(patch) => updateEditorTab(session.id, ed.id, patch)}
                         notify={services.notify}
                         onAxnCommand={(line) => Promise.resolve(handleSessionCommand(session.id, line))}
@@ -3527,6 +3705,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                         ref={(handle) => registerEditor(ed.id, handle)}
                         path={ed.path}
                         cwd={session.cwd}
+                        host={hostOf(session)}
                         isVisible={visible}
                         focusId={ed.id}
                         fileService={backendFileService(backend, session.id)}
@@ -3539,12 +3718,13 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
    * whatever editor tab is active — mounted here (the below view for a
    * broadcast session is suppressed, so this is its single mount). */
   const renderSessionTileView = (session: ShellSession) => {
-    const active = session.activeTab ?? 'shell';
+    const active = shownTab(session);
     if (active === 'shell') {
       return (
         <ShellTerminal
           session={session}
           backend={backend}
+          spawnSession={spawnSession}
           onSessionNameChange={applySessionAutoName}
           onEditorRequest={openEditor}
           onBrowserRequest={openBrowser}
@@ -3735,7 +3915,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
             onClick={() => setSidebarOpen(false)}
           />
           <div
-            ref={surfaceRef('sidePanel')}
+            ref={sidebarRef}
             className="absolute bottom-0 left-[var(--rail-w)] top-0 z-40 min-w-[12rem] max-w-[85vw] shadow-lg sm:static sm:z-auto sm:shadow-none"
             style={{ width: sidebarWidth }}
           >
@@ -3816,6 +3996,9 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         {moveError && (
           <Banner level="error" message={moveError} onDismiss={() => setMoveError(null)} />
         )}
+        {openError && (
+          <Banner level="error" message={openError} onDismiss={() => setOpenError(null)} />
+        )}
         {/* Broadcast split above the shell area — fan-out input on top,
             the selected sessions' real views as view-only columns. When the
             focused session is itself a target the below area would only show
@@ -3851,6 +4034,20 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
           </div>
         )}
         <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        <div className="hidden">
+          {sessions
+            .filter((s) => s.id !== allTabsMountedIn)
+            .flatMap((session) =>
+              (session.editors ?? [])
+                .filter((ed) => ed.id in startedForOthers)
+                .filter((ed) => !inBroadcast(session.id) || shownTab(session) !== ed.id)
+                .map((ed) => (
+                  <ErrorBoundary key={ed.id} scope={`background sub-shell — ${ed.label || ed.id}`}>
+                    {renderEditorView(session, ed, false)}
+                  </ErrorBoundary>
+                )),
+            )}
+        </div>
         {sessions.filter((s) => s.id === selectedSessionId).map((session) => {
           // Plugin-style mounting: only the selected session has a view.
           // Other sessions keep running — their PTYs are session-owned and
@@ -3858,7 +4055,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
           // repaint from a serialized screen stash on remount.
           const isVisible = !viewPlugin;
           const editors = session.editors ?? [];
-          const activeTab = session.activeTab ?? 'shell';
+          const activeTab = shownTab(session);
           return (
             <div
               key={session.id}
@@ -3921,7 +4118,10 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                   activeTab={activeTab}
                   mainView={session.mainView}
                   mainLabel={session.acpCommand?.[0]}
-                  onSelect={(tabId) => updateSession(session.id, { activeTab: tabId })}
+                  onSelect={(tabId) => {
+                    updateSession(session.id, { activeTab: tabId });
+                    setTimeout(focusShownView, 0);
+                  }}
                   onTabMenu={(tab, x, y) => setTabMenu({ session, tab, x, y })}
                   onReorder={(dragId, targetId) => reorderTab(session, dragId, targetId)}
                   onCloseTab={(tabId) => closeTab(session, tabId)}
@@ -3940,7 +4140,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                     <AcpSessionTab
                       session={session}
                       tab={{
-                        id: `acp-main-${session.id}`,
+                        id: mainAcpTabId(session.id),
                         path: '',
                         kind: 'acp',
                         acpCommand: session.acpCommand,
@@ -3949,6 +4149,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                       }}
                       backend={backend}
                       isVisible={isVisible && activeTab === 'shell'}
+                      focusId={session.id}
                       onUpdateTab={(patch) => {
                         const sp: Partial<ShellSession> = {};
                         if ('hookStatus' in patch) sp.status = patch.hookStatus ?? 'idle';
@@ -3967,6 +4168,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                   <ShellTerminal
                     session={session}
                     backend={backend}
+                    spawnSession={spawnSession}
                     onSessionNameChange={applySessionAutoName}
                     onEditorRequest={openEditor}
                     onBrowserRequest={openBrowser}
@@ -4279,6 +4481,8 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
                       <EditorView
                         ref={(handle) => registerEditor(ed.id, handle)}
                         path={ed.path}
+                        // The session `resolveAnySessionId` names.
+                        host={hostOf(sessionsRef.current[0])}
                         isVisible={viewTab === ed.id}
                         focusId={ed.id}
                         fileService={backendFileService(backend, resolveAnySessionId() ?? '')}
@@ -4297,8 +4501,8 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         </div>
         {/* Touch key bar — coarse-pointer devices only, and only while a
             terminal tab (main shell or sub-shell) is active. */}
-        {coarsePointer && keybarPtyId && (
-          <MobileKeyBar target={() => terminalInput(keybarPtyId)} />
+        {coarsePointer && keybarInputId && (
+          <MobileKeyBar key={keybarInputId} target={() => terminalInput(keybarInputId)} />
         )}
       </div>
       </div>
@@ -4386,6 +4590,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
         workspaces={workspaces}
       />
       <PickerHost />
+      <SaveConflictHost />
       {appCommands.ui}
       <TagHost />
       {appMenu && (

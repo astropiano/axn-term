@@ -12,7 +12,7 @@
 //! device roster live under `<state>/host/`) and `AXN_HOST_PORT`.
 
 use std::process::{Child, Command, Stdio};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::collections::VecDeque;
 use tauri::State;
 use crate::persist::state_dir;
@@ -53,18 +53,16 @@ pub(crate) struct HostStatus {
 pub(crate) fn snapshot(host: &HostChild) -> HostStatus {
     let mut child_guard = host.child.lock().unwrap();
     // A child that exited on its own is 'error' — surface its log tail.
-    let mut dead = false;
-    if let Some(c) = child_guard.as_mut() {
-        match c.try_wait() {
-            Ok(Some(_)) => dead = true,
-            Ok(None) => {}
-            Err(_) => dead = true,
-        }
+    let ended = child_guard.as_mut().and_then(|c| match c.try_wait() {
+        Ok(Some(status)) => Some(format!("the host stopped unexpectedly ({status})")),
+        Ok(None) => None,
+        Err(e) => Some(format!("the host cannot be checked: {e}")),
+    });
+    if ended.is_some() {
+        *child_guard = None;
+        *host.last_error.lock().unwrap() = ended;
     }
     let pid = child_guard.as_ref().map(|c| c.id());
-    if dead {
-        *child_guard = None;
-    }
     let port = *host.port.lock().unwrap();
     let error = host.last_error.lock().unwrap().clone();
     let state = if pid.is_some() {
@@ -162,18 +160,20 @@ pub(crate) fn host_status(state: State<'_, AppState>) -> HostStatus {
 
 #[tauri::command]
 pub(crate) fn host_start(state: State<'_, AppState>, port: Option<u16>) -> Result<HostStatus, String> {
-    {
-        let guard = state.host.child.lock().unwrap();
-        if guard.is_some() {
-            return Ok(snapshot(&state.host));
-        }
+    start(&state.host, port)
+}
+
+fn start(host: &Arc<HostChild>, port: Option<u16>) -> Result<HostStatus, String> {
+    let current = snapshot(host);
+    if current.state == "running" {
+        return Ok(current);
     }
-    *state.host.last_error.lock().unwrap() = None;
+    *host.last_error.lock().unwrap() = None;
 
     let (program, args, dir) = match host_command() {
         Ok(v) => v,
         Err(e) => {
-            *state.host.last_error.lock().unwrap() = Some(e.clone());
+            *host.last_error.lock().unwrap() = Some(e.clone());
             return Err(e);
         }
     };
@@ -199,14 +199,14 @@ pub(crate) fn host_start(state: State<'_, AppState>, port: Option<u16>) -> Resul
 
     let mut child = cmd.spawn().map_err(|e| {
         let msg = format!("host spawn failed: {e}");
-        *state.host.last_error.lock().unwrap() = Some(msg.clone());
+        *host.last_error.lock().unwrap() = Some(msg.clone());
         msg
     })?;
 
     // Log tail — the host's console output is the only diagnostic surface
     // the settings page can show.
     if let Some(out) = child.stdout.take() {
-        let log = state.host.clone();
+        let log = host.clone();
         std::thread::spawn(move || {
             use std::io::{BufRead, BufReader};
             for line in BufReader::new(out).lines().map_while(Result::ok) {
@@ -215,7 +215,7 @@ pub(crate) fn host_start(state: State<'_, AppState>, port: Option<u16>) -> Resul
         });
     }
     if let Some(err) = child.stderr.take() {
-        let log = state.host.clone();
+        let log = host.clone();
         std::thread::spawn(move || {
             use std::io::{BufRead, BufReader};
             for line in BufReader::new(err).lines().map_while(Result::ok) {
@@ -224,9 +224,9 @@ pub(crate) fn host_start(state: State<'_, AppState>, port: Option<u16>) -> Resul
         });
     }
 
-    *state.host.child.lock().unwrap() = Some(child);
-    *state.host.port.lock().unwrap() = Some(port);
-    Ok(snapshot(&state.host))
+    *host.child.lock().unwrap() = Some(child);
+    *host.port.lock().unwrap() = Some(port);
+    Ok(snapshot(host))
 }
 
 /// Kill the sidecar (and its process group) if it is running. Part of
@@ -292,6 +292,39 @@ pub(crate) fn host_admin_token() -> Result<String, String> {
 #[cfg(all(test, target_os = "linux"))]
 mod host_tests {
     use super::*;
+
+    fn host_running(cmd: &mut Command) -> Arc<HostChild> {
+        let host = Arc::new(HostChild::new());
+        *host.child.lock().unwrap() = Some(cmd.spawn().unwrap());
+        *host.port.lock().unwrap() = Some(DEFAULT_PORT);
+        host
+    }
+
+    #[test]
+    fn starting_a_running_host_returns_its_status() {
+        let host = host_running(Command::new("sleep").arg("30"));
+        let (tx, rx) = std::sync::mpsc::channel();
+        let starter = host.clone();
+        std::thread::spawn(move || tx.send(start(&starter, None).map(|s| (s.state, s.port))));
+        let status = rx.recv_timeout(std::time::Duration::from_secs(10)).expect("host start hangs");
+        assert_eq!(status, Ok(("running", Some(DEFAULT_PORT))));
+        stop(&host);
+        assert_eq!(snapshot(&host).state, "stopped");
+    }
+
+    #[test]
+    fn a_host_that_exited_on_its_own_is_an_error() {
+        let host = host_running(Command::new("sh").args(["-c", "exit 3"]));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let mut status = snapshot(&host);
+        while status.state == "running" && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            status = snapshot(&host);
+        }
+        assert_eq!((status.state, status.pid, status.url), ("error", None, None));
+        assert!(status.error.unwrap().contains("exit status: 3"));
+        assert_eq!(snapshot(&host).state, "error");
+    }
 
     /// The kernel ties the parent-death signal to the spawning thread, so a
     /// short-lived thread stands in for the app dying without cleanup.

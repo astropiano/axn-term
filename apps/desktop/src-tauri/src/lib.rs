@@ -319,14 +319,18 @@ pub fn run() {
     builder
         .setup(move |app| -> Result<(), Box<dyn std::error::Error>> {
             perf_trace::mark("setup_begin", None);
+            // Ready before the first caller: command sub-shells and agents
+            // are spawned on the main thread, which would wait for it.
+            #[cfg(unix)]
+            std::thread::spawn(exec::login_shell_path);
             app.listen("log", |event| {
                 if let Ok(p) = serde_json::from_str::<LogPayload>(event.payload()) {
                     log::log!(p.level.to_level(), "[{}] {}", p.target, p.message);
                 }
             });
             if let Ok(dir) = persist::state_dir() {
-                if let Err(e) = std::fs::create_dir_all(&dir) {
-                    eprintln!("failed to create state dir {:?}: {}", dir, e);
+                if let Err(e) = persist::create_private_dir(&dir) {
+                    log::error!("failed to create state dir {:?}: {}", dir, e);
                 }
                 // Recursive $HOME globs intentionally exclude hidden paths.
                 // Grant only the bridge's own data and agent config paths.
@@ -362,7 +366,7 @@ pub fn run() {
                 let shell_state = persist::read_shell_state()
                     .map(|l| l.state)
                     .unwrap_or_else(|e| {
-                        eprintln!("setup persist::read_shell_state error: {}", e);
+                        log::error!("setup persist::read_shell_state error: {}", e);
                         persist::ShellState::default()
                     });
                 if shell_state.windows.is_empty() {
@@ -413,7 +417,7 @@ pub fn run() {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
                     if let Err(e) = remote::start_remote_control_server(handle, rc) {
-                        eprintln!("remote control server failed: {}", e);
+                        log::error!("remote control server failed: {}", e);
                     }
                 });
             }
@@ -434,9 +438,8 @@ pub fn run() {
             pty::pause_session,
             pty::resume_session,
             pty::resize_session,
-            procinfo::get_foreground_process,
+            procinfo::query_sessions,
             procinfo::current_exe_path,
-            procinfo::get_session_cwd,
             procinfo::get_session_tty,
             procinfo::get_memory_stats,
             procinfo::get_session_processes,

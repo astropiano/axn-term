@@ -12,7 +12,7 @@ import {
   rememberLastAgentSession,
 } from './agentResume';
 import { agentResumePanel } from './agentResumePanel';
-import { agentCommand } from './devWorkflow';
+import { agentCommand } from './devWorkflow/template';
 import { commandForShell, echoReply, shellQuote } from '../../shellQuote';
 
 type DevinTaskStatus = 'pending' | 'running' | 'completed' | 'blocked';

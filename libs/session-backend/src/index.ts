@@ -1,4 +1,5 @@
 export * from './types';
+export * from './sharedPtySizes';
 export * from './WsBackend';
 export * from './RoutingBackend';
 export * from './browserServices';
