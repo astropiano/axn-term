@@ -6,12 +6,13 @@ ARG GROUP_ID=1000
 
 FROM eclipse-temurin:21-jdk AS jdk
 
-FROM node:22-slim
+# Capacitor 9 requires Node 24.
+FROM node:24-slim
 
 ARG USER_ID
 ARG GROUP_ID
 
-# Capacitor 8 requires Java 21.
+# Capacitor 9 requires Java 21.
 COPY --from=jdk /opt/java/openjdk /opt/java/openjdk
 ENV JAVA_HOME=/opt/java/openjdk
 ENV PATH=${JAVA_HOME}/bin:${PATH}
@@ -64,7 +65,7 @@ RUN mkdir -p /work /cache/pnpm /cache/gradle /cache/android /out && \
 USER ${USER_ID}
 
 RUN yes | sdkmanager --licenses >/dev/null && \
-    sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" \
-      "ndk;27.0.12077973" "cmake;3.22.1"
+    sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;36.0.0" \
+      "ndk;28.2.13676358" "cmake;3.22.1"
 
 WORKDIR /work
