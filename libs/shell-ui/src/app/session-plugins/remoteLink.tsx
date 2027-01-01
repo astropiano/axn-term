@@ -1981,6 +1981,7 @@ function RemoteConsoleView({
 export const remoteLinkPlugin: SessionViewPlugin = {
   id: 'remote-link',
   title: 'Remote',
+  logo: 'Globe',
   version: '0.2.0',
   defaultEnabled: true,
   pinned: true,

@@ -675,6 +675,7 @@ function CurrentDrafts({ ctx }: { ctx: Ctx }) {
 export const scratchpadPlugin: SessionViewPlugin = {
   id: 'scratchpad',
   title: 'scratchpad',
+  logo: 'NotebookPen',
   version: '0.1.0',
   settingsKey: 'scratchpad',
   stateKey: 'scratchpad',

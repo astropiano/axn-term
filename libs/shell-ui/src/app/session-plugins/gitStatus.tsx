@@ -344,6 +344,7 @@ function scheduleRefresh(ctx: RefreshCtx) {
 export const gitStatusPlugin: SessionViewPlugin = {
   id: 'git-status',
   title: 'git',
+  logo: 'GitBranch',
   version: '0.1.0',
   settings: [
     {

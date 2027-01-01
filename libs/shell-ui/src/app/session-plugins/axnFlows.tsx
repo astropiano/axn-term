@@ -738,6 +738,7 @@ export function flowRunCommand(flow: Pick<FlowEntry, 'file' | 'name'>): string {
 export const axnFlowsPlugin: SessionViewPlugin = {
   id: 'axn-flows',
   title: 'axn-dev flows',
+  logo: 'ListChecks',
   version: '0.1.0',
   // Opt-in like the scenarios plugin — needs the `axn-dev` CLI on PATH.
   defaultEnabled: false,

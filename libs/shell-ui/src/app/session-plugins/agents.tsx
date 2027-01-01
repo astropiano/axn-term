@@ -335,6 +335,7 @@ async function pickPersona(): Promise<AgentPersona | null> {
 export const agentsPlugin: SessionViewPlugin = {
   id: 'agents',
   title: 'agents',
+  logo: 'Bot',
   version: '0.1.0',
   defaultEnabled: true,
 

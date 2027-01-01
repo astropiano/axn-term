@@ -45,7 +45,7 @@ function TagChip({ tag, colour }: { tag: string; colour: string }) {
 export const taggingPlugin: SessionViewPlugin = {
   id: TAGGING.id,
   title: 'Tags',
-  logo: 'tag',
+  logo: 'Tag',
   sessionColors: (ctx) => {
     const colors = tagColorOverrides(ctx.pluginSettings);
     return tagsOf(ctx.pluginState).map((tag) => tagColor(tag, colors));

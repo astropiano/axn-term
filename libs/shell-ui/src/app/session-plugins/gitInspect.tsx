@@ -48,6 +48,7 @@ function showChangesAction(
 export const gitInspectPlugin: SessionViewPlugin = {
   id: 'git-inspect',
   title: 'git inspect',
+  logo: 'GitCompareArrows',
   version: '0.1.0',
   dependsOn: [{ id: 'git-status', version: '>=0.1.0' }],
   settings: [

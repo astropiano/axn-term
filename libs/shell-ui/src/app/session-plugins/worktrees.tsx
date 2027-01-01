@@ -506,6 +506,7 @@ function worktreeItems(ctx: Ctx, sourceDir?: string): RepoMenuItem[] {
 export const worktreesPlugin: SessionViewPlugin = {
   id: 'worktrees',
   title: 'worktrees',
+  logo: 'GitFork',
   version: '0.1.0',
   settingsKey: 'worktrees',
   stateKey: 'worktrees',
