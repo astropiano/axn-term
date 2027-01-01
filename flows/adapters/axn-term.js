@@ -267,7 +267,12 @@ async function startApp(env) {
       AXN_TERM_REMOTE_CONTROL_PORT: env.AXN_TERM_REMOTE_CONTROL_PORT,
       AXN_TERM_REMOTE_CONTROL_TOKEN: env.AXN_TERM_REMOTE_CONTROL_TOKEN,
       LOG_LEVEL: "debug",
-      PATH: `${binDir}${delimiter}${process.env.PATH}`,
+      // Windows env vars are case-insensitive and the inherited key is
+      // `Path` — a literal `PATH` would pass BOTH to the spawned app, and
+      // which one a session sees is block-order luck (the real devin.exe
+      // wins over the binDir shim). Overwrite the key in its own case.
+      [Object.keys(process.env).find((k) => /^path$/i.test(k)) ?? "PATH"]:
+        `${binDir}${delimiter}${process.env.PATH}`,
       // Agent hook installs write here instead of the user's ~/.claude etc.
       ...(env.AXN_TERM_AGENT_CONFIG_ROOT ? { AXN_TERM_AGENT_CONFIG_ROOT: env.AXN_TERM_AGENT_CONFIG_ROOT } : {}),
       // SHELL/INPUTRC are POSIX-shell knobs — meaningless to a ConPTY spawn.
@@ -659,6 +664,44 @@ print("devin colors: " + ("answered" if answered else "missing"))
     );
   }
 
+  if (!useRealDevin && process.platform === "win32") {
+    // A real .exe — Windows foreground detection reports the process' exe
+    // name, so a .cmd/.ps1 shim would surface as cmd/node and the devin
+    // plugin could never match it. The inbox C# compiler builds the stub
+    // in ~1s; it mirrors the /bin/sh fake's behavior.
+    const csc = "C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe";
+    if (!existsSync(csc)) {
+      throw new Error("inbox csc.exe not found — cannot build the fake devin.exe");
+    }
+    const src = join(binDir, "devin-fake.cs");
+    writeFileSync(
+      src,
+      `using System;
+static class FakeDevin {
+    static int Main(string[] args) {
+        if (args.Length > 0 && (args[0] == "-r" || args[0] == "--resume")) {
+            Console.WriteLine("Resuming devin session: " + (args.Length > 1 ? args[1] : "unknown"));
+        } else if (args.Length > 0 && (args[0] == "-c" || args[0] == "--continue")) {
+            Console.WriteLine("Continuing devin session: gray-party");
+        } else {
+            Console.WriteLine("devin interactive");
+        }
+        string line;
+        while ((line = Console.In.ReadLine()) != null) {
+            if (line.TrimEnd('\\r') == "/exit") break;
+        }
+        Console.WriteLine(" devin -r gray-party");
+        Console.WriteLine(" resumes this session \\u00b7 devin -r lists recent sessions");
+        return 0;
+    }
+}
+`,
+    );
+    execFileSync(csc, ["/nologo", "/target:exe", `/out:${join(binDir, "devin.exe")}`, src], {
+      stdio: "pipe",
+    });
+  }
+
   if (variant === "claude" && !env.AXN_TERM_CLAUDE_SESSION) {
     // Fake Claude Code. Real claude exits on the SECOND Ctrl-C ("Press
     // Ctrl-C again to exit") and only then prints its resume hint — the
@@ -869,6 +912,11 @@ dev-workflow:
         build:
           token-env:
             command: "sh -c 'echo token-env=$AXN_WORKFLOW_TOKEN'"
+`;
+  }
+  if (env.AXN_TERM_ENABLE_RAM === "true") {
+    plugins += `ram:
+  enabled: true
 `;
   }
   writeFileSync(join(stateDir, "plugins.yaml"), plugins);
@@ -1655,6 +1703,30 @@ async function oscRestoreDevin(env) {
     throw new Error(`OSC report leaked on devin restore: ${JSON.stringify(out.slice(Math.max(0, leak.index - 120), leak.index + 80))}`);
   }
   return "restored devin: no OSC leak";
+}
+
+/**
+ * Windows devin restore: the seeded state marks devin active, so the app
+ * relaunches `devin -r <name>` on open. Prove the fake devin.exe becomes
+ * the session's foreground process — ConPTY has no foreground pgrp, the
+ * toolhelp table derives it — and that the injected resume line ran.
+ */
+async function restoreDevinWin(env) {
+  const id = env.AXN_TERM_SESSION_ID;
+  await waitForState(env, (st) => {
+    const s = (st.windows ?? []).flatMap((w) => w.sessions ?? []).find((x) => x.id === id);
+    return s && s.process === "devin";
+  }, 30000).catch(async () => {
+    const tail = (await getSessionOutput(env, id)).slice(-300);
+    throw new Error(`restored devin never became foreground; tail: ${JSON.stringify(tail)}`);
+  });
+  await waitForOutput(
+    env,
+    id,
+    (s) => s.includes("Resuming devin session: green-aurora"),
+    20000,
+  );
+  return "restored devin: foreground + resume echo";
 }
 
 /**
@@ -2775,6 +2847,7 @@ export async function run(step, env) {
     case "verifyShellCwds":
     case "reopenShellCwds":
     case "oscRestoreDevin":
+    case "restoreDevinWin":
     case "oscDevinStorm":
     case "oscRealDevin":
     case "oscCheck":
@@ -2785,7 +2858,7 @@ export async function run(step, env) {
     case "openGitInspect":
     case "gitRestoreDeleted": {
       const steps = {
-        checkAlive, broadcastCheck, verifySecondShell, verifyShellCwds, reopenShellCwds, oscRestoreDevin, oscDevinStorm, oscRealDevin, oscCheck, floodBaseline, floodAfterClose, pasteLine, editorReadFail, openGitInspect, gitRestoreDeleted,
+        checkAlive, broadcastCheck, verifySecondShell, verifyShellCwds, reopenShellCwds, oscRestoreDevin, restoreDevinWin, oscDevinStorm, oscRealDevin, oscCheck, floodBaseline, floodAfterClose, pasteLine, editorReadFail, openGitInspect, gitRestoreDeleted,
       };
       try {
         return await steps[action](env);

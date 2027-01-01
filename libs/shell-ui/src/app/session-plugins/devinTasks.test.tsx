@@ -188,6 +188,41 @@ describe('devin plugin session restore — 3 workspaces × 2 sessions', () => {
     expect(h.writes).toEqual(['devin -r orphan-name\r']);
   });
 
+  it('rewrites the injected cd … && line for the recorded shell', async () => {
+    const cases: Array<{ shell: string; name: string; want: string }> = [
+      {
+        shell: 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+        name: 'sess-ps',
+        want: `cd 'C:\\work\\proj'; devin -r sess-ps\r`,
+      },
+      {
+        shell: 'C:\\Windows\\System32\\cmd.exe',
+        name: 'sess-cmd',
+        want: `cd /d "C:\\work\\proj" && devin -r sess-cmd\r`,
+      },
+      {
+        shell: 'C:\\Program Files\\Git\\bin\\bash.exe',
+        name: 'sess-bash',
+        want: `cd 'C:\\work\\proj' && devin -r sess-bash\r`,
+      },
+    ];
+    for (const { shell, name, want } of cases) {
+      const s = makeSession({
+        id: `devin-${name}`,
+        workspaceId: 'w1',
+        shell,
+        pluginState: {
+          devin: { devinSessionName: name, devinSessionCwd: 'C:\\work\\proj', devinActive: true },
+        },
+      });
+      const store = { ...(s.pluginState ?? {}) } as Record<string, unknown>;
+      const h = makeCtx(s, store);
+      devinPlugin.onSessionOpen?.(h.ctx);
+      await flushRestoreWrites();
+      expect(h.writes, `shell ${shell}`).toEqual([want]);
+    }
+  });
+
   it('records the real PTY cwd (not stale session.cwd) when devin exits', async () => {
     vi.useRealTimers(); // recordSessionCwd resolves via microtasks
     const s = makeSession({

@@ -1,6 +1,7 @@
 import { t } from '@lingui/core/macro';
 import { i18n } from '../../i18n';
 import { axnLog } from '../log';
+import { commandForShell } from '../../shellQuote';
 import type { SessionViewContext, PluginApi, RepoMenuItem } from './plugin';
 
 /**
@@ -351,6 +352,10 @@ export function resumeAgentSession(
     } catch {
       /* dispatch failed — write the stored line directly */
     }
+    // The stored command is the canonical POSIX line — rewrite a `cd … &&`
+    // prefix for the session's actual shell (powershell has no `&&`,
+    // cmd.exe takes single quotes literally).
+    line = commandForShell(line, (ctx.getSession?.() ?? ctx.session)?.shell);
     try {
       await ctx.writeToSession(`${line}\r`);
       axnLog('info', `${agent}-resume`, `resumed last session via ${via}: ${line}`);

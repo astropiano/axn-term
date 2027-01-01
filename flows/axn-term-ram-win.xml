@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Windows RAM plugin: the session memory chip and the per-session totals
+  come from the toolhelp process table (process_table /
+  process_table_detailed). On Windows before that table existed both
+  polled 0 KB — the session's "RAM <n>" chip renders nothing while its
+  rssKb is 0, so a bare exists check proves the tree got a real RSS.
+  The rail's machine totals (totalKb) are a separate system_memory path,
+  not asserted here.
+-->
+<flows>
+  <flow name="axn-term - windows ram plugin session memory">
+    <tags><tag>windows</tag></tags>
+    <setup>
+      <env>
+        <var name="AXN_TERM_BINARY" value="${AXN_TERM_BINARY:-target/release/axn-term}" />
+        <var name="AXN_TERM_TEST_VARIANT" value="single" />
+        <var name="AXN_TERM_ENABLE_RAM" value="true" />
+      </env>
+    </setup>
+    <steps>
+      <step adapter="axn-term" action="prepare" description="Seeded state with the ram plugin enabled">
+        <assert that="contains" value="state dir prepared" />
+      </step>
+      <step adapter="axn-term" action="start" description="Launch axn-term — the session restores and its shell spawns">
+        <assert that="contains" value="app started" />
+      </step>
+      <step adapter="axn-term" action="uiWait"
+            op="exists" selector="[data-tip*='process tree']" equals="true"
+            description="UI truth: the session's RAM chip renders only when the process tree reports a non-zero RSS" >
+        <assert that="contains" value="uiWait satisfied" description="Session tree has non-zero RSS" />
+      </step>
+      <step adapter="axn-term" action="close" description="Close axn-term">
+        <assert that="contains" value="app closed" />
+      </step>
+    </steps>
+  </flow>
+</flows>

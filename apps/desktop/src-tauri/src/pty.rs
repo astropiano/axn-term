@@ -611,6 +611,21 @@ pub(crate) fn spawn_pty(
             cmd.env("PATH", path);
         }
     }
+    // portable-pty seeds a Windows builder's env from the registry
+    // (HKLM/HKCU Environment keys), replacing same-named parent vars — a
+    // PATH the app's caller set (a shim dir, a dev override) would never
+    // reach a session. Prepend the process PATH so caller dirs win while
+    // the registry merge still supplies everything the launch env lacks.
+    #[cfg(windows)]
+    if let Some(parent) = std::env::var_os("PATH") {
+        let base = cmd.get_env("PATH").map(|p| p.to_os_string()).unwrap_or_default();
+        let parts: Vec<std::path::PathBuf> = std::env::split_paths(&parent)
+            .chain(std::env::split_paths(&base))
+            .collect();
+        if let Ok(path) = std::env::join_paths(parts) {
+            cmd.env("PATH", path);
+        }
+    }
     if cmd.get_env("LANG").is_none() {
         cmd.env("LANG", "en_US.UTF-8");
     }

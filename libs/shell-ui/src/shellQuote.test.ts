@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { echoReply, parseEchoReply, promptArg, sh, shellQuote, shellRaw, shellWord } from './shellQuote';
+import { commandForShell, echoReply, parseEchoReply, promptArg, sh, shellFamilyOf, shellQuote, shellRaw, shellWord } from './shellQuote';
 
 describe('shellQuote', () => {
   it('single-quotes, escaping embedded quotes', () => {
@@ -76,5 +76,56 @@ describe('echoReply / parseEchoReply', () => {
     expect(parseEchoReply(undefined)).toBeUndefined();
     expect(parseEchoReply("echo 'unclosed")).toBeUndefined();
     expect(parseEchoReply('echo ok extra')).toBeUndefined();
+  });
+});
+
+describe('shellFamilyOf', () => {
+  it('classifies exe paths and bare names', () => {
+    expect(shellFamilyOf('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe')).toBe('powershell');
+    expect(shellFamilyOf('C:\\Windows\\System32\\cmd.exe')).toBe('cmd');
+    expect(shellFamilyOf('C:\\Program Files\\PowerShell\\7\\pwsh.exe')).toBe('posix');
+    expect(shellFamilyOf('C:\\Program Files\\Git\\bin\\bash.exe')).toBe('posix');
+    expect(shellFamilyOf('/bin/zsh')).toBe('posix');
+    expect(shellFamilyOf(undefined)).toBe('posix');
+  });
+});
+
+describe('commandForShell', () => {
+  const line = `cd 'C:\\work\\proj' && devin -r gray-party`;
+
+  it('passes POSIX-family shells through unchanged', () => {
+    for (const shell of [undefined, '/bin/bash', 'C:\\Program Files\\Git\\bin\\bash.exe', 'pwsh']) {
+      expect(commandForShell(line, shell)).toBe(line);
+    }
+  });
+
+  it('rewrites the cd prefix for powershell.exe (no && in 5.1)', () => {
+    expect(commandForShell(line, 'powershell.exe')).toBe(
+      `cd 'C:\\work\\proj'; devin -r gray-party`,
+    );
+  });
+
+  it('rewrites the cd prefix for cmd.exe (double quotes, /d)', () => {
+    expect(commandForShell(line, 'cmd.exe')).toBe(
+      `cd /d "C:\\work\\proj" && devin -r gray-party`,
+    );
+  });
+
+  it('round-trips the powershell form it emits', () => {
+    const ps = commandForShell(line, 'powershell');
+    expect(commandForShell(ps, 'powershell')).toBe(ps);
+    expect(commandForShell(ps, 'cmd.exe')).toBe(`cd /d "C:\\work\\proj" && devin -r gray-party`);
+  });
+
+  it('leaves lines without a cd prefix alone', () => {
+    for (const shell of ['powershell', 'cmd.exe']) {
+      expect(commandForShell('devin -r gray-party', shell)).toBe('devin -r gray-party');
+    }
+  });
+
+  it('escapes quotes when re-quoting', () => {
+    expect(commandForShell(`cd "C:\\work\\it's" && devin -c`, 'powershell')).toBe(
+      `cd 'C:\\work\\it''s'; devin -c`,
+    );
   });
 });

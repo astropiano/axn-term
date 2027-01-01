@@ -80,6 +80,7 @@ pub(crate) fn process_identity(argv: &[String]) -> Option<String> {
     Some(first)
 }
 
+#[cfg_attr(not(unix), allow(dead_code))]
 pub(crate) fn process_name(pid: u32) -> Option<String> {
     #[cfg(target_os = "linux")]
     {
@@ -372,7 +373,15 @@ fn foreground_process(state: &AppState, session_id: &str) -> Result<Option<Strin
         }
         Ok(process_name(pid as u32))
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        // ConPTY has no foreground-pgrp read — derive it from the
+        // shell's process tree (innermost shell's youngest child).
+        let shell_pid = session.shell_pid;
+        drop(sessions);
+        Ok(windows_foreground_process(shell_pid))
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = session;
         Ok(None)
@@ -476,6 +485,7 @@ pub(crate) struct SessionProcesses {
 }
 
 /// Executable name of a `ps` command column: first word, basename, no login `-`.
+#[cfg_attr(not(unix), allow(dead_code))]
 pub(crate) fn command_name(command: &str) -> String {
     let first = command.split_whitespace().next().unwrap_or("");
     let base = first.rsplit('/').next().unwrap_or(first);
@@ -483,6 +493,7 @@ pub(crate) fn command_name(command: &str) -> String {
 }
 
 /// Parse `ps -A -o pid= -o ppid= -o rss= -o command=` output. Pure, so it is tested.
+#[cfg_attr(not(unix), allow(dead_code))]
 pub(crate) fn parse_process_table(text: &str) -> Vec<ProcessMemory> {
     text.lines()
         .filter_map(|line| {
@@ -506,6 +517,7 @@ pub(crate) fn parse_process_table(text: &str) -> Vec<ProcessMemory> {
 }
 
 /// Every process with its name and command line — `ps` works the same on Linux and macOS.
+#[cfg(unix)]
 pub(crate) fn process_table_detailed() -> Vec<ProcessMemory> {
     let Ok(output) = std::process::Command::new("ps")
         .args(["-A", "-o", "pid=", "-o", "ppid=", "-o", "rss=", "-o", "command="])
@@ -514,6 +526,167 @@ pub(crate) fn process_table_detailed() -> Vec<ProcessMemory> {
         return Vec::new();
     };
     parse_process_table(&String::from_utf8_lossy(&output.stdout))
+}
+
+/// (pid, ppid, rss_kb, exe name, image path) for every process — Windows'
+/// answer to the `ps` table: a Toolhelp32 snapshot for the tree and exe
+/// names, then one `OpenProcess` per pid for the working set (≈ RSS) and
+/// the image path. Processes refusing `OpenProcess` report rss 0 and fall
+/// back to the exe name as their command.
+#[cfg(windows)]
+fn windows_process_entries() -> Vec<(u32, u32, u64, String, String)> {
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE, MAX_PATH};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+        TH32CS_SNAPPROCESS,
+    };
+    use windows_sys::Win32::System::ProcessStatus::{
+        GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS,
+    };
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+
+    let snap = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
+    if snap.is_null() || snap == INVALID_HANDLE_VALUE {
+        return Vec::new();
+    }
+    let mut entries = Vec::new();
+    let mut pe: PROCESSENTRY32W = unsafe { std::mem::zeroed() };
+    pe.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+    let mut ok = unsafe { Process32FirstW(snap, &mut pe) };
+    while ok != 0 {
+        let pid = pe.th32ProcessID;
+        let name_len = pe
+            .szExeFile
+            .iter()
+            .position(|&c| c == 0)
+            .unwrap_or(pe.szExeFile.len());
+        let name = String::from_utf16_lossy(&pe.szExeFile[..name_len]);
+        let mut rss_kb = 0u64;
+        let mut path = String::new();
+        let process = unsafe {
+            OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid)
+        };
+        if !process.is_null() {
+            unsafe {
+                let mut mc: PROCESS_MEMORY_COUNTERS = std::mem::zeroed();
+                mc.cb = std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
+                if GetProcessMemoryInfo(process, &mut mc, mc.cb) != 0 {
+                    rss_kb = mc.WorkingSetSize as u64 / 1024;
+                }
+                let mut buf = [0u16; MAX_PATH as usize];
+                let mut len = buf.len() as u32;
+                if QueryFullProcessImageNameW(process, 0, buf.as_mut_ptr(), &mut len) != 0 {
+                    path = String::from_utf16_lossy(&buf[..len as usize]);
+                }
+                CloseHandle(process);
+            }
+        }
+        entries.push((pid, pe.th32ParentProcessID, rss_kb, name, path));
+        ok = unsafe { Process32NextW(snap, &mut pe) };
+    }
+    unsafe {
+        CloseHandle(snap);
+    }
+    entries
+}
+
+/// `"Devin.EXE"` → `"devin"` — matches the unix comm/argv0 naming the
+/// frontend's `processPattern` regexes and shell-name checks expect.
+#[cfg(windows)]
+fn windows_exe_stem(name: &str) -> String {
+    let lower = name.to_lowercase();
+    lower.strip_suffix(".exe").unwrap_or(&lower).to_string()
+}
+
+/// Shells whose own children answer "what is in the foreground" — descending
+/// through nested shells matches the unix pgrp-leader semantics (a `bash`
+/// running `devin` reports `devin`; a bare nested `cmd` reports `cmd`).
+#[cfg(windows)]
+const WINDOWS_SHELL_STEMS: [&str; 9] = [
+    "cmd", "powershell", "pwsh", "bash", "sh", "zsh", "fish", "nu", "xonsh",
+];
+
+/// Creation time of a process as a FILETIME u64 — the "youngest child"
+/// tiebreak when a shell has several direct children.
+#[cfg(windows)]
+fn windows_creation_time(pid: u32) -> Option<u64> {
+    use windows_sys::Win32::Foundation::{CloseHandle, FILETIME};
+    use windows_sys::Win32::System::Threading::{
+        GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+    if process.is_null() {
+        return None;
+    }
+    let mut times = [FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 }; 4];
+    let ok = unsafe {
+        GetProcessTimes(
+            process,
+            &mut times[0],
+            &mut times[1],
+            &mut times[2],
+            &mut times[3],
+        )
+    };
+    unsafe {
+        CloseHandle(process);
+    }
+    (ok != 0).then(|| (times[0].dwHighDateTime as u64) << 32 | times[0].dwLowDateTime as u64)
+}
+
+/// Foreground process of a ConPTY session. Windows has no `tcgetpgrp`
+/// equivalent: the foreground is the command the innermost shell launched —
+/// descend while the only child is another shell, then take that shell's
+/// youngest direct child. A nested shell sitting at its own prompt reports
+/// itself; an idle top shell reports `None`.
+#[cfg(windows)]
+pub(crate) fn windows_foreground_process(shell_pid: u32) -> Option<String> {
+    let entries = windows_process_entries();
+    let mut names = std::collections::HashMap::<u32, String>::new();
+    let mut children = std::collections::HashMap::<u32, Vec<u32>>::new();
+    for (pid, ppid, _, name, _) in &entries {
+        names.insert(*pid, name.clone());
+        children.entry(*ppid).or_default().push(*pid);
+    }
+    let is_shell = |pid: u32| {
+        names
+            .get(&pid)
+            .map(|n| WINDOWS_SHELL_STEMS.contains(&windows_exe_stem(n).as_str()))
+            .unwrap_or(false)
+    };
+    let mut node = shell_pid;
+    loop {
+        let kids = children.get(&node).cloned().unwrap_or_default();
+        if kids.len() == 1 && is_shell(kids[0]) {
+            node = kids[0];
+        } else {
+            break;
+        }
+    }
+    let kids = children.get(&node).cloned().unwrap_or_default();
+    if kids.is_empty() {
+        return (node != shell_pid).then(|| windows_exe_stem(&names[&node]));
+    }
+    let youngest = kids
+        .into_iter()
+        .max_by_key(|&pid| windows_creation_time(pid).unwrap_or(0))?;
+    names.get(&youngest).map(|n| windows_exe_stem(n))
+}
+
+#[cfg(windows)]
+pub(crate) fn process_table_detailed() -> Vec<ProcessMemory> {
+    windows_process_entries()
+        .into_iter()
+        .map(|(pid, ppid, rss_kb, name, path)| ProcessMemory {
+            pid,
+            ppid,
+            name: windows_exe_stem(&name),
+            command: if path.is_empty() { name } else { path },
+            rss_kb,
+        })
+        .collect()
 }
 
 /// `root` and all its descendants out of `table`.
@@ -564,6 +737,7 @@ pub(crate) async fn get_session_processes(app: AppHandle) -> Result<Vec<SessionP
 
 /// (pid, ppid, rss_kb) for every process. `ps` is used so the same code works
 /// on Linux and macOS.
+#[cfg(unix)]
 pub(crate) fn process_table() -> Vec<(u32, u32, u64)> {
     let Ok(output) = std::process::Command::new("ps")
         .args(["-A", "-o", "pid=", "-o", "ppid=", "-o", "rss="])
@@ -582,6 +756,15 @@ pub(crate) fn process_table() -> Vec<(u32, u32, u64)> {
             let rss = cols.next()?.parse().ok()?;
             Some((pid, ppid, rss))
         })
+        .collect()
+}
+
+/// (pid, ppid, rss_kb) for every process — the Toolhelp table.
+#[cfg(windows)]
+pub(crate) fn process_table() -> Vec<(u32, u32, u64)> {
+    windows_process_entries()
+        .into_iter()
+        .map(|(pid, ppid, rss_kb, _, _)| (pid, ppid, rss_kb))
         .collect()
 }
 
@@ -856,6 +1039,81 @@ mod process_table_tests {
         assert_eq!(command_name("/Applications/My App.app/Contents/MacOS/app --x"), "My");
         assert_eq!(command_name("-bash"), "bash");
         assert_eq!(command_name(""), "");
+    }
+
+    #[cfg(windows)]
+    mod windows_table {
+        use super::super::{
+            process_table, windows_exe_stem, windows_foreground_process,
+        };
+
+        #[test]
+        fn exe_stem_lowercases_and_drops_extension() {
+            assert_eq!(windows_exe_stem("Devin.EXE"), "devin");
+            assert_eq!(windows_exe_stem("pwsh.exe"), "pwsh");
+            assert_eq!(windows_exe_stem("node"), "node");
+        }
+
+        #[test]
+        fn table_contains_own_process_with_rss() {
+            let me = std::process::id();
+            let entry = process_table().into_iter().find(|(pid, _, _)| *pid == me);
+            let (_, _, rss) = entry.expect("own pid missing from the toolhelp table");
+            assert!(rss > 0, "own process should report a working set");
+        }
+
+        #[test]
+        fn idle_process_reports_no_foreground() {
+            // The test binary has no children → nothing in the foreground.
+            assert_eq!(windows_foreground_process(std::process::id()), None);
+        }
+
+        #[test]
+        fn foreground_is_the_shells_child() {
+            // cmd /c ping → the table shows cmd → ping; ping answers as the
+            // foreground process exactly like a unix pgrp leader would.
+            let mut child = std::process::Command::new("cmd.exe")
+                .args(["/c", "ping", "-n", "30", "127.0.0.1"])
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+                .expect("spawn cmd");
+            let shell_pid = child.id();
+            let mut found = None;
+            for _ in 0..50 {
+                if let Some(name) = windows_foreground_process(shell_pid) {
+                    found = Some(name);
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            let _ = child.kill();
+            let _ = child.wait();
+            assert_eq!(found.as_deref(), Some("ping"));
+        }
+
+        #[test]
+        fn foreground_descends_through_nested_shells() {
+            // cmd → cmd → ping: the innermost shell's child is foreground.
+            let mut child = std::process::Command::new("cmd.exe")
+                .args(["/c", "cmd", "/c", "ping", "-n", "30", "127.0.0.1"])
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+                .expect("spawn cmd");
+            let shell_pid = child.id();
+            let mut found = None;
+            for _ in 0..50 {
+                if let Some(name) = windows_foreground_process(shell_pid) {
+                    found = Some(name);
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            let _ = child.kill();
+            let _ = child.wait();
+            assert_eq!(found.as_deref(), Some("ping"));
+        }
     }
 }
 

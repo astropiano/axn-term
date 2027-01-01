@@ -13,7 +13,7 @@ import {
 } from './agentResume';
 import { agentResumePanel } from './agentResumePanel';
 import { agentCommand } from './devWorkflow/template';
-import { echoReply, shellQuote } from '../../shellQuote';
+import { commandForShell, echoReply, shellQuote } from '../../shellQuote';
 
 type DevinTaskStatus = 'pending' | 'running' | 'completed' | 'blocked';
 
@@ -661,8 +661,11 @@ function parseDevinCommand(command: string): { name: string; cwd?: string } | un
   const nameMatch = trimmed.match(/(?:^|[;&|]\s*|&&\s*)devin\s+(?:-r|resume)\s+([A-Za-z0-9_-]+)/);
   if (!nameMatch) return undefined;
   const name = nameMatch[1];
-  const quoted = /cd\s+(['"])(.*?)\1(?:\s*&&|\s*;|\s*$)/.exec(trimmed);
-  const unquoted = /cd\s+([^\s&;|]+)(?:\s*&&|\s*;|\s*$)/.exec(trimmed);
+  // Also matches the cmd.exe (`cd /d "…"`) and powershell (`cd '…'; …`)
+  // forms commandForShell emits on Windows, so an emitted line fed back
+  // through onCommand still parses.
+  const quoted = /cd\s+(?:\/d\s+)?(['"])(.*?)\1(?:\s*&&|\s*;|\s*$)/.exec(trimmed);
+  const unquoted = /cd\s+(?:\/d\s+)?([^\s&;|]+)(?:\s*&&|\s*;|\s*$)/.exec(trimmed);
   const cwd = quoted ? quoted[2] : unquoted ? unquoted[1] : undefined;
   return { name, cwd };
 }
@@ -771,7 +774,7 @@ export const devinPlugin: SessionViewPlugin = {
         });
         const cmd = devinResumeCommand(remembered);
         axnLog('info', 'devin-resume', `resuming session: ${cmd}`);
-        return cmd;
+        return commandForShell(cmd, ctx.getSession().shell);
       },
     },
   ],
@@ -1152,8 +1155,11 @@ export const devinPlugin: SessionViewPlugin = {
       }
       // Small settle delay so the prompt is fully drawn / line editor is up.
       await new Promise((resolve) => setTimeout(resolve, 400));
+      // The canonical POSIX line is rewritten for the session's actual
+      // shell — read live, spawn stamping lands during the settle delay.
+      const line = commandForShell(cmd, ctx.getSession().shell ?? ctx.session.shell);
       try {
-        await ctx.writeToSession(`${cmd}\r`);
+        await ctx.writeToSession(`${line}\r`);
         axnLog(
           'info',
           'devin-restore',
