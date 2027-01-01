@@ -18,7 +18,9 @@ const ALLOWED: Record<string, string[]> = {
   'opencode.ts': ['line'],
   'claude.ts': ['cmd'],
   'codex.ts': ['CODEX_RESUME_COMMAND'],
-  'devinTasks.tsx': ['cmd'],
+  // `line` is commandForShell(cmd, shell) — the same pre-built resume line,
+  // rewritten to the session shell's syntax at write time
+  'devinTasks.tsx': ['line'],
   'vibe.tsx': ['cmd'],
   'agents.tsx': ['await personaCommand(ctx, persona)'],
   'worktrees.tsx': ['seed'],
