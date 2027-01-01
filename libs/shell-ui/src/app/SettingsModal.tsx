@@ -86,6 +86,8 @@ function SettingsPanel({
   const [picked, setPicked] = useState<PageId | null>(initialPage ?? null);
   const [pluginId, setPluginId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  /** Filter on the plugins page itself — narrows the lists in place. */
+  const [pluginQuery, setPluginQuery] = useState('');
   const panel = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   /** What to focus on the screen just opened (a selector). */
@@ -95,6 +97,8 @@ function SettingsPanel({
   const page = picked ?? 'general';
   const plugin = page === 'plugins' && !q ? pluginEntries().find((e) => pluginKey(e) === pluginId) : undefined;
   const pageLabel = t(PAGES.find((p) => p.id === page)!.label);
+  const pq = pluginQuery.trim();
+  const filteredPlugins = pq ? matchingPlugins(pq) : pluginEntries();
 
   // The control that opened a screen can be gone with the old one. Move the
   // focus on, or keyboard and screen-reader users start over at the top.
@@ -245,16 +249,27 @@ function SettingsPanel({
               />
             ) : page === 'plugins' ? (
               <>
+                <PanelSearch
+                  value={pluginQuery}
+                  onChange={setPluginQuery}
+                  placeholder={t`Filter plugins…`}
+                  label={t`Filter plugins`}
+                />
                 <PluginList
                   title={t`Session plugins`}
-                  entries={pluginEntries().filter((e) => e.kind === 'session')}
+                  entries={filteredPlugins.filter((e) => e.kind === 'session')}
+                  query={pq || undefined}
                   onOpen={openPlugin}
                 />
                 <PluginList
                   title={t`File previews`}
-                  entries={pluginEntries().filter((e) => e.kind === 'preview')}
+                  entries={filteredPlugins.filter((e) => e.kind === 'preview')}
+                  query={pq || undefined}
                   onOpen={openPlugin}
                 />
+                {pq && filteredPlugins.length === 0 && (
+                  <CardNote>{t`No plugin matches “${pq}”.`}</CardNote>
+                )}
               </>
             ) : (
               pages[page].map((group) => (

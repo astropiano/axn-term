@@ -48,6 +48,7 @@ import { buildWorkspaceSet, keepPluginSecrets } from './workspaceSet';
 import { useShellSessions, MAX_OUTPUT_LENGTH } from './useShellSessions';
 import { useAgentTasks, type TasksWsResolver } from './useAgentTasks';
 import { MemoryStatsProvider } from './useMemoryStats';
+import { DiskSpaceProvider } from './useDiskSpace';
 import {
   getSessionViewPlugins,
   createPluginApi,
@@ -3748,6 +3749,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     <IconBagContext.Provider value={iconBag}>
     <ShellServicesProvider services={mergedServices} fileReader={fileReader}>
     <MemoryStatsProvider active={enabledPlugins.some((p) => p.needsMemoryStats)}>
+    <DiskSpaceProvider active={enabledPlugins.some((p) => p.needsDiskSpace)}>
     <div
       className="relative flex h-screen w-full overflow-hidden chrome-surface"
       style={{
@@ -4739,6 +4741,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       {editorCloseDialog}
       <TooltipHost />
     </div>
+    </DiskSpaceProvider>
     </MemoryStatsProvider>
     </ShellServicesProvider>
     </IconBagContext.Provider>

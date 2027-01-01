@@ -38,6 +38,11 @@ msgstr "{0} · {1} 経由"
 msgid "{0} containers"
 msgstr "{0} 個のコンテナ"
 
+#. placeholder {0}: formatBytes(reclaimable)
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "{0} could be freed — open the Disk space view for the list"
+msgstr "{0} 解放可能 — 「ディスク容量」ビューで一覧を表示"
+
 #. placeholder {0}: s.stacks.length
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx
 msgid "{0} docker stacks"
@@ -52,6 +57,11 @@ msgstr "以前のコメント {0} 件 — ブラウザで開く"
 #: libs/shell-ui/src/app/ShellApp.tsx
 msgid "{0} found — enable this plugin?"
 msgstr "{0} が見つかりました — このプラグインを有効にしますか？"
+
+#. placeholder {0}: formatBytes(reclaimable)
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "{0} freeable"
+msgstr "{0} 解放可能"
 
 #. placeholder {0}: scoped.name
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
@@ -77,6 +87,11 @@ msgstr "{0} "
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "{0} lost"
 msgstr "{0} "
+
+#. placeholder {0}: formatBytes(reclaimable)
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "{0} reclaimable"
+msgstr "{0} 解放可能"
 
 #. placeholder {0}: running.length
 #. placeholder {1}: running.length === 1 ? 'process' : 'processes'
@@ -667,6 +682,10 @@ msgstr "{remoteHostName} に接続できません — 再接続するとセッ�
 msgid "Cannot reach {remoteStatusHost} — retrying"
 msgstr "{remoteStatusHost} に接続できません — 再試行中"
 
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Cargo registry"
+msgstr "Cargo レジストリ"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx
 #~ msgid "Cell renderer for terminals. Auto uses GPU (WebGL) and falls back automatically. Force canvas/DOM if you hit rendering glitches."
 #~ msgstr "ターミナルのセルレンダラー。「自動」は GPU（WebGL）を使い自動フォールバックします。描画不具合時は canvas/DOM を強制してください。"
@@ -810,6 +829,7 @@ msgstr "プログラムからのクリップボード書き込み"
 #: libs/shell-ui/src/app/CloseConfirmModal.tsx
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx
@@ -892,6 +912,10 @@ msgstr "このウィンドウを閉じると、そのセッションは完全に
 #: libs/shell-ui/src/app/ShellApp.tsx
 msgid "Closing…"
 msgstr "閉じています…"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Colima VM “{name}”"
+msgstr "Colima VM「{name}」"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx
 #: libs/shell-ui/src/app/SessionPanel.tsx
@@ -1276,6 +1300,17 @@ msgstr "切断"
 msgid "Disconnected from {0}"
 msgstr "{0} から切断されました"
 
+#. placeholder {0}: formatBytes(used)
+#. placeholder {1}: formatBytes(report.totalBytes)
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "Disk in use: {0} of {1}"
+msgstr "ディスク使用量: {0} / {1}"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "Disk space"
+msgstr "ディスク容量"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 #: libs/shell-ui/src/app/ShellApp.tsx
 msgid "Dismiss"
@@ -1286,13 +1321,29 @@ msgstr "後で"
 msgid "Docker"
 msgstr "Docker"
 
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Docker build cache"
+msgstr "Docker ビルドキャッシュ"
+
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx
 msgid "Docker compose stack"
 msgstr "Docker Compose スタック"
 
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Docker containers"
+msgstr "Docker コンテナ"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Docker images"
+msgstr "Docker イメージ"
+
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx
 msgid "Docker stacks without a session"
 msgstr "セッションのない Docker スタック"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Docker volumes"
+msgstr "Docker ボリューム"
 
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx
 msgid "Docker without a session"
@@ -1561,8 +1612,12 @@ msgid "Filter merge requests…"
 msgstr "マージリクエストをフィルター…"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx
-#~ msgid "Filter plugins…"
-#~ msgstr "プラグインを絞り込む…"
+msgid "Filter plugins"
+msgstr "プラグインを絞り込み"
+
+#: libs/shell-ui/src/app/SettingsModal.tsx
+msgid "Filter plugins…"
+msgstr "プラグインを絞り込む…"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx
 msgid "Filter pull requests…"
@@ -1685,6 +1740,7 @@ msgstr "ホストの登録を解除"
 msgid "Found in the remote of an open session"
 msgstr "開いているセッションのリモートから検出"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx
 msgid "Free"
 msgstr "空き"
@@ -1762,6 +1818,10 @@ msgstr "取り組み中のセッションへ移動"
 msgid "Go to this session"
 msgstr "このセッションへ移動"
 
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Gradle cache"
+msgstr "Gradle キャッシュ"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Hide code"
 msgstr "コードを隠す"
@@ -1790,6 +1850,10 @@ msgstr "セッションを隠す"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "History"
 msgstr "履歴"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Homebrew cache"
+msgstr "Homebrew キャッシュ"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 #~ msgid "host — this machine"
@@ -1978,6 +2042,11 @@ msgstr "言語:"
 msgid "Language"
 msgstr "言語"
 
+#. placeholder {0}: candidateLabel(top)
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "largest: {0}"
+msgstr "最大: {0}"
+
 #. placeholder {0}: relTime(h.lastSeenAt)
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "last seen {0}"
@@ -2032,6 +2101,10 @@ msgstr "ライトテーマ"
 #: libs/shell-ui/src/app/commands.ts
 msgid "Light themes"
 msgstr "ライトテーマ"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Lima VM “{name}”"
+msgstr "Lima VM「{name}」"
 
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx
 msgid "Line height"
@@ -2452,6 +2525,10 @@ msgstr "Wi-Fi。Remote、ー。"
 #~ msgid "No device connected right now — paired devices appear under \"All\""
 #~ msgstr "現在接続中のデバイスはありません — ペアリング済みデバイスは「すべて」に表示されます"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "No disk scan on this backend"
+msgstr "このバックエンドではディスクスキャンできません"
+
 #: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx
 msgid "No drafts older than {ageLabel} in {scope}."
 msgstr "{scope} に {ageLabel} より古い下書きはありません。"
@@ -2500,6 +2577,10 @@ msgstr "一致するフォントがありません"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 #~ msgid "No past connections"
 #~ msgstr "過去の接続なし"
+
+#: libs/shell-ui/src/app/SettingsModal.tsx
+msgid "No plugin matches “{pq}”."
+msgstr "「{pq}」に一致するプラグインがありません。"
 
 #: libs/shell-ui/src/app/PreviewView.tsx
 msgid "No preview available for this file."
@@ -2594,6 +2675,10 @@ msgstr "このフィルターに一致するTo-doはありません。"
 #~ msgid "No tracker is connected"
 #~ msgstr "トラッカーが接続されていません"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "No Trash, Docker leftovers, VM images or package caches worth freeing right now."
+msgstr "現在解放できるゴミ箱、Docker の残り、VM イメージ、パッケージキャッシュはありません。"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx
 msgid "No type"
 msgstr "タイプなし"
@@ -2671,9 +2756,17 @@ msgstr "フィルターに一致するものはありません"
 msgid "Nothing to map"
 msgstr "マップするものがありません"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "Nothing to reclaim"
+msgstr "解放するものなし"
+
 #: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx
 msgid "now"
 msgstr "たった今"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "npm cache"
+msgstr "npm キャッシュ"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 msgid "Number"
@@ -3001,6 +3094,14 @@ msgstr "プラグイン"
 msgid "plugins.yaml cannot be read — using the plugin settings in memory, changes are not saved until it can be read again ({error})"
 msgstr "plugins.yaml を読み込めません — メモリ上のプラグイン設定を使用しています。再び読み込めるようになるまで変更は保存されません ({error})"
 
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "pnpm store"
+msgstr "pnpm ストア"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Podman machine images"
+msgstr "Podman マシンイメージ"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Point the phone camera at this code — click anywhere to close"
 msgstr "電話のカメラをこのコードに向けてください — どこかをクリックで閉じます"
@@ -3144,6 +3245,10 @@ msgstr "最近の更新順"
 #: libs/shell-ui/src/app/CommandPalette.tsx
 msgid "Recently used"
 msgstr "最近使用したもの"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Reclaimable"
+msgstr "解放可能"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx
 msgid "Reconnects automatically"
@@ -3530,6 +3635,10 @@ msgstr "QR コードをスキャン"
 msgid "Scan with the axn-term app"
 msgstr "axn-term アプリでスキャン"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "Scanning…"
+msgstr "スキャン中…"
+
 #: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx
 msgid "scenarios:"
 msgstr "シナリオ:"
@@ -3861,6 +3970,10 @@ msgstr "サインイン済み"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Signed in as {0}"
 msgstr "{0} としてサインイン中"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Simulator caches"
+msgstr "シミュレータキャッシュ"
 
 #: libs/shell-ui/src/app/saveConflict.tsx
 msgid "Something else changed it since you opened it. Overwrite it with your version, or load the version on disk into the editor (Undo brings yours back)?"
@@ -4209,6 +4322,10 @@ msgstr "このリストは空です — 現在のフィルターに一致する�
 msgid "This plugin declares no settings."
 msgstr "このプラグインは設定を宣言していません。"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "This session backend can't report reclaimable disk space — the desktop app can."
+msgstr "このセッションバックエンドは解放可能なディスク容量を報告できません — デスクトップアプリでは可能です。"
+
 #: libs/shell-ui/src/app/RemoteStatusView.tsx
 msgid "This session's remote was forgotten — pair it again or close the session."
 msgstr "このセッションのリモートは削除されました — 再度ペアリングするか、セッションを閉じてください。"
@@ -4270,10 +4387,18 @@ msgstr "移動"
 msgid "to run"
 msgstr "実行"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "Total the candidates below would free"
+msgstr "以下の候補で解放できる合計"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/index.tsx
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 #~ msgid "Tracker"
 #~ msgstr "トラッカー"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Trash"
+msgstr "ゴミ箱"
 
 #: libs/shell-ui/src/app/ShellApp.tsx
 msgid "Try again"
@@ -4390,6 +4515,10 @@ msgstr "システムのシェルを使用"
 msgid "Use this host"
 msgstr "このホストを使用"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "Used"
+msgstr "使用中"
+
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx
 msgid "Used of the machine's memory"
 msgstr "マシンのメモリ使用量"
@@ -4497,6 +4626,10 @@ msgstr "worktree の削除に失敗（dirty?）: {0}"
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx
 msgid "worktree removed — branch {0} kept"
 msgstr "worktree を削除 — ブランチ {0} は保持"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Xcode DerivedData"
+msgstr "Xcode DerivedData"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "You are working on that computer from this device."

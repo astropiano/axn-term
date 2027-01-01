@@ -3,6 +3,7 @@ mod announce;
 pub mod cli;
 pub mod control;
 mod devhmr;
+mod diskspace;
 mod exec;
 mod files;
 mod git;
@@ -442,6 +443,7 @@ pub fn run() {
             procinfo::current_exe_path,
             procinfo::get_session_tty,
             procinfo::get_memory_stats,
+            diskspace::get_disk_space,
             procinfo::get_session_processes,
             files::stat_path,
             files::fs_read_text,
