@@ -55,8 +55,14 @@ export interface OutputScheduler {
   push(id: string, bytes: Uint8Array): void;
   /** The session whose output goes first (the one on screen). */
   setPriority(id: string | undefined): void;
-  /** Hand everything queued for `id` to its buffer now (before reading it). */
-  drain(id: string): void;
+  /**
+   * Hand everything queued for `id` to its buffer now (before reading it).
+   * `done` fires once the buffer reports the last batch parsed — xterm's
+   * write callbacks run in order, so all queued output is in the buffer then.
+   * Returns whether anything was queued; with an empty queue `done` runs
+   * synchronously.
+   */
+  drain(id: string, done?: () => void): boolean;
   stats(): { inFlight: number; queuedBytes: number; peakQueuedBytes: number; queuedSessions: number };
 }
 
@@ -195,17 +201,27 @@ export function createOutputScheduler(options: OutputSchedulerOptions = {}): Out
     setPriority(id) {
       priority = id;
     },
-    drain(id) {
+    drain(id, done) {
       const e = entries.get(id);
-      if (!e) return;
+      if (!e || e.queue.length === 0) {
+        done?.();
+        return false;
+      }
+      let pending = 0;
+      const finish = () => {
+        pending -= 1;
+        if (pending === 0) done?.();
+      };
       while (e.queue.length > 0) {
         const data = takeBatch(e);
-        e.target.write(data);
+        pending += 1;
+        e.target.write(data, finish);
       }
       if (e.paused) {
         e.paused = false;
         options.resume?.(id);
       }
+      return true;
     },
     stats() {
       let sessions = 0;

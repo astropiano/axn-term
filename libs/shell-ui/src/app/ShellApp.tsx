@@ -1693,7 +1693,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
       // new output, so the target window would otherwise start blank.
       const replay: Record<string, string> = {};
       for (const id of [session.id, ...(session.editors ?? []).filter((e) => e.kind === 'shell').map((e) => e.id)]) {
-        const data = serializeTerminal(id);
+        const data = await serializeTerminal(id);
         if (data) replay[id] = data;
       }
       // Unsaved text lives in this window's memory only.
@@ -2687,7 +2687,7 @@ function ShellAppInner({ backend, remoteBackendFor, services, platform, fileRead
     // Snapshot every live terminal's screen for the reloaded page — the PTYs
     // survive, so each reattaching view restores its scrollback (see
     // stashTerminalReplays).
-    stashTerminalReplays();
+    await stashTerminalReplays();
     // Unlike a PTY, an agent chat cannot be picked up again by the new page.
     closeAcpChats();
     await saveNow().catch(() => {});

@@ -8,7 +8,7 @@ import { placeHoverCard } from './hoverCardPlacement';
 import type { ShellSession } from './types';
 import { useSettings } from './SettingsProvider';
 import { getXtermColors, resolveShellFont } from './themes';
-import { registerTerminal, serializeTerminal, setPendingReplay, takePendingReplay, takeReloadReplay, takePtyKeepAlive, unregisterTerminal, registerTerminalElement, terminalSelection, handleCopyShortcut, handleClipboardWrites, terminalHasFocus, registerTerminalInput, unregisterTerminalInput, registerSelectionResolver, unregisterSelectionResolver, claimSessionBuffer, releaseSessionBuffer, hasSessionBuffer, type SelectionResolver, type TerminalInput } from './terminalRegistry';
+import { registerTerminal, serializeTerminal, setPendingReplay, takePendingReplay, takeReloadReplay, takePtyKeepAlive, unregisterTerminal, registerTerminalElement, terminalSelection, handleCopyShortcut, handleClipboardWrites, terminalHasFocus, registerTerminalInput, unregisterTerminalInput, registerSelectionResolver, unregisterSelectionResolver, claimSessionBuffer, releaseSessionBuffer, flushSessionBuffer, hasSessionBuffer, type SelectionResolver, type TerminalInput } from './terminalRegistry';
 import { applyTerminalRenderer, createTerminalInput, isUserInput, OSC_REPORT_RAW_WAIT_MS, oscReportTarget, refitOnFontLoad, registerDeviceStatus, repaintTerminal, safely } from './terminalRenderer';
 import { acquirePty, nudgePtyRedraw } from './ptyLifetime';
 import { createPtyFit, type PtyFit } from './ptyFit';
@@ -390,8 +390,29 @@ export function ShellTerminal({
     perfMark('term_open_start', session.id);
     // open() is a no-op on an already-opened terminal — a re-adopted buffer
     // just needs its element back in the DOM.
-    if (term.element) terminalRef.current.appendChild(term.element);
-    else term.open(terminalRef.current);
+    if (term.element) {
+      term.element.style.visibility = '';
+      terminalRef.current.appendChild(term.element);
+    } else {
+      term.open(terminalRef.current);
+    }
+    // An adopted buffer can be behind: its PTY keeps emitting while the
+    // paced scheduler feed queues output it has not parsed yet (the queue
+    // grows until the PTY pauses at the high watermark). Played back on
+    // screen that backlog looks like the terminal re-rendering its
+    // history — so the element stays hidden while the flush runs and is
+    // revealed once the buffer reports it fully parsed.
+    if (adoptedTerm && term.element) {
+      const element = term.element;
+      // drain()'s done can fire synchronously (empty queue) — before the
+      // `active` flag below exists — so the unmount guard is the element's
+      // own attachment, which the teardown removes.
+      const reveal = () => {
+        element.style.visibility = '';
+        if (element.isConnected) term.scrollToBottom();
+      };
+      if (flushSessionBuffer(sessionId, reveal)) element.style.visibility = 'hidden';
+    }
     perfMark('term_open_done', session.id);
     // xterm@6 teardown race: refresh callbacks registered via
     // addRefreshCallback (Viewport._sync et al.) run inside xterm's own
@@ -445,10 +466,20 @@ export function ShellTerminal({
     // transcript for plugins/restore, and dumping it into the terminal
     // replays stale content (and any escape-sequence tails that survived
     // stripping) as literal text.
-    const replay = adoptedTerm
-      ? undefined
-      : (reloadReplay ?? serializeTerminal(sessionId) ?? takePendingReplay(sessionId));
-    if (replay) term.write(replay);
+    const replay = adoptedTerm ? undefined : reloadReplay;
+    if (replay) {
+      term.write(replay);
+    } else if (!adoptedTerm) {
+      // The serialize waits for the buffer's queued writes to parse so the
+      // snapshot keeps its tail; the unmount stash is the fallback when no
+      // buffer exists. Live output stays ordered behind this write — xterm
+      // queues writes in the order they arrive.
+      void serializeTerminal(sessionId).then((data) => {
+        if (!active) return;
+        const tail = data ?? takePendingReplay(sessionId);
+        if (tail) term.write(tail);
+      });
+    }
     // GPU renderers are demand-driven: hidden terminals keep xterm's DOM
     // renderer so a wall of mounted sessions doesn't exhaust the WebGL
     // context pool (iOS kills the whole webview past ~16 contexts).
@@ -1179,8 +1210,9 @@ export function ShellTerminal({
       // whole scrollback here is the other slow half of switching.
       if (!hasSessionBuffer(sessionId)) {
         safely('screen stash', () => {
-          const data = serializeTerminal(sessionId);
-          if (data) setPendingReplay(sessionId, data);
+          void serializeTerminal(sessionId).then((data) => {
+            if (data) setPendingReplay(sessionId, data);
+          });
         });
       }
       // A PTY flagged keep-alive survives this unmount — it reattaches in a

@@ -26,7 +26,7 @@ it('hands a session buffer to exactly one claimant until released', async () => 
   unregisterTerminal('s-1', buf);
   dropSessionBuffer('s-1');
   expect(hasSessionBuffer('s-1')).toBe(false);
-  expect(serializeTerminal('s-1')).toBeUndefined();
+  expect(await serializeTerminal('s-1')).toBeUndefined();
 });
 
 it('a dropped buffer frees the claim for the next buffer under the id', () => {

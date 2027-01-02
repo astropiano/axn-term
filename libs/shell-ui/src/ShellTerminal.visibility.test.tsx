@@ -95,7 +95,7 @@ it('never writes retained session.output into a fresh terminal', async () => {
   await act(async () => {
     await new Promise((r) => setTimeout(r, 20));
   });
-  const screen = serializeTerminal('sess-retained') ?? '';
+  const screen = (await serializeTerminal('sess-retained')) ?? '';
   expect(screen).not.toContain('Switch to develop');
   expect(screen).not.toContain('7;file://');
   expect(screen).not.toContain('Resume');
