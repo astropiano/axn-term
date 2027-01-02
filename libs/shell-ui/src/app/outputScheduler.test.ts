@@ -148,6 +148,29 @@ describe('createOutputScheduler', () => {
     expect(events).toEqual(['pause:a', 'resume:a']);
   });
 
+  it('drain runs done once the buffer parsed its queue', () => {
+    const { s } = setup({ maxConcurrent: 1 });
+    const a = fakeBuffer();
+    s.register('a', a.target);
+    s.push('a', bytes(1)); // in flight: its own release callback
+    s.push('a', bytes(2)); // queued
+    let done = 0;
+    expect(s.drain('a', () => done++)).toBe(true);
+    expect(a.flat()).toEqual([1, 2]);
+    expect(done).toBe(0);
+    a.finish(2); // in-flight write, then the drained batch
+    expect(done).toBe(1);
+  });
+
+  it('drain on an empty queue runs done synchronously', () => {
+    const { s } = setup();
+    const a = fakeBuffer();
+    s.register('a', a.target);
+    let done = 0;
+    expect(s.drain('a', () => done++)).toBe(false);
+    expect(done).toBe(1);
+  });
+
   it('unregister drops the queue and releases a pause', () => {
     const { s, events } = setup({ maxConcurrent: 1, highWater: 1 });
     const a = fakeBuffer();

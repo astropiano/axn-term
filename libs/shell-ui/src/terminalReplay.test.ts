@@ -18,7 +18,7 @@ it('serializes a terminal with its colors, and replays it into another one', asy
   await write(source, '$ make\r\n\x1b[31mred error\x1b[0m line\r\nsecond line\r\n$ ');
   registerTerminal('s-1', source);
 
-  const data = serializeTerminal('s-1');
+  const data = await serializeTerminal('s-1');
   expect(data).toContain('red error');
   expect(data).toContain('second line');
   // The color survives (SGR 31, possibly combined with other attributes).
@@ -35,7 +35,7 @@ it('serializes a terminal with its colors, and replays it into another one', asy
   expect(target.buffer.active.cursorY).toBe(source.buffer.active.cursorY);
 
   unregisterTerminal('s-1', source);
-  expect(serializeTerminal('s-1')).toBeUndefined();
+  expect(await serializeTerminal('s-1')).toBeUndefined();
   source.dispose();
   target.dispose();
 });
@@ -55,7 +55,7 @@ it('stashes every live terminal and replays each exactly once', async () => {
   registerTerminal('sess-a', a);
   registerTerminal('tab-b', b);
 
-  stashTerminalReplays(window.sessionStorage);
+  await stashTerminalReplays(window.sessionStorage);
   expect(takeReloadReplay('sess-a')).toContain('screen of A');
   expect(takeReloadReplay('tab-b')).toContain('screen of B');
   expect(takeReloadReplay('sess-a')).toBeUndefined();

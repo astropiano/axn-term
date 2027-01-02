@@ -162,7 +162,7 @@ it('keeps a live screen for an unmounted session — plugins and remounts still 
     await act(async () => new Promise((r) => setTimeout(r, 20)));
   }
   expect(getScreenLines('sess-3').join('\n')).toContain('offscreen-marker-42');
-  expect(serializeTerminal('sess-3')).toContain('offscreen-marker-42');
+  expect(await serializeTerminal('sess-3')).toContain('offscreen-marker-42');
 });
 
 it('opening a session leaves it the only selection — no broadcast view around it', async () => {

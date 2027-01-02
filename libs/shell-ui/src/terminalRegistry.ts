@@ -175,6 +175,18 @@ export function claimSessionBuffer(id: string): Terminal | undefined {
   return term;
 }
 
+/**
+ * Hand everything the scheduler still holds for `id` to its buffer now and
+ * run `done` once the buffer has parsed it. A view adopting that buffer
+ * keeps it hidden while a flush is outstanding, so switching to a chatty
+ * session shows the finished screen instead of playing the missed output
+ * back on it. Returns false when the buffer was already current (`done`
+ * still runs, synchronously).
+ */
+export function flushSessionBuffer(id: string, done: () => void): boolean {
+  return bufferScheduler.drain(id, done);
+}
+
 export function releaseSessionBuffer(id: string): void {
   claimedBuffers.delete(id);
 }
@@ -186,10 +198,14 @@ export function releaseSessionBuffer(id: string): void {
  * moves to — the PTY itself stays put and only replays new output. Falls
  * back to the session's headless buffer when no view is mounted.
  */
-export function serializeTerminal(id: string): string | undefined {
+export async function serializeTerminal(id: string): Promise<string | undefined> {
   const term = terminals.get(id) ?? screenBuffers.get(id);
   if (!term) return undefined;
-  if (!terminals.has(id)) bufferScheduler.drain(id); // what is queued belongs in the snapshot
+  // What is queued belongs in the snapshot — and only parsed output is
+  // serializable, so wait for the buffer to report the drain complete.
+  if (!terminals.has(id)) {
+    await new Promise<void>((resolve) => void bufferScheduler.drain(id, resolve));
+  }
   try {
     const addon = new SerializeAddon();
     term.loadAddon(addon);
@@ -237,13 +253,15 @@ function replayStorage(): Storage | null {
  * so each reattaching terminal restores its screen (scrollback, colors,
  * the alternate screen of a running TUI) instead of coming back blank.
  */
-export function stashTerminalReplays(storage: Storage | null = replayStorage()): void {
+export async function stashTerminalReplays(storage: Storage | null = replayStorage()): Promise<void> {
   if (!storage) return;
   const replays: Record<string, string> = {};
-  for (const id of new Set([...terminals.keys(), ...screenBuffers.keys()])) {
-    const data = serializeTerminal(id);
-    if (data) replays[id] = data;
-  }
+  await Promise.all(
+    [...new Set([...terminals.keys(), ...screenBuffers.keys()])].map(async (id) => {
+      const data = await serializeTerminal(id);
+      if (data) replays[id] = data;
+    }),
+  );
   try {
     storage.setItem(REPLAY_STORAGE_KEY, JSON.stringify(replays));
   } catch {

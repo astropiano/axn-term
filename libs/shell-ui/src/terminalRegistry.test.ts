@@ -16,7 +16,7 @@ describe('session buffer size', () => {
     trackSessionBuffer('wide');
     resizeSessionBuffer('wide', 230, 50);
     await written('wide', repaint);
-    const replay = serializeTerminal('wide') ?? '';
+    const replay = (await serializeTerminal('wide')) ?? '';
     expect(replay).toContain('> prompt');
     expect(replay).not.toContain(leftover);
     dropSessionBuffer('wide');
@@ -24,7 +24,7 @@ describe('session buffer size', () => {
 
   it('an unsized 80-column buffer keeps rule fragments (the remount bug)', async () => {
     await written('narrow', repaint);
-    expect(serializeTerminal('narrow') ?? '').toContain(leftover);
+    expect((await serializeTerminal('narrow')) ?? '').toContain(leftover);
     dropSessionBuffer('narrow');
   });
 });

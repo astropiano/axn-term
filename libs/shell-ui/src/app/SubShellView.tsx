@@ -511,8 +511,9 @@ export function SubShellView({
       // next mount repaints it (sessions mount plugin-style — only the
       // selected one — so a session switch drops every tab view).
       safely('sub-shell screen stash', () => {
-        const data = serializeTerminal(tab.id);
-        if (data) setPendingReplay(tab.id, data);
+        void serializeTerminal(tab.id).then((data) => {
+          if (data) setPendingReplay(tab.id, data);
+        });
       });
       unregisterElement();
       safely('OSC 52 handler', () => clipboardWrites.dispose());

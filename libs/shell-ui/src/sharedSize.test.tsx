@@ -127,7 +127,7 @@ const drawn = () => {
   const el = document.querySelector('.xterm')!;
   return el.querySelectorAll('.xterm-rows > div').length;
 };
-const text = (id: string) => (serializeTerminal(id) ?? '').replace(/\x1b\[[?\d;]*[a-zA-Z]/g, '').trimEnd();
+const text = async (id: string) => ((await serializeTerminal(id)) ?? '').replace(/\x1b\[[?\d;]*[a-zA-Z]/g, '').trimEnd();
 
 describe.each([
   ['a session', session.id, main],
@@ -138,7 +138,7 @@ describe.each([
     await phone(id, 20, 10);
     expect(ptySizes.at(-1)).toBe('20x10');
     await print(id, TYPED);
-    expect(text(id)).toBe('$ echo one two three four\r\none two three four\r\n$');
+    expect(await text(id)).toBe('$ echo one two three four\r\none two three four\r\n$');
     expect(drawn()).toBe(10);
   });
 

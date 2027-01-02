@@ -49,7 +49,7 @@ export interface RemoteAuthorityOptions {
    * the desktop supplies the live terminal's serialized buffer; viewers
    * replay it on attach instead of opening a black screen.
    */
-  getScrollback?: (ptyId: string) => string | Uint8Array | undefined;
+  getScrollback?: (ptyId: string) => string | Uint8Array | undefined | Promise<string | Uint8Array | undefined>;
   /** What the live local terminal's container fits — the owner's own size
    *  claim, not the smaller size it is drawn in while a viewer is attached. */
   getPtySize?: (ptyId: string) => { cols: number; rows: number } | undefined;
@@ -1036,7 +1036,7 @@ export class RemoteAuthority {
       case 'ptyTail': {
         const r = this.requirePty(String(a[0]));
         if ('error' in r) return r;
-        const data = this.opts.getScrollback?.(String(a[0]));
+        const data = await this.opts.getScrollback?.(String(a[0]));
         let bytes =
           typeof data === 'string' ? new TextEncoder().encode(data) : data;
         if (!bytes?.length) {
