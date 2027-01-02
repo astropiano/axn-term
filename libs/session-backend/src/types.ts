@@ -56,6 +56,26 @@ export interface MemoryStats {
   sessions: SessionMemory[];
 }
 
+/** One spot worth reclaiming — a directory, a Docker category, a VM image. */
+export interface DiskSpaceCandidate {
+  /** Stable id: 'trash', 'docker-images', 'colima:default', … */
+  id: string;
+  /** Where it lives, or which tool reports it. */
+  detail?: string;
+  bytes: number;
+  /** Short hint how to free it ('Empty Trash', 'docker system prune'). */
+  reclaim?: string;
+}
+
+/** Reclaimable-space report plus the home volume's fill for context. */
+export interface DiskSpaceReport {
+  /** Total size of the volume holding the home dir, bytes (0 if unknown). */
+  totalBytes: number;
+  /** Free space on that volume, bytes. */
+  availBytes: number;
+  candidates: DiskSpaceCandidate[];
+}
+
 /** One process of a session's tree. */
 export interface ProcessInfo {
   pid: number;
@@ -308,6 +328,9 @@ export interface SessionBackend {
 
   /** System memory stats; absent disables memory-bound UI (e.g. ram plugin). */
   getMemoryStats?(): Promise<MemoryStats>;
+
+  /** Reclaimable disk-space candidates; absent hides the diskspace plugin. */
+  getDiskSpace?(): Promise<DiskSpaceReport>;
 
   /** Each session's process tree with per-process memory; absent = the RAM view shows totals only. */
   getSessionProcesses?(): Promise<SessionProcesses[]>;

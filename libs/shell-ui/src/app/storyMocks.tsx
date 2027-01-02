@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
-import type { MemoryStats, SessionBackend, ShellServices } from '@axn-term/session-backend';
+import type { DiskSpaceReport, MemoryStats, SessionBackend, ShellServices } from '@axn-term/session-backend';
 import type { ShellPlatform } from '../platform';
 import { Settings } from 'lucide-react';
 import type { ShellSession } from '../types';
@@ -7,6 +7,7 @@ import { SessionBackendProvider, ShellPlatformProvider, ShellServicesProvider, b
 import { SettingsProvider } from '../SettingsProvider';
 import { PluginSettingsProvider } from './PluginSettingsProvider';
 import { MemoryStatsProvider } from './useMemoryStats';
+import { DiskSpaceProvider } from './useDiskSpace';
 import { RailItem, RailShortcutContext } from './RailItem';
 import { railViewShortcutLabel } from './shortcuts';
 import { setAppAttention } from './attention';
@@ -66,6 +67,20 @@ const STORY_MEM_STATS: MemoryStats = {
   sessions: [
     { sessionId: 'sess-1', rssKb: 420 * 1024 },
     { sessionId: 'sess-2', rssKb: 180 * 1024 },
+  ],
+};
+
+const STORY_DISK_REPORT: DiskSpaceReport = {
+  totalBytes: 460e9,
+  availBytes: 78e9,
+  candidates: [
+    { id: 'colima:default', detail: '~/.colima/_lima/default/diffdisk', bytes: 14.2e9, reclaim: 'colima delete default' },
+    { id: 'docker:Images', detail: 'docker system df', bytes: 8.2e9, reclaim: 'docker image prune -a' },
+    { id: 'docker:Build Cache', detail: 'docker system df', bytes: 4.8e9, reclaim: 'docker builder prune' },
+    { id: 'pnpm-store', detail: 'Library/pnpm/store', bytes: 3.1e9, reclaim: 'pnpm store prune' },
+    { id: 'trash', detail: '.Trash', bytes: 1.9e9, reclaim: 'Finder → Empty Trash' },
+    { id: 'xcode-derived-data', detail: 'Library/Developer/Xcode/DerivedData', bytes: 1.2e9, reclaim: 'Xcode → Settings → Locations' },
+    { id: 'npm-cache', detail: '.npm/_cacache', bytes: 380e6, reclaim: 'npm cache clean --force' },
   ],
 };
 
@@ -273,6 +288,7 @@ export const storyBackend: SessionBackend = {
           : '',
     ),
   getMemoryStats: () => Promise.resolve(STORY_MEM_STATS),
+  getDiskSpace: () => Promise.resolve(STORY_DISK_REPORT),
 };
 
 export const storyPlatform: ShellPlatform = {
@@ -406,6 +422,7 @@ export function StoryRail({
 
   return (
     <MemoryStatsProvider active>
+    <DiskSpaceProvider active>
       <div
         className={`flex h-full w-[var(--rail-w)] flex-col items-center gap-1 bg-[var(--chrome)] ${
           bare
@@ -449,6 +466,7 @@ export function StoryRail({
           <Settings />
         </RailItem>
       </div>
+    </DiskSpaceProvider>
     </MemoryStatsProvider>
   );
 }

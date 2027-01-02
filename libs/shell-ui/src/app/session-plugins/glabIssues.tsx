@@ -130,7 +130,7 @@ export const glabIssueAdapter: ForgeIssueAdapter = {
   forge: 'gitlab',
   forgeName: 'GitLab',
   defaultHost: 'gitlab.com',
-  logo: 'DotSquare',
+  logo: 'SquareDot',
   tracker: gitlabProvider,
   setupHint: () => t`GitLab uses your glab login. Run glab auth login.`,
   boardsHint: () =>

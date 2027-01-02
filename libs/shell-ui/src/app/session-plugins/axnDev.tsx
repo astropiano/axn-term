@@ -8,7 +8,6 @@ import { ghostButtonClass } from '../chromeStyles';
 import { PanelHeader } from '../PanelHeader';
 import {
 
-  Boxes,
   FolderTree,
   GitFork,
   List,
@@ -25,6 +24,7 @@ import type { RepoDir, RepoDirsContext } from '../repoDirectory';
 import { PanelSearch } from '../SessionPanel';
 import { toggleCollapsedGroup, useCollapsedGroup } from '../collapsedGroups';
 import { RailItem } from '../RailItem';
+import { PluginIcon } from '../SessionPanel';
 import type { SessionViewPlugin } from './plugin';
 
 // ---------------------------------------------------------------------------
@@ -472,7 +472,7 @@ function AxnDevRail({
         badgeTone="success"
         pip={failed ? 'attention' : undefined}
       >
-        <Boxes />
+        <PluginIcon plugin={axnDevPlugin} />
       </RailItem>
       <PublishPanelStatus
         source={axnDevPlugin.id}
@@ -480,7 +480,6 @@ function AxnDevRail({
           !failed && total > 0
             ? {
                 title: 'axn-dev',
-                icon: 'Boxes',
                 meters: [
                   {
                     label: 'Running',
@@ -744,7 +743,7 @@ function AxnDevView({
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
-      <PanelHeader icon={<Boxes />} title="axn-dev scenarios">
+      <PanelHeader icon={<PluginIcon plugin={axnDevPlugin} />} title="axn-dev scenarios">
         <div className="min-w-0 flex-1">
           <PanelSearch
             value={query}
@@ -943,6 +942,7 @@ async function axnDevRepoDirs(ctx: RepoDirsContext): Promise<RepoDir[]> {
 export const axnDevPlugin: SessionViewPlugin = {
   id: 'axn-dev',
   title: 'axn-dev scenarios',
+  logo: 'Boxes',
   version: '0.1.0',
   // Opt-in: without the `axn-dev` CLI installed the rail would only show a
   // `list failed` poll. `axn-dev.enabled: true` in plugins.yaml turns it on.

@@ -1,6 +1,7 @@
 import type {
   DirEntry,
   FsResult,
+  DiskSpaceReport,
   MemoryStats,
   PathStat,
   PtySpawnOptions,
@@ -67,6 +68,7 @@ export class RoutingBackend implements SessionBackend {
     if (local.getDefaultShell) this.getDefaultShell = () => local.getDefaultShell!();
     if (local.getShells) this.getShells = () => local.getShells!();
     if (local.getMemoryStats) this.getMemoryStats = () => local.getMemoryStats!();
+    if (local.getDiskSpace) this.getDiskSpace = () => local.getDiskSpace!();
     if (local.setViewportPaused) this.setViewportPaused = (p) => local.setViewportPaused?.(p);
     if (local.spawnProcess) this.spawnProcess = (c, a, w) => local.spawnProcess!(c, a, w);
   }
@@ -242,6 +244,7 @@ export class RoutingBackend implements SessionBackend {
   getDefaultShell?: () => Promise<string>;
   getShells?: () => Promise<string[]>;
   getMemoryStats?: () => Promise<MemoryStats>;
+  getDiskSpace?: () => Promise<DiskSpaceReport>;
   setViewportPaused?: (paused: boolean) => void;
   spawnProcess?: SessionBackend['spawnProcess'];
 

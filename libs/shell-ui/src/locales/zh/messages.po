@@ -38,6 +38,11 @@ msgstr "{0} · 通过 {1}"
 msgid "{0} containers"
 msgstr "{0} 个容器"
 
+#. placeholder {0}: formatBytes(reclaimable)
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "{0} could be freed — open the Disk space view for the list"
+msgstr "可释放 {0} — 在“磁盘空间”视图中查看列表"
+
 #. placeholder {0}: s.stacks.length
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx
 msgid "{0} docker stacks"
@@ -52,6 +57,11 @@ msgstr "{0} 条更早的评论 — 在浏览器中打开"
 #: libs/shell-ui/src/app/ShellApp.tsx
 msgid "{0} found — enable this plugin?"
 msgstr "检测到 {0} — 要启用此插件吗？"
+
+#. placeholder {0}: formatBytes(reclaimable)
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "{0} freeable"
+msgstr "{0} 可释放"
 
 #. placeholder {0}: scoped.name
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
@@ -77,6 +87,11 @@ msgstr "{0} "
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "{0} lost"
 msgstr "{0} "
+
+#. placeholder {0}: formatBytes(reclaimable)
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "{0} reclaimable"
+msgstr "{0} 可释放"
 
 #. placeholder {0}: running.length
 #. placeholder {1}: running.length === 1 ? 'process' : 'processes'
@@ -667,6 +682,10 @@ msgstr "无法连接到 {remoteHostName}，重新连接后会话将恢复。"
 msgid "Cannot reach {remoteStatusHost} — retrying"
 msgstr "无法连接到 {remoteStatusHost}，正在重试"
 
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Cargo registry"
+msgstr "Cargo 注册表"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx
 #~ msgid "Cell renderer for terminals. Auto uses GPU (WebGL) and falls back automatically. Force canvas/DOM if you hit rendering glitches."
 #~ msgstr "终端的单元格渲染器。“自动”使用 GPU（WebGL）并自动回退。如遇到渲染故障可强制使用 canvas/DOM。"
@@ -810,6 +829,7 @@ msgstr "程序写入剪贴板"
 #: libs/shell-ui/src/app/CloseConfirmModal.tsx
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx
@@ -892,6 +912,10 @@ msgstr "关闭此窗口会永久结束其中的会话。关闭所有窗口则会
 #: libs/shell-ui/src/app/ShellApp.tsx
 msgid "Closing…"
 msgstr "正在关闭…"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Colima VM “{name}”"
+msgstr "Colima 虚拟机“{name}”"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx
 #: libs/shell-ui/src/app/SessionPanel.tsx
@@ -1276,6 +1300,17 @@ msgstr "已断开"
 msgid "Disconnected from {0}"
 msgstr "已与 {0} 断开"
 
+#. placeholder {0}: formatBytes(used)
+#. placeholder {1}: formatBytes(report.totalBytes)
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "Disk in use: {0} of {1}"
+msgstr "磁盘已用：{0} / {1}"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "Disk space"
+msgstr "磁盘空间"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 #: libs/shell-ui/src/app/ShellApp.tsx
 msgid "Dismiss"
@@ -1286,13 +1321,29 @@ msgstr "忽略"
 msgid "Docker"
 msgstr "Docker"
 
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Docker build cache"
+msgstr "Docker 构建缓存"
+
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx
 msgid "Docker compose stack"
 msgstr "Docker Compose 堆栈"
 
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Docker containers"
+msgstr "Docker 容器"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Docker images"
+msgstr "Docker 镜像"
+
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx
 msgid "Docker stacks without a session"
 msgstr "没有会话的 Docker 堆栈"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Docker volumes"
+msgstr "Docker 卷"
 
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx
 msgid "Docker without a session"
@@ -1561,8 +1612,12 @@ msgid "Filter merge requests…"
 msgstr "筛选合并请求…"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx
-#~ msgid "Filter plugins…"
-#~ msgstr "筛选插件…"
+msgid "Filter plugins"
+msgstr "筛选插件"
+
+#: libs/shell-ui/src/app/SettingsModal.tsx
+msgid "Filter plugins…"
+msgstr "筛选插件…"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx
 msgid "Filter pull requests…"
@@ -1685,6 +1740,7 @@ msgstr "忘记主机"
 msgid "Found in the remote of an open session"
 msgstr "来自某个已打开会话的远程仓库"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx
 msgid "Free"
 msgstr "可用"
@@ -1762,6 +1818,10 @@ msgstr "转到正在处理它的会话"
 msgid "Go to this session"
 msgstr "转到此会话"
 
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Gradle cache"
+msgstr "Gradle 缓存"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Hide code"
 msgstr "隐藏二维码"
@@ -1790,6 +1850,10 @@ msgstr "隐藏会话"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "History"
 msgstr "历史"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Homebrew cache"
+msgstr "Homebrew 缓存"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 #~ msgid "host — this machine"
@@ -1978,6 +2042,11 @@ msgstr "语言："
 msgid "Language"
 msgstr "语言"
 
+#. placeholder {0}: candidateLabel(top)
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "largest: {0}"
+msgstr "最大：{0}"
+
 #. placeholder {0}: relTime(h.lastSeenAt)
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "last seen {0}"
@@ -2032,6 +2101,10 @@ msgstr "浅色主题"
 #: libs/shell-ui/src/app/commands.ts
 msgid "Light themes"
 msgstr "浅色主题"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Lima VM “{name}”"
+msgstr "Lima 虚拟机“{name}”"
 
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx
 msgid "Line height"
@@ -2452,6 +2525,10 @@ msgstr " Wi-Fi 。 Remote 。"
 #~ msgid "No device connected right now — paired devices appear under \"All\""
 #~ msgstr "当前没有已连接的设备 — 已配对的设备显示在“全部”中"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "No disk scan on this backend"
+msgstr "此后端不支持磁盘扫描"
+
 #: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx
 msgid "No drafts older than {ageLabel} in {scope}."
 msgstr "{scope} 中没有早于 {ageLabel} 的草稿。"
@@ -2500,6 +2577,10 @@ msgstr "没有匹配的字体"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 #~ msgid "No past connections"
 #~ msgstr "没有历史连接"
+
+#: libs/shell-ui/src/app/SettingsModal.tsx
+msgid "No plugin matches “{pq}”."
+msgstr "没有匹配“{pq}”的插件。"
 
 #: libs/shell-ui/src/app/PreviewView.tsx
 msgid "No preview available for this file."
@@ -2594,6 +2675,10 @@ msgstr "没有符合此筛选的待办。"
 #~ msgid "No tracker is connected"
 #~ msgstr "未连接任何 tracker"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "No Trash, Docker leftovers, VM images or package caches worth freeing right now."
+msgstr "当前没有可释放的废纸篓、Docker 残留、虚拟机镜像或软件包缓存。"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx
 msgid "No type"
 msgstr "无类型"
@@ -2671,9 +2756,17 @@ msgstr "没有符合筛选的内容"
 msgid "Nothing to map"
 msgstr "没有可显示的内容"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "Nothing to reclaim"
+msgstr "无可释放项"
+
 #: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx
 msgid "now"
 msgstr "刚刚"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "npm cache"
+msgstr "npm 缓存"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 msgid "Number"
@@ -3001,6 +3094,14 @@ msgstr "插件"
 msgid "plugins.yaml cannot be read — using the plugin settings in memory, changes are not saved until it can be read again ({error})"
 msgstr "无法读取 plugins.yaml — 正在使用内存中的插件设置，在文件恢复可读之前不会保存更改 ({error})"
 
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "pnpm store"
+msgstr "pnpm 存储"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Podman machine images"
+msgstr "Podman 虚拟机镜像"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Point the phone camera at this code — click anywhere to close"
 msgstr "将手机摄像头对准此代码 — 点击任意处关闭"
@@ -3144,6 +3245,10 @@ msgstr "最近更新"
 #: libs/shell-ui/src/app/CommandPalette.tsx
 msgid "Recently used"
 msgstr "最近使用"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Reclaimable"
+msgstr "可释放"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx
 msgid "Reconnects automatically"
@@ -3530,6 +3635,10 @@ msgstr "扫描二维码"
 msgid "Scan with the axn-term app"
 msgstr "用 axn-term 应用扫描"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "Scanning…"
+msgstr "扫描中…"
+
 #: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx
 msgid "scenarios:"
 msgstr "场景："
@@ -3861,6 +3970,10 @@ msgstr "已登录"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Signed in as {0}"
 msgstr "已登录为 {0}"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Simulator caches"
+msgstr "模拟器缓存"
 
 #: libs/shell-ui/src/app/saveConflict.tsx
 msgid "Something else changed it since you opened it. Overwrite it with your version, or load the version on disk into the editor (Undo brings yours back)?"
@@ -4209,6 +4322,10 @@ msgstr "此列表为空 — 没有与当前筛选器匹配的项。"
 msgid "This plugin declares no settings."
 msgstr "此插件未声明任何设置。"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "This session backend can't report reclaimable disk space — the desktop app can."
+msgstr "此会话后端无法报告可释放的磁盘空间——桌面应用可以。"
+
 #: libs/shell-ui/src/app/RemoteStatusView.tsx
 msgid "This session's remote was forgotten — pair it again or close the session."
 msgstr "此会话的远程主机已被移除 — 请重新配对或关闭会话。"
@@ -4270,10 +4387,18 @@ msgstr "移动"
 msgid "to run"
 msgstr "运行"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "Total the candidates below would free"
+msgstr "以下候选项可释放的总量"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/index.tsx
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 #~ msgid "Tracker"
 #~ msgstr "Tracker"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Trash"
+msgstr "废纸篓"
 
 #: libs/shell-ui/src/app/ShellApp.tsx
 msgid "Try again"
@@ -4390,6 +4515,10 @@ msgstr "使用系统 Shell"
 msgid "Use this host"
 msgstr "使用此主机"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "Used"
+msgstr "已用"
+
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx
 msgid "Used of the machine's memory"
 msgstr "机器内存的已用部分"
@@ -4497,6 +4626,10 @@ msgstr "worktree 移除失败（有未提交更改？）：{0}"
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx
 msgid "worktree removed — branch {0} kept"
 msgstr "worktree 已移除 — 分支 {0} 已保留"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Xcode DerivedData"
+msgstr "Xcode DerivedData"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "You are working on that computer from this device."

@@ -885,6 +885,12 @@ export interface SessionViewPlugin {
    * and makes the result available to components via `useMemoryStats()`.
    */
   needsMemoryStats?: boolean;
+  /**
+   * Declares that the plugin consumes reclaimable disk-space reports. When
+   * any enabled plugin sets this, the app scans `get_disk_space`
+   * periodically and makes the report available via `useDiskSpace()`.
+   */
+  needsDiskSpace?: boolean;
   onProcessEnd?: (ctx: SessionViewContext & PluginApi) => void;
   /**
    * Called when a button declared via `setBanner({actions})` is clicked.

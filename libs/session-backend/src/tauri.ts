@@ -12,6 +12,7 @@ import type {
   DirEntry,
   FileReader,
   FsResult,
+  DiskSpaceReport,
   MemoryStats,
   SessionProcesses,
   PathStat,
@@ -299,6 +300,10 @@ export class TauriBackend implements SessionBackend {
 
   getMemoryStats(): Promise<MemoryStats> {
     return invoke<MemoryStats>('get_memory_stats');
+  }
+
+  getDiskSpace(): Promise<DiskSpaceReport> {
+    return invoke<DiskSpaceReport>('get_disk_space');
   }
 
   getSessionProcesses(): Promise<SessionProcesses[]> {

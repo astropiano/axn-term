@@ -3774,6 +3774,7 @@ const WORKFLOW_COMMANDS: PluginCommand[] = [
 export const devWorkflowPlugin: SessionViewPlugin = {
   id: 'dev-workflow',
   title: 'dev workflow',
+  logo: 'Columns3',
   version: '0.1.0',
   stateKey: 'dev-workflow',
   settingsKey: 'dev-workflow',

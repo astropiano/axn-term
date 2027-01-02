@@ -38,6 +38,11 @@ msgstr "{0} · über {1}"
 msgid "{0} containers"
 msgstr "{0} Container"
 
+#. placeholder {0}: formatBytes(reclaimable)
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "{0} could be freed — open the Disk space view for the list"
+msgstr "{0} könnten freigegeben werden — Liste in der Ansicht „Speicherplatz“"
+
 #. placeholder {0}: s.stacks.length
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx
 msgid "{0} docker stacks"
@@ -52,6 +57,11 @@ msgstr "{0} ältere Kommentare – im Browser öffnen"
 #: libs/shell-ui/src/app/ShellApp.tsx
 msgid "{0} found — enable this plugin?"
 msgstr "{0} gefunden — Plugin aktivieren?"
+
+#. placeholder {0}: formatBytes(reclaimable)
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "{0} freeable"
+msgstr "{0} freigebbar"
 
 #. placeholder {0}: scoped.name
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
@@ -77,6 +87,11 @@ msgstr "{0} live"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "{0} lost"
 msgstr "{0} verloren"
+
+#. placeholder {0}: formatBytes(reclaimable)
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "{0} reclaimable"
+msgstr "{0} freigebbar"
 
 #. placeholder {0}: running.length
 #. placeholder {1}: running.length === 1 ? 'process' : 'processes'
@@ -667,6 +682,10 @@ msgstr "{remoteHostName} ist nicht erreichbar — die Sitzung kehrt zurück, sob
 msgid "Cannot reach {remoteStatusHost} — retrying"
 msgstr "{remoteStatusHost} ist nicht erreichbar — neuer Versuch läuft"
 
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Cargo registry"
+msgstr "Cargo-Registry"
+
 #: libs/shell-ui/src/app/SettingsModal.tsx
 #~ msgid "Cell renderer for terminals. Auto uses GPU (WebGL) and falls back automatically. Force canvas/DOM if you hit rendering glitches."
 #~ msgstr "Cell-Renderer für Terminals. Auto nutzt die GPU (WebGL) und fällt automatisch zurück. Canvas/DOM erzwingen bei Darstellungsfehlern."
@@ -810,6 +829,7 @@ msgstr "Zwischenablage-Schreibzugriffe von Programmen"
 #: libs/shell-ui/src/app/CloseConfirmModal.tsx
 #: libs/shell-ui/src/app/session-plugins/awesomeList.tsx
 #: libs/shell-ui/src/app/session-plugins/axnDev.tsx
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
 #: libs/shell-ui/src/app/session-plugins/dockerView.tsx
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx
 #: libs/shell-ui/src/app/session-plugins/glabMr.tsx
@@ -892,6 +912,10 @@ msgstr "Wird dieses Fenster geschlossen, sind seine Sessions endgültig beendet.
 #: libs/shell-ui/src/app/ShellApp.tsx
 msgid "Closing…"
 msgstr "Wird geschlossen…"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Colima VM “{name}”"
+msgstr "Colima-VM „{name}“"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx
 #: libs/shell-ui/src/app/SessionPanel.tsx
@@ -1276,6 +1300,17 @@ msgstr "Getrennt"
 msgid "Disconnected from {0}"
 msgstr "Von {0} getrennt"
 
+#. placeholder {0}: formatBytes(used)
+#. placeholder {1}: formatBytes(report.totalBytes)
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "Disk in use: {0} of {1}"
+msgstr "Belegter Speicher: {0} von {1}"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "Disk space"
+msgstr "Speicherplatz"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 #: libs/shell-ui/src/app/ShellApp.tsx
 msgid "Dismiss"
@@ -1286,13 +1321,29 @@ msgstr "Verwerfen"
 msgid "Docker"
 msgstr "Docker"
 
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Docker build cache"
+msgstr "Docker-Build-Cache"
+
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx
 msgid "Docker compose stack"
 msgstr "Docker-Compose-Stack"
 
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Docker containers"
+msgstr "Docker-Container"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Docker images"
+msgstr "Docker-Images"
+
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx
 msgid "Docker stacks without a session"
 msgstr "Docker-Stacks ohne Session"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Docker volumes"
+msgstr "Docker-Volumes"
 
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx
 msgid "Docker without a session"
@@ -1561,8 +1612,12 @@ msgid "Filter merge requests…"
 msgstr "Merge-Requests filtern…"
 
 #: libs/shell-ui/src/app/SettingsModal.tsx
-#~ msgid "Filter plugins…"
-#~ msgstr "Plugins filtern…"
+msgid "Filter plugins"
+msgstr "Plugins filtern"
+
+#: libs/shell-ui/src/app/SettingsModal.tsx
+msgid "Filter plugins…"
+msgstr "Plugins filtern…"
 
 #: libs/shell-ui/src/app/session-plugins/ghPr.tsx
 msgid "Filter pull requests…"
@@ -1685,6 +1740,7 @@ msgstr "Host vergessen"
 msgid "Found in the remote of an open session"
 msgstr "Im Remote einer offenen Session gefunden"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx
 msgid "Free"
 msgstr "Frei"
@@ -1762,6 +1818,10 @@ msgstr "Zur Sitzung wechseln, die daran arbeitet"
 msgid "Go to this session"
 msgstr "Zu dieser Session"
 
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Gradle cache"
+msgstr "Gradle-Cache"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Hide code"
 msgstr "Code ausblenden"
@@ -1790,6 +1850,10 @@ msgstr "Sessions ausblenden"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "History"
 msgstr "Verlauf"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Homebrew cache"
+msgstr "Homebrew-Cache"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 #~ msgid "host — this machine"
@@ -1978,6 +2042,11 @@ msgstr "Sprache:"
 msgid "Language"
 msgstr "Sprache"
 
+#. placeholder {0}: candidateLabel(top)
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "largest: {0}"
+msgstr "größtes: {0}"
+
 #. placeholder {0}: relTime(h.lastSeenAt)
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "last seen {0}"
@@ -2032,6 +2101,10 @@ msgstr "Helles Theme"
 #: libs/shell-ui/src/app/commands.ts
 msgid "Light themes"
 msgstr "Helle Themes"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Lima VM “{name}”"
+msgstr "Lima-VM „{name}“"
 
 #: libs/shell-ui/src/app/settings/useSettingsPages.tsx
 msgid "Line height"
@@ -2452,6 +2525,10 @@ msgstr "Kein Desktop in diesem WLAN gefunden. Prüfe, ob Remote aktiv ist und be
 #~ msgid "No device connected right now — paired devices appear under \"All\""
 #~ msgstr "Gerade ist kein Gerät verbunden — gekoppelte Geräte stehen unter „Alle“"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "No disk scan on this backend"
+msgstr "Keine Datenträgeranalyse auf diesem Backend"
+
 #: libs/shell-ui/src/app/ScratchpadCleanupModal.tsx
 msgid "No drafts older than {ageLabel} in {scope}."
 msgstr "Keine Entwürfe älter als {ageLabel} in {scope}."
@@ -2500,6 +2577,10 @@ msgstr "Keine passende Schrift"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 #~ msgid "No past connections"
 #~ msgstr "Keine früheren Verbindungen"
+
+#: libs/shell-ui/src/app/SettingsModal.tsx
+msgid "No plugin matches “{pq}”."
+msgstr "Kein Plugin passt zu „{pq}“."
 
 #: libs/shell-ui/src/app/PreviewView.tsx
 msgid "No preview available for this file."
@@ -2594,6 +2675,10 @@ msgstr "Kein To-do passt zu diesem Filter."
 #~ msgid "No tracker is connected"
 #~ msgstr "Kein Tracker verbunden"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "No Trash, Docker leftovers, VM images or package caches worth freeing right now."
+msgstr "Kein Papierkorb, keine Docker-Reste, VM-Images oder Paket-Caches, die sich gerade zum Freigeben lohnen."
+
 #: libs/shell-ui/src/app/session-plugins/tracker/BoardView.tsx
 msgid "No type"
 msgstr "Kein Typ"
@@ -2671,9 +2756,17 @@ msgstr "Nichts passt zum Filter"
 msgid "Nothing to map"
 msgstr "Nichts darzustellen"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "Nothing to reclaim"
+msgstr "Nichts freizugeben"
+
 #: libs/shell-ui/src/app/session-plugins/agentResumePanel.tsx
 msgid "now"
 msgstr "gerade eben"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "npm cache"
+msgstr "npm-Cache"
 
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 msgid "Number"
@@ -3001,6 +3094,14 @@ msgstr "Plugins"
 msgid "plugins.yaml cannot be read — using the plugin settings in memory, changes are not saved until it can be read again ({error})"
 msgstr "plugins.yaml kann nicht gelesen werden – die Plugin-Einstellungen im Speicher gelten weiter, Änderungen werden erst gespeichert, wenn die Datei wieder lesbar ist ({error})"
 
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "pnpm store"
+msgstr "pnpm-Store"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Podman machine images"
+msgstr "Podman-Maschinen-Images"
+
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Point the phone camera at this code — click anywhere to close"
 msgstr "Handykamera auf diesen Code richten — zum Schließen irgendwo klicken"
@@ -3144,6 +3245,10 @@ msgstr "Zuletzt aktualisiert"
 #: libs/shell-ui/src/app/CommandPalette.tsx
 msgid "Recently used"
 msgstr "Zuletzt verwendet"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Reclaimable"
+msgstr "Freigebbar"
 
 #: libs/shell-ui/src/app/RemoteStatusView.tsx
 msgid "Reconnects automatically"
@@ -3530,6 +3635,10 @@ msgstr "QR-Code scannen"
 msgid "Scan with the axn-term app"
 msgstr "Mit der axn-term-App scannen"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "Scanning…"
+msgstr "Scan läuft…"
+
 #: libs/shell-ui/src/app/session-plugins/axnFlowsView.tsx
 msgid "scenarios:"
 msgstr "Szenarien:"
@@ -3861,6 +3970,10 @@ msgstr "Angemeldet"
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "Signed in as {0}"
 msgstr "Angemeldet als {0}"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Simulator caches"
+msgstr "Simulator-Caches"
 
 #: libs/shell-ui/src/app/saveConflict.tsx
 msgid "Something else changed it since you opened it. Overwrite it with your version, or load the version on disk into the editor (Undo brings yours back)?"
@@ -4209,6 +4322,10 @@ msgstr "Diese Liste ist leer — nichts passt zu den aktuellen Filtern."
 msgid "This plugin declares no settings."
 msgstr "Dieses Plugin deklariert keine Einstellungen."
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "This session backend can't report reclaimable disk space — the desktop app can."
+msgstr "Dieses Session-Backend kann keinen freigebbaren Speicher melden — die Desktop-App kann es."
+
 #: libs/shell-ui/src/app/RemoteStatusView.tsx
 msgid "This session's remote was forgotten — pair it again or close the session."
 msgstr "Der Remote dieser Sitzung wurde vergessen — koppeln Sie ihn erneut oder schließen Sie die Sitzung."
@@ -4270,10 +4387,18 @@ msgstr "bewegen"
 msgid "to run"
 msgstr "ausführen"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "Total the candidates below would free"
+msgstr "Summe, die die untenstehenden Kandidaten freigeben würden"
+
 #: libs/shell-ui/src/app/session-plugins/tracker/index.tsx
 #: libs/shell-ui/src/app/session-plugins/tracker/TrackerView.tsx
 #~ msgid "Tracker"
 #~ msgstr "Tracker"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Trash"
+msgstr "Papierkorb"
 
 #: libs/shell-ui/src/app/ShellApp.tsx
 msgid "Try again"
@@ -4390,6 +4515,10 @@ msgstr "System-Shell verwenden"
 msgid "Use this host"
 msgstr "Diesen Host verwenden"
 
+#: libs/shell-ui/src/app/session-plugins/diskspaceView.tsx
+msgid "Used"
+msgstr "Belegt"
+
 #: libs/shell-ui/src/app/session-plugins/ramView.tsx
 msgid "Used of the machine's memory"
 msgstr "Vom Arbeitsspeicher der Maschine belegt"
@@ -4497,6 +4626,10 @@ msgstr "Worktree-Entfernen fehlgeschlagen (dirty?): {0}"
 #: libs/shell-ui/src/app/session-plugins/worktrees.tsx
 msgid "worktree removed — branch {0} kept"
 msgstr "Worktree entfernt — Branch {0} bleibt erhalten"
+
+#: libs/shell-ui/src/app/session-plugins/diskspace.tsx
+msgid "Xcode DerivedData"
+msgstr "Xcode-DerivedData"
 
 #: libs/shell-ui/src/app/session-plugins/remoteLink.tsx
 msgid "You are working on that computer from this device."

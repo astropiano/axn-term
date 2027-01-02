@@ -18,6 +18,7 @@ import { vibePlugin } from './vibe';
 import { progressPlugin } from './progress';
 import { ramPlugin } from './ram';
 import { dockerPlugin } from './docker';
+import { diskspacePlugin } from './diskspace';
 import { axnDevPlugin } from './axnDev';
 import { axnFlowsPlugin } from './axnFlows';
 import { worktreesPlugin } from './worktrees';
@@ -58,6 +59,7 @@ export { vibePlugin } from './vibe';
 export { progressPlugin } from './progress';
 export { ramPlugin } from './ram';
 export { dockerPlugin } from './docker';
+export { diskspacePlugin } from './diskspace';
 export { axnDevPlugin } from './axnDev';
 export { axnFlowsPlugin } from './axnFlows';
 export { worktreesPlugin } from './worktrees';
@@ -89,6 +91,7 @@ const defaultPlugins: SessionViewPlugin[] = [
   progressPlugin,
   ramPlugin,
   dockerPlugin,
+  diskspacePlugin,
   axnDevPlugin,
   axnFlowsPlugin,
   worktreesPlugin,

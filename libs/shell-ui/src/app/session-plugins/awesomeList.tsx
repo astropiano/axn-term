@@ -720,6 +720,7 @@ function AwesomeListView({
 export const awesomeListPlugin: SessionViewPlugin = {
   id: 'awesome-list',
   title: 'awesome list',
+  logo: 'FolderHeart',
   version: '0.2.0',
   hostsTabs: true,
   commands: [

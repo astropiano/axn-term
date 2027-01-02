@@ -258,6 +258,7 @@ function RamViewHost(props: {
 export const ramPlugin: SessionViewPlugin = {
   id: 'ram',
   title: 'RAM usage',
+  logo: 'MemoryStick',
   version: '0.1.0',
   defaultEnabled: false,
   needsMemoryStats: true,
