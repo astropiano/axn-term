@@ -329,10 +329,12 @@ export interface AxnClient {
 
   /**
    * Push a sanitized-HTML surface for a session — `render` shows under the
-   * terminal, `row` a compact line inside the session panel row. Elements
-   * carrying `data-axn-action="<id>"` emit `surfaceAction` events on click.
+   * terminal, `row` a compact line inside the session panel row, `rail`
+   * mounts inside the plugin's detailed rail item (meters, strips —
+   * plugin-wide, pass '' for sessionId). Elements carrying
+   * `data-axn-action="<id>"` emit `surfaceAction` events on click.
    */
-  setSurface(surface: 'render' | 'row', sessionId: string, html: string | null): void;
+  setSurface(surface: 'render' | 'row' | 'rail', sessionId: string, html: string | null): void;
 
   /** Send a payload to the plugin's other frame (`peer` event there). */
   sendToPeer(payload: unknown): void;

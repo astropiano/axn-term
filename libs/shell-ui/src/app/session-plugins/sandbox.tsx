@@ -1,5 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { Puzzle } from 'lucide-react';
+import { PluginIcon } from '../SessionPanel';
 import { RailItem } from '../RailItem';
 import {
   AXN_PLUGIN_API_VERSION,
@@ -186,7 +186,7 @@ function SandboxedSurface({
 }: {
   pluginId: string;
   sessionId: string;
-  surface: 'render' | 'row';
+  surface: 'render' | 'row' | 'rail';
 }) {
   const html = useSyncExternalStore(subscribeSurfaces, () =>
     surfaces.get(surfaceKey(pluginId, sessionId, surface)),
@@ -197,7 +197,9 @@ function SandboxedSurface({
       className={
         surface === 'row'
           ? 'truncate text-[11px] text-[var(--text-secondary)]'
-          : 'border-t border-[var(--border)] px-3 py-1 text-xs text-[var(--text-secondary)]'
+          : surface === 'rail'
+            ? 'text-[9px] leading-tight text-[var(--text-secondary)] [&_svg]:h-2 [&_svg]:w-7'
+            : 'border-t border-[var(--border)] px-3 py-1 text-xs text-[var(--text-secondary)]'
       }
       style={previewContainStyle}
       onClick={(e) => {
@@ -585,7 +587,9 @@ class PluginSandbox {
         break;
       }
       case 'surface':
-        if (data.sessionId) setSurface(this.id, data.sessionId, data.surface, data.html);
+        // 'rail' is a plugin-wide surface — its sessionId is ignored.
+        if (data.sessionId || data.surface === 'rail')
+          setSurface(this.id, data.surface === 'rail' ? '' : data.sessionId, data.surface, data.html);
         break;
       case 'peer': {
         const msg: HostMessage = { axn: 'plugin-v1', type: 'peer', payload: data.payload };
@@ -751,7 +755,17 @@ export function sandboxedPlugin(spec: SandboxPluginSpec): SandboxedPlugin {
   if (spec.viewSource != null) {
     stub.renderRail = ({ viewActive, toggleView }) => (
       <RailItem title={m.title} onClick={toggleView} active={viewActive}>
-        <Puzzle />
+        <PluginIcon plugin={stub} />
+      </RailItem>
+    );
+    // Detailed rail: the manifest logo plus whatever the plugin pushes via
+    // `axn.setSurface('rail', '', html)` — meters, strips, live counts.
+    stub.renderRailDetail = ({ viewActive, toggleView }) => (
+      <RailItem title={m.title} onClick={toggleView} active={viewActive}>
+        <div className="flex flex-col items-center gap-0.5">
+          <PluginIcon plugin={stub} />
+          <SandboxedSurface pluginId={m.id} sessionId="" surface="rail" />
+        </div>
       </RailItem>
     );
     stub.renderView = (viewCtx) => <SandboxedView spec={spec} viewCtx={viewCtx} />;

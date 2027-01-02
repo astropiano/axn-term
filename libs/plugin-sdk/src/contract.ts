@@ -113,7 +113,7 @@ export type FrameMessage =
   | {
       axn: typeof AXN_MSG_TAG;
       type: 'surface';
-      surface: 'render' | 'row';
+      surface: 'render' | 'row' | 'rail';
       sessionId: string;
       html: string | null;
     }

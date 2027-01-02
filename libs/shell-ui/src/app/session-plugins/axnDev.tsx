@@ -27,11 +27,6 @@ import { RailItem } from '../RailItem';
 import { PluginIcon } from '../SessionPanel';
 import type { SessionViewPlugin } from './plugin';
 
-// The real aixn app mark (teal frame, coral sparkle + A) — same geometry
-// as the shipped icon set; inline so the icon bag can override it.
-const AIXN_LOGO =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M 8.35 5.8 Q 9.05 7.65 10.9 8.35 Q 9.05 9.05 8.35 10.9 Q 7.65 9.05 5.8 8.35 Q 7.65 7.65 8.35 5.8 Z" fill="#f45b69"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2" fill="none" stroke="#1e6f9a" stroke-width="2"/><text x="8.77" y="19.04" style="font-size:15.28px;font-weight:bold;font-family:sans-serif;fill:#f45b69">A</text></svg>';
-
 // ---------------------------------------------------------------------------
 // `axn-dev list` parsing — pure, unit-tested
 // ---------------------------------------------------------------------------
@@ -947,7 +942,7 @@ async function axnDevRepoDirs(ctx: RepoDirsContext): Promise<RepoDir[]> {
 export const axnDevPlugin: SessionViewPlugin = {
   id: 'axn-dev',
   title: 'axn-dev scenarios',
-  logo: AIXN_LOGO,
+  logo: 'Boxes',
   version: '0.1.0',
   // Opt-in: without the `axn-dev` CLI installed the rail would only show a
   // `list failed` poll. `axn-dev.enabled: true` in plugins.yaml turns it on.
